@@ -50,7 +50,7 @@ how a device RPM is built
 - [`docs/VERIFYING.md`](docs/VERIFYING.md) — rebuilding a release to check
 it matches its source
 - [`docs/HARBOUR.md`](docs/HARBOUR.md) — our understanding of Jolla's store 
-rules, how CI tries to gate them, and the two that still block submission
+rules and how CI tries to gate them
 
 ## Building
 

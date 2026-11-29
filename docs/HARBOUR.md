@@ -67,15 +67,13 @@ Check IDs = Jolla's.
 - `ci/vendor-check.sh`: crates.io tarball + patch must equal vendored tree exactly. Crate `tests/` not vendored, dropped both sides: 1,200 lines cargo never builds; CodeQL would flag high-severity in uncompiled code.
 - `#[derive(QObject)]` = stock CodeQL "Access of invalid pointer" (`rust/access-invalid-pointer`) on derive line, struct with `qt_signal!` only: `qmetaobject_impl` takes signal's field offset as `&(*null).field` (old `offset_of` hack; no memory read). Not our code. Our copy of query (`.github/codeql/rust-queries/`, same id) drops sinks inside derive-written `impl qmetaobject::QObject` only; hand-written code, other macros still reported. Test `.github/codeql/rust-queries-tests/` plants real bugs beside a derive; `codeql.yml` runs it.
 
-## The open blocker
+## The bundled core
 
-**Piirit passes the validator only with [sailfishos/sdk-harbour-rpmvalidator#189](https://github.com/sailfishos/sdk-harbour-rpmvalidator/pull/189) merged.** Unmerged as of 2026-11-06; Harbour rejected 2.2.0 on it.
-
-### The bundled core
+Blocker until sailfishos/sdk-harbour-rpmvalidator#189, merged 2026-11-12 (Harbour rejected 2.2.0 on it). Whether Harbour intake runs that validator yet: unknown until next submission.
 
 - `deltachat-rpc-server` = static ELF executable, subprocess, JSON-RPC over stdio. At `/usr/share/harbour-piirit/libexec/` (`BUNDLED_SERVER`, `rust/piirit-shim/src/core.rs`; `ci/packaging-lint.sh` keeps spec equal).
 - sailfishos/sdk-harbour-rpmvalidator#189 allows ELF under `/usr/share/<NAME>/libexec/` if `file` says executable (`.so` there = error), and executable bit there. Jolla: right place is this one, not `/usr/libexec/<NAME>/` (where 2.2.0 had it).
-- CI targets PR as if merged: `ci/harbour/UPSTREAM` pins validator to PR head (`scripts/update-harbour-rules.sh pull/189/head`); `ci/harbour-check.sh` 1.6.7 mirrors it. Once merged: rerun script without argument (master).
+- `ci/harbour/UPSTREAM` pins validator master with #189; `ci/harbour-check.sh` 1.6.7 mirrors it.
 - Validator before sailfishos/sdk-harbour-rpmvalidator#189: 3 errors on server (path, ELF location, executable bit).
 
 | Core option | Current API? | Buildable here? |
