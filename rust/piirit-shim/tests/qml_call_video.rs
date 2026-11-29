@@ -527,6 +527,23 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
         }),
         Box::new(move || unsafe {
+            // Switched on again, camera will not open: switch off again, and said.
+            record!("notice-before", get!("cameraNotice", "visible"));
+            record!("camera-again", tap!("cameraSwitch"));
+            record!("switch-again", get!("cameraSwitch", "checked"));
+            let url = (*url_ptr).clone();
+            report(
+                &url,
+                "/video",
+                r#"{"local":false,"remote":true,"front":false,"failed":true,"error":"AbortError: Starting videoinput failed"}"#,
+            );
+        }),
+        Box::new(move || unsafe {
+            record!("switch-failed", get!("cameraSwitch", "checked"));
+            record!("notice", get!("cameraNotice", "visible"));
+            record!("notice-text", get!("cameraNoticeLabel", "text"));
+        }),
+        Box::new(move || unsafe {
             // Camera off: still not held to ear.
             record!("ear-watching", get!("proximity", "active"));
             // Their picture keeps screen lit, but not from background, where nothing draws it.
@@ -595,6 +612,25 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "{context}");
+    assert_eq!(
+        [
+            value("notice-before"),
+            value("camera-again"),
+            value("switch-again")
+        ],
+        ["false", "ok", "true"],
+        "the camera could not be switched on again, or its failure is said before it \
+         happened. {context}"
+    );
+    assert_eq!(
+        [
+            value("switch-failed"),
+            value("notice"),
+            value("notice-text")
+        ],
+        ["false", "true", "Camera unavailable."],
+        "a camera that will not start goes off without a word on the call screen. {context}"
+    );
     assert_eq!(value("ring"), "ringing", "{context}");
     assert_eq!(value("status"), "Incoming video call", "{context}");
     assert!(

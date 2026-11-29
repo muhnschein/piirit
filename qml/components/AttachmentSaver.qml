@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.DBus 2.0
 import Piirit 1.0
 
 /*
@@ -21,10 +22,34 @@ FileSaver {
     /// Copy from `open` goes to `Qt.openUrlExternally`; false: page takes `opened` itself.
     property bool handsOn: true
 
+    /// Lipstick's file service: what `Qt.openUrlExternally` calls here. Its `openUrl` answers
+    /// nothing; `checkUrlSupported` says whether any app takes the URL (by name).
+    property DBusInterface fileService: DBusInterface {
+        service: "org.sailfishos.fileservice"
+        path: "/"
+        iface: "org.sailfishos.fileservice"
+    }
+
     /// Copy as `keep` (same file already there: that one), then hand copy to another app:
     /// their sandboxes can't read chat's own folder, and file there is named by hash.
+    /// No app for it: `error`, nothing copied. Service gone or refusing: opened unasked.
     function open(fileUrl, fileName) {
-        saver.open_as(fileUrl, saver.folder, fileName)
+        var copy = function () { saver.open_as(fileUrl, saver.folder, fileName) }
+        if (!saver.handsOn) {
+            copy()
+            return
+        }
+        var name = fileName ? fileName : decodeURIComponent(("" + fileUrl).split("/").pop())
+        saver.fileService.typedCall("checkUrlSupported",
+                                    [{ type: "s", value: saver.urlOf(saver.folder + "/" + name) }],
+                                    function (supported) {
+            if (supported) {
+                copy()
+            } else {
+                //: Delta Chat's "no_app_to_handle_data". Shown when a file from a chat is tapped and no app on the phone opens that kind of file.
+                saver.error(qsTr("Can't find an app to handle this type of data."))
+            }
+        }, copy)
     }
 
     /// `file://` URL of copy at `path`.

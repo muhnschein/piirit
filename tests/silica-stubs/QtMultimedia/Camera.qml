@@ -14,6 +14,8 @@ QtObject {
     }
     // QCamera::State. Real one built Active: starts itself unless page says Unloaded.
     enum State { UnloadedState = 0, LoadedState = 1, ActiveState = 2 }
+    // QCamera::Status, the two the stub moves between.
+    enum Status { LoadedStatus = 4, ActiveStatus = 8 }
     property int cameraState: 2
     readonly property bool running: cameraState === 2
     /// Device and mode at each `start()` that started it, "device/mode", '|' between.
@@ -49,18 +51,25 @@ QtObject {
         Qt.size(1920, 1440)
     ]
     property CameraViewfinder viewfinder: CameraViewfinder {}
-    // QCamera::Status: UnloadedStatus 1, LoadedStatus 3.
-    property int cameraStatus: 3
+    property int cameraStatus: 4
+    /// Test: `start()` gets no picture (status stays), as with no camera source.
+    property bool startFails: false
+    /// Backend error (pipeline would not start).
+    signal error(int errorCode, string errorString)
     function supportedViewfinderResolutions() { return viewfinderResolutions }
     function start() {
         if (cameraState !== 2) {
             cameraState = 2
             starts += (starts.length > 0 ? "|" : "") + deviceId + "/" + captureMode
         }
+        if (!startFails) {
+            cameraStatus = 8
+        }
     }
     // Stop also ends recording: page's fallback.
     function stop() {
         cameraState = 1
+        cameraStatus = 4
         if (videoRecorder.recorderState === 1) {
             videoRecorder.recorderState = 0
             videoRecorder.recorderStatus = 3

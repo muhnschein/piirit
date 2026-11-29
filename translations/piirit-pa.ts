@@ -240,6 +240,11 @@
         <extracomment>Said once a file from a chat has been copied: the folder named Piirit inside Downloads. Keep &quot;Piirit&quot;, which is the folder&apos;s name.</extracomment>
         <translation>ਡਾਊਨਲੋਡ/Piirit ਵਿੱਚ ਸੰਭਾਲਿਆ</translation>
     </message>
+    <message>
+        <source>Can&apos;t find an app to handle this type of data.</source>
+        <extracomment>Delta Chat&apos;s &quot;no_app_to_handle_data&quot;. Shown when a file from a chat is tapped and no app on the phone opens that kind of file.</extracomment>
+        <translation>ਇਸ ਕਿਸਮ ਦੇ ਡਾਟੇ ਨੂੰ ਸੰਭਾਲਣ ਵਾਲੀ ਕੋਈ ਐਪ ਨਹੀਂ ਲੱਭੀ।</translation>
+    </message>
 </context>
 <context>
     <name>AutoDeleteDialog</name>
@@ -462,6 +467,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>ਆਉਣ ਵਾਲੀ ਵੀਡੀਓ ਕਾਲ</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
+        <translation>ਕੈਮਰਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</translation>
     </message>
 </context>
 <context>
@@ -2514,6 +2524,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Connect</source>
         <translation>ਜੁੜੋ</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>ਕੈਮਰਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</translation>
     </message>
 </context>
 <context>

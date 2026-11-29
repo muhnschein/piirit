@@ -19,9 +19,11 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         property int videoChanges: 0
+        property int cameraFailures: 0
         Call {
             id: call
             onVideo_changed: videoChanges += 1
+            onCamera_failed: cameraFailures += 1
         }
         Connections {
             target: core
@@ -40,6 +42,7 @@ const PROBE_QML: &str = r"
         function reset() { call.reset(); return call.state }
         function answer() { call.answer(); return call.state }
         function changes() { return '' + videoChanges }
+        function failures() { return '' + cameraFailures }
         function ring(messageId, hasVideo) {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
                 kind: 'IncomingCall', msg_id: messageId, chat_id: 1,
@@ -164,6 +167,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         Box::new(move || unsafe {
             let url = (*url_ptr).clone();
             record!("theirs-shown", call!("video"));
+            record!("failures-before", call!("failures"));
             // Camera won't open.
             report(
                 &url,
@@ -172,6 +176,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         }),
         Box::new(move || unsafe {
             record!("failed", call!("video"));
+            record!("failures", call!("failures"));
             record!("hang-up", call!("hangUp"));
             record!("reset", call!("reset"));
             // Voice call starts camera off.
@@ -314,6 +319,11 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         value("failed"),
         "camera=false rear=false local=false remote=true",
         "a camera that would not open is still shown as on. {context}"
+    );
+    assert_eq!(
+        [value("failures-before"), value("failures")],
+        ["0", "1"],
+        "a camera that would not open is not reported to the page, once. {context}"
     );
     assert_eq!(
         value("hang-up"),

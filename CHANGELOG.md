@@ -6,6 +6,14 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+- A video recorded in Piirit is written as MP4 (H.264, AAC), as its name says; on some phones it was a Matroska file named `.mp4`. A recording that still holds another format gets that format's name.
+- The QR scanner is usable again after an invite link was refused, and says "Camera unavailable." when the camera does not start.
+- A file that no app on the phone can open says so when tapped.
+- A video that has played to its end shows its still frame again instead of a black picture.
+- Calls and the camera page say in Piirit's own words when the camera does not start or a recording fails.
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**

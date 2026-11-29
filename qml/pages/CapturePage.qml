@@ -159,13 +159,18 @@ Page {
             // recode later: one chance to fit relay limit.
             videoBitRate: Settings.mediaQuality === 1 ? 500000 : 1500000
             audioBitRate: Settings.mediaQuality === 1 ? 24000 : 64000
+            // What file's name says.
+            audioCodec: Viewfinder.audioCodec
+            videoCodec: Viewfinder.videoCodec
+            mediaContainer: Viewfinder.mediaContainer
             // First Loaded after stop = file. Location set at record start by
             // backend: says nothing alone.
             onRecorderStatusChanged: page.checkVideo()
             onRecorderStateChanged: page.checkVideo()
             onActualLocationChanged: page.checkVideo()
-            // Pipeline refusal shown only here: state stays stopped.
-            onError: page.errorMessage = errorString
+            // Pipeline refusal shown only here: state stays stopped. Backend's text is
+            // English and technical: own words.
+            onError: page.errorMessage = qsTr("The video could not be saved")
         }
     }
 
@@ -353,7 +358,9 @@ Page {
         stopFallback.stop()
         giveUp.stop()
         camera.stop()
-        page.picked(decodeURIComponent(path))
+        var file = decodeURIComponent(path)
+        // Name follows content: backend may write another container than asked.
+        page.picked(page.mode === 1 ? captures.named_by_content(file) : file)
         // Answered: page goes (as Silica pickers), else sits under conversation.
         if (page.closeOnPick) {
             pageStack.pop()
@@ -714,12 +721,21 @@ Page {
         onGridChosen: Settings.cameraGrid = on
     }
 
+    // Under settings row, dark behind: picture may be bright.
+    Rectangle {
+        anchors.fill: errorBanner
+        visible: errorBanner.visible
+        color: Qt.rgba(0, 0, 0, 0.6)
+    }
+
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left
             right: parent.right
             top: parent.top
+            topMargin: page.topInset + Theme.itemSizeSmall
         }
         text: page.errorMessage
         timeout: 8

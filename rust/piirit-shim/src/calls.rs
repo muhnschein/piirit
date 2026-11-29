@@ -177,6 +177,8 @@ pub struct Call {
     pub remote_painted: qt_property!(bool; NOTIFY video_changed),
     /// Emitted on any of six above.
     pub video_changed: qt_signal!(),
+    /// Camera asked for would not open; [`Self::camera`] is off again.
+    pub camera_failed: qt_signal!(),
 
     /// `WebView` URL with opening command; empty until host up and after call.
     pub url: qt_property!(QString; NOTIFY url_changed),
@@ -459,7 +461,7 @@ impl Call {
         if !self.busy() {
             return;
         }
-        let mut changed = self.local_video != video.local
+        let changed = self.local_video != video.local
             || self.remote_video != video.remote
             || self.local_painted != video.local_painted
             || self.remote_painted != video.remote_painted
@@ -482,9 +484,9 @@ impl Call {
                 }
             );
             self.camera = false;
-            changed = true;
-        }
-        if changed {
+            self.video_changed();
+            self.camera_failed();
+        } else if changed {
             self.video_changed();
         }
     }

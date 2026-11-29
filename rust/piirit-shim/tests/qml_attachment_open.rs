@@ -26,8 +26,17 @@ const PROBE_QML: &str = r"
             // After component's own handler: reads what it handed on.
             saver.opened.connect(function (path) { probe.handed.push(saver.handedOn) })
             saver.error.connect(function (message) { probe.failures.push(message) })
+            return apps('some')
+        }
+        // What the platform's file service answers when asked whether an app takes a file:
+        // yes, no, or an error (no such service).
+        function apps(answer) {
+            saver.fileService.reply = answer === 'none' ? false : true
+            saver.fileService.failure = answer === 'gone'
+                ? ['org.freedesktop.DBus.Error.ServiceUnknown', 'no such service'] : undefined
             return 'ok'
         }
+        function asked() { return saver.fileService.called }
         function open(url, name) { saver.open(url, name); return 'ok' }
         function keep(url, name) { saver.keep(url, name); return 'ok' }
         function idle() { return !saver.busy }
@@ -101,9 +110,32 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     plan.until(1, 30, move |_| unsafe {
         QVariant::to_bool(&(*engine_ptr).invoke_method("idle".into(), &[]))
     });
+    let (first, second) = (url_of(&blob), url_of(&other));
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("handed", call!("handedOn")));
         (*steps_ptr).push(("failed", call!("failed")));
+        // No app takes the file (#327): said, nothing copied, nothing handed on.
+        call!("apps", QString::from("none"));
+        call!(
+            "open",
+            QString::from(first.as_str()),
+            QString::from("plan.xyz")
+        );
+        // Platform cannot say: handed on as before.
+        call!("apps", QString::from("gone"));
+        call!(
+            "open",
+            QString::from(second.as_str()),
+            QString::from("later.pdf")
+        );
+    });
+    plan.until(1, 30, move |_| unsafe {
+        QVariant::to_bool(&(*engine_ptr).invoke_method("idle".into(), &[]))
+    });
+    plan.after(1, move || unsafe {
+        (*steps_ptr).push(("handed-later", call!("handedOn")));
+        (*steps_ptr).push(("failed-later", call!("failed")));
+        (*steps_ptr).push(("asked", call!("asked")));
         (*engine_ptr).quit();
     });
     plan.run();
@@ -141,9 +173,32 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     );
     assert_eq!(
         names,
-        ["minutes #1 (2).pdf", "minutes #1 (3).pdf", "minutes #1.pdf"],
-        "opening twice copied twice, or Save to device no longer makes a copy of its own. \
+        [
+            "later.pdf",
+            "minutes #1 (2).pdf",
+            "minutes #1 (3).pdf",
+            "minutes #1.pdf"
+        ],
+        "opening twice copied twice, Save to device no longer makes a copy of its own, or a \
+         file no app takes was copied. {context}"
+    );
+    assert_eq!(
+        value("failed-later")
+            .strip_prefix(value("failed").as_str())
+            .unwrap_or_default(),
+        "|Can't find an app to handle this type of data.",
+        "a file no app can open is not said to be one. {context}"
+    );
+    assert_eq!(
+        value("handed-later"),
+        format!("{}|{base}later.pdf", value("handed")),
+        "a file no app can open was handed on, or one the platform cannot judge was not. \
          {context}"
+    );
+    assert!(
+        value("asked").lines().last().is_some_and(|line| line
+            == format!(r#"checkUrlSupported [{{"type":"s","value":"{base}later.pdf"}}]"#)),
+        "the platform is not asked about the copy's own name. {context}"
     );
     assert_eq!(one, b"%PDF one", "the copy is not the file. {context}");
     assert_eq!(

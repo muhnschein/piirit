@@ -91,6 +91,12 @@ const PROBE_QML: &str = r"
         function videoFinished() { camera().videoRecorder.finish(); return 'ok' }
         function ignoreStops() { camera().videoRecorder.stopsOnRequest = false; return 'ok' }
         function recorderState() { return '' + camera().videoRecorder.recorderState }
+        // What the recorder is told to write, and its refusal in the backend's words.
+        function recorderAsks() {
+            var recorder = camera().videoRecorder
+            return recorder.mediaContainer + '|' + recorder.videoCodec + '|' + recorder.audioCodec
+        }
+        function recorderError(text) { camera().videoRecorder.error(2, text); return 'ok' }
         function pickedPath() { return picked }
         function shutterIcon() { return loader.item.shutterIcon }
         function leave() { loader.item.status = PageStatus.Deactivating; return 'ok' }
@@ -105,6 +111,190 @@ const PROBE_QML: &str = r"
         }
     }
 ";
+
+/// First bytes of a Matroska file and of an MP4 file, as `GStreamer`'s muxers write them.
+const MATROSKA: &[u8] = b"\x1a\x45\xdf\xa3\x01\x00\x00\x00\x00\x00\x00\x23\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x88matroska";
+const MP4: &[u8] = b"\x00\x00\x00\x1cftypisom\x00\x00\x02\x00isomiso2mp41";
+
+/// Recorder told MP4, H.264, AAC (#331); file that holds something else goes out under that
+/// container's name. Recorder's refusal said in app's words, under the settings row (#329).
+#[test]
+#[allow(clippy::too_many_lines)]
+fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_plainly() {
+    let temp = std::env::temp_dir().join(format!("piirit-capture-video-{}", std::process::id()));
+    std::fs::create_dir_all(&temp).expect("create temp dir");
+
+    // SAFETY: single thread. Captures under this test's cache dir.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("XDG_CACHE_HOME", &temp);
+    }
+
+    piirit_shim::register_qml_types();
+
+    let stack_box = QObjectBox::new(StackProbe::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("pageStack".into(), stack_box.pinned());
+    engine.load_data(QByteArray::from(PROBE_QML));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+
+    macro_rules! call {
+        ($name:expr $(, $arg:expr)*) => {{
+            let result = (*engine_ptr).invoke_method(
+                $name.into(),
+                &[$(QVariant::from($arg)),*],
+            );
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        }};
+    }
+    macro_rules! record {
+        ($label:expr, $value:expr) => {
+            (*steps_ptr).push(($label, $value))
+        };
+    }
+    macro_rules! probe {
+        ($label:expr, $name:expr, $property:expr) => {
+            record!(
+                $label,
+                call!("get", QString::from($name), QString::from($property))
+            )
+        };
+    }
+    // One recording whose file holds `bytes`: asked path, path reported, then whether the asked
+    // name is still there and the reported file is the recording (next one may reuse the name).
+    macro_rules! film {
+        ($asked:expr, $picked:expr, $left:expr, $held:expr, $bytes:expr) => {
+            call!("load", QString::from(common::page_url("CapturePage.qml")));
+            call!("tap", QString::from("modeOption1"));
+            call!("tap", QString::from("shutter"));
+            let asked = call!("requestedVideo");
+            let file = asked.trim_start_matches("file://").to_string();
+            let written = std::fs::write(&file, $bytes);
+            record!(
+                $asked,
+                written.map_or_else(|err| err.to_string(), |()| asked)
+            );
+            call!("tap", QString::from("shutter"));
+            call!("videoFinished");
+            let picked = call!("pickedPath");
+            record!($left, std::path::Path::new(&file).exists().to_string());
+            record!(
+                $held,
+                (std::fs::read(&picked).unwrap_or_default() == $bytes).to_string()
+            );
+            record!($picked, picked);
+        };
+    }
+
+    let mut plan = common::Plan::default();
+    plan.after(1, move || unsafe {
+        record!(
+            "load",
+            call!("load", QString::from(common::page_url("CapturePage.qml")))
+        );
+        record!("asks", call!("recorderAsks"));
+        // Refused record: backend's English is not shown.
+        call!("tap", QString::from("modeOption1"));
+        call!("tap", QString::from("shutter"));
+        probe!("banner-before", "errorBanner", "visible");
+        record!(
+            "refused",
+            call!(
+                "recorderError",
+                QString::from("Service has not been started")
+            )
+        );
+        probe!("banner", "errorBanner", "visible");
+        probe!("banner-text", "errorBanner", "text");
+        probe!("banner-y", "errorBanner", "y");
+        probe!("row-height", "settingsRow", "height");
+        film!(
+            "matroska-asked",
+            "matroska-picked",
+            "matroska-left",
+            "matroska-held",
+            MATROSKA
+        );
+        film!("mp4-asked", "mp4-picked", "mp4-left", "mp4-held", MP4);
+        (*engine_ptr).quit();
+    });
+    plan.run();
+    engine.exec();
+
+    let value = |label: &str| {
+        steps
+            .iter()
+            .find(|(name, _)| *name == label)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    let context = format!("steps: {steps:?}");
+    let (matroska_asked, matroska_picked) = (value("matroska-asked"), value("matroska-picked"));
+    let (mp4_asked, mp4_picked) = (value("mp4-asked"), value("mp4-picked"));
+    let matroska_asked = matroska_asked.trim_start_matches("file://").to_string();
+    let mp4_asked = mp4_asked.trim_start_matches("file://").to_string();
+    let _ = std::fs::remove_dir_all(&temp);
+
+    assert_eq!(
+        value("load"),
+        "ok",
+        "the camera page did not load. {context}"
+    );
+    assert_eq!(
+        value("asks"),
+        "video/quicktime, variant=(string)iso|video/x-h264|audio/mpeg, mpegversion=(int)4",
+        "the recorder is not told to write MP4 with H.264 and AAC. {context}"
+    );
+    assert_eq!(
+        [value("banner-before"), value("refused"), value("banner")],
+        ["false", "ok", "true"],
+        "a refused recording is not said. {context}"
+    );
+    assert_eq!(
+        value("banner-text"),
+        "The video could not be saved",
+        "a refused recording is said in the backend's words. {context}"
+    );
+    let (banner_y, row_height): (f64, f64) = (
+        value("banner-y").parse().unwrap_or(-1.0),
+        value("row-height").parse().unwrap_or(0.0),
+    );
+    assert!(
+        row_height > 0.0 && banner_y >= row_height,
+        "the banner lies over the settings row at the top. {context}"
+    );
+    assert!(
+        std::path::Path::new(&matroska_asked)
+            .extension()
+            .is_some_and(|extension| extension == "mp4"),
+        "the recording is not asked for under an MP4 name. {context}"
+    );
+    assert_eq!(
+        matroska_picked,
+        std::path::Path::new(&matroska_asked)
+            .with_extension("mkv")
+            .to_string_lossy(),
+        "a Matroska recording is reported under a name that is not Matroska's. {context}"
+    );
+    assert_eq!(
+        [value("matroska-left"), value("matroska-held")],
+        ["false", "true"],
+        "the renamed recording is not the recorded file, or a copy of it. {context}"
+    );
+    assert_eq!(
+        [mp4_picked, value("mp4-left"), value("mp4-held")],
+        [mp4_asked, "true".to_string(), "true".to_string()],
+        "an MP4 recording does not keep its name. {context}"
+    );
+}
 
 #[test]
 #[allow(clippy::too_many_lines)]

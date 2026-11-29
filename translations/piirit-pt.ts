@@ -240,6 +240,11 @@
         <extracomment>Said once a file from a chat has been copied: the folder named Piirit inside Downloads. Keep &quot;Piirit&quot;, which is the folder&apos;s name.</extracomment>
         <translation>Guardado em Transferências/Piirit</translation>
     </message>
+    <message>
+        <source>Can&apos;t find an app to handle this type of data.</source>
+        <extracomment>Delta Chat&apos;s &quot;no_app_to_handle_data&quot;. Shown when a file from a chat is tapped and no app on the phone opens that kind of file.</extracomment>
+        <translation>Não é possível encontrar uma aplicação para lidar com esse tipo de dados.</translation>
+    </message>
 </context>
 <context>
     <name>AutoDeleteDialog</name>
@@ -462,6 +467,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Incoming video call</source>
         <translation>Chamada de vídeo recebida</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
+        <translation>Camera indisponivel.</translation>
     </message>
 </context>
 <context>
@@ -2514,6 +2524,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Connect</source>
         <translation>Ligar</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Camera indisponivel.</translation>
     </message>
 </context>
 <context>

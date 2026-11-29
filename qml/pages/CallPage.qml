@@ -248,6 +248,8 @@ Page {
         // Qt 5.6 handler syntax; see WelcomePage.qml.
         onEnded: leave.restart()
         onVideo_changed: page.lookAtTurn()
+        //: Delta Chat's "chat_camera_unavailable". Shown during a call when the camera was switched on and did not start.
+        onCamera_failed: cameraNotice.show(qsTr("Camera unavailable."))
     }
 
     // Over when pushed (failed, or ended while stack busy): said, gone.
@@ -591,6 +593,19 @@ Page {
         //: Ends a call in progress.
         text: qsTr("End call")
         onClicked: page.call.hang_up()
+    }
+
+    // Under red button: free in both layouts.
+    Banner {
+        id: cameraNotice
+        objectName: "cameraNotice"
+        labelObjectName: "cameraNoticeLabel"
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        onDismissed: cameraNotice.text = ""
     }
 
     // Held to ear: cheek mustn't touch. App can't blank display: black shield eats touch. Not

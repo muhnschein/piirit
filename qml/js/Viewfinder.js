@@ -24,6 +24,12 @@ var whiteBalanceFluorescent = 6
 /// `Camera.LockStatus`: Unlocked 0, Searching 1, Locked 2.
 var lockLocked = 2
 
+/// Recording as MP4, H.264, AAC (GStreamer caps, as jolla-camera's). Unset, Qt takes first
+/// combination it finds: Matroska.
+var mediaContainer = "video/quicktime, variant=(string)iso"
+var videoCodec = "video/x-h264"
+var audioCodec = "audio/mpeg, mpegversion=(int)4"
+
 /// Silica `Orientation` bit flags, All = 15.
 var portrait = 1
 var landscape = 2

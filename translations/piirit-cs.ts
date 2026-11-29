@@ -240,6 +240,11 @@
         <extracomment>Said once a file from a chat has been copied: the folder named Piirit inside Downloads. Keep &quot;Piirit&quot;, which is the folder&apos;s name.</extracomment>
         <translation>Uloženo do složky Stažené/Piirit</translation>
     </message>
+    <message>
+        <source>Can&apos;t find an app to handle this type of data.</source>
+        <extracomment>Delta Chat&apos;s &quot;no_app_to_handle_data&quot;. Shown when a file from a chat is tapped and no app on the phone opens that kind of file.</extracomment>
+        <translation>Aplikace pro tento typ dat nenalezena.</translation>
+    </message>
 </context>
 <context>
     <name>AutoDeleteDialog</name>
@@ -463,6 +468,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Incoming video call</source>
         <translation>Příchozí videohovor</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
+        <translation>Fotoaparát je nedostupný.</translation>
     </message>
 </context>
 <context>
@@ -2528,6 +2538,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Connect</source>
         <translation>Připojit</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Fotoaparát je nedostupný.</translation>
     </message>
 </context>
 <context>
