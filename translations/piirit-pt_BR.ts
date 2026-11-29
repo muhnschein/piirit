@@ -240,11 +240,6 @@
         <extracomment>Said once a file from a chat has been copied: the folder named Piirit inside Downloads. Keep &quot;Piirit&quot;, which is the folder&apos;s name.</extracomment>
         <translation>Salvo em Downloads/Piirit</translation>
     </message>
-    <message>
-        <source>Can&apos;t find an app to handle this type of data.</source>
-        <extracomment>Delta Chat&apos;s &quot;no_app_to_handle_data&quot;. Shown when a file from a chat is tapped and no app on the phone opens that kind of file.</extracomment>
-        <translation>Não foi possível encontrar um app para abrir esse tipo de arquivo.</translation>
-    </message>
 </context>
 <context>
     <name>AutoDeleteDialog</name>
