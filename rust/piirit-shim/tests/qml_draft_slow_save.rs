@@ -65,6 +65,7 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
     let temp = std::env::temp_dir().join(format!("piirit-draft-slow-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
@@ -105,9 +106,9 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
     let early = journal.clone();
     let lifted = gate.clone();
     let again = page.clone();
-    let asked_again = journal.clone();
+    let asked_again = journal;
     let dropped = gate.clone();
-    let lifted_again = gate.clone();
+    let lifted_again = gate;
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
@@ -169,7 +170,9 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
         call!("type", QString::from(""));
         call!("leave");
     });
-    plan.until(1, 30, move |last| count(&asked_again, "misc_set_draft") == 2 || last);
+    plan.until(1, 30, move |last| {
+        count(&asked_again, "misc_set_draft") == 2 || last
+    });
     plan.after_busy(1, move || {
         std::fs::remove_file(&lifted_again).expect("lift the gate again");
     });
