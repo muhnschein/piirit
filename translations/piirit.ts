@@ -985,6 +985,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1967,6 +1975,29 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Save to device</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

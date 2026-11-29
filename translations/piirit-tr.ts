@@ -989,6 +989,14 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Yazıya dök</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Sabitlemeyi kaldır</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Sabitle</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1972,6 +1980,29 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Save to device</source>
         <translation>Cihaza kaydet</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Herkes için sabitle</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Herkes için sabitlemeyi kaldır</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>İleti sohbetteki herkes için sabitlensin mi?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>İletinin sabitlemesi sohbetteki herkes için kaldırılsın mı?</translation>
     </message>
 </context>
 <context>

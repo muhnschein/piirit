@@ -989,6 +989,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Uitschrijven</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Losmaken</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Vastpinnen</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1982,6 +1990,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Opslaan op apparaat</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Vastmaken voor iedereen</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Losmaken voor iedereen</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Wil je dit bericht vastmaken zodat iedereen het bovenaan kan zien?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Wil je dit bericht losmaken zodat iedereen het niet meer bovenaan kan zien?</translation>
     </message>
 </context>
 <context>

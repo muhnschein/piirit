@@ -989,6 +989,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>எழுத்தாக்கு</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>பின்னை நீக்கு</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>பின் செய்</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1982,6 +1990,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>சாதனத்தில் சேமி</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>அனைவருக்கும் பின் செய்</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>அனைவருக்கும் பின்னை நீக்கு</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ரத்துசெய்</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>அரட்டையில் உள்ள அனைவருக்கும் செய்தியைப் பின் செய்யவா?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>அரட்டையில் உள்ள அனைவருக்கும் செய்தியின் பின்னை நீக்கவா?</translation>
     </message>
 </context>
 <context>

@@ -145,6 +145,10 @@ pub struct ChatMessages {
     pub is_channel: qt_property!(bool; NOTIFY is_channel_changed),
     /// Emitted once channel-ness known.
     pub is_channel_changed: qt_signal!(),
+    /// "Saved messages": nobody else to pin for.
+    pub is_self_talk: qt_property!(bool; NOTIFY is_self_talk_changed),
+    /// Emitted once known.
+    pub is_self_talk_changed: qt_signal!(),
     /// Accept request: core makes it ordinary chat; shape re-read (field comes back).
     pub accept_chat: qt_method!(fn(&mut self)),
     /// Block request's sender: core hides chat, contact goes on block list. Answers `closed`.
@@ -293,6 +297,8 @@ pub struct ChatMessages {
     pub edited: qt_signal!(message_id: u32),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
+    /// Pin or unpin for everyone in chat. Refusal: `error`.
+    pub pin_message: qt_method!(fn(&mut self, message_id: u32, pinned: bool)),
     /// Toggle `emoji` as own reaction; one per person, other emoji replaces.
     pub react: qt_method!(fn(&mut self, message_id: u32, emoji: QString)),
     /// Send request until core answers. Compose clears on answer (failed send keeps input), so
@@ -832,6 +838,7 @@ impl ChatMessages {
         self.is_contact_request = shape.is_contact_request;
         self.is_channel_reader = shape.is_channel_reader;
         self.is_channel = shape.is_channel;
+        self.is_self_talk = shape.is_self_talk;
         self.is_group_changed();
         self.can_send_changed();
         self.is_encrypted_changed();
@@ -840,6 +847,7 @@ impl ChatMessages {
         self.is_contact_request_changed();
         self.is_channel_reader_changed();
         self.is_channel_changed();
+        self.is_self_talk_changed();
     }
 
     /// Accept contact request; see `accept_chat` property.
@@ -1604,6 +1612,33 @@ impl ChatMessages {
         runtime.spawn(async move {
             let result = rpc
                 .call::<_, ()>("forward_messages", (account_id, vec![message_id], chat_id))
+                .await
+                .map_err(|err| err.to_string());
+            done(result);
+        });
+    }
+
+    /// Pin or unpin; see `pin_message` property. Not `act`: takes state. Row and bar follow
+    /// core's `MsgsChanged`, `PinnedMessagesChanged`.
+    pub fn pin_message(&mut self, message_id: u32, pinned: bool) {
+        let account_id = self.account_id;
+        if account_id == 0 || message_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |result: Result<(), String>| {
+            let Some(this) = ptr.as_pinned() else { return };
+            if let Err(err) = result {
+                this.borrow().error(err.into());
+            }
+        });
+        runtime.spawn(async move {
+            let result = rpc
+                .call::<_, ()>("set_pinned_message_state", (account_id, message_id, pinned))
                 .await
                 .map_err(|err| err.to_string());
             done(result);
@@ -2449,6 +2484,8 @@ pub(crate) struct ChatShape {
     pub is_channel_reader: bool,
     /// Channel, own or joined; see `ChatMessages::is_channel`.
     pub is_channel: bool,
+    /// "Saved messages"; see `ChatMessages::is_self_talk`.
+    pub is_self_talk: bool,
 }
 
 /// What a whole-chat call leaves: same chat, new shape (accepted), or nothing (blocked, deleted).
@@ -2523,6 +2560,7 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
             json::str_at(&info, "chatType"),
             "OutBroadcast" | "InBroadcast"
         ),
+        is_self_talk: json::flag(&info, "isSelfTalk"),
     }
 }
 
@@ -2648,6 +2686,7 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         has_location: json::flag(message, "hasLocation"),
         starts_location: json::str_at(message, "systemMessageType") == "LocationStreamingEnabled",
         sender_id: json::u32_at(message, "fromId"),
+        is_pinned: json::flag(message, "isPinned"),
         // Filled by `with_extras` for app rows (another call).
         ..MessageListItem::default()
     }

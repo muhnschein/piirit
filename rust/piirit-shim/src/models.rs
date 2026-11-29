@@ -152,6 +152,8 @@ pub struct MessageListItem {
     pub starts_location: bool,
     /// Sender's contact id (`fromId`); 1 = reader.
     pub sender_id: u32,
+    /// `isPinned`: pinned for everyone in chat.
+    pub is_pinned: bool,
 }
 
 /// Conversation model.

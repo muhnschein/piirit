@@ -993,6 +993,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>લિપ્યંતરણ કરો</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>અનપિન કરો</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>પિન કરો</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1986,6 +1994,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>ઉપકરણ પર સાચવો</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>બધા માટે પિન કરો</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>બધા માટે અનપિન કરો</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>રદ કરો</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>ચેટમાં બધા માટે સંદેશ પિન કરવો છે?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>ચેટમાં બધા માટે સંદેશ અનપિન કરવો છે?</translation>
     </message>
 </context>
 <context>
