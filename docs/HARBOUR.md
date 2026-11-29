@@ -32,13 +32,10 @@ Check IDs = Jolla's.
 
 `ci/harbour-check-selftest.sh` breaks each rule in throwaway copy, asserts check names it: "ok"-only gate looks like one that stopped looking.
 
-## The SDK version is a Harbour rule
+## The SDK version
 
-- Binary must link `__libc_start_main@GLIBC_2.34` (glibc 2.34 merged libpthread, libdl into libc, re-versioned symbol). Older glibc → `@GLIBC_2.17` on aarch64 → rejected. Only 5.x SDK provides it; first real run (4.6.0.13 build) failed on this, rest = known blockers:
-
-        FAIL /usr/bin/harbour-piirit -- Binary does not link to __libc_start_main@GLIBC_2.34.
-
-- `rpm.yml` default **5.2.0.15** (Jolla Phone baseline): deliberate floor (`PROJECT.md`).
+- Validator expects `__libc_start_main@GLIBC_2.34` (glibc 2.34 merged libpthread, libdl into libc, re-versioned symbol); only 5.x SDK glibc has it. Since sailfishos/sdk-harbour-rpmvalidator c7ae148 (2026-09-06, JB#65087): older version (`@GLIBC_2.17` on aarch64, 4.x SDK) = warning, not rejection; no `__libc_start_main` at all = error.
+- `rpm.yml` default **5.2.0.15** (Jolla Phone baseline): deliberate floor (`PROJECT.md`), not Harbour's.
 
 ## Exporting `main()`
 
