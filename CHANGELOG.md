@@ -8,7 +8,7 @@ docs/BUILDING.md, "Cutting a release").
 
 ## Unreleased
 
-- **Pinned messages:** pin or unpin a message for everyone from its menu. A bar at the top of the chat shows the pinned message, and a tap on it jumps there ([#247](https://github.com/muhnschein/piirit/issues/247)).
+- **Pinned messages:** pin or unpin a message for everyone from its menu. A bar at the top of the chat shows the pinned message, and a tap on it jumps there ([#360](https://github.com/muhnschein/piirit/pull/360)).
 
 ## 2.4.0 — 2026-11-27
 
