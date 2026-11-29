@@ -53,6 +53,7 @@ mod models;
 mod mute;
 mod page_preview;
 mod pictures;
+mod pinned;
 mod prefetch;
 mod profile;
 mod qr;
@@ -89,6 +90,7 @@ pub use crate::maps::LocationMap;
 pub use crate::mic_watch::{MicState, MicWatch, MicWatcher};
 pub use crate::mute::MuteState;
 pub use crate::pictures::{install as install_pictures, render as render_picture};
+pub use crate::pinned::PinnedMessages;
 pub use crate::prefetch::ChatPrefetch;
 pub use crate::profile::Profile;
 pub use crate::qr::{QrCode, QrScanner};
@@ -161,9 +163,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(encryption), Ok(mute)) = (
+    let (Ok(encryption), Ok(mute), Ok(pinned)) = (
         std::ffi::CStr::from_bytes_with_nul(b"EncryptionInfo\0"),
         std::ffi::CStr::from_bytes_with_nul(b"MuteState\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"PinnedMessages\0"),
     ) else {
         return;
     };
@@ -194,6 +197,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<Transcript>(uri, 1, 0, transcript);
     qmetaobject::qml_register_type::<EncryptionInfo>(uri, 1, 0, encryption);
     qmetaobject::qml_register_type::<MuteState>(uri, 1, 0, mute);
+    qmetaobject::qml_register_type::<PinnedMessages>(uri, 1, 0, pinned);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

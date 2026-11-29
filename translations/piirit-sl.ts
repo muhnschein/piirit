@@ -1001,6 +1001,14 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Prepiši</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Odpni</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Pripni</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -2014,6 +2022,29 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Save to device</source>
         <translation>Shrani na napravo</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Pripni za vse</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Odpni za vse</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Želite pripeti sporočilo za vse v klepetu?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Želite odpeti sporočilo za vse v klepetu?</translation>
     </message>
 </context>
 <context>

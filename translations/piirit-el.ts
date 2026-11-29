@@ -989,6 +989,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Μεταγραφή</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Ξεκαρφίτσωμα</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Καρφίτσωμα</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1982,6 +1990,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Αποθήκευση στη συσκευή</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Καρφίτσωμα για όλους</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Ξεκαρφίτσωμα για όλους</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Ακύρωση</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Καρφίτσωμα του μηνύματος για όλους στη συνομιλία;</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Ξεκαρφίτσωμα του μηνύματος για όλους στη συνομιλία;</translation>
     </message>
 </context>
 <context>

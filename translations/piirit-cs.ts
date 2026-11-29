@@ -997,6 +997,14 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Přepsat</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Odepnout</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Připnout</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -2000,6 +2008,29 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Save to device</source>
         <translation>Uložit do zařízení</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Připnout pro všechny</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Odepnout pro všechny</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Připnout zprávu pro všechny v chatu?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Odepnout zprávu pro všechny v chatu?</translation>
     </message>
 </context>
 <context>

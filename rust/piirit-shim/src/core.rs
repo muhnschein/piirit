@@ -85,6 +85,7 @@ pub const HANDLED_EVENT_KINDS: &[&str] = &[
     "MsgsChanged",
     "MsgsNoticed",
     "OutgoingCallAccepted",
+    "PinnedMessagesChanged",
     "ReactionsChanged",
     "TransportsModified",
     "WebxdcInstanceDeleted",

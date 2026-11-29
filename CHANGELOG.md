@@ -6,6 +6,10 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+- **Pinned messages:** pin or unpin a message for everyone from its menu. A bar at the top of the chat shows the pinned message, and a tap on it jumps there ([#360](https://github.com/muhnschein/piirit/pull/360)).
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**

@@ -993,6 +993,14 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Trascrivi</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Sblocca in alto</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fissa in alto</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1986,6 +1994,29 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Save to device</source>
         <translation>Salva sul dispositivo</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Fissa per tutti</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Sblocca per tutti</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annulla</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Fissare il messaggio per tutti nella chat?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Sbloccare il messaggio fissato per tutti nella chat?</translation>
     </message>
 </context>
 <context>

@@ -985,6 +985,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Chép lời</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Bỏ ghim</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Ghim</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1968,6 +1976,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Lưu vào thiết bị</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Ghim cho mọi người</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Bỏ ghim cho mọi người</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Hủy</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Ghim tin nhắn cho mọi người trong cuộc trò chuyện?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Bỏ ghim tin nhắn cho mọi người trong cuộc trò chuyện?</translation>
     </message>
 </context>
 <context>

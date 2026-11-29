@@ -989,6 +989,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Язуга күчерү</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Беркетүне алырга</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Беркетергә</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1972,6 +1980,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Җайланмага сакларга</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Барысы өчен беркетергә</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Барысы өчен беркетүне алырга</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Баш тартырга</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Хәбәрне чаттагы барысы өчен беркетергәме?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Хәбәрнең беркетүен чаттагы барысы өчен алыргамы?</translation>
     </message>
 </context>
 <context>

@@ -997,6 +997,14 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Transkrybuj</translation>
     </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Odepnij</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Przypnij</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -2000,6 +2008,29 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
     <message>
         <source>Save to device</source>
         <translation>Zapisz na urządzeniu</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Przypnij u wszystkich</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Odepnij u wszystkich</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Przypiąć wiadomość u wszystkich uczestników czatu?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Odpiąć wiadomość u wszystkich uczestników czatu?</translation>
     </message>
 </context>
 <context>

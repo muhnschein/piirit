@@ -172,6 +172,10 @@ struct State {
     integrations: std::collections::BTreeMap<u32, u32>,
     /// Map app's chat (0: all), as core's `WebxdcIntegrateFor`.
     integrated_for: std::collections::BTreeMap<u32, u32>,
+    /// Pinned messages.
+    pinned: std::collections::BTreeSet<u32>,
+    /// Pin and unpin notices by message: who, pinned or not, which message.
+    pin_notices: std::collections::BTreeMap<u32, (u32, bool, u32)>,
 }
 
 impl State {
@@ -530,6 +534,23 @@ impl State {
                 message["fromId"] = json!(SELF);
             }
         }
+        message["isPinned"] = json!(self.pinned.contains(&id));
+        if let Some((by, pinned, target)) = self.pin_notices.get(&id) {
+            message["isInfo"] = json!(true);
+            message["fromId"] = json!(by);
+            message["parentId"] = json!(target);
+            message["systemMessageType"] = json!(if *pinned {
+                "MessagePinned"
+            } else {
+                "MessageUnpinned"
+            });
+            message["text"] = json!(match (*by == SELF, *pinned) {
+                (true, true) => "You pinned a message.",
+                (true, false) => "You unpinned a message.",
+                (false, true) => "Message pinned by Ada Lovelace.",
+                (false, false) => "Message unpinned by Ada Lovelace.",
+            });
+        }
         if let Some(quoted) = self.quotes.get(&id) {
             // Core's `WithMessage` quote: id, chat, text, author, kind; voice worded as core.
             let view_type = message_object(u64::from(*quoted))["viewType"].clone();
@@ -600,6 +621,44 @@ impl State {
             "event": {"kind": "ChatlistItemChanged", "chatId": chat_id},
         }));
         id
+    }
+
+    /// Pin or unpin as core (`src/pinned_messages.rs`): notices not pinnable; no change, nothing
+    /// said; else notice from `by` in chat, `MsgsChanged` for message, `PinnedMessagesChanged`.
+    fn set_pinned(&mut self, account_id: u32, by: u32, msg: u32, pinned: bool) -> Result<(), ()> {
+        self.seed_chats();
+        let chat = self.chat_of(msg);
+        let is_info = self
+            .full_message(u64::from(msg))
+            .get("isInfo")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if chat == 0 || is_info {
+            return Err(());
+        }
+        if self.pinned.contains(&msg) == pinned {
+            return Ok(());
+        }
+        let notice = self.add_message(account_id, chat);
+        self.pin_notices.insert(notice, (by, pinned, msg));
+        if pinned {
+            self.pinned.insert(msg);
+        } else {
+            self.pinned.remove(&msg);
+        }
+        self.events.push_back(json!({
+            "contextId": account_id,
+            "event": {"kind": "MsgsChanged", "chatId": chat, "msgId": msg},
+        }));
+        self.pins_changed(account_id, chat);
+        Ok(())
+    }
+
+    fn pins_changed(&mut self, account_id: u32, chat: u32) {
+        self.events.push_back(json!({
+            "contextId": account_id,
+            "event": {"kind": "PinnedMessagesChanged", "chatId": chat},
+        }));
     }
 
     /// Put message one before end, announce. Core sorts arrival below newest *seen*, no further:
@@ -1380,6 +1439,27 @@ async fn serve() {
         tokio::spawn(async move {
             file_present(std::path::Path::new(&path), true).await;
             state.lock().await.add_late_message(1, 1);
+        });
+    }
+    // Other end pins or unpins: `PIIRIT_FAKE_PEER_PINS` = file test drops, a line each,
+    // `pin ID` or `unpin ID`. Watched, not read per request: nothing asks while bar waits.
+    if let Some(path) = std::env::var_os("PIIRIT_FAKE_PEER_PINS") {
+        let state = state.clone();
+        tokio::spawn(async move {
+            let path = std::path::PathBuf::from(path);
+            loop {
+                file_present(&path, true).await;
+                let asked = tokio::fs::read_to_string(&path).await.unwrap_or_default();
+                let _ = tokio::fs::remove_file(&path).await;
+                let mut state = state.lock().await;
+                for line in asked.lines() {
+                    let mut words = line.split_whitespace();
+                    let pinned = words.next() == Some("pin");
+                    if let Some(msg) = words.next().and_then(|id| id.parse().ok()) {
+                        let _ = state.set_pinned(1, 10, msg, pinned);
+                    }
+                }
+            }
         });
     }
     // Pictures arriving in gallery group (chat 2) when test says: `PIIRIT_FAKE_ARRIVALS` = file
@@ -2505,6 +2585,62 @@ async fn serve() {
                         ),
                     }
                 }
+                "set_pinned_message_state" => {
+                    let account = account_id();
+                    let msg = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let pinned = positional(2).as_bool().unwrap_or(false);
+                    let set = state.lock().await.set_pinned(account, SELF, msg, pinned);
+                    match set {
+                        Ok(()) => ok(&id, &Value::Null),
+                        Err(()) => err(&id, "Message is not pinnable."),
+                    }
+                }
+                // Oldest first, as core (by time, then id).
+                "get_pinned_messages" => {
+                    let chat = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let ids: Vec<u32> = state
+                        .chats
+                        .get(&chat)
+                        .map(|messages| {
+                            messages
+                                .iter()
+                                .copied()
+                                .filter(|msg| state.pinned.contains(msg))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    ok(&id, &json!(ids))
+                }
+                // One line, cut at about asked length; type emoji on request, as core.
+                "get_message_summary_text" => {
+                    let msg = positional(1).as_u64().unwrap_or_default();
+                    let type_emoji = positional(3).as_bool().unwrap_or(false);
+                    let chars = positional(4)
+                        .as_u64()
+                        .and_then(|value| usize::try_from(value).ok())
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let message = state.full_message(msg);
+                    let text = message["text"].as_str().unwrap_or_default();
+                    let mut summary = if type_emoji && message["viewType"] == "Image" {
+                        format!("📷 {text}")
+                    } else {
+                        text.to_string()
+                    };
+                    if chars > 0 {
+                        summary = summary.replace('\n', " ").chars().take(chars).collect();
+                    }
+                    ok(&id, &json!(summary))
+                }
                 // Here, or everywhere (deletion request as own message). No delivery here: same to
                 // chat.
                 "delete_messages" | "delete_messages_for_all" => {
@@ -2529,6 +2665,13 @@ async fn serve() {
                                 "contextId": account,
                                 "event": {"kind": "MsgDeleted", "chatId": chat, "msgId": msg},
                             }));
+                        }
+                    }
+                    // Core: pinned message deleted = list changed.
+                    for msg in &ids {
+                        if state.pinned.remove(msg) {
+                            let chat = state.chat_of(*msg);
+                            state.pins_changed(account, chat);
                         }
                     }
                     for messages in state.chats.values_mut() {
@@ -2570,6 +2713,8 @@ async fn serve() {
                             "isEncrypted": true,
                             "isMuted": state.muted.contains(&chat),
                             "isContactRequest": state.is_request(chat),
+                            "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK")
+                                .contains(&u64::from(chat)),
                         }),
                     )
                 }
