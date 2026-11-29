@@ -78,6 +78,8 @@ Page {
     /// Their status line.
     property string statusLine: ""
     property bool isKeyContact: true
+    /// Shared in place of a vCard when contact has no key.
+    property string address: ""
     /// Not seen long, or never.
     property bool seenLongAgo: false
 
@@ -187,6 +189,58 @@ Page {
         deleteRemorse.execute(qsTr("Deleting chat"), function() { chat.delete_chat() })
     }
 
+    ContactCard {
+        id: card
+        objectName: "card"
+        account_id: page.accountId
+        onReady: page.openShared(page.shareChatId, page.shareChatName, path, "")
+        onError: page.errorMessage = message
+    }
+
+    /// Chat picked for Share; card is made after pick, so backing out leaves no file.
+    property int shareChatId: 0
+    property string shareChatName: ""
+
+    /// Send this contact to a chat: vCard on its bar, or address in its field for a contact
+    /// without key (as reference clients). Reader sends.
+    function shareContact() {
+        var picker = pageStack.push(Qt.resolvedUrl("ChatPickerPage.qml"), {
+            accountId: page.accountId,
+            closeOnPick: false,
+            //: Over the list of chats, when picking the one to send a contact to.
+            title: qsTr("Send to"),
+            emptyText: qsTr("No chats yet")
+        })
+        if (!picker) {
+            return
+        }
+        picker.chatPicked.connect(function (chatId, chatName) {
+            if (page.isKeyContact) {
+                page.shareChatId = chatId
+                page.shareChatName = chatName
+                card.make(page.contactId)
+            } else {
+                page.openShared(chatId, chatName, "", page.address)
+            }
+        })
+    }
+
+    // Via the list page: it tracks the open chat for notifications.
+    function openShared(chatId, chatName, file, text) {
+        if (typeof appWindow !== "undefined" && appWindow.chatList !== null
+                && appWindow.chatList.accountId === page.accountId) {
+            appWindow.chatList.openChatAbove(chatId, chatName, file, text)
+            return
+        }
+        pageStack.replace(Qt.resolvedUrl("ConversationPage.qml"), {
+            accountId: page.accountId,
+            chatId: chatId,
+            chatName: chatName,
+            sharedFile: file,
+            sharedText: text
+        })
+    }
+
     MapOpener {
         id: map
         objectName: "map"
@@ -224,6 +278,7 @@ Page {
             Binding { target: page; property: "avatarPath"; value: model.avatar_path }
             Binding { target: page; property: "statusLine"; value: model.status }
             Binding { target: page; property: "isKeyContact"; value: model.is_key_contact }
+            Binding { target: page; property: "address"; value: model.address }
             Binding { target: page; property: "seenLongAgo"; value: model.seen_long_ago }
         }
     }
@@ -254,6 +309,14 @@ Page {
                 objectName: "blockContact"
                 text: qsTr("Block contact")
                 onClicked: page.confirmBlock()
+            }
+            MenuItem {
+                objectName: "shareContact"
+                // Real contacts only: ids up to 9 are self and devices.
+                visible: page.contactId > 9
+                //: Pulley on a contact's page: sends this contact to another chat.
+                text: qsTr("Share")
+                onClicked: page.shareContact()
             }
             MenuItem {
                 objectName: "editName"

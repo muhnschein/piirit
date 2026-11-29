@@ -37,6 +37,7 @@ mod chat_info;
 mod chat_media;
 mod chatlist;
 mod connectivity;
+mod contact_card;
 mod contacts;
 mod core;
 mod encryption;
@@ -77,6 +78,7 @@ pub use crate::chat::{local_day_number, ChatMessages};
 pub use crate::chat_info::ChatInfo;
 pub use crate::chat_media::ChatMedia;
 pub use crate::chatlist::ChatList;
+pub use crate::contact_card::ContactCard;
 pub use crate::contacts::ContactList;
 pub use crate::core::{
     core_settled, server_path, server_pid, shutdown, DeltaChatCore, BUNDLED_SERVER,
@@ -161,9 +163,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(encryption), Ok(mute)) = (
+    let (Ok(encryption), Ok(mute), Ok(contact_card)) = (
         std::ffi::CStr::from_bytes_with_nul(b"EncryptionInfo\0"),
         std::ffi::CStr::from_bytes_with_nul(b"MuteState\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"ContactCard\0"),
     ) else {
         return;
     };
@@ -194,6 +197,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<Transcript>(uri, 1, 0, transcript);
     qmetaobject::qml_register_type::<EncryptionInfo>(uri, 1, 0, encryption);
     qmetaobject::qml_register_type::<MuteState>(uri, 1, 0, mute);
+    qmetaobject::qml_register_type::<ContactCard>(uri, 1, 0, contact_card);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

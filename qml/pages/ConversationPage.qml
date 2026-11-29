@@ -864,6 +864,7 @@ Page {
             onLibraryRequested: page.pickWith("AttachLibraryPage.qml")
             onLocationRequested: page.pickLocation()
             onVoiceRequested: voiceBar.start()
+            onContactRequested: page.pickContact()
             // `.xdc` sent as file; core makes it an app.
             onAppRequested: page.pickApp()
         }
@@ -961,6 +962,15 @@ Page {
                                    { accountId: page.accountId })
         if (store) {
             store.picked.connect(page.attach)
+        }
+    }
+
+    // Contact's vCard lands on bar like any picked file.
+    function pickContact() {
+        var picker = pageStack.push(Qt.resolvedUrl("AttachContactPage.qml"),
+                                    { accountId: page.accountId })
+        if (picker) {
+            picker.picked.connect(page.attach)
         }
     }
 

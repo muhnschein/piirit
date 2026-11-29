@@ -203,6 +203,22 @@
     </message>
 </context>
 <context>
+    <name>AttachContactPage</name>
+    <message>
+        <source>Contact</source>
+        <extracomment>Over the list of contacts, when picking the one to send to a chat as a contact card.</extracomment>
+        <translation>Stik</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Išči</translation>
+    </message>
+    <message>
+        <source>No contacts yet</source>
+        <translation>Ni še stikov</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentBar</name>
     <message>
         <source>Sending %1</source>
@@ -941,6 +957,20 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
             <numerusform>%n klepeti</numerusform>
             <numerusform>%n klepetov</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <extracomment>Over the list of chats, when picking the one to send a contact to.</extracomment>
+        <translation>Pošlji v</translation>
+    </message>
+    <message>
+        <source>No chats yet</source>
+        <translation>Ni še klepetov</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
+        <translation>Deli</translation>
     </message>
 </context>
 <context>

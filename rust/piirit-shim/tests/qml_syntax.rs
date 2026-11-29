@@ -548,6 +548,17 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         "the conversation does not make both of the core's deletions, so \
          one of the two answers the reader can give is not the one acted on"
     );
+    // Tray's contact entry: picker for this profile, its card onto the bar like any picked
+    // file. Tray and picker are loaded in `qml_attach_contact.rs`; only the page joins them.
+    let contact = block_of(&text, "function pickContact");
+    assert!(
+        text.contains("onContactRequested: page.pickContact()")
+            && contact.contains("AttachContactPage.qml")
+            && contact.contains("accountId: page.accountId")
+            && contact.contains("picker.picked.connect(page.attach)"),
+        "the tray's contact entry does not open the contact picker for this profile, or the \
+         picked contact's card never reaches the attachment bar"
+    );
     // Return = line break only, as in reference clients; sending is the button's. Tests strip
     // `EnterKey.` lines (common::qml_tree_without_enter_key), so shipped file must carry none.
     assert!(

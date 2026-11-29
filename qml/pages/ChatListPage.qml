@@ -176,13 +176,21 @@ Page {
     }
 
     /// Replaces the pages above the list, so back returns here; sets the open chat for notifications.
-    function openChatAbove(chatId, chatName) {
+    /// `sharedFile`, `sharedText`: handed to chat as a share is (ContactPage's Share).
+    function openChatAbove(chatId, chatName, sharedFile, sharedText) {
         notifier.viewingChatId = chatId
-        pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), {
+        var properties = {
             accountId: page.accountId,
             chatId: chatId,
             chatName: chatName
-        })
+        }
+        if (sharedFile) {
+            properties.sharedFile = sharedFile
+        }
+        if (sharedText) {
+            properties.sharedText = sharedText
+        }
+        pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }
 
     /// Open chat from notification tap.

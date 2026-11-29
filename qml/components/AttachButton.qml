@@ -3,9 +3,9 @@ import Sailfish.Silica 1.0
 
 /*
  * "+" beside message field: tray above it, under the thumb (shape: Whisperfish
- * qml/components/ChatTextInput.qml). Nearest first: camera; paper clip (platform
- * picker over all indexed media and documents, not per kind); location; mic (where
- * recording works); apps grid (webxdc, if enabled). Opens nothing: page pushes pickers,
+ * qml/components/ChatTextInput.qml). Top down: contact (as vCard); camera; paper clip
+ * (platform picker over all indexed media and documents, not per kind); location; mic
+ * (where recording works); apps grid (webxdc, if enabled). Opens nothing: page pushes pickers,
  * records, closes tray on outside tap, so this loads and tests alone.
  */
 Item {
@@ -27,6 +27,8 @@ Item {
     signal locationRequested()
     /// Record voice message now.
     signal voiceRequested()
+    /// One of reader's contacts, as vCard.
+    signal contactRequested()
     /// .xdc file off phone, for chat.
     signal appRequested()
 
@@ -72,6 +74,16 @@ Item {
             id: choices
             anchors.centerIn: parent
             spacing: Theme.paddingSmall
+
+            // Topmost: buttons below keep their place over the thumb.
+            IconButton {
+                objectName: "attachContact"
+                icon.source: "image://theme/icon-m-contact"
+                onClicked: {
+                    root.close()
+                    root.contactRequested()
+                }
+            }
 
             IconButton {
                 objectName: "attachCamera"
