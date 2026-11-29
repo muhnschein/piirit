@@ -509,8 +509,8 @@ fn assert_actions(steps: &[(&str, String)], calls: &[(String, Value)]) {
     );
     assert_eq!(
         value(steps, "menu-order"),
-        "encryptionInfo|deleteChat|blockContact|editName|",
-        "the pulley is not encryption info, delete, block, edit name, top to bottom. {context}"
+        "encryptionInfo|deleteChat|blockContact|shareContact|editName|",
+        "the pulley is not encryption info, delete, block, share, edit name, top to bottom. {context}"
     );
     assert!(
         opened.contains("push:EditNamePage.qml:"),

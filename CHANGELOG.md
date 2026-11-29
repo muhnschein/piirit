@@ -6,6 +6,10 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+- Send a contact: the "+" beside the message field has a contact button. Pick one of your contacts and it is attached as a contact card, which Delta Chat shows with a button to start a chat. A contact's page offers the same as "Share" in its pulley menu.
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**

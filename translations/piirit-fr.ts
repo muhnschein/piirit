@@ -203,6 +203,22 @@
     </message>
 </context>
 <context>
+    <name>AttachContactPage</name>
+    <message>
+        <source>Contact</source>
+        <extracomment>Over the list of contacts, when picking the one to send to a chat as a contact card.</extracomment>
+        <translation>Contact</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>No contacts yet</source>
+        <translation>Aucun contact pour l&apos;instant</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentBar</name>
     <message>
         <source>Sending %1</source>
@@ -933,6 +949,20 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
             <numerusform>%n discussion</numerusform>
             <numerusform>%n discussions</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <extracomment>Over the list of chats, when picking the one to send a contact to.</extracomment>
+        <translation>Envoyer à</translation>
+    </message>
+    <message>
+        <source>No chats yet</source>
+        <translation>Aucune discussion pour l&apos;instant</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
+        <translation>Partager</translation>
     </message>
 </context>
 <context>

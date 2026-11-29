@@ -109,6 +109,10 @@ const PROBE_QML: &str = r"
             loader.item.openChatAbove(chatId, chatName)
             return 'ok'
         }
+        function shareAbove(chatId, chatName, file, text) {
+            loader.item.openChatAbove(chatId, chatName, file, text)
+            return 'ok'
+        }
         function aboveWhom() {
             return pageStack.target === loader.item ? 'list' : '' + pageStack.target
         }
@@ -310,6 +314,23 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
                 QString::from("viewingChatId")
             )
         );
+        // Contact page's Share: same landing, with what is shared.
+        call!(
+            "shareAbove",
+            6,
+            QString::from("chat 6"),
+            QString::from("/tmp/contact.vcf"),
+            QString::from("")
+        );
+        record!("shared-file-stack", call!("stackLog"));
+        call!(
+            "shareAbove",
+            6,
+            QString::from("chat 6"),
+            QString::from(""),
+            QString::from("ada@example.org")
+        );
+        record!("shared-text-stack", call!("stackLog"));
         (*engine_ptr).quit();
     });
 
@@ -438,6 +459,16 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         ),
         "a chat in common does not open in place of the pages over the list, \
          or the list does not count it as the open chat. {context}"
+    );
+    assert_eq!(
+        (value("shared-file-stack"), value("shared-text-stack")),
+        (
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedFile":"/tmp/contact.vcf"}|"#
+                .to_string(),
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedText":"ada@example.org"}|"#
+                .to_string()
+        ),
+        "a contact shared from its page does not reach the picked chat's bar or field. {context}"
     );
     let arrived = value("arrived-stack");
     assert!(
