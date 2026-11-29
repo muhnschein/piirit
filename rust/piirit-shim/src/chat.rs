@@ -4,20 +4,72 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use qmetaobject::*;
+use tokio::sync::oneshot;
 
 use crate::core::connection;
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
+
+/// Last draft call asked per (account, chat): its turn id, and what ends when it is answered.
+static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
+    Mutex::new(BTreeMap::new());
+
+/// One draft call's place in its chat's line. Core answers calls concurrently and each call is
+/// its own task: page left writes, page reopened reads, read could win and find nothing.
+struct DraftTurn {
+    chat: (u32, u32),
+    id: u64,
+    before: Option<oneshot::Receiver<()>>,
+    /// Dropped with turn: wakes the one after.
+    _ended: oneshot::Sender<()>,
+}
+
+impl DraftTurn {
+    /// Line up behind chat's last draft call. On Qt thread: asked order is line order.
+    fn take(account_id: u32, chat_id: u32) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let chat = (account_id, chat_id);
+        let (ended, end) = oneshot::channel();
+        let before = DRAFT_TURNS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(chat, (id, end))
+            .map(|(_, before)| before);
+        Self {
+            chat,
+            id,
+            before,
+            _ended: ended,
+        }
+    }
+
+    /// Until call before is answered (or given up).
+    async fn reached(&mut self) {
+        if let Some(before) = self.before.take() {
+            before.await.ok();
+        }
+    }
+}
+
+impl Drop for DraftTurn {
+    fn drop(&mut self) {
+        let mut turns = DRAFT_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+        if turns.get(&self.chat).is_some_and(|(id, _)| *id == self.id) {
+            turns.remove(&self.chat);
+        }
+    }
+}
 
 /// `DC_STATE_IN_FRESH`, `DC_STATE_IN_NOTICED`: unread incoming.
 const UNSEEN_STATES: [u32; 2] = [10, 13];
@@ -682,7 +734,9 @@ impl ChatMessages {
             this.borrow().draft_changed();
         });
 
+        let mut turn = DraftTurn::take(account_id, chat_id);
         runtime.spawn(async move {
+            turn.reached().await;
             // Null or a message object. Pinned: deltachat-jsonrpc/tests/real_server.rs.
             let draft: serde_json::Value = rpc
                 .call("get_draft", (account_id, chat_id))
@@ -716,7 +770,9 @@ impl ChatMessages {
             }
         });
 
+        let mut turn = DraftTurn::take(account_id, chat_id);
         runtime.spawn(async move {
+            turn.reached().await;
             let result = if text.is_empty() {
                 rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
                     .await

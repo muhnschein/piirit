@@ -2925,6 +2925,10 @@ async fn serve() {
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
                     let text = positional(2).as_str().unwrap_or_default().to_string();
+                    // Slow write: held while `PIIRIT_FAKE_DRAFT_GATE` file there.
+                    if let Some(gate) = std::env::var_os("PIIRIT_FAKE_DRAFT_GATE") {
+                        file_present(std::path::Path::new(&gate), false).await;
+                    }
                     let mut state = state.lock().await;
                     state.drafts.insert(chat, text);
                     ok(&id, &Value::Null)

@@ -6,6 +6,10 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+- Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy.
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**
