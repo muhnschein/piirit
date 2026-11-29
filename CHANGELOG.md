@@ -6,6 +6,10 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+- "Save message" in a message's menu copies it to Saved Messages. Saved messages carry a star, their menu offers "Unsave", and in Saved Messages "Show in chat" opens the original.
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**

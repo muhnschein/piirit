@@ -548,6 +548,16 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         "the conversation does not make both of the core's deletions, so \
          one of the two answers the reader can give is not the one acted on"
     );
+    // Save, Unsave, Show in chat: list only asks (`qml_save_message.rs`), model acts
+    // (`save_message.rs`); the page joins them, and says which chat is Saved Messages.
+    assert!(
+        text.contains("onSaveMessageRequested: messages.save_message(messageId)")
+            && text.contains("onUnsaveMessageRequested: messages.unsave_message(messageId)")
+            && text.contains("onOriginalRequested: messages.show_quoted(originalId)")
+            && text.contains("selfTalk: messages.is_self_talk"),
+        "the message menu's Save, Unsave or Show in chat does not reach the model, or the list \
+         is not told when it shows Saved Messages"
+    );
     // Return = line break only, as in reference clients; sending is the button's. Tests strip
     // `EnterKey.` lines (common::qml_tree_without_enter_key), so shipped file must carry none.
     assert!(
