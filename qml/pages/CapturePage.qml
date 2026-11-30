@@ -44,8 +44,6 @@ Page {
     property bool videoWanted: false
     /// Recorder asked to stop; file on its way.
     property bool stopping: false
-    /// Camera reported an error during this recording: file is no video, not handed on.
-    property bool videoFailed: false
     /// Made and reported; nothing more taken.
     property bool done: false
     /// Still asked for, not yet written: Qt 5.6 `CameraCapture` has no `capturing`.
@@ -146,17 +144,6 @@ Page {
         flash.mode: page.flash
         exposure.exposureCompensation: page.exposure
         imageProcessing.whiteBalanceMode: page.whiteBalance
-
-        // Asked encoder missing comes here, not to recorder: recorder runs on, writes nothing.
-        onError: {
-            if (page.videoWanted && !page.done) {
-                page.videoFailed = true
-                page.errorMessage = qsTr("The video could not be saved")
-                if (page.recording) {
-                    page.stopRecording()
-                }
-            }
-        }
 
         imageCapture {
             onImageSaved: page.report(path)
@@ -291,7 +278,6 @@ Page {
                 camera.videoRecorder.outputLocation = Qt.resolvedUrl("file://" + target)
                 page.seconds = 0
                 page.videoWanted = true
-                page.videoFailed = false
                 camera.videoRecorder.record()
             }
         }
@@ -368,21 +354,23 @@ Page {
         if (page.done) {
             return
         }
-        if (page.videoFailed && page.mode === 1) {
-            stopFallback.stop()
-            giveUp.stop()
-            page.stopping = false
-            page.videoWanted = false
-            captures.discard(decodeURIComponent(path))
-            return
-        }
-        page.done = true
         stopFallback.stop()
         giveUp.stop()
-        camera.stop()
         var file = decodeURIComponent(path)
-        // Name follows content: backend may write another container than asked.
-        page.picked(page.mode === 1 ? captures.named_by_content(file) : file)
+        if (page.mode === 1) {
+            // Name follows content: backend may write another container than asked.
+            file = captures.named_by_content(file)
+            // Nothing written (asked encoder missing: camerabin logs it, reports nothing, records
+            // on). Said; camera stays for another try.
+            if (file.length === 0) {
+                page.stopping = false
+                page.errorMessage = qsTr("The video could not be saved")
+                return
+            }
+        }
+        page.done = true
+        camera.stop()
+        page.picked(file)
         // Answered: page goes (as Silica pickers), else sits under conversation.
         if (page.closeOnPick) {
             pageStack.pop()

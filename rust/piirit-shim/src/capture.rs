@@ -128,7 +128,7 @@ impl Captures {
 }
 
 impl Captures {
-    /// Capture under the name its content calls for.
+    /// Capture under the name its content calls for; empty if it holds nothing (removed then).
     pub fn named_by_content(&mut self, path: QString) -> QString {
         let path = path.to_string();
         let named = match cache_file(CAPTURES_DIR) {
@@ -166,12 +166,18 @@ fn container_extension(head: &[u8]) -> Option<&'static str> {
 }
 
 /// [`rename_by_content`] for a capture in `dir`; anything else (reader's own file) untouched.
+/// Capture with nothing in it (recorder that wrote no data): removed, empty path.
 fn named_in(path: &Path, dir: &Path) -> PathBuf {
-    if is_capture(path, dir) {
-        rename_by_content(path)
-    } else {
-        path.to_path_buf()
+    if !is_capture(path, dir) {
+        return path.to_path_buf();
     }
+    if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() == 0) {
+        if let Err(err) = std::fs::remove_file(path) {
+            eprintln!("piirit: removing empty capture {}: {err}", path.display());
+        }
+        return PathBuf::new();
+    }
+    rename_by_content(path)
 }
 
 /// `path` renamed to its container's extension; `path` itself if name fits, content unknown or
@@ -305,6 +311,28 @@ mod tests {
         let own = write("holiday.mp4", MATROSKA);
         assert_eq!(named_in(&own, &captures), own);
         assert!(own.exists(), "a file outside the captures was renamed");
+
+        // Recorder that wrote nothing (encoder missing): no capture, file gone. No file at all, or
+        // an empty file of the reader's own: as before.
+        std::fs::write(captures.join("video-7.mp4"), b"").expect("write capture");
+        assert_eq!(
+            named_in(&captures.join("video-7.mp4"), &captures),
+            std::path::PathBuf::new()
+        );
+        assert!(
+            !captures.join("video-7.mp4").exists(),
+            "an empty capture was kept"
+        );
+        assert_eq!(
+            named_in(&captures.join("video-8.mp4"), &captures),
+            captures.join("video-8.mp4")
+        );
+        let own_empty = write("empty.mp4", b"");
+        assert_eq!(named_in(&own_empty, &captures), own_empty);
+        assert!(
+            own_empty.exists(),
+            "an empty file outside the captures was removed"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

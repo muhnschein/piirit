@@ -97,9 +97,6 @@ const PROBE_QML: &str = r"
             return recorder.mediaContainer + '|' + recorder.videoCodec + '|' + recorder.audioCodec
         }
         function recorderError(text) { camera().videoRecorder.error(2, text); return 'ok' }
-        // The camera's own error: camerabin reports a missing encoder there, not on the recorder.
-        function cameraError(text) { camera().error(1, text); return 'ok' }
-        function clearError() { loader.item.errorMessage = ''; return 'ok' }
         function pickedPath() { return picked }
         function shutterIcon() { return loader.item.shutterIcon }
         function leave() { loader.item.status = PageStatus.Deactivating; return 'ok' }
@@ -299,12 +296,12 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     );
 }
 
-/// Camera's error while recording (camerabin: asked encoder missing; recorder runs on and writes an
-/// empty file): said, recorder stopped, file neither handed on nor kept; next recording goes out.
+/// Recorder that wrote nothing (phone without the asked encoder: camerabin logs it, reports no
+/// error and records on): said, file neither handed on nor kept, page stays; next one goes out.
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_recording_the_camera_reports_failed_is_said_and_not_handed_on() {
-    let temp = std::env::temp_dir().join(format!("piirit-capture-failed-{}", std::process::id()));
+fn an_empty_recording_is_said_and_not_handed_on() {
+    let temp = std::env::temp_dir().join(format!("piirit-capture-empty-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
     // SAFETY: single thread. Captures under this test's cache dir.
@@ -352,6 +349,24 @@ fn a_recording_the_camera_reports_failed_is_said_and_not_handed_on() {
             )
         };
     }
+    // One recording on the open page whose file holds `bytes`: file path, whether it is still
+    // there once finished (next one may reuse the name), what was picked.
+    macro_rules! film {
+        ($asked:expr, $kept:expr, $picked:expr, $bytes:expr) => {
+            call!("tap", QString::from("shutter"));
+            let asked = call!("requestedVideo");
+            let file = asked.trim_start_matches("file://").to_string();
+            let written = std::fs::write(&file, $bytes);
+            record!(
+                $asked,
+                written.map_or_else(|err| err.to_string(), |()| file.clone())
+            );
+            call!("tap", QString::from("shutter"));
+            call!("videoFinished");
+            record!($kept, std::path::Path::new(&file).exists().to_string());
+            record!($picked, call!("pickedPath"));
+        };
+    }
 
     let mut plan = common::Plan::default();
     plan.after(1, move || unsafe {
@@ -360,63 +375,17 @@ fn a_recording_the_camera_reports_failed_is_said_and_not_handed_on() {
             call!("load", QString::from(common::page_url("CapturePage.qml")))
         );
         call!("tap", QString::from("modeOption1"));
-        call!("tap", QString::from("shutter"));
-        let asked = call!("requestedVideo");
-        let file = asked.trim_start_matches("file://").to_string();
-        // What the recorder leaves when its encoder is missing.
-        let written = std::fs::write(&file, b"");
-        record!(
-            "failed-asked",
-            written.map_or_else(|err| err.to_string(), |()| file.clone())
-        );
         probe!("banner-before", "errorBanner", "visible");
-        record!(
-            "error",
-            call!("cameraError", QString::from("x264enc is missing"))
-        );
+        film!("empty-asked", "empty-kept", "empty-picked", b"");
         probe!("banner", "errorBanner", "visible");
         probe!("banner-text", "errorBanner", "text");
-        record!("state-after-error", call!("recorderState"));
-        call!("videoFinished");
-        record!("failed-picked", call!("pickedPath"));
+        record!("running-after", call!("running"));
         record!(
-            "failed-kept",
-            std::path::Path::new(&file).exists().to_string()
-        );
-        record!(
-            "failed-pops",
+            "empty-pops",
             (*stack_ptr).pinned().borrow().pops.to_string()
         );
-        // Camera error with no recording running: no failed video to tell of.
-        call!("clearError");
-        call!("cameraError", QString::from("Disconnected"));
-        probe!("idle-banner", "errorBanner", "visible");
-        // Next recording on the same page: handed on as ever.
-        call!("tap", QString::from("shutter"));
-        let asked = call!("requestedVideo");
-        let file = asked.trim_start_matches("file://").to_string();
-        let written = std::fs::write(&file, MP4);
-        record!(
-            "next-asked",
-            written.map_or_else(|err| err.to_string(), |()| file.clone())
-        );
-        call!("tap", QString::from("shutter"));
-        call!("videoFinished");
-        record!("next-picked", call!("pickedPath"));
+        film!("next-asked", "next-kept", "next-picked", MP4);
         record!("next-pops", (*stack_ptr).pinned().borrow().pops.to_string());
-    });
-    plan.after(1, move || unsafe {
-        // A still after a failed recording: handed on as ever.
-        call!("load", QString::from(common::page_url("CapturePage.qml")));
-        call!("tap", QString::from("modeOption1"));
-        call!("tap", QString::from("shutter"));
-        call!("cameraError", QString::from("x264enc is missing"));
-        call!("videoFinished");
-        call!("tap", QString::from("modeOption0"));
-        call!("tap", QString::from("shutter"));
-        record!("still-asked", call!("requestedStill"));
-        call!("stillWritten");
-        record!("still-picked", call!("pickedPath"));
         (*engine_ptr).quit();
     });
     plan.run();
@@ -438,42 +407,35 @@ fn a_recording_the_camera_reports_failed_is_said_and_not_handed_on() {
         "the camera page did not load. {context}"
     );
     assert_eq!(
-        [value("banner-before"), value("error"), value("banner")],
-        ["false", "ok", "true"],
-        "a recording the camera reports failed is not said. {context}"
+        [value("banner-before"), value("banner")],
+        ["false", "true"],
+        "a recording that wrote nothing is not said. {context}"
     );
     assert_eq!(
         value("banner-text"),
         "The video could not be saved",
-        "a failed recording is said in other words. {context}"
-    );
-    assert_eq!(
-        value("state-after-error"),
-        "0",
-        "the recorder runs on after the camera reported it failed. {context}"
+        "a recording that wrote nothing is said in other words. {context}"
     );
     assert_eq!(
         [
-            value("failed-picked"),
-            value("failed-kept"),
-            value("failed-pops")
+            value("empty-picked"),
+            value("empty-kept"),
+            value("empty-pops"),
+            value("running-after")
         ],
-        [String::new(), "false".to_string(), "0".to_string()],
-        "a failed recording's file is handed on, kept, or the page left. {context}"
-    );
-    assert_eq!(
-        value("idle-banner"),
-        "false",
-        "a camera error with no recording running is said as a failed video. {context}"
+        [
+            String::new(),
+            "false".to_string(),
+            "0".to_string(),
+            "true".to_string()
+        ],
+        "an empty recording is handed on or kept, or the page left or its camera stopped. \
+         {context}"
     );
     assert_eq!(
         [value("next-picked"), value("next-pops")],
         [value("next-asked"), "1".to_string()],
-        "after a failed recording the next one is not handed on. {context}"
-    );
-    assert!(
-        !value("still-asked").is_empty() && value("still-picked") == value("still-asked"),
-        "after a failed recording a still is not handed on. {context}"
+        "after an empty recording the next one is not handed on. {context}"
     );
 }
 
