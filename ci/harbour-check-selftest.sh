@@ -207,7 +207,7 @@ validate_rpm() {
     return 0
 }
 
-# Validator at sailfishos/sdk-harbour-rpmvalidator#189 head
+# Validator with sailfishos/sdk-harbour-rpmvalidator#189
 # (ci/harbour/UPSTREAM) on today's layout.
 validate_rpm pass "the server where sailfishos/sdk-harbour-rpmvalidator#189 allows it" \
 '!BEGIN!x
