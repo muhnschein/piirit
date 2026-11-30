@@ -55,6 +55,22 @@ cpp! {{
             : app(new QGuiApplication(argc, argv))
             , engine(new QQmlApplicationEngine())
         {}
+        QmlEngineHolder(QmlEngineHolder &&) = default;
+        QmlEngineHolder &operator=(QmlEngineHolder &&) = default;
+        ~QmlEngineHolder() {
+            if (view) end_picture_reader(view->engine());
+            end_picture_reader(engine.get());
+        }
+        // Qt's picture reader, an engine child, posts its thread's last event, then wakes the
+        // thread: the thread may take it, end, free its dispatcher first (SIGSEGV in wakeUp).
+        // Ended before the engine goes, nothing is posted to a live thread.
+        static void end_picture_reader(QObject *engine) {
+            if (!engine) return;
+            const auto threads = engine->findChildren<QThread *>(QString(), Qt::FindDirectChildrenOnly);
+            for (QThread *thread : threads) {
+                if (thread->inherits("QQuickPixmapReader")) { thread->quit(); thread->wait(); }
+            }
+        }
     };
 
 // Equivalent with QMetaObject::inherits(), for 5.6 and lower.

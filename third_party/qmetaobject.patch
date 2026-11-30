@@ -61,3 +61,41 @@ Upstream master still carries the same line.
  
      cpp!(unsafe [interval_ms as "int", mut func_raw as "FnBoxWrapper"] {
          QTimer::singleShot(interval_ms, std::move(func_raw));
+
+End Qt's picture reader thread before the engine is destroyed.
+
+QQuickPixmapReader is a QThread child of the engine, so it goes in the
+engine's deleteChildren(). Its destructor posts the event that ends the
+thread's loop (eventLoopQuitHack->deleteLater()) and then wakes the
+thread. The thread, already awake, can take that event, finish and free
+its event dispatcher before the wake-up reaches it: SIGSEGV in
+QEventDispatcherGlib::wakeUp (Piirit #239, about 1 in 10,000 runs of a
+QML test with pictures; same code in Qt 5.6 and 5.15). Quitting and
+joining the thread first leaves nothing to wake. The destructor makes the
+implicit moves go, hence the two defaulted ones.
+
+--- a/src/qtdeclarative.rs
++++ b/src/qtdeclarative.rs
+@@ -55,6 +55,22 @@
+             : app(new QGuiApplication(argc, argv))
+             , engine(new QQmlApplicationEngine())
+         {}
++        QmlEngineHolder(QmlEngineHolder &&) = default;
++        QmlEngineHolder &operator=(QmlEngineHolder &&) = default;
++        ~QmlEngineHolder() {
++            if (view) end_picture_reader(view->engine());
++            end_picture_reader(engine.get());
++        }
++        // Qt's picture reader, an engine child, posts its thread's last event, then wakes the
++        // thread: the thread may take it, end, free its dispatcher first (SIGSEGV in wakeUp).
++        // Ended before the engine goes, nothing is posted to a live thread.
++        static void end_picture_reader(QObject *engine) {
++            if (!engine) return;
++            const auto threads = engine->findChildren<QThread *>(QString(), Qt::FindDirectChildrenOnly);
++            for (QThread *thread : threads) {
++                if (thread->inherits("QQuickPixmapReader")) { thread->quit(); thread->wait(); }
++            }
++        }
+     };
+ 
+ // Equivalent with QMetaObject::inherits(), for 5.6 and lower.
