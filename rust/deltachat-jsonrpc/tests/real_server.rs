@@ -2224,6 +2224,7 @@ async fn offline_round_trip_against_real_core() {
     );
 
     unpinning_against(&client, sender_id, saved, first).await;
+    saving_against(&client, sender_id, saved).await;
     relays_against(&client, mailbox).await;
     calls_against(&client, mailbox).await;
     channels_against(&client, mailbox).await;
@@ -2414,6 +2415,93 @@ async fn unpinning_against(client: &RpcClient, account: u32, chat: u32, message:
             "{row:?}"
         );
     }
+}
+
+/// Save message: core copies it into Saved Messages; each end names the other, as rows read
+/// them (`savedMessageId`, `originalMsgId`: null, not absent, when unset). Deleting the copy is
+/// the unsave. Basic info flags the self chat: menu offers no Save there.
+async fn saving_against(client: &RpcClient, account: u32, saved: u32) {
+    let group: u32 = client
+        .call("create_group_chat", (account, "Kept Group", false))
+        .await
+        .unwrap_or_else(|err| panic!("create_group_chat: {err}"));
+    let message = move |id: u32| async move {
+        client
+            .call::<_, Value>("get_message", (account, id))
+            .await
+            .unwrap_or_else(|err| panic!("get_message: {err}"))
+    };
+    let (original, _): (u32, Value) = client
+        .call(
+            "misc_send_msg",
+            (
+                account,
+                group,
+                Some("worth keeping"),
+                Option::<String>::None,
+                Option::<String>::None,
+                Option::<(f64, f64)>::None,
+                Option::<u32>::None,
+            ),
+        )
+        .await
+        .unwrap_or_else(|err| panic!("misc_send_msg into the group: {err}"));
+    let before = message(original).await;
+    for field in ["savedMessageId", "originalMsgId"] {
+        assert!(
+            before.get(field).is_some_and(Value::is_null),
+            "an unsaved message's {field} is not null: {before:?}"
+        );
+    }
+
+    client
+        .call::<_, ()>("save_msgs", (account, vec![original]))
+        .await
+        .unwrap_or_else(|err| panic!("save_msgs: {err}"));
+    let after = message(original).await;
+    let Some(copy) = after
+        .get("savedMessageId")
+        .and_then(Value::as_u64)
+        .and_then(|id| u32::try_from(id).ok())
+    else {
+        panic!("the saved message does not name its copy: {after:?}")
+    };
+    let copied = message(copy).await;
+    assert_eq!(
+        (
+            copied.get("chatId").and_then(Value::as_u64),
+            copied.get("originalMsgId").and_then(Value::as_u64),
+            copied.get("text").and_then(Value::as_str),
+        ),
+        (
+            Some(u64::from(saved)),
+            Some(u64::from(original)),
+            Some("worth keeping")
+        ),
+        "the copy is not in Saved Messages, does not name its original, or lost the text: \
+         {copied:?}"
+    );
+    for (chat, flag) in [(saved, true), (group, false)] {
+        let info: Value = client
+            .call("get_basic_chat_info", (account, chat))
+            .await
+            .unwrap_or_else(|err| panic!("get_basic_chat_info: {err}"));
+        assert_eq!(
+            info.get("isSelfTalk").and_then(Value::as_bool),
+            Some(flag),
+            "basic chat info does not say which chat is Saved Messages: {info:?}"
+        );
+    }
+
+    client
+        .call::<_, ()>("delete_messages", (account, vec![copy]))
+        .await
+        .unwrap_or_else(|err| panic!("delete_messages on the copy: {err}"));
+    let unsaved = message(original).await;
+    assert!(
+        unsaved.get("savedMessageId").is_some_and(Value::is_null),
+        "deleting the copy did not unsave the message: {unsaved:?}"
+    );
 }
 
 /// Own address, as shim reads it: own contact's (id 1). Core 2.66+: first relay's.
