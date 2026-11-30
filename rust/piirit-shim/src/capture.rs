@@ -39,6 +39,9 @@ pub struct Captures {
     /// Capture `path` renamed so its extension says what container it holds; answers path now in
     /// use. Recorder picks container itself on some phones; name goes to other people.
     pub named_by_content: qt_method!(fn(&mut self, path: QString) -> QString),
+    /// Sizes QML `camera` records at (`size` values), asked while it runs in video mode; empty
+    /// if unknown.
+    pub video_sizes: qt_method!(fn(&self, camera: QVariant) -> QVariantList),
     /// Captures dir not made.
     pub error: qt_signal!(message: QString),
 
@@ -128,6 +131,12 @@ impl Captures {
 }
 
 impl Captures {
+    /// Recording sizes of a camera.
+    #[must_use]
+    pub fn video_sizes(&self, camera: QVariant) -> QVariantList {
+        crate::video_sizes::of(&camera)
+    }
+
     /// Capture under the name its content calls for; empty if it holds nothing (removed then).
     pub fn named_by_content(&mut self, path: QString) -> QString {
         let path = path.to_string();
