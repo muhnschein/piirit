@@ -41,6 +41,7 @@ User tests RPM on phone; that test judges feel, lag, transitions. Say exactly wh
 - Before/after: same start state, same steps.
 - Motion or timing change: launch with `FRAMELOG`, report `frames` (fps, slow frames, worst gap per animation). Never measure frames while recording: recorder slows compositor.
 - Privacy: user stays muhnschein, nothing more. Harness output leaves the test host only scrubbed, through its `local/publish.sh` (no location, addresses, device or network ids; its AGENTS.md "Privacy"). Evidence only from those files (crops, GIFs, charts made from them OK); never type identifiers in. No invite links, login links, QR codes. Location tests: harness fake places only, never real fix.
+- Interop with other Delta Chat clients (what Android or Desktop shows of Piirit's messages, calls): harness pools `-d and` (Android emulator, Delta Chat Android from its release APK) and `-d desk` (Delta Chat Desktop), peers via `peers_from`; its AGENTS.md "Devices", `local/README.md` "Android emulator". Emulator decodes video in software: plays there ≠ plays on a phone.
 - Harness proves function and frame timing. Feel, lag, transitions stay user's call on device.
 
 ## Local checks
