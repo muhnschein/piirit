@@ -19,6 +19,7 @@ docs/BUILDING.md, "Cutting a release").
 - The QR scanner is usable again after an invite link was refused, and says "Camera unavailable." when the camera does not start ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - A video that has played to its end shows its still frame again instead of a black picture ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - In a call, the camera switch is greyed out for the rest of the call when the camera does not start. The camera page says in Piirit's own words when a recording fails ([#359](https://github.com/muhnschein/piirit/pull/359)).
+- Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy ([#361](https://github.com/muhnschein/piirit/pull/361)).
 
 ## 2.4.0 — 2026-11-27
 
