@@ -14,9 +14,9 @@ import "../js/Viewfinder.js" as Viewfinder
  * Frames via `grabToImage` (only Qt 5.6 way to viewfinder pixels), to scanner
  * as file, next grab after last decoded: slow decodes never queue.
  *
- * Stays (camera off, busy) until host takes it down: Silica drops stack ops
- * mid-transition, self-pop would lose host navigation. Same reason typed link
- * is a panel, not dialog.
+ * Stays (camera off, busy) until host takes it down or clears `done` (text
+ * refused): Silica drops stack ops mid-transition, self-pop would lose host
+ * navigation. Same reason typed link is a panel, not dialog.
  *
  * Focus continuous; tap focuses point. No periodic search: video maps
  * continuous to Android HAL "continuous-video", where trigger locks lens
@@ -41,8 +41,10 @@ Item {
     /// Scanner failed on a frame.
     signal failed(string message)
 
-    /// Set once read: in-flight frame can't report it twice.
+    /// Set once read: in-flight frame can't report it twice. Host clears it to scan again.
     property bool done: false
+    /// Camera asked to run: reported error, or no picture in time.
+    property bool cameraFailed: false
     /// Link panel open. Camera keeps running: may still find code.
     property bool typing: false
 
@@ -128,6 +130,12 @@ Item {
         cameraState: Camera.UnloadedState
         // Autofocus and torch in video pipeline.
         captureMode: Camera.CaptureVideo
+        // Named: Qt's own pick may not negotiate with camera source (no viewfinder).
+        videoRecorder {
+            audioCodec: Viewfinder.audioCodec
+            videoCodec: Viewfinder.videoCodec
+            mediaContainer: Viewfinder.mediaContainer
+        }
         flash.mode: root.torch ? Viewfinder.flashTorch : Viewfinder.flashOff
         // Continuous, except few s after tap: continuous-video search locks, so tap
         // uses plain autofocus (which looks).
@@ -136,7 +144,26 @@ Item {
             focusPointMode: focusHold.running ? Camera.FocusPointCustom : Camera.FocusPointAuto
         }
         // Resolution picked once capabilities known.
-        onCameraStatusChanged: root.chooseViewfinder()
+        onCameraStatusChanged: {
+            root.chooseViewfinder()
+            if (camera.cameraStatus === Camera.ActiveStatus) {
+                startLimit.stop()
+                root.cameraFailed = false
+            }
+        }
+        onError: {
+            if (root.active && !root.done) {
+                root.cameraFailed = true
+            }
+        }
+    }
+
+    // Some failures report nothing (no source element: status never moves).
+    Timer {
+        id: startLimit
+        objectName: "startLimit"
+        interval: 5000
+        onTriggered: root.cameraFailed = camera.cameraStatus !== Camera.ActiveStatus
     }
 
     /// Long side wanted: decoder needs 3-4 px/module; dense device code (~70
@@ -215,9 +242,14 @@ Item {
     // Camera only while on screen. Resolution asked here too (loaded camera).
     onActiveChanged: {
         if (root.active && !root.done) {
+            root.cameraFailed = false
             root.chooseViewfinder()
             camera.start()
+            if (camera.cameraStatus !== Camera.ActiveStatus) {
+                startLimit.restart()
+            }
         } else {
+            startLimit.stop()
             camera.stop()
         }
     }
@@ -294,6 +326,18 @@ Item {
         objectName: "reticle"
         visible: focusHold.running && !root.done
         locked: camera.lockStatus === Viewfinder.lockLocked
+    }
+
+    Label {
+        objectName: "cameraFailed"
+        visible: root.cameraFailed && !root.done
+        anchors.centerIn: parent
+        width: parent.width - 2 * Theme.horizontalPageMargin
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        color: Theme.secondaryHighlightColor
+        //: Delta Chat's "chat_camera_unavailable". Shown in place of the camera picture when the camera does not start.
+        text: qsTr("Camera unavailable.")
     }
 
     ZoomIndicator {

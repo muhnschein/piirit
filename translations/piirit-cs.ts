@@ -2544,6 +2544,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Connect</source>
         <translation>Připojit</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Fotoaparát je nedostupný.</translation>
+    </message>
 </context>
 <context>
     <name>SearchResultsList</name>

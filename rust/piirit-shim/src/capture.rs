@@ -6,7 +6,8 @@
 //! Leftovers (chat closed mid-send, app stopped) swept at run's first `Captures` (chat list's):
 //! files over a day old here and in recoded-video dir (`video.rs`).
 
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::{Duration, SystemTime};
 
@@ -35,6 +36,12 @@ pub struct Captures {
     pub new_path: qt_method!(fn(&mut self, kind: QString, extension: QString) -> QString),
     /// Remove `path` if capture; else leave alone.
     pub discard: qt_method!(fn(&mut self, path: QString)),
+    /// Capture `path` renamed so its extension says what container it holds; answers path now in
+    /// use. Recorder picks container itself on some phones; name goes to other people.
+    pub named_by_content: qt_method!(fn(&mut self, path: QString) -> QString),
+    /// Sizes QML `camera` records at (`size` values), asked while it runs in video mode; empty
+    /// if unknown.
+    pub video_sizes: qt_method!(fn(&self, camera: QVariant) -> QVariantList),
     /// Captures dir not made.
     pub error: qt_signal!(message: QString),
 
@@ -123,6 +130,90 @@ impl Captures {
     }
 }
 
+impl Captures {
+    /// Recording sizes of a camera.
+    #[must_use]
+    pub fn video_sizes(&self, camera: QVariant) -> QVariantList {
+        crate::video_sizes::of(&camera)
+    }
+
+    /// Capture under the name its content calls for; empty if it holds nothing (removed then).
+    pub fn named_by_content(&mut self, path: QString) -> QString {
+        let path = path.to_string();
+        let named = match cache_file(CAPTURES_DIR) {
+            Ok(dir) => named_in(Path::new(&path), &dir),
+            Err(_) => PathBuf::from(&path),
+        };
+        named.to_string_lossy().into_owned().into()
+    }
+}
+
+/// Bytes read to tell container: EBML header with its `DocType` fits.
+const HEAD_BYTES: u64 = 64;
+
+/// Usual extension of video container starting with `head`; `None` if not one a recorder here
+/// writes (Qt's camerabin candidates: Matroska, `WebM`, Ogg, QuickTime/MP4, AVI).
+fn container_extension(head: &[u8]) -> Option<&'static str> {
+    if head.get(4..8) == Some(b"ftyp") {
+        return Some(if head.get(8..12) == Some(b"qt  ") {
+            "mov"
+        } else {
+            "mp4"
+        });
+    }
+    if head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        let webm = head.windows(4).any(|window| window == b"webm");
+        return Some(if webm { "webm" } else { "mkv" });
+    }
+    if head.starts_with(b"OggS") {
+        return Some("ogv");
+    }
+    if head.starts_with(b"RIFF") && head.get(8..12) == Some(b"AVI ") {
+        return Some("avi");
+    }
+    None
+}
+
+/// [`rename_by_content`] for a capture in `dir`; anything else (reader's own file) untouched.
+/// Capture with nothing in it (recorder that wrote no data): removed, empty path.
+fn named_in(path: &Path, dir: &Path) -> PathBuf {
+    if !is_capture(path, dir) {
+        return path.to_path_buf();
+    }
+    if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() == 0) {
+        if let Err(err) = std::fs::remove_file(path) {
+            eprintln!("piirit: removing empty capture {}: {err}", path.display());
+        }
+        return PathBuf::new();
+    }
+    rename_by_content(path)
+}
+
+/// `path` renamed to its container's extension; `path` itself if name fits, content unknown or
+/// unreadable, new name taken, or rename fails.
+fn rename_by_content(path: &Path) -> PathBuf {
+    let mut head = Vec::new();
+    let read =
+        std::fs::File::open(path).and_then(|file| file.take(HEAD_BYTES).read_to_end(&mut head));
+    let Some(extension) = read.ok().and_then(|_| container_extension(&head)) else {
+        return path.to_path_buf();
+    };
+    let fits = path
+        .extension()
+        .is_some_and(|named| named.eq_ignore_ascii_case(extension));
+    let renamed = path.with_extension(extension);
+    if fits || renamed.exists() {
+        return path.to_path_buf();
+    }
+    match std::fs::rename(path, &renamed) {
+        Ok(()) => renamed,
+        Err(err) => {
+            eprintln!("piirit: renaming capture {}: {err}", path.display());
+            path.to_path_buf()
+        }
+    }
+}
+
 /// File directly in `dir`: what `discard` may remove.
 fn is_capture(path: &Path, dir: &Path) -> bool {
     path.parent() == Some(dir) && path.file_name().is_some()
@@ -154,7 +245,106 @@ fn now_stamp() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{capture_name, is_capture, now_stamp, sweep, STALE_AFTER};
+    use super::{
+        capture_name, container_extension, is_capture, named_in, now_stamp, rename_by_content,
+        sweep, STALE_AFTER,
+    };
+
+    /// First bytes as `GStreamer`'s muxers write them.
+    const MP4: &[u8] = b"\x00\x00\x00\x1cftypisom\x00\x00\x02\x00isomiso2mp41";
+    const MOV: &[u8] = b"\x00\x00\x00\x14ftypqt  \x20\x04\x06\x00qt  ";
+    const MATROSKA: &[u8] =
+        b"\x1a\x45\xdf\xa3\x01\x00\x00\x00\x00\x00\x00\x23\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x88matroska\x42\x87\x81\x04";
+    const WEBM: &[u8] =
+        b"\x1a\x45\xdf\xa3\x01\x00\x00\x00\x00\x00\x00\x1f\x42\x86\x81\x01\x42\xf7\x81\x01\x42\xf2\x81\x04\x42\xf3\x81\x08\x42\x82\x84webm\x42\x87\x81\x02";
+
+    #[test]
+    fn a_container_is_told_by_its_first_bytes() {
+        assert_eq!(container_extension(MP4), Some("mp4"));
+        assert_eq!(container_extension(MOV), Some("mov"));
+        assert_eq!(container_extension(MATROSKA), Some("mkv"));
+        assert_eq!(container_extension(WEBM), Some("webm"));
+        assert_eq!(container_extension(b"OggS\x00\x02"), Some("ogv"));
+        assert_eq!(
+            container_extension(b"RIFF\x10\x00\x00\x00AVI LIST"),
+            Some("avi")
+        );
+        assert_eq!(container_extension(b"RIFF\x10\x00\x00\x00WAVEfmt "), None);
+        assert_eq!(container_extension(b"\xff\xd8\xff\xe0\x00\x10JFIF"), None);
+        assert_eq!(container_extension(b"ftyp"), None);
+        assert_eq!(container_extension(b""), None);
+    }
+
+    #[test]
+    fn a_recording_is_renamed_to_what_it_holds() {
+        let dir = std::env::temp_dir().join(format!("piirit-named-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let write = |name: &str, bytes: &[u8]| {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).expect("write capture");
+            path
+        };
+
+        // Matroska under an MP4 name: what Qt's own pick gave.
+        let wrong = write("video-1.mp4", MATROSKA);
+        let renamed = rename_by_content(&wrong);
+        assert_eq!(renamed, dir.join("video-1.mkv"));
+        assert!(!wrong.exists(), "the wrongly named file is still there");
+        assert_eq!(std::fs::read(&renamed).expect("read renamed"), MATROSKA);
+
+        // Name fits, in any case: left alone.
+        let right = write("video-2.MP4", MP4);
+        assert_eq!(rename_by_content(&right), right);
+        assert!(right.exists());
+
+        // Not a video container, or nothing to read: left alone.
+        let unknown = write("video-3.mp4", b"not a video at all");
+        assert_eq!(rename_by_content(&unknown), unknown);
+        let missing = dir.join("video-4.mp4");
+        assert_eq!(rename_by_content(&missing), missing);
+
+        // Name already taken: nothing overwritten.
+        let taken = write("video-5.webm", b"earlier");
+        let second = write("video-5.mp4", WEBM);
+        assert_eq!(rename_by_content(&second), second);
+        assert_eq!(std::fs::read(&taken).expect("read taken"), b"earlier");
+
+        // Only captures: a file elsewhere keeps its name whatever it holds.
+        let captures = dir.join("captures");
+        std::fs::create_dir_all(&captures).expect("create captures dir");
+        std::fs::write(captures.join("video-6.mp4"), MATROSKA).expect("write capture");
+        assert_eq!(
+            named_in(&captures.join("video-6.mp4"), &captures),
+            captures.join("video-6.mkv")
+        );
+        let own = write("holiday.mp4", MATROSKA);
+        assert_eq!(named_in(&own, &captures), own);
+        assert!(own.exists(), "a file outside the captures was renamed");
+
+        // Recorder that wrote nothing (encoder missing): no capture, file gone. No file at all, or
+        // an empty file of the reader's own: as before.
+        std::fs::write(captures.join("video-7.mp4"), b"").expect("write capture");
+        assert_eq!(
+            named_in(&captures.join("video-7.mp4"), &captures),
+            std::path::PathBuf::new()
+        );
+        assert!(
+            !captures.join("video-7.mp4").exists(),
+            "an empty capture was kept"
+        );
+        assert_eq!(
+            named_in(&captures.join("video-8.mp4"), &captures),
+            captures.join("video-8.mp4")
+        );
+        let own_empty = write("empty.mp4", b"");
+        assert_eq!(named_in(&own_empty, &captures), own_empty);
+        assert!(
+            own_empty.exists(),
+            "an empty file outside the captures was removed"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_capture_is_named_by_what_it_is_and_when() {

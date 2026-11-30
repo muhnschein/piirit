@@ -38,6 +38,9 @@ Item {
     /// declare one on Qt 5.6. See AttachmentPreview.
     readonly property int playingState: 1
 
+    /// `MediaPlayer.EndOfMedia` value, same reason.
+    readonly property int endOfMedia: 7
+
     readonly property bool playing: player.playbackState === root.playingState
 
     /// App on screen. Headless tests set it (can't change `Qt.application.state`).
@@ -127,6 +130,8 @@ Item {
                 root.pendingSeek = -1
             }
         }
+        // Played out: stopped player draws black over poster.
+        onStatusChanged: if (player.status === root.endOfMedia) root.reset()
     }
 
     // Lit while playing (no touch while watching), app in front.

@@ -9,6 +9,8 @@ Item {
     property int playbackState: 0
     property int position: 0
     property int duration: 0
+    // QMediaPlayer::MediaStatus: EndOfMedia 7. Test sets it: played out.
+    property int status: 0
 
     function play() { playbackState = 1 }
     function pause() { playbackState = 2 }

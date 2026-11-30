@@ -146,6 +146,32 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function heardText() { return heard }
+        // A camera that gets no picture when started, with or without saying so.
+        function failStarts(fails) {
+            var camera = cameraOf()
+            if (!camera) { return 'no-camera' }
+            camera.startFails = fails === 'true'
+            return 'ok'
+        }
+        function cameraStatus(status) {
+            var camera = cameraOf()
+            if (!camera) { return 'no-camera' }
+            camera.cameraStatus = status
+            return 'ok'
+        }
+        function cameraError() {
+            var camera = cameraOf()
+            if (!camera) { return 'no-camera' }
+            camera.error(1, 'failed to negotiate caps')
+            return 'ok'
+        }
+        // What the recorder behind the video pipeline is told to write.
+        function recorderAsks() {
+            var camera = cameraOf()
+            if (!camera) { return 'no-camera' }
+            var recorder = camera.videoRecorder
+            return recorder.mediaContainer + '|' + recorder.videoCodec + '|' + recorder.audioCodec
+        }
     }
 ";
 
@@ -338,6 +364,167 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
 
     assert_scan(&steps);
     assert_typed(&steps);
+}
+
+/// Camera that will not start (#330): sentence in place of the picture, link still enterable;
+/// gone once the camera runs. Recorder told its formats (#331): Qt's own pick kept the camera
+/// from starting on one phone.
+#[test]
+#[allow(clippy::too_many_lines)]
+fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
+    let temp = std::env::temp_dir().join(format!("piirit-scan-failed-{}", std::process::id()));
+    std::fs::create_dir_all(&temp).expect("create temp dir");
+
+    // SAFETY: single-threaded; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("XDG_CACHE_HOME", &temp);
+    }
+
+    piirit_shim::register_qml_types();
+
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.load_data(QByteArray::from(PROBE_QML));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+
+    macro_rules! call {
+        ($name:expr $(, $arg:expr)*) => {{
+            let result = (*engine_ptr).invoke_method(
+                $name.into(),
+                &[$(QVariant::from($arg)),*],
+            );
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        }};
+    }
+    macro_rules! get {
+        ($name:expr, $property:expr) => {
+            call!("get", QString::from($name), QString::from($property))
+        };
+    }
+    macro_rules! record {
+        ($label:expr, $value:expr) => {
+            (*steps_ptr).push(($label, $value))
+        };
+    }
+
+    let mut plan = common::Plan::default();
+    plan.after(1, move || unsafe {
+        let view = || QString::from(common::component_url("ScanView.qml"));
+        record!("load", call!("load", view()));
+        record!("asks", call!("recorderAsks"));
+        // Camera runs: nothing said, nothing waited for.
+        call!("setActive", true);
+        record!("fine", get!("cameraFailed", "visible"));
+        record!("fine-waiting", get!("startLimit", "running"));
+        // Silent failure: no picture, no error. Said once the wait is over.
+        record!("reload", call!("load", view()));
+        record!("silent", call!("failStarts", QString::from("true")));
+        call!("setActive", true);
+        record!("silent-at-once", get!("cameraFailed", "visible"));
+        record!("silent-waiting", get!("startLimit", "running"));
+        record!("waited", call!("expire", QString::from("startLimit")));
+        record!("silent-said", get!("cameraFailed", "visible"));
+        record!("silent-text", get!("cameraFailed", "text"));
+        record!("silent-link", get!("typeLinkButton", "visible"));
+        record!("silent-busy", get!("acting", "running"));
+        // Slow camera gets its picture after all: sentence gone.
+        record!("late", call!("cameraStatus", 8));
+        record!("late-said", get!("cameraFailed", "visible"));
+        // Off screen and back, camera fine now: sentence gone.
+        call!("setActive", false);
+        record!("mended", call!("failStarts", QString::from("false")));
+        call!("setActive", true);
+        record!("mended-said", get!("cameraFailed", "visible"));
+        // Failure the camera reports: said at once.
+        record!("reload-again", call!("load", view()));
+        call!("failStarts", QString::from("true"));
+        call!("setActive", true);
+        record!("error", call!("cameraError"));
+        record!("error-said", get!("cameraFailed", "visible"));
+        // Error from a camera not asked to run (page in background): not this view's news.
+        record!("reload-idle", call!("load", view()));
+        call!("cameraError");
+        record!("idle-said", get!("cameraFailed", "visible"));
+        (*engine_ptr).quit();
+    });
+    plan.run();
+    engine.exec();
+    let _ = std::fs::remove_dir_all(&temp);
+
+    let context = format!("steps: {steps:?}");
+    let value = |label: &str| {
+        steps
+            .iter()
+            .find(|(name, _)| *name == label)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    for label in [
+        "load",
+        "reload",
+        "silent",
+        "waited",
+        "mended",
+        "reload-again",
+        "error",
+        "reload-idle",
+    ] {
+        assert_eq!(value(label), "ok", "step {label} failed. {context}");
+    }
+    assert_eq!(
+        value("asks"),
+        "video/quicktime, variant=(string)iso|video/x-h264|audio/mpeg, mpegversion=(int)4",
+        "the scanner's video pipeline is not told MP4, H.264 and AAC. {context}"
+    );
+    assert_eq!(
+        [value("fine"), value("fine-waiting")],
+        ["false", "false"],
+        "a running camera is called unavailable, or still waited for. {context}"
+    );
+    assert_eq!(
+        [value("silent-at-once"), value("silent-waiting")],
+        ["false", "true"],
+        "a camera just started is called unavailable before it had time, or is not waited \
+         for. {context}"
+    );
+    assert_eq!(
+        [value("silent-said"), value("silent-text")],
+        ["true", "Camera unavailable."],
+        "a camera that gives no picture leaves the scanner empty without a word. {context}"
+    );
+    assert_eq!(
+        [value("silent-link"), value("silent-busy")],
+        ["true", "false"],
+        "without a camera the link cannot be entered. {context}"
+    );
+    assert_eq!(
+        [value("late"), value("late-said")],
+        ["ok", "false"],
+        "a camera that starts late is still called unavailable. {context}"
+    );
+    assert_eq!(
+        value("mended-said"),
+        "false",
+        "the camera runs and is still called unavailable. {context}"
+    );
+    assert_eq!(
+        value("error-said"),
+        "true",
+        "a camera error is not said. {context}"
+    );
+    assert_eq!(
+        value("idle-said"),
+        "false",
+        "a camera not asked to run is called unavailable. {context}"
+    );
 }
 
 /// Invite the reader types, or copies and lets panel paste.
