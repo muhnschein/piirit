@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Videos recorded with the phone upright or upside down now play the right way up on phones with a mainline kernel, such as the MEDION E4504, instead of lying on their side ([#365](https://github.com/muhnschein/piirit/pull/365)).
+
 ## 2.4.0 — 2026-11-27
 
 **What's new**
