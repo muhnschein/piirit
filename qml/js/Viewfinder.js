@@ -228,7 +228,7 @@ function frameRatio(width, height) {
     return Math.max(width, height) / Math.min(width, height)
 }
 
-/// Recording's long side cap: 720p class balanced, 480p class worse (`Settings.mediaQuality` 1).
+/// Recording's long side cap: long side ≤ 1280 balanced, ≤ 640 worse (`Settings.mediaQuality` 1).
 /// Phone default can be 4K: too big to send, too heavy for small phones to play.
 function videoCap(quality) {
     return quality === 1 ? 640 : 1280
