@@ -74,6 +74,22 @@ fn probe(library: &str) -> String {
                              V.countdownText(0)]
             out.ratios = [V.frameRatio(1280, 960), V.frameRatio(960, 1280),
                           V.frameRatio(1920, 1080), V.frameRatio(0, 0)]
+            function sz(w, h) {{ return {{ width: w, height: h }} }}
+            function txt(s) {{ return s ? s.width + "x" + s.height : null }}
+            var big = [sz(4096, 1940), sz(3840, 2160), sz(1920, 1080), sz(1280, 720),
+                       sz(1280, 960), sz(640, 480), sz(352, 288), null, sz(0, 0)]
+            out.caps = [V.videoCap(0), V.videoCap(1)]
+            out.sizeBalanced = txt(V.videoSize(big, V.videoCap(0)))
+            out.sizeWorse = txt(V.videoSize(big, V.videoCap(1)))
+            out.sizeVga = [txt(V.videoSize([sz(640, 480)], 1280)), txt(V.videoSize([sz(640, 480)], 640))]
+            out.sizePortrait = txt(V.videoSize([sz(720, 1280), sz(1080, 1920)], 1280))
+            out.sizeAllBig = txt(V.videoSize([sz(3840, 2160), sz(1920, 1080)], 640))
+            out.sizeNone = [txt(V.videoSize([], 1280)), txt(V.videoSize(undefined, 1280))]
+            var views = [sz(640, 480), sz(1920, 1080), sz(1280, 720), sz(960, 540), sz(1280, 960)]
+            out.previewSame = txt(V.previewFor(views, sz(1280, 720)))
+            out.previewSmaller = txt(V.previewFor([sz(640, 360), sz(960, 540), sz(1920, 1080)], sz(1280, 720)))
+            out.previewOtherShape = [txt(V.previewFor([sz(640, 360), sz(320, 240)], sz(640, 480))), txt(V.previewFor([sz(1280, 720)], sz(640, 480)))]
+            out.previewNone = [txt(V.previewFor(undefined, sz(640, 480))), txt(V.previewFor(views, null))]
             out.focusMapped = V.focusPoint({{ x: 0.25, y: 0.75 }}, 10, 10, 100, 100)
             out.focusOutside = V.focusPoint({{ x: -0.1, y: 0.5 }}, 10, 10, 100, 100)
             out.focusRaw = V.focusPoint(null, 50, 25, 100, 100)
@@ -309,6 +325,41 @@ fn the_viewfinder_arithmetic_agrees_with_the_platform_camera() {
         "no source yet is not four by three: {ratios:?}"
     );
 
+    assert_eq!(at("caps"), serde_json::json!([1280, 640]), "{out}");
+    assert_eq!(
+        [&at("sizeBalanced"), &at("sizeWorse")],
+        [
+            &serde_json::json!("1280x960"),
+            &serde_json::json!("640x480")
+        ],
+        "recording not largest offered within a long side of 1280 (640 at less data): {out}"
+    );
+    assert_eq!(
+        at("sizeVga"),
+        serde_json::json!(["640x480", "640x480"]),
+        "a camera offering only 640x480 is not recorded at it: {out}"
+    );
+    assert_eq!(at("sizePortrait"), serde_json::json!("720x1280"), "{out}");
+    assert_eq!(
+        at("sizeAllBig"),
+        serde_json::json!("1920x1080"),
+        "nothing within the cap: not the smallest offered: {out}"
+    );
+    assert_eq!(at("sizeNone"), serde_json::json!([null, null]), "{out}");
+    assert_eq!(
+        [
+            at("previewSame"),
+            at("previewSmaller"),
+            at("previewOtherShape")
+        ],
+        [
+            serde_json::json!("1280x720"),
+            serde_json::json!("960x540"),
+            serde_json::json!(["320x240", null])
+        ],
+        "viewfinder not the largest of the recording's shape and no bigger: {out}"
+    );
+    assert_eq!(at("previewNone"), serde_json::json!([null, null]), "{out}");
     assert_eq!(at("focusMapped"), serde_json::json!({"x": 0.25, "y": 0.75}));
     assert_eq!(
         at("focusOutside"),

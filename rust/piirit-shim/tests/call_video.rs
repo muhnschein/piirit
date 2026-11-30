@@ -40,6 +40,7 @@ const PROBE_QML: &str = r"
         function reset() { call.reset(); return call.state }
         function answer() { call.answer(); return call.state }
         function changes() { return '' + videoChanges }
+        function unavailable() { return '' + call.camera_unavailable }
         function ring(messageId, hasVideo) {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
                 kind: 'IncomingCall', msg_id: messageId, chat_id: 1,
@@ -164,6 +165,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         Box::new(move || unsafe {
             let url = (*url_ptr).clone();
             record!("theirs-shown", call!("video"));
+            record!("unavailable-before", call!("unavailable"));
             // Camera won't open.
             report(
                 &url,
@@ -172,11 +174,13 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         }),
         Box::new(move || unsafe {
             record!("failed", call!("video"));
+            record!("unavailable", call!("unavailable"));
             record!("hang-up", call!("hangUp"));
             record!("reset", call!("reset"));
             // Voice call starts camera off.
             record!("place-voice", call!("place", false));
             record!("voice", call!("video"));
+            record!("unavailable-next", call!("unavailable"));
         }),
         Box::new(move || unsafe {
             let url = call!("url");
@@ -314,6 +318,15 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         value("failed"),
         "camera=false rear=false local=false remote=true",
         "a camera that would not open is still shown as on. {context}"
+    );
+    assert_eq!(
+        [
+            value("unavailable-before"),
+            value("unavailable"),
+            value("unavailable-next")
+        ],
+        ["false", "true", "false"],
+        "a camera that would not open is not kept unavailable for that call alone. {context}"
     );
     assert_eq!(
         value("hang-up"),

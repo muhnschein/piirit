@@ -56,6 +56,10 @@ Page {
         objectName: "contacts"
         account_id: page.accountId
         onError: {
+            // Before `joining`: activation starts camera only if view holds no text.
+            if (scanLoader.item) {
+                scanLoader.item.done = false
+            }
             page.joining = false
             page.errorMessage = message
         }
@@ -101,7 +105,7 @@ Page {
         }
     }
 
-    /// Scanned text followed. Scanner busy until chat replaces page or error.
+    /// Scanned text followed. Scanner busy until chat replaces page, or error frees it.
     function follow(text) {
         page.errorMessage = ""
         page.joining = true

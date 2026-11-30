@@ -2516,6 +2516,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Connect</source>
         <translation>Тоташырга</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Камераны кулланып булмый.</translation>
+    </message>
 </context>
 <context>
     <name>SearchResultsList</name>

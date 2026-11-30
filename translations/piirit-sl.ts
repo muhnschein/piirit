@@ -2558,6 +2558,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Connect</source>
         <translation>Poveži</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Kamera ni na voljo.</translation>
+    </message>
 </context>
 <context>
     <name>SearchResultsList</name>

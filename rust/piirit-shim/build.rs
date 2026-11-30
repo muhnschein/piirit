@@ -1,5 +1,5 @@
 //! Compile C++ of `cpp!` in `src/recorder.rs`, `src/pictures.rs`, `src/mic_watch.rs`,
-//! `src/transcripts/download.rs`; link `QtMultimedia`, libpulse, `QtNetwork` they call.
+//! `src/transcripts/download.rs`, `src/video_sizes.rs`; link `QtMultimedia`, libpulse, `QtNetwork` they call.
 //!
 //! As `piirit-app/build.rs`: against Qt qttypes found. Sailfish: target's Qt via
 //! `QT_INCLUDE_PATH`, `QT_LIBRARY_PATH`.
@@ -14,6 +14,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/mic_watch.rs");
     println!("cargo:rerun-if-changed=src/transcripts.rs");
     println!("cargo:rerun-if-changed=src/transcripts/download.rs");
+    println!("cargo:rerun-if-changed=src/video_sizes.rs");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR");
@@ -32,7 +33,7 @@ fn main() {
     }
     config.include(&include).build("src/lib.rs");
 
-    // QtMultimedia for recorder. qttypes doesn't link it; it sits beside Qt libs qttypes found.
+    // QtMultimedia for recorder, video sizes. qttypes doesn't link it; it sits beside Qt libs qttypes found.
     if let Ok(library_path) = std::env::var("DEP_QT_LIBRARY_PATH") {
         println!("cargo:rustc-link-search=native={library_path}");
     }
