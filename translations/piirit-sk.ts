@@ -464,11 +464,6 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Incoming video call</source>
         <translation>Prichádzajúci video hovor</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>Fotoaparát nie je k dispozícii.</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>

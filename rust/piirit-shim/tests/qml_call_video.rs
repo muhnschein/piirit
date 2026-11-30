@@ -527,8 +527,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
         }),
         Box::new(move || unsafe {
-            // Switched on again, camera will not open: switch off again, and said.
-            record!("notice-before", get!("cameraNotice", "visible"));
+            // Switched on again, camera will not open: switch off again, and greyed.
+            record!("usable-before", get!("cameraSwitch", "enabled"));
             record!("camera-again", tap!("cameraSwitch"));
             record!("switch-again", get!("cameraSwitch", "checked"));
             let url = (*url_ptr).clone();
@@ -540,8 +540,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
         }),
         Box::new(move || unsafe {
             record!("switch-failed", get!("cameraSwitch", "checked"));
-            record!("notice", get!("cameraNotice", "visible"));
-            record!("notice-text", get!("cameraNoticeLabel", "text"));
+            record!("usable-failed", get!("cameraSwitch", "enabled"));
+            record!("notice-failed", get!("cameraNotice", "visible"));
         }),
         Box::new(move || unsafe {
             // Camera off: still not held to ear.
@@ -614,22 +614,23 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     assert_eq!(value("load"), "ok", "{context}");
     assert_eq!(
         [
-            value("notice-before"),
+            value("usable-before"),
             value("camera-again"),
             value("switch-again")
         ],
-        ["false", "ok", "true"],
-        "the camera could not be switched on again, or its failure is said before it \
-         happened. {context}"
+        ["true", "ok", "true"],
+        "the camera could not be switched on again, or its switch is greyed before it \
+         failed. {context}"
     );
     assert_eq!(
         [
             value("switch-failed"),
-            value("notice"),
-            value("notice-text")
+            value("usable-failed"),
+            value("notice-failed")
         ],
-        ["false", "true", "Camera unavailable."],
-        "a camera that will not start goes off without a word on the call screen. {context}"
+        ["false", "false", "missing:cameraNotice"],
+        "a camera that will not start leaves its switch usable, or a notice over the call \
+         screen. {context}"
     );
     assert_eq!(value("ring"), "ringing", "{context}");
     assert_eq!(value("status"), "Incoming video call", "{context}");

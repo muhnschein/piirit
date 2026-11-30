@@ -464,11 +464,6 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Incoming video call</source>
         <translation>Příchozí videohovor</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>Fotoaparát je nedostupný.</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>

@@ -462,11 +462,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Incoming video call</source>
         <translation>视频通话来电</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>摄像头不可用。</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>

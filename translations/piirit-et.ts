@@ -463,11 +463,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Incoming video call</source>
         <translation>Saabuv videokõne</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>Kaamera pole saadaval.</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>

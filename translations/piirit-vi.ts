@@ -458,11 +458,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Incoming video call</source>
         <translation>Cuộc gọi video đến</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>Máy ảnh không có sẵn.</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>

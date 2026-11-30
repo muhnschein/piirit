@@ -464,11 +464,6 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <source>Incoming video call</source>
         <translation>Przychodzące połączenie wideo</translation>
     </message>
-    <message>
-        <source>Camera unavailable.</source>
-        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown during a call when the camera was switched on and did not start.</extracomment>
-        <translation>Aparat niedostępny.</translation>
-    </message>
 </context>
 <context>
     <name>Calls</name>
