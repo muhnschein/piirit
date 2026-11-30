@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use piirit_video::{Outcome, Target};
+use qmetaobject::*;
 
+use crate::chat::local_path;
 use crate::qr::cache_file;
 
 /// Cache subdir for recoded videos.
@@ -143,9 +145,61 @@ where
         .map_err(|err| format!("could not start recoding: {err}"))
 }
 
+/// `GStreamer` plugin of `droideglsink` (gst-droid, hybris phones only). Nemo's video backend
+/// draws through it and turns by stream's `image-orientation` tag; without it (mainline ports)
+/// Qt's own renderer draws frame as stored.
+const DROID_SINK_PLUGIN: &str = "/usr/lib64/gstreamer-1.0/libgstdroid.so";
+
+/// Turn `path`'s display matrix asks, clockwise degrees (0, 90, 180, 270); 0 if unreadable.
+fn display_turn(path: &str) -> i32 {
+    if path.is_empty() {
+        return 0;
+    }
+    piirit_video::probe(Path::new(path))
+        .ok()
+        .and_then(|probe| i32::try_from(probe.rotation).ok())
+        .unwrap_or(0)
+}
+
+/// How in-app player must turn a video: file's display matrix (phone recording upright:
+/// stored sideways, 90), and whether platform's player does it itself.
+///
+/// ```qml
+/// VideoTurn { id: turn; file_url: player.source }
+/// VideoOutput { rotation: turn.player_turns ? 0 : turn.degrees }
+/// ```
+#[derive(QObject, Default)]
+pub struct VideoTurn {
+    base: qt_base_class!(trait QObject),
+
+    /// File (`file://`, encoded, or path); set: header read. Empty: 0.
+    pub file_url: qt_property!(QString; WRITE set_file_url NOTIFY degrees_changed),
+    /// Clockwise turn [`Self::file_url`] asks, degrees: 0, 90, 180, 270.
+    pub degrees: qt_property!(i32; NOTIFY degrees_changed),
+    /// Emitted when [`Self::degrees`] read anew.
+    pub degrees_changed: qt_signal!(),
+    /// Platform's player turns by file itself (gst-droid there: hybris phones).
+    pub player_turns: qt_property!(bool; READ player_turns CONST),
+}
+
+impl VideoTurn {
+    fn set_file_url(&mut self, file_url: QString) {
+        self.degrees = display_turn(&local_path(&file_url.to_string()));
+        self.file_url = file_url;
+        self.degrees_changed();
+    }
+
+    // `qt_property!` READ wants a method.
+    #[allow(clippy::unused_self)]
+    fn player_turns(&self) -> bool {
+        static TURNS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *TURNS.get_or_init(|| Path::new(DROID_SINK_PLUGIN).exists())
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{discard, is_video, recoded_name};
+    use super::{discard, display_turn, is_video, recoded_name};
 
     #[test]
     fn the_videos_a_phone_records_are_recognised_by_suffix() {
@@ -189,5 +243,27 @@ mod tests {
         discard(&picked.to_string_lossy());
         assert!(picked.exists(), "a picked file is the reader's, not ours");
         let _ = std::fs::remove_file(&picked);
+    }
+
+    #[test]
+    fn a_videos_display_turn_is_read_from_its_header() {
+        let dir = std::env::temp_dir().join(format!("piirit-turn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        for degrees in [0, 90, 180, 270] {
+            let clip = dir.join(format!("turn {degrees}.mp4"));
+            piirit_video::synth(&clip, (64, 48), 1, 100_000, degrees, false).expect("make a clip");
+            let path = clip.to_string_lossy();
+            assert_eq!(
+                display_turn(&path),
+                i32::try_from(degrees).expect("small"),
+                "{path}"
+            );
+        }
+        let text = dir.join("notes.mp4");
+        std::fs::write(&text, b"not a video").expect("write");
+        assert_eq!(display_turn(&text.to_string_lossy()), 0);
+        assert_eq!(display_turn(&dir.join("missing.mp4").to_string_lossy()), 0);
+        assert_eq!(display_turn(""), 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

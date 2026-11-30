@@ -8,7 +8,14 @@ docs/BUILDING.md, "Cutting a release").
 
 ## Unreleased
 
-- Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy.
+**What's new**
+
+- "Save message" in a message's menu copies it to Saved Messages. Saved messages carry a star, their menu offers "Unsave", and in Saved Messages "Show in chat" opens the original ([#358](https://github.com/muhnschein/piirit/pull/358)).
+
+**Other changes**
+
+- Videos recorded with the phone upright or upside down now play the right way up on phones with a mainline kernel, such as the MEDION E4504, instead of lying on their side ([#365](https://github.com/muhnschein/piirit/pull/365)).
+- Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy ([#361](https://github.com/muhnschein/piirit/pull/361)).
 
 ## 2.4.0 — 2026-11-27
 
