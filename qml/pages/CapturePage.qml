@@ -44,6 +44,8 @@ Page {
     property bool videoWanted: false
     /// Recorder asked to stop; file on its way.
     property bool stopping: false
+    /// Camera reported an error during this recording: file is no video, not handed on.
+    property bool videoFailed: false
     /// Made and reported; nothing more taken.
     property bool done: false
     /// Still asked for, not yet written: Qt 5.6 `CameraCapture` has no `capturing`.
@@ -144,6 +146,17 @@ Page {
         flash.mode: page.flash
         exposure.exposureCompensation: page.exposure
         imageProcessing.whiteBalanceMode: page.whiteBalance
+
+        // Asked encoder missing comes here, not to recorder: recorder runs on, writes nothing.
+        onError: {
+            if (page.videoWanted && !page.done) {
+                page.videoFailed = true
+                page.errorMessage = qsTr("The video could not be saved")
+                if (page.recording) {
+                    page.stopRecording()
+                }
+            }
+        }
 
         imageCapture {
             onImageSaved: page.report(path)
@@ -278,6 +291,7 @@ Page {
                 camera.videoRecorder.outputLocation = Qt.resolvedUrl("file://" + target)
                 page.seconds = 0
                 page.videoWanted = true
+                page.videoFailed = false
                 camera.videoRecorder.record()
             }
         }
@@ -352,6 +366,14 @@ Page {
     /// Hand capture back and leave.
     function report(path) {
         if (page.done) {
+            return
+        }
+        if (page.videoFailed && page.mode === 1) {
+            stopFallback.stop()
+            giveUp.stop()
+            page.stopping = false
+            page.videoWanted = false
+            captures.discard(decodeURIComponent(path))
             return
         }
         page.done = true
