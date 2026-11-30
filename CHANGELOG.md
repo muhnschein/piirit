@@ -8,6 +8,13 @@ docs/BUILDING.md, "Cutting a release").
 
 ## Unreleased
 
+**What's new**
+
+- "Save message" in a message's menu copies it to Saved Messages. Saved messages carry a star, their menu offers "Unsave", and in Saved Messages "Show in chat" opens the original ([#358](https://github.com/muhnschein/piirit/pull/358)).
+
+**Other changes**
+
+- Videos recorded with the phone upright or upside down now play the right way up on phones with a mainline kernel, such as the MEDION E4504, instead of lying on their side ([#365](https://github.com/muhnschein/piirit/pull/365)).
 - A video recorded in Piirit is written as MP4 (H.264, AAC), as its name says; on some phones it was a Matroska file named `.mp4`. It is recorded at most 1280 pixels on its long side (640 when media quality is set to use less data) instead of the camera's largest size, up to 4K on some phones. A recording that still holds another format gets that format's name ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - The QR scanner is usable again after an invite link was refused, and says "Camera unavailable." when the camera does not start ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - A video that has played to its end shows its still frame again instead of a black picture ([#359](https://github.com/muhnschein/piirit/pull/359)).

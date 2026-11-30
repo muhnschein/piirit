@@ -21,10 +21,8 @@ on:
       sfos_version:
         description: >
           Sailfish SDK version to build against. 5.2 is the Jolla Phone's
-          baseline and the floor this project supports; Harbour also
-          requires a binary to link __libc_start_main@GLIBC_2.34, which
-          only a 5.x SDK's glibc provides. An older SDK builds a package
-          that runs on older phones and that Harbour rejects.
+          baseline and the floor this project supports. An older SDK
+          builds a package for older phones, which nobody tests.
         type: string
         default: "5.2.0.15"
       release:

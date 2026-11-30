@@ -43,7 +43,7 @@ Changed source string orphans translation in every catalog; `tests/translation_c
 ## Platform baseline
 
 - Toolchain floor **Rust 1.75.0, Qt 5.6.3** (what Sailfish ships).
-- Built vs **5.2** SDK (Jolla Phone baseline). Older out of scope: newer-SDK binary may call symbols older phone lacks; accepted. Harbour demands 5.x anyway (`__libc_start_main@GLIBC_2.34`, `HARBOUR.md`).
+- Built vs **5.2** SDK (Jolla Phone baseline). Older out of scope: newer-SDK binary may call symbols older phone lacks; accepted.
 - `aarch64` devices only: no `armv7hl` test phone, so no `armv7hl` build (#352). `i486`, `x86_64` emulator.
 - Accounts: core's storage, in sailjail grant `$XDG_DATA_HOME/piirit/piirit/accounts` (`PIIRIT_ACCOUNTS_DIR` overrides).
 
@@ -51,6 +51,6 @@ Changed source string orphans translation in every catalog; `tests/translation_c
 
 By priority:
 
-1. **Harbour-readiness.** Source-checkable rules = mandatory CI gate (`ci/harbour-check.sh`, `HARBOUR.md`); real validator on each built RPM. One blocker, unfixable here: bundled `deltachat-rpc-server` = second ELF executable, allowed only once sailfishos/sdk-harbour-rpmvalidator#189 merges (`HARBOUR.md`).
+1. **Harbour submission.** Source-checkable rules = mandatory CI gate (`ci/harbour-check.sh`, `HARBOUR.md`); real validator on each built RPM. Last known blocker (bundled `deltachat-rpc-server`, second ELF executable) gone since sailfishos/sdk-harbour-rpmvalidator#189 merged 2026-11-12 (`HARBOUR.md`).
 2. **Message polish**: avatars on bubbles.
 3. **Rest of webxdc API.** Apps sent, shown, run (`webxdc.rs`, `WebxdcPage.qml`); status updates both ways. Missing: `importFiles`, realtime channels; `source_code_url` not shown.

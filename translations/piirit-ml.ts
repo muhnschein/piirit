@@ -993,6 +993,21 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>എഴുത്താക്കുക</translation>
     </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>സന്ദേശം സൂക്ഷിക്കുക</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>സൂക്ഷിച്ചവയിൽ നിന്ന് നീക്കുക</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>ചാറ്റിൽ കാണിക്കുക</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>

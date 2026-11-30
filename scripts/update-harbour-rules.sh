@@ -5,7 +5,7 @@
 # reads them, not a transcription. Vendored for deterministic offline CI; this
 # script moves them, the diff is the review.
 #
-#     scripts/update-harbour-rules.sh [ref]     (default: master; e.g. pull/189/head)
+#     scripts/update-harbour-rules.sh [ref]     (default: master; e.g. pull/<N>/head)
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)

@@ -23,6 +23,8 @@ SilicaListView {
     property bool appsEnabled: false
     /// Location on; off, location rows open no map. Bound from setting.
     property bool locationsEnabled: false
+    /// Saved Messages: nothing saved from here; copies lead to originals.
+    property bool selfTalk: false
     /// Chat's profile, for voice transcripts.
     property int accountId: 0
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
@@ -91,6 +93,12 @@ SilicaListView {
     signal deleteChoiceRequested(int messageId, bool canDeleteForEveryone)
     signal resendRequested(int messageId)
     signal forwardRequested(int messageId)
+    /// Copy into Saved Messages.
+    signal saveMessageRequested(int messageId)
+    /// Delete the copy in Saved Messages.
+    signal unsaveMessageRequested(int messageId)
+    /// Saved copy's original, in its own chat.
+    signal originalRequested(int originalId)
     /// Attachment tapped; page opens it. Message id: gallery swipes from it.
     signal openRequested(url fileUrl, string fileName, string viewType,
                          real previewWidth, int messageId)
@@ -649,6 +657,32 @@ SilicaListView {
                     onClicked: root.forwardRequested(model.message_id)
                 }
                 MenuItem {
+                    objectName: "saveMessageItem"
+                    // As reference clients: not core notices, not from Saved Messages.
+                    visible: !root.selfTalk && !model.is_info
+                             && !((model.saved_message_id || 0) > 0)
+                    //: Message menu: copies the message into the "Saved Messages" chat.
+                    text: qsTr("Save message")
+                    onClicked: root.saveMessageRequested(model.message_id)
+                }
+                MenuItem {
+                    objectName: "unsaveMessageItem"
+                    visible: (model.saved_message_id || 0) > 0
+                    //: Message menu, on a message that was saved before:
+                    //: removes its copy from the "Saved Messages" chat.
+                    text: qsTr("Unsave")
+                    onClicked: root.unsaveMessageRequested(model.message_id)
+                }
+                MenuItem {
+                    objectName: "originalItem"
+                    visible: root.selfTalk && (model.original_message_id || 0) > 0
+                    //: Message menu in the "Saved Messages" chat: opens the
+                    //: chat the message was saved from, at that message.
+                    text: qsTr("Show in chat")
+                    // Id read now: row may be gone by answer.
+                    onClicked: root.originalRequested(model.original_message_id)
+                }
+                MenuItem {
                     objectName: "resendItem"
                     // 24 = DC_STATE_OUT_FAILED, only retryable state.
                     visible: model.state === 24
@@ -847,6 +881,8 @@ SilicaListView {
                 isOutgoing: model.is_outgoing
                 isInfo: model.is_info
                 isForwarded: model.is_forwarded
+                isSaved: (model.saved_message_id || 0) > 0
+                         || (model.original_message_id || 0) > 0
                 isFound: root.foundMessageId === model.message_id
                 showPadlock: model.show_padlock
                 deliveryState: model.state
