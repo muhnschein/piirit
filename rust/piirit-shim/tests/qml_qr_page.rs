@@ -120,6 +120,9 @@ const PROBE_QML: &str = r"
 
 const TYPED: &str = "https://i.delta.chat/#FEDCBA9876543210&a=typed%40example.org&n=Typed";
 
+/// What the fake core's `check_qr` calls plain text: no invite.
+const REFUSED: &str = "milk, eggs";
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
@@ -239,6 +242,158 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
     engine.exec();
 
     assert_page(&steps, &common::methods(&journal));
+}
+
+/// Refused link (#323): error said, scanner usable again (camera on, panel back with the text),
+/// not left on its spinner.
+#[test]
+#[allow(clippy::too_many_lines)]
+fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
+    let temp = std::env::temp_dir().join(format!("piirit-qr-refused-{}", std::process::id()));
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+
+    // SAFETY: single-threaded; set before Qt and server start.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("XDG_CACHE_HOME", &temp);
+    }
+
+    piirit_shim::register_qml_types();
+
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let stack_box = QObjectBox::new(PageStackProbe::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.set_object_property("pageStack".into(), stack_box.pinned());
+    engine.load_data(QByteArray::from(PROBE_QML));
+
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+
+    macro_rules! call {
+        ($name:expr $(, $arg:expr)*) => {{
+            let result = (*engine_ptr).invoke_method(
+                $name.into(),
+                &[$(QVariant::from($arg)),*],
+            );
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        }};
+    }
+    macro_rules! get {
+        ($name:expr, $property:expr) => {
+            call!("get", QString::from($name), QString::from($property))
+        };
+    }
+    macro_rules! record {
+        ($label:expr, $value:expr) => {
+            (*steps_ptr).push(($label, $value))
+        };
+    }
+
+    let mut plan = common::Plan::default();
+
+    plan.after(2, move || unsafe {
+        record!(
+            "load",
+            call!("load", QString::from(common::page_url("QrPage.qml")))
+        );
+    });
+
+    plan.after(2, move || unsafe {
+        record!("switch", call!("click", QString::from("viewOption1")));
+        record!("open", call!("click", QString::from("typeLinkButton")));
+        // Not an invite: core's `check_qr` calls it text.
+        record!(
+            "typed",
+            call!(
+                "setText",
+                QString::from("linkField"),
+                QString::from(REFUSED)
+            )
+        );
+        record!("connect", call!("click", QString::from("followButton")));
+        record!("acting", get!("acting", "running"));
+        record!("camera-acting", get!("camera", "running"));
+    });
+
+    // Core's answer: page has its words.
+    plan.until(1, 30, move |_| unsafe {
+        !call!("pageProperty", QString::from("errorMessage")).is_empty()
+    });
+
+    plan.after(1, move || unsafe {
+        record!(
+            "error",
+            call!("pageProperty", QString::from("errorMessage"))
+        );
+        record!("joining", call!("pageProperty", QString::from("joining")));
+        record!("acting-after", get!("acting", "running"));
+        record!("camera-after", get!("camera", "running"));
+        record!("grabbing-after", get!("grabber", "running"));
+        record!("panel-after", get!("linkPanel", "visible"));
+        record!("field-after", get!("linkField", "text"));
+        record!("navigation", (*stack_ptr).pinned().borrow().log.to_string());
+        (*engine_ptr).quit();
+    });
+
+    plan.run();
+    engine.exec();
+
+    let context = format!("steps: {steps:?}");
+    let value = |label: &str| {
+        steps
+            .iter()
+            .find(|(name, _)| *name == label)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    for label in ["load", "switch", "open", "typed", "connect"] {
+        assert_eq!(value(label), "ok", "step {label} failed. {context}");
+    }
+    assert_eq!(
+        [value("acting"), value("camera-acting")],
+        ["true", "false"],
+        "while the link is checked the scanner is not busy with its camera off. {context}"
+    );
+    assert!(
+        !value("error").is_empty() && value("joining") == "false",
+        "the refusal was not said. {context}"
+    );
+    assert_eq!(
+        value("acting-after"),
+        "false",
+        "the scanner stays on its spinner after the link was refused. {context}"
+    );
+    assert_eq!(
+        [value("camera-after"), value("grabbing-after")],
+        ["true", "true"],
+        "the camera did not come back after the link was refused. {context}"
+    );
+    assert_eq!(
+        [value("panel-after"), value("field-after")],
+        ["true", REFUSED],
+        "the refused link is not back in its panel to be corrected. {context}"
+    );
+    assert_eq!(
+        value("navigation"),
+        "",
+        "a refused link moved the page. {context}"
+    );
 }
 
 /// Code is the invite; switch brings scanner up; link entered there opens a chat over this page.

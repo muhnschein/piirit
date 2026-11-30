@@ -175,7 +175,10 @@ pub struct Call {
     pub local_painted: qt_property!(bool; NOTIFY video_changed),
     /// Same, for other end's picture.
     pub remote_painted: qt_property!(bool; NOTIFY video_changed),
-    /// Emitted on any of six above.
+    /// Camera asked for would not open this call; [`Self::camera`] off again. No sign it
+    /// comes back: switch stays greyed till next call.
+    pub camera_unavailable: qt_property!(bool; NOTIFY video_changed),
+    /// Emitted on any of seven above.
     pub video_changed: qt_signal!(),
 
     /// `WebView` URL with opening command; empty until host up and after call.
@@ -291,6 +294,7 @@ impl Call {
         self.connected_at = 0.0;
         self.call_changed();
         self.camera = false;
+        self.camera_unavailable = false;
         self.rear_camera = false;
         self.local_video = false;
         self.remote_video = false;
@@ -459,7 +463,7 @@ impl Call {
         if !self.busy() {
             return;
         }
-        let mut changed = self.local_video != video.local
+        let changed = self.local_video != video.local
             || self.remote_video != video.remote
             || self.local_painted != video.local_painted
             || self.remote_painted != video.remote_painted
@@ -482,9 +486,9 @@ impl Call {
                 }
             );
             self.camera = false;
-            changed = true;
-        }
-        if changed {
+            self.camera_unavailable = true;
+            self.video_changed();
+        } else if changed {
             self.video_changed();
         }
     }

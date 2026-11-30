@@ -65,6 +65,7 @@ mod signup;
 mod transcripts;
 mod transports;
 mod video;
+mod video_sizes;
 mod voice;
 mod webxdc;
 mod webxdc_host;

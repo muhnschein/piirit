@@ -466,6 +466,17 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         );
         record!("lone-at", call!("get", s!("player"), s!("position")));
         record!("lone-done", call!("page", s!("pendingSeek")));
+        // Played to its end: still frame back, not stopped player's black; plays again.
+        record!("lone-play", call!("callItem", s!("toggle"), 0));
+        record!("lone-playing", call!("page", s!("playing")));
+        record!("lone-hidden", call!("get", s!("poster"), s!("visible")));
+        record!("lone-ends", call!("set", s!("player"), s!("status"), 7));
+        record!("ended-poster", call!("get", s!("poster"), s!("visible")));
+        record!("ended-file", call!("get", s!("player"), s!("source")));
+        record!("ended-playing", call!("page", s!("playing")));
+        record!("again", call!("callItem", s!("toggle"), 0));
+        record!("again-playing", call!("page", s!("playing")));
+        record!("again-file", call!("get", s!("player"), s!("source")));
         // Save: copy of what's on screen (picture alone, not in gallery: own file).
         record!(
             "load-picture",
@@ -805,6 +816,37 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
             "lone-done",
             "-1",
             "the seek asked before is done again later",
+        ),
+        ("lone-playing", "true", "a lone video does not play"),
+        (
+            "lone-hidden",
+            "false",
+            "the still frame stays over a playing video",
+        ),
+        (
+            "ended-poster",
+            "true",
+            "a video played to its end leaves a black picture, not its still frame",
+        ),
+        (
+            "ended-file",
+            "",
+            "a video played to its end keeps its file in the stopped player",
+        ),
+        (
+            "ended-playing",
+            "false",
+            "a video played to its end still counts as playing",
+        ),
+        (
+            "again-playing",
+            "true",
+            "a video played to its end does not play again",
+        ),
+        (
+            "again-file",
+            "file:///tmp/piirit-fake/clip.mp4",
+            "playing again does not load the file again",
         ),
         (
             "saved",

@@ -12,6 +12,12 @@ QtObject {
     /// Encoder settings from media quality. Names only.
     property int videoBitRate: 0
     property int audioBitRate: 0
+    /// Size asked for; -1x-1: camera's own.
+    property size resolution: Qt.size(-1, -1)
+    /// Container and codecs asked for, GStreamer caps strings.
+    property string mediaContainer: ""
+    property string videoCodec: ""
+    property string audioCodec: ""
     /// Whether `stop` acts; ignored: page's fallback.
     property bool stopsOnRequest: true
     /// Backend error on record or stop failure.
