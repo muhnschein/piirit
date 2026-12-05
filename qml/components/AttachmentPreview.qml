@@ -118,6 +118,10 @@ Item {
                                   && root.appsEnabled
     /// Picture kind.
     readonly property bool isPicture: root.isStill || root.isAnimated
+    /// Picture Qt can't decode (damaged, unknown format, cut short): drawn and opened as file.
+    readonly property bool pictureFailed: still.item !== null && still.item.status === Image.Error
+    /// Kind to open as: failed picture goes to system like any file.
+    readonly property string openAs: root.pictureFailed ? "File" : root.viewType
     /// Fills bubble, not hugging text.
     readonly property bool wantsFullWidth: root.isPicture || root.isVideo
                                            || root.isSound || root.isCard
@@ -206,7 +210,9 @@ Item {
                 id: picture
                 objectName: "attachmentImage"
                 width: root.contentWidth
-                height: root.pictureHeight(width, picture)
+                // Failed: label below names file; box would be empty.
+                visible: !root.pictureFailed
+                height: root.pictureFailed ? 0 : root.pictureHeight(width, picture)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 // Decode at drawn width (4 bytes/px; photos many screens wide): bounds memory,
@@ -685,14 +691,15 @@ Item {
         }
     }
 
-    // Any other file, undrawable webxdc too: named, sized, system on tap.
+    // Any other file, undrawable webxdc or picture too: named, sized, system on tap.
     Label {
         id: generic
         objectName: "attachmentLabel"
-        readonly property bool shown: root.hasFile && !root.isStill
-                                      && !root.isAnimated && !root.isVideo
-                                      && !root.isSound && !root.isCard
-                                      && !app.shown
+        readonly property bool shown: root.hasFile
+                                      && (root.pictureFailed
+                                          || (!root.isStill && !root.isAnimated
+                                              && !root.isVideo && !root.isSound
+                                              && !root.isCard && !app.shown))
         visible: generic.shown
         y: page.item ? page.item.height + Theme.paddingSmall : 0
         height: generic.shown ? implicitHeight : 0
