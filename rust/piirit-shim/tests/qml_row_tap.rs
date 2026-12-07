@@ -34,8 +34,8 @@ const PROBE_QML: &str = r"
                 has_location: false, starts_location: false, sender_id: 0
             }
         }
-        function loadList(url) {
-            rows.append(row('Image', '/tmp/holiday.png', 'Done'))
+        function loadList(url, picture) {
+            rows.append(row('Image', picture, 'Done'))
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
             list.item.openRequested.connect(
@@ -104,6 +104,11 @@ const PROBE_QML: &str = r"
             control.pressAndHold()
             return '' + row.menuOpen
         }
+        // Row's picture Qt gave up on.
+        function pictureFailed() {
+            var preview = findIn(list.item, 'attachment')
+            return preview ? '' + preview.pictureFailed : 'missing:attachment'
+        }
         function menuOpen() {
             var row = findIn(list.item, 'messageRow')
             return row ? '' + row.menuOpen : 'missing:messageRow'
@@ -156,6 +161,14 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         };
     }
 
+    // Picture Qt reads, and one it can't: cut after half its header.
+    let temp = common::temp_tree("row-tap");
+    let broken = temp.join("holiday.png");
+    let picture = common::a_real_picture();
+    let header = std::fs::read(&picture).expect("read the picture");
+    std::fs::write(&broken, header.get(..18).expect("header")).expect("write broken");
+    let broken = broken.to_string_lossy().into_owned();
+
     let mut plan = common::Plan::default();
 
     plan.after(1, move || unsafe {
@@ -163,14 +176,24 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
             "load",
             call!(
                 "loadList",
-                QString::from(common::component_url("ConversationList.qml"))
+                QString::from(common::component_url("ConversationList.qml")),
+                QString::from(picture.as_str())
             )
         );
     });
     plan.after(1, move || unsafe {
         record!("picture-tap", call!("tapRow"));
         record!("menu-before", call!("menuOpen"));
+        show!("Image", broken.as_str(), "Done");
+    });
+    // Decode fails on Qt's reader thread: wait for it, not the clock.
+    plan.until(1, 20, move |last| unsafe {
+        if call!("pictureFailed") != "true" && !last {
+            return false;
+        }
+        record!("broken-tap", call!("tapRow"));
         show!("Video", "/tmp/clip.mp4", "Done");
+        true
     });
     plan.after(1, move || unsafe {
         record!("video-tap", call!("tapRow"));
@@ -244,6 +267,12 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         "a tap on a picture's row did not open the picture, at the width \
          the row drew it, with the message it belongs to (where the \
          gallery opens). {context}"
+    );
+    assert_eq!(
+        value("broken-tap"),
+        "open:File:holiday.png:true:7",
+        "a tap on a picture that can't be decoded opened the gallery, which \
+         shows nothing, rather than handing the file on. {context}"
     );
     assert_eq!(
         value("menu-before"),
