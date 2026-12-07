@@ -67,7 +67,12 @@ Page {
         if (picker) {
             picker.picked.connect(function (path) {
                 page.picked(path)
-                pageStack.pop(page)
+                // Picker already popping itself; Silica drops stack ops mid-transition:
+                // finish it, then leave store too.
+                if (pageStack.completeAnimation) {
+                    pageStack.completeAnimation()
+                }
+                pageStack.pop(pageStack.previousPage(page))
             })
         }
     }
