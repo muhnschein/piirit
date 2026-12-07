@@ -344,7 +344,8 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
     );
 }
 
-/// Stack as Silica's: picker pops itself before reporting, and stack refuses ops mid-transition.
+/// Stack as Silica's on the phone: picker reports, then pops itself; stack refuses ops
+/// mid-transition.
 const PHONE_PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
@@ -358,11 +359,11 @@ const PHONE_PROBE_QML: &str = r"
                 log += 'push:' + ('' + page).split('/').pop() + '|'
                 return probe.picker
             }
-            function completeAnimation() { busy = false; log += 'complete|' }
             function previousPage(page) { return page === loader.item ? probe.conversation : null }
             function pop(page) {
                 if (busy) { log += 'refused|'; return }
                 log += 'pop:' + (page ? page.objectName : 'top') + '|'
+                busy = true
             }
         }
         property QtObject conversation: QtObject { objectName: 'conversation' }
@@ -384,13 +385,13 @@ const PHONE_PROBE_QML: &str = r"
             }
             return null
         }
-        // Tap From the phone, pick a file: picker starts popping itself, then reports.
+        // Tap From the phone, pick a file: picker reports, then pops itself.
         function pickFromPhone(path) {
             var button = findIn(loader.item, 'fromPhoneButton')
             if (!button) { return 'missing:fromPhoneButton' }
             button.clicked()
-            pageStack.busy = true
             picker.picked(path)
+            pageStack.pop()
             return chosen + '|' + pageStack.log
         }
     }
@@ -444,13 +445,9 @@ fn an_app_picked_from_the_phone_lands_back_in_the_chat() {
         chosen, "/home/user/Downloads/checkers.xdc",
         "the picked app was not handed to the chat: {log}"
     );
-    assert!(
-        !log.contains("refused"),
-        "the store popped while the picker was still leaving, so the stack refused it and \
-         the store stayed on top: {log}"
-    );
-    assert!(
-        log.ends_with("pop:conversation|"),
-        "the pick did not end back in the chat under the store: {log}"
+    assert_eq!(
+        log, "push:AttachAppPage.qml|pop:conversation|refused|",
+        "the pick did not end back in the chat under the store, in one pop the picker's own \
+         can't undo: {log}"
     );
 }
