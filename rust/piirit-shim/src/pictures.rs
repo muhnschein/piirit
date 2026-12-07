@@ -216,6 +216,33 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
     found.then_some((pixels, size.0, size.1))
 }
 
+/// Round copy of picture `file` for the platform's notification, `size` pixels square, as a
+/// PNG in the cache; its path, or `None` if there is no picture. Lipstick reads it from outside
+/// the app and crops square without a mask, so the circle must be in the file. Named by
+/// `file`'s name: core gives a changed picture a new blob name, so lipstick never shows a
+/// stale one.
+#[must_use]
+pub fn round_copy(file: &str, size: i32) -> Option<String> {
+    let stem = std::path::Path::new(file)
+        .file_stem()?
+        .to_string_lossy()
+        .into_owned();
+    let target = crate::qr::cache_file(&format!("notify/{stem}-{size}.png")).ok()?;
+    let path = QString::from(target.to_string_lossy().as_ref());
+    if target.is_file() {
+        return Some(path.to_string());
+    }
+    let id = QString::from(format!(
+        "face?file={}",
+        crate::call_host::percent_encode(file)
+    ));
+    let saved = cpp!(unsafe [id as "QString", size as "int", path as "QString"] -> bool as "bool" {
+        QImage image = piirit_picture(id, QSize(size, size));
+        return !image.isNull() && image.save(path, "PNG");
+    });
+    saved.then(|| path.to_string())
+}
+
 /// Picture a recipe makes; numbers are read by C++.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

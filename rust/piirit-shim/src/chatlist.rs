@@ -16,6 +16,10 @@ use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
 use crate::transcripts::{self, Change, Previews};
 
+/// Notification chat picture side, pixels: lipstick draws it at `Theme.iconSizeMedium` (64 at
+/// ratio 1, 128 at 2).
+const NOTIFICATION_PICTURE: i32 = 128;
+
 /// One account's chats, most recent first.
 ///
 /// ```qml
@@ -104,8 +108,8 @@ pub struct ChatList {
     pub rows_changed: qt_signal!(),
 
     /// Message arrived. `IncomingMsg` only, once refetch landed (event's preview is older).
-    /// Muted: not announced. `sender`: name in group, empty in 1:1. `picture`: chat's picture
-    /// file, empty for none.
+    /// Muted: not announced. `sender`: name in group, empty in 1:1. `picture`: round copy of
+    /// chat's picture (PNG in cache), empty for none.
     pub message_arrived: qt_signal!(
         chat_id: u32,
         chat_name: QString,
@@ -683,11 +687,22 @@ impl ChatList {
                     row.name.clone(),
                     row.preview_sender.clone(),
                     row.preview.clone(),
-                    row.avatar_path.clone(),
+                    Self::notification_picture(&row.avatar_path),
                 ));
             }
         }
         announcements
+    }
+
+    /// Chat picture as the notification shows it: round copy, `""` for none.
+    fn notification_picture(avatar_path: &QString) -> QString {
+        let path = avatar_path.to_string();
+        if path.is_empty() {
+            return QString::default();
+        }
+        crate::pictures::round_copy(&path, NOTIFICATION_PICTURE)
+            .map(QString::from)
+            .unwrap_or_default()
     }
 
     /// Waiting restatements, rows current. Unlisted chats dropped; filtered-out ones kept: their

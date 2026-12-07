@@ -857,7 +857,7 @@ fn encode_base64(bytes: &[u8]) -> String {
 }
 
 /// Percent-encode all but `encodeURIComponent` set.
-fn percent_encode(text: &str) -> String {
+pub(crate) fn percent_encode(text: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut out = String::with_capacity(text.len().saturating_mul(3) / 2);
     for byte in text.bytes() {
