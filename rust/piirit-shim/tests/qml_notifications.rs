@@ -41,8 +41,17 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function arrived(chatId, name, sender, preview) {
-            loader.item.arrived(chatId, name, sender, preview)
+            loader.item.arrived(chatId, name, sender, preview, '')
             return 'ok'
+        }
+        function arrivedPictured(chatId, name, sender, preview, picture) {
+            loader.item.arrived(chatId, name, sender, preview, picture)
+            return 'ok'
+        }
+        // Picture platform shows beside text (image-path hint).
+        function pictured(chatId) {
+            var note = loader.item.notes[chatId]
+            return note ? note.icon : 'none'
         }
         function published() {
             return '' + loader.item.publishedCount()
@@ -133,6 +142,19 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         };
     }
 
+    macro_rules! arrived_pictured {
+        ($chat:expr, $name:expr, $preview:expr, $picture:expr) => {
+            call!(
+                "arrivedPictured",
+                $chat,
+                QString::from($name),
+                QString::from(""),
+                QString::from($preview),
+                QString::from($picture)
+            )
+        };
+    }
+
     let mut plan = common::Plan::default();
 
     plan.after(1, move || unsafe {
@@ -149,8 +171,10 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         call!("set", QString::from("detail"), 0);
 
         // Nobody reading: both chats notify. Group names sender.
-        arrived!(7, "Ada", "", "see you there");
+        arrived_pictured!(7, "Ada", "see you there", "/pictures/ada.jpg");
         arrived!(9, "Hikers", "Bob", "ping");
+        record!("ada-picture", call!("pictured", 7));
+        record!("hikers-picture", call!("pictured", 9));
         record!("two-chats", call!("published"));
         record!("ada-says", call!("saying", 7));
         record!("hikers-say", call!("saying", 9));
@@ -179,11 +203,13 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
 
         // Detail less: chat only, or "something arrived". Name kept aside for page.
         call!("set", QString::from("detail"), 1);
-        arrived!(11, "Grace", "", "the secret is");
+        arrived_pictured!(11, "Grace", "the secret is", "/pictures/grace.jpg");
         record!("name-only", call!("saying", 11));
+        record!("name-only-picture", call!("pictured", 11));
         call!("set", QString::from("detail"), 2);
-        arrived!(13, "Eve", "", "psst");
+        arrived_pictured!(13, "Eve", "psst", "/pictures/eve.jpg");
         record!("arrival-only", call!("saying", 13));
+        record!("arrival-only-picture", call!("pictured", 13));
         record!("name-kept", call!("nameOf", 13));
 
         // Tap returns to chat via name adaptor owns.
@@ -300,6 +326,23 @@ fn assert_outcome(steps: &[(&str, String)]) {
         value("arrival-only"),
         "1 new message(s)/",
         "with only an arrival asked for, the notification names the chat. {context}"
+    );
+    assert_eq!(
+        (value("ada-picture"), value("hikers-picture")),
+        ("/pictures/ada.jpg".to_string(), String::new()),
+        "the notification does not show the chat's picture, or shows one for \
+         a chat that has none. {context}"
+    );
+    assert_eq!(
+        value("name-only-picture"),
+        "/pictures/grace.jpg",
+        "with the chat named, its picture is missing. {context}"
+    );
+    assert_eq!(
+        value("arrival-only-picture"),
+        "",
+        "with only an arrival asked for, the chat's picture gives the chat \
+         away. {context}"
     );
     assert_eq!(
         value("name-kept"),

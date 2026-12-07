@@ -22,8 +22,14 @@ const PROBE_QML: &str = r"
             id: chats
             account_id: 1
             onMessage_arrived: {
-                announced += chat_id + ':' + chat_name + ':' + sender + ':' + preview + '|'
+                announced += chat_id + ':' + chat_name + ':' + sender + ':' + preview + ':'
+                    + picture + '|'
             }
+        }
+        ChatInfo {
+            id: info
+            account_id: 1
+            chat_id: 2
         }
         ChatMessages {
             id: messages
@@ -41,6 +47,7 @@ const PROBE_QML: &str = r"
             }
         }
         function loaded() { return '' + chats.count }
+        function picture() { info.set_picture('/pictures/chat-2.jpg'); return 'ok' }
         function land() { messages.send('ping'); return 'ok' }
         function heard() { return announced }
     }
@@ -90,6 +97,10 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
     plan.after(2, move || unsafe {
         (*steps_ptr).push(("loaded", call!("loaded")));
         (*steps_ptr).push(("quiet", call!("heard")));
+        (*steps_ptr).push(("picture", call!("picture")));
+    });
+
+    plan.after(1, move || unsafe {
         (*steps_ptr).push(("land", call!("land")));
     });
 
@@ -121,11 +132,13 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         "something was announced before anything arrived. {context}"
     );
     assert_eq!(value("land"), "ok", "sending failed. {context}");
+    assert_eq!(value("picture"), "ok", "{context}");
     // Fake row summary is "last in <chat>"; real core's is message text.
     assert_eq!(
         value("heard"),
-        "2:chat 2::last in 2|",
-        "the arrival was not announced exactly once, with the chat's name \
-         and its row's preview, after the list event that follows it. {context}"
+        "2:chat 2::last in 2:/pictures/chat-2.jpg|",
+        "the arrival was not announced exactly once, with the chat's name, \
+         its row's preview and its picture, after the list event that \
+         follows it. {context}"
     );
 }

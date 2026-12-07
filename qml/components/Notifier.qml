@@ -79,8 +79,8 @@ Item {
         }
     }
 
-    /// Announce message unless seen.
-    function arrived(chatId, chatName, sender, preview) {
+    /// Announce message unless seen. `picture`: chat's picture file, "" none.
+    function arrived(chatId, chatName, sender, preview, picture) {
         if (!notifier.enabled) {
             return
         }
@@ -105,6 +105,8 @@ Item {
         note.previewSummary = says.summary
         note.previewBody = says.body
         note.itemCount = count
+        // Platform shows it beside text (image-path hint); arrival-only detail names no chat.
+        note.icon = notifier.detail >= 2 || !picture ? "" : picture
         note.timestamp = new Date()
         note.remoteActions = [{
             "name": "default",

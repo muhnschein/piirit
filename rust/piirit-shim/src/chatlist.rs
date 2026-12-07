@@ -104,8 +104,15 @@ pub struct ChatList {
     pub rows_changed: qt_signal!(),
 
     /// Message arrived. `IncomingMsg` only, once refetch landed (event's preview is older).
-    /// Muted: not announced. `sender`: name in group, empty in 1:1.
-    pub message_arrived: qt_signal!(chat_id: u32, chat_name: QString, sender: QString, preview: QString),
+    /// Muted: not announced. `sender`: name in group, empty in 1:1. `picture`: chat's picture
+    /// file, empty for none.
+    pub message_arrived: qt_signal!(
+        chat_id: u32,
+        chat_name: QString,
+        sender: QString,
+        preview: QString,
+        picture: QString
+    ),
 
     /// Messages changed without arrival (edit, delete), row read back; listener knows if a
     /// notification is up.
@@ -661,7 +668,7 @@ impl ChatList {
 
     /// Waiting announcements, rows current, unmuted chats; all waiting (`pending_announcements`).
     /// Mute pass spent either way.
-    fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString)> {
+    fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
         let waiting: Vec<u32> = self.pending_announcements.drain().collect();
         let mut announcements = Vec::new();
         for chat_id in waiting {
@@ -676,6 +683,7 @@ impl ChatList {
                     row.name.clone(),
                     row.preview_sender.clone(),
                     row.preview.clone(),
+                    row.avatar_path.clone(),
                 ));
             }
         }
@@ -779,9 +787,9 @@ impl ChatList {
                 this.borrow_mut().all_rows = target;
                 Self::show(this);
                 let announcements = this.borrow_mut().settled_announcements();
-                for (chat_id, name, sender, preview) in announcements {
+                for (chat_id, name, sender, preview, picture) in announcements {
                     this.borrow()
-                        .message_arrived(chat_id, name, sender, preview);
+                        .message_arrived(chat_id, name, sender, preview, picture);
                 }
                 let restatements = this.borrow_mut().settled_restatements();
                 for (chat_id, name, sender, preview, unread) in restatements {

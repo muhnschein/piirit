@@ -2847,6 +2847,9 @@ async fn serve() {
                             json!({
                                 "kind": "ChatListItem",
                                 "name": format!("chat {chat}"),
+                                "avatarPath": u32::try_from(chat)
+                                    .ok()
+                                    .and_then(|chat| state.group_images.get(&chat)),
                                 "summaryText1": draft.map(|_| "Draft"),
                                 "summaryText2": draft.map_or_else(
                                     || if voice {
