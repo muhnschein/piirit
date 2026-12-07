@@ -357,8 +357,9 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
         "false|true",
         "with room for one the cover offers more than one. {context}"
     );
-    assert!(
-        value("held-right-icon").ends_with("search-32-white.png"),
+    assert_eq!(
+        value("held-right-icon"),
+        "image://theme/icon-cover-search",
         "with room for one the cover does not offer the left action. {context}"
     );
     assert_eq!(
@@ -398,11 +399,20 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
         "a lit face was put in the fading strip rather than above it. {context}"
     );
 
-    // Each picture: whole path to a present file, stub small size, ambience ink.
+    // Platform's icon where it has one: theme scales and inks it, as stock apps'.
+    for (label, icon) in [
+        ("one-icon", "icon-cover-search"),
+        ("two-left", "icon-cover-search"),
+        ("two-right", "icon-cover-favorite"),
+    ] {
+        assert_eq!(
+            value(label),
+            format!("image://theme/{icon}"),
+            "{label} is not the platform's {icon}. {context}"
+        );
+    }
+    // Own picture: whole path to a present file, stub small size, ambience ink.
     for (label, file) in [
-        ("one-icon", "search-32-white.png"),
-        ("two-left", "search-32-white.png"),
-        ("two-right", "star-32-white.png"),
         ("odd-icon", "heart-32-white.png"),
         ("odd-only", "heart-32-white.png"),
         ("light-icon", "heart-32-black.png"),
@@ -438,9 +448,64 @@ fn listed(script: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every icon an action can wear (reader's, call microphone) drawn at every cover size, both
-/// inks, as square RGBA. Every icon drawn is one of those, from a present source.
+/// `name: value` string pairs in the JS object literal a line `var <name> = {` opens.
+fn mapped(script: &str, name: &str) -> Vec<(String, String)> {
+    let start = format!("\nvar {name} = {{");
+    let at = script
+        .find(&start)
+        .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
+    script[at + start.len()..]
+        .split('}')
+        .next()
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|pair| pair.split_once(':'))
+        .map(|(key, value)| {
+            let bare = |text: &str| text.trim().trim_matches('"').to_string();
+            (bare(key), bare(value))
+        })
+        .collect()
+}
+
+/// Platform's cover icon set (`icon-cover-*`, sailfish-content-graphics-default 1.4.6 on
+/// SFOS 5.2.0.22). Name outside it draws nothing on the home screen.
+const PLATFORM_COVER_ICONS: [&str; 29] = [
+    "alarm",
+    "answer",
+    "backup",
+    "camera",
+    "cancel",
+    "dialer",
+    "favorite",
+    "hangup",
+    "location",
+    "message",
+    "mute",
+    "new",
+    "next",
+    "next-song",
+    "pause",
+    "people",
+    "play",
+    "previous",
+    "previous-song",
+    "record",
+    "refresh",
+    "reject",
+    "search",
+    "shuffle",
+    "subview",
+    "sync",
+    "timer",
+    "transfers",
+    "unmute",
+];
+
+/// Every icon an action can wear (reader's, call microphone): the platform's where it has
+/// one, else own, drawn at every cover size, both inks, as square RGBA. Every icon drawn is
+/// one of those, from a present source.
 #[test]
+#[allow(clippy::too_many_lines)]
 fn every_quick_action_icon_is_drawn_at_every_size_in_both_inks() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let script = std::fs::read_to_string(root.join("qml/js/QuickActions.js"))
@@ -468,6 +533,31 @@ fn every_quick_action_icon_is_drawn_at_every_size_in_both_inks() {
         "the icons are not the twenty-one offered and the call's two: {icons:?}"
     );
     assert_eq!(sizes, [32, 40, 48, 56, 64], "the sizes moved");
+
+    let themed = mapped(&script, "themeIcons");
+    assert_eq!(
+        themed.len(),
+        7,
+        "the icons the platform draws are not search, photo, star, person, bubble and the \
+         microphone's two: {themed:?}"
+    );
+    for (icon, theme) in &themed {
+        assert!(
+            icons.contains(icon),
+            "{icon} is given a platform icon but no action wears it"
+        );
+        assert!(
+            theme
+                .strip_prefix("icon-cover-")
+                .is_some_and(|name| PLATFORM_COVER_ICONS.contains(&name)),
+            "{icon} is given {theme}, which is not one of the platform's cover icons"
+        );
+        assert!(
+            !root.join(format!("icons/cover/{icon}.svg")).exists(),
+            "icons/cover/{icon}.svg is kept, but the platform draws {icon}"
+        );
+    }
+    icons.retain(|icon| !themed.iter().any(|(name, _)| name == icon));
 
     let mut expected = std::collections::BTreeSet::new();
     for icon in &icons {

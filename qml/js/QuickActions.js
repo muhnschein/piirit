@@ -63,8 +63,28 @@ function iconName(action) {
     return action.kind === "chat" ? action.icon : action.kind
 }
 
-/// Icon path rel. to qml/: nearest `size` (home screen draws as-is), white on dark ambience
-/// else black.
+/// Icons the platform's cover set has: theme draws them, scaled and inked, as stock apps'.
+/// Rest are own (icons/cover). `mic` shown while muted: tap unmutes.
+var themeIcons = {
+    "search": "icon-cover-search",
+    "photo": "icon-cover-camera",
+    "star": "icon-cover-favorite",
+    "person": "icon-cover-people",
+    "bubble": "icon-cover-message",
+    "mic": "icon-cover-unmute",
+    "mic-off": "icon-cover-mute"
+}
+
+/// Icon URL: theme's where it has one, else own file under `qmlRoot` (URL of qml/).
+function iconSource(name, size, onDark, qmlRoot) {
+    if (themeIcons.hasOwnProperty(name)) {
+        return "image://theme/" + themeIcons[name]
+    }
+    return qmlRoot + iconFile(name, size, onDark)
+}
+
+/// Own icon path rel. to qml/: nearest `size` (home screen draws as-is), white on dark
+/// ambience else black.
 function iconFile(name, size, onDark) {
     var best = sizes[0]
     for (var i = 1; i < sizes.length; i++) {

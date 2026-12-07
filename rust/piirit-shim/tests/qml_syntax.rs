@@ -1909,13 +1909,13 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
     );
 }
 
-/// Own icons drawn like Sailfish's: every line 2 px per pixel ratio wide at the size shown
-/// (settings rows `Theme.iconSizeMedium`, 64 at ratio 1; cover `Theme.iconSizeSmall`, 32).
+/// Own settings icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide
+/// at the size shown (`Theme.iconSizeMedium`, 64 at ratio 1).
 #[test]
 fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for (dir, shown) in [("qml/art/settings", 64.0), ("icons/cover", 32.0)] {
+    for (dir, shown) in [("qml/art/settings", 64.0)] {
         let mut files: Vec<_> = fs::read_dir(root.join(dir))
             .unwrap_or_else(|error| panic!("read {dir}: {error}"))
             .map(|entry| entry.expect("read a directory entry").path())
@@ -1956,5 +1956,38 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 25, "not every own icon was checked");
+    assert_eq!(checked, 2, "not every own settings icon was checked");
+}
+
+/// Own cover icons drawn like the platform's `icon-cover-*`: filled shapes, no lines, white
+/// with second tone at 0.4 (measured on its montage), on the 32 grid
+/// (`Theme.iconSizeSmall` at ratio 1).
+#[test]
+fn own_cover_icons_are_filled_shapes_as_the_theme_draws_them() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files: Vec<_> = fs::read_dir(root.join("icons/cover"))
+        .expect("read icons/cover")
+        .map(|entry| entry.expect("read a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+        .collect();
+    files.sort();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read an icon");
+        let name = file.display();
+        assert!(
+            text.contains("viewBox=\"0 0 32 32\""),
+            "{name} is not drawn on the 32 grid"
+        );
+        assert!(
+            !text.contains("stroke"),
+            "{name} draws lines; the platform's cover icons are filled shapes"
+        );
+        for tone in text.split("opacity=\"").skip(1) {
+            assert!(
+                tone.starts_with("0.4\""),
+                "{name} has a tone other than the platform's second one (0.4)"
+            );
+        }
+    }
+    assert_eq!(files.len(), 16, "not every own cover icon was checked");
 }

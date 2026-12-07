@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="16" cy="16" r="11.5"/>
-  <path d="M16 11.2L20.57 14.52L18.82 19.88H13.18L11.43 14.52Z" fill="#ffffff"/>
-  <path d="M16 11.2V7.5M20.57 14.52L24.1 13.4M18.82 19.88L21 22.9M13.18 19.88L11 22.9M11.43 14.52L7.9 13.4"/>
-  <path d="M12.2 5.2L16 7.5L19.8 5.2" />
-  <path d="M26.3 10.8L24.1 13.4L25.5 20.5"/>
-  <path d="M5.7 10.8L7.9 13.4L6.5 20.5"/>
-  <path d="M21 22.9L19.2 27M11 22.9L12.8 27"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="#ffffff">
+  <circle cx="16" cy="16" r="14" fill-opacity="0.4"/>
+  <path d="M16.00 10.50 L21.23 14.30 L19.23 20.45 L12.77 20.45 L10.77 14.30Z"/>
+  <clipPath id="disc">
+    <circle cx="16" cy="16" r="14"/>
+  </clipPath>
+  <path clip-path="url(#disc)" d="M19.12 1.33 L28.99 8.50 L24.16 9.39 L21.76 8.07 L19.76 6.20ZM30.92 14.43 L27.15 26.04 L24.81 21.72 L25.32 19.03 L26.49 16.55ZM22.10 29.70 L9.90 29.70 L13.28 26.14 L16.00 25.80 L18.72 26.14ZM4.85 26.04 L1.08 14.43 L5.51 16.55 L6.68 19.03 L7.19 21.72ZM3.01 8.50 L12.88 1.33 L12.24 6.20 L10.24 8.07 L7.84 9.39Z"/>
 </svg>
