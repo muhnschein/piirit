@@ -52,7 +52,7 @@ Item {
             // Apps run here; system opens nothing for .xdc.
             root.appRequested()
         } else if (preview && preview.openable) {
-            root.openRequested(preview.fileUrl, root.fileName, root.viewType,
+            root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
                                preview.contentWidth)
         } else if (root.showsLocation) {
             root.locationRequested()
