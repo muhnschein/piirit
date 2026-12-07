@@ -1,3 +1,2 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="#ffffff">
-  <path d="M16 2.5L30.5 15.5H26.5V29H19V21H13V29H5.5V15.5H1.5Z"/>
-</svg>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4.5l8.5 7"/><path d="M5.5 10.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8"/><path d="M10.5 19.5v-5h3v5" stroke-opacity="0.6"/></svg>
