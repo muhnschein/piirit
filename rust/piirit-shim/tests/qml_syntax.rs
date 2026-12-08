@@ -1300,6 +1300,30 @@ fn the_share_methods_and_what_answers_them_agree() {
     }
 }
 
+/// Sailjail grants every place a shared or picked file comes from: Silica pickers
+/// and share sheet hand over paths the app itself must read. Missing grant shows
+/// on phone only, as unreadable file (#372, #373: memory card, `RemovableMedia`).
+#[test]
+fn the_sandbox_reaches_every_place_a_picked_or_shared_file_comes_from() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let sailjail = block_of(&desktop, "[X-Sailjail]");
+    let granted: Vec<&str> = sailjail
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Permissions="))
+        .map(|value| value.split(';').filter(|name| !name.is_empty()).collect())
+        .unwrap_or_default();
+    // Tracker index (picker lists), home folders, memory card and USB stick.
+    for needed in ["MediaIndexing", "Pictures", "UserDirs", "RemovableMedia"] {
+        assert!(
+            granted.contains(&needed),
+            "the sandbox lacks {needed:?}, so a file from there that the \
+             picker lists or the share sheet hands over cannot be read: {granted:?}"
+        );
+    }
+}
+
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
 /// files only from a `Loader` (window's share target, viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory
