@@ -16,6 +16,7 @@ QtObject {
         }
         if (adaptor.service.length > 0) {
             StubBus.names[adaptor.service] = true
+            StubBus.claims.push(adaptor.service + " with " + Object.keys(StubBus.objects).sort())
         }
     }
     Component.onDestruction: {

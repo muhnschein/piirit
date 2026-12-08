@@ -106,6 +106,9 @@ Description[zh_TW]=以訊息傳送
 Capabilities=text/*;text/x-url;text/uri-list
 SupportsMultipleFiles=no
 
+# ExecDBus: D-Bus service file, so share sheet and notification tap start
+# app when closed (#373).
+#
 # Sailjail confines the app to $HOME/.local/share/<Org>/<App> (and the
 # .cache and .config equivalents). Without this section a relaxed default
 # profile applies instead, which is what the app ran under until now.
@@ -133,6 +136,10 @@ SupportsMultipleFiles=no
 # from the outside that UserDirs subsumes it, and this is the grant the
 # profile picture was found to need on a real device.
 #
+# RemovableMedia: memory card and USB stick (/run/media). Base profile's
+# `disable-mnt` hides them otherwise; picture there shared or attached =
+# unreadable file (#372, #373).
+#
 # Audio is for playing a voice message or a sound file in the conversation,
 # which goes through PulseAudio. Microphone is for recording one
 # (VoiceBar.qml, over the shim's VoiceRecorder), and for the sound track
@@ -155,6 +162,7 @@ SupportsMultipleFiles=no
 # only while LocationShareDialog.qml is up or a chat gets it live
 # (LocationFeed.qml).
 [X-Sailjail]
-Permissions=Internet;Pictures;MediaIndexing;UserDirs;Audio;Microphone;Camera;WebView;Location
+ExecDBus=harbour-piirit
+Permissions=Internet;Pictures;MediaIndexing;UserDirs;RemovableMedia;Audio;Microphone;Camera;WebView;Location
 OrganizationName=piirit
 ApplicationName=piirit
