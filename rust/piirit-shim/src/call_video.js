@@ -1174,7 +1174,6 @@ var piiritVideo = (function () {
         held.suspend().catch(noop);
     } catch (err) {
         /* None to be had: call goes on without. */
-        held = null;
     }
 
     /* Page sets stream on picture: remote fitted, both watched for first frame. */
