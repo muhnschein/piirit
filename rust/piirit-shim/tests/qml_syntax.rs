@@ -1324,6 +1324,29 @@ fn the_sandbox_reaches_every_place_a_picked_or_shared_file_comes_from() {
     }
 }
 
+/// Sailjail writes app's D-Bus service file only from `ExecDBus`. Without it, share sheet
+/// to closed app: "Failed to share", app never starts (#373). Same command as `Exec`.
+#[test]
+fn a_share_to_the_closed_app_can_start_it() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let exec = block_of(&desktop, "[Desktop Entry]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_string))
+        .unwrap_or_default();
+    let exec_dbus = block_of(&desktop, "[X-Sailjail]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_string))
+        .unwrap_or_default();
+    assert!(!exec.is_empty(), "the desktop entry has no Exec=");
+    assert_eq!(
+        exec_dbus, exec,
+        "[X-Sailjail] ExecDBus= is not the Exec= command, so D-Bus cannot \
+         start the app for a share"
+    );
+}
+
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
 /// files only from a `Loader` (window's share target, viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory

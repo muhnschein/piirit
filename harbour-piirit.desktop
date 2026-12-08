@@ -106,6 +106,9 @@ Description[zh_TW]=以訊息傳送
 Capabilities=text/*;text/x-url;text/uri-list
 SupportsMultipleFiles=no
 
+# ExecDBus: D-Bus service file, so share sheet and notification tap start
+# app when closed (#373).
+#
 # Sailjail confines the app to $HOME/.local/share/<Org>/<App> (and the
 # .cache and .config equivalents). Without this section a relaxed default
 # profile applies instead, which is what the app ran under until now.
@@ -159,6 +162,7 @@ SupportsMultipleFiles=no
 # only while LocationShareDialog.qml is up or a chat gets it live
 # (LocationFeed.qml).
 [X-Sailjail]
+ExecDBus=harbour-piirit
 Permissions=Internet;Pictures;MediaIndexing;UserDirs;RemovableMedia;Audio;Microphone;Camera;WebView;Location
 OrganizationName=piirit
 ApplicationName=piirit
