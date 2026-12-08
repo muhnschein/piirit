@@ -14,6 +14,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- After a call, Piirit no longer keeps the phone's sound engine running in the background, which happened after many calls and used 3 to 5% of a processor, on some phones for hours ([#386](https://github.com/muhnschein/piirit/issues/386)).
 - Sharing to Piirit from the Gallery or another app now works when Piirit is closed: it starts and asks which chat, instead of the share failing ([#373](https://github.com/muhnschein/piirit/issues/373)).
 - A picture on the memory card can now be shared to Piirit and attached in a chat, instead of ending in an error. Piirit asks once more for its permissions after the update, to add memory cards and USB sticks ([#372](https://github.com/muhnschein/piirit/issues/372)).
 - A message notification shows the chat's picture, round as in Piirit, beside the text when the banner is opened and in the Events view, unless notifications are set to say only that a message arrived ([#380](https://github.com/muhnschein/piirit/issues/380)).

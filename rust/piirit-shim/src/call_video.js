@@ -1165,6 +1165,17 @@ var piiritVideo = (function () {
         };
     }
 
+    /* Own audio context, silent, held while page is up: only then does engine reliably end
+     * call's audio with page. Else it can run on after call, ~180 wakeups a second (#386);
+     * page's own is gone by then (ring tone), or never was (incoming call). */
+    var held = null;
+    try {
+        held = new window.AudioContext();
+        held.suspend().catch(noop);
+    } catch (err) {
+        /* None to be had: call goes on without. */
+    }
+
     /* Page sets stream on picture: remote fitted, both watched for first frame. */
     var Media = window.HTMLMediaElement;
     var source = Media && Object.getOwnPropertyDescriptor
@@ -1196,6 +1207,11 @@ var piiritVideo = (function () {
     /* Rotated: new screen shape. */
     if (window.addEventListener) {
         window.addEventListener("resize", fitTheirs);
+        window.addEventListener("pagehide", function () {
+            if (held) {
+                held.close().catch(noop);
+            }
+        });
     }
 
     /* Page console to call log: warnings, errors, remote picture/camera and command lines
