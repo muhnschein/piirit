@@ -411,16 +411,26 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
             "{label} is not the platform's {icon}. {context}"
         );
     }
-    // Own picture: whole path to a present file, stub small size, ambience ink.
+    // Own picture: whole path to a present file, stub small size, ambience ink, stamped.
+    let stamp = format!("?{}", drawings_stamp());
     for (label, file) in [
         ("odd-icon", "heart-32-white.png"),
         ("odd-only", "heart-32-white.png"),
         ("light-icon", "heart-32-black.png"),
     ] {
         let url = value(label);
-        let path = url.strip_prefix("file://").unwrap_or_else(|| {
-            panic!("the home screen is not handed a file URL ({label}: {url}). {context}")
-        });
+        let path = url
+            .strip_prefix("file://")
+            .unwrap_or_else(|| {
+                panic!("the home screen is not handed a file URL ({label}: {url}). {context}")
+            })
+            .strip_suffix(&stamp)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{label} does not end in {stamp}: the home screen would show an icon it \
+                     cached before ({url}). {context}"
+                )
+            });
         assert!(
             path.ends_with(&format!("/art/cover/{file}")),
             "{label} is not {file}: {url}. {context}"
@@ -430,6 +440,57 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
             "{label} names a file that is not there: {path}. {context}"
         );
     }
+}
+
+/// POSIX `cksum` of own icon pictures, name order: stamp their URLs must carry.
+fn drawings_stamp() -> u32 {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/art/cover");
+    let mut files: Vec<_> = std::fs::read_dir(&root)
+        .expect("read qml/art/cover")
+        .map(|entry| entry.expect("read a qml/art/cover entry").path())
+        .collect();
+    files.sort();
+    let mut crc = 0u32;
+    let mut feed = |byte: u8| {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            crc = if crc & 0x8000_0000 == 0 {
+                crc << 1
+            } else {
+                (crc << 1) ^ 0x04C1_1DB7
+            };
+        }
+    };
+    let mut length = 0usize;
+    for file in &files {
+        let bytes = std::fs::read(file).expect("read an icon picture");
+        length += bytes.len();
+        bytes.into_iter().for_each(&mut feed);
+    }
+    while length > 0 {
+        feed(length.to_le_bytes()[0]);
+        length >>= 8;
+    }
+    !crc
+}
+
+/// Home screen keeps a picture by URL till it restarts: redrawn icons under the old URL
+/// stay old after an update (#384). Stamp in URL follows pictures.
+#[test]
+fn own_icon_urls_change_when_the_drawings_do() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let script = std::fs::read_to_string(root.join("qml/js/QuickActions.js"))
+        .expect("read qml/js/QuickActions.js");
+    let stamp = script
+        .split("\nvar drawing = \"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("qml/js/QuickActions.js has no `var drawing`");
+    assert_eq!(
+        stamp,
+        drawings_stamp().to_string(),
+        "qml/art/cover changed but the stamp did not; run scripts/render-cover-icons.sh"
+    );
 }
 
 /// Strings or numbers in the JS array literal a line `var <name> = [` opens.

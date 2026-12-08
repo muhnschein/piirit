@@ -1959,8 +1959,8 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
-/// at `Theme.iconSizeSmall` (32 at ratio 1): square, any line at least 4 px there (home is
-/// Lautta's cover icon, 3 on 24), second tone 0.4 (platform's) or 0.6 (Lautta's).
+/// at `Theme.iconSizeSmall` (32 at ratio 1): square, any line at least 4 px there, second
+/// tone 0.4 as platform's.
 #[test]
 fn own_cover_icons_are_as_bold_as_the_theme_draws_them() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1999,8 +1999,8 @@ fn own_cover_icons_are_as_bold_as_the_theme_draws_them() {
         }
         for tone in text.split("opacity=\"").skip(1) {
             assert!(
-                tone.starts_with("0.4\"") || tone.starts_with("0.6\""),
-                "{name} has a tone other than the second ones (0.4, 0.6)"
+                tone.starts_with("0.4\""),
+                "{name} has a tone other than the platform's second one (0.4)"
             );
         }
     }

@@ -75,12 +75,16 @@ var themeIcons = {
     "mic-off": "icon-cover-mute"
 }
 
+/// Stamp on own icon URLs: home screen caches pictures by URL till it restarts, so
+/// redrawn icons need a new URL. render-cover-icons.sh sets it: cksum of qml/art/cover.
+var drawing = "4125408814"
+
 /// Icon URL: theme's where it has one, else own file under `qmlRoot` (URL of qml/).
 function iconSource(name, size, onDark, qmlRoot) {
     if (themeIcons.hasOwnProperty(name)) {
         return "image://theme/" + themeIcons[name]
     }
-    return qmlRoot + iconFile(name, size, onDark)
+    return qmlRoot + iconFile(name, size, onDark) + "?" + drawing
 }
 
 /// Own icon path rel. to qml/: nearest `size` (home screen draws as-is), white on dark

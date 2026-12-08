@@ -10,6 +10,7 @@
 # Needs rsvg-convert (librsvg2-bin).
 # Output committed: build and CI don't run this.
 set -eu
+export LC_ALL=C
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 out=$root/qml/art/cover
@@ -34,3 +35,9 @@ for source in "$root"/icons/cover/*.svg; do
         "$rsvg" -w "$size" -h "$size" "$work/$name-black.svg" -o "$out/$name-$size-black.png"
     done
 done
+
+# Home screen caches pictures by URL: new drawings, new stamp in URL.
+stamp=$(cat "$out"/*.png | cksum | cut -d' ' -f1)
+script=$root/qml/js/QuickActions.js
+sed "s/^var drawing = \".*\"\$/var drawing = \"$stamp\"/" "$script" > "$work/QuickActions.js"
+cat "$work/QuickActions.js" > "$script"
