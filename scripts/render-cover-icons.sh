@@ -1,13 +1,16 @@
 #!/bin/sh
-# Render cover quick action icons/cover/*.svg to
+# Render own cover quick action icons/cover/*.svg (platform's set covers rest:
+# `themeIcons` in qml/js/QuickActions.js) to
 # qml/art/cover/<name>-<size>-<ink>.png. Home screen draws them from file, so
 # each must come at shown size and colour: one per icon size
 # (Theme.iconSizeSmall, 32 at 1.0 to 64 at 2.0), white for dark ambience, black
 # for light. Cover picks file: qml/js/QuickActions.js.
 #
-# Sources white; black = recoloured copy. Needs rsvg-convert (librsvg2-bin).
+# Sources ink #ffffff; black = recoloured copy, so masks say white/black, not hex.
+# Needs rsvg-convert (librsvg2-bin).
 # Output committed: build and CI don't run this.
 set -eu
+export LC_ALL=C
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 out=$root/qml/art/cover
@@ -32,3 +35,9 @@ for source in "$root"/icons/cover/*.svg; do
         "$rsvg" -w "$size" -h "$size" "$work/$name-black.svg" -o "$out/$name-$size-black.png"
     done
 done
+
+# Home screen caches pictures by URL: new drawings, new stamp in URL.
+stamp=$(cat "$out"/*.png | cksum | cut -d' ' -f1)
+script=$root/qml/js/QuickActions.js
+sed "s/^var drawing = \".*\"\$/var drawing = \"$stamp\"/" "$script" > "$work/QuickActions.js"
+cat "$work/QuickActions.js" > "$script"
