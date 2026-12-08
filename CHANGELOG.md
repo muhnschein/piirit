@@ -15,6 +15,7 @@ docs/BUILDING.md, "Cutting a release").
 **Other changes**
 
 - The quick action icons on Piirit's cover match the stock apps: search, photo, the microphone in a call and the star, person and speech bubble chat icons are the system's own, and the rest are redrawn in the same bold style ([#379](https://github.com/muhnschein/piirit/issues/379)).
+- Picking a webxdc app with "From the phone" now goes straight back to the chat instead of leaving the app store page on top ([#324](https://github.com/muhnschein/piirit/issues/324), [#375](https://github.com/muhnschein/piirit/issues/375)).
 - A picture Piirit can't show, because it is damaged or in a format the phone can't read, now shows its file name and size, and a tap opens it in another app, instead of an empty box ([#377](https://github.com/muhnschein/piirit/pull/377)).
 - Videos recorded with the phone upright or upside down now play the right way up on phones with a mainline kernel, such as the MEDION E4504, instead of lying on their side ([#365](https://github.com/muhnschein/piirit/pull/365)).
 - A video recorded in Piirit is written as MP4 (H.264, AAC), as its name says; on some phones it was a Matroska file named `.mp4`. It is recorded at most 1280 pixels on its long side (640 when media quality is set to use less data) instead of the camera's largest size, up to 4K on some phones. A recording that still holds another format gets that format's name ([#359](https://github.com/muhnschein/piirit/pull/359)).
