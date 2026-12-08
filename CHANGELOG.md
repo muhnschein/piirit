@@ -27,6 +27,7 @@ docs/BUILDING.md, "Cutting a release").
 - A video that has played to its end shows its still frame again instead of a black picture ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - In a call, the camera switch is greyed out for the rest of the call when the camera does not start. The camera page says in Piirit's own words when a recording fails ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy ([#361](https://github.com/muhnschein/piirit/pull/361)).
+- Piirit gives back the memory it used for turning voice messages into text. About 100 MB stayed taken until it was closed ([#387](https://github.com/muhnschein/piirit/issues/387)).
 
 ## 2.4.0 — 2026-11-27
 

@@ -301,6 +301,47 @@ fn an_engine_unloads_and_loads_again() {
     }
 }
 
+/// This process's resident memory, kB.
+fn resident() -> usize {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))
+        .and_then(|rest| rest.trim().strip_suffix(" kB"))
+        .and_then(|kb| kb.parse().ok())
+        .unwrap()
+}
+
+/// Blocks too small for pages of their own, freed by a thread that keeps the last: glibc holds on
+/// to the rest, as after a real model's run.
+#[cfg(target_env = "gnu")]
+#[test]
+fn a_dropped_engine_hands_freed_memory_back_to_the_system() {
+    const BLOCK: usize = 64 * 1024;
+    const BLOCKS: usize = 1600;
+    let engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    let before = resident();
+    let last = std::thread::spawn(|| {
+        let mut blocks: Vec<Vec<u8>> = (0..BLOCKS).map(|_| vec![1_u8; BLOCK]).collect();
+        blocks.pop()
+    })
+    .join()
+    .unwrap();
+    let held = resident() - before;
+    let freed = BLOCK * BLOCKS / 1024;
+    assert!(
+        held > freed / 2,
+        "nothing held: {held} of {freed} kB; test proves nothing"
+    );
+    drop(engine);
+    let left = resident().saturating_sub(before);
+    assert!(
+        left < freed / 10,
+        "{left} of {freed} kB still with the process"
+    );
+    drop(last);
+}
+
 /// Field `index` (1-based, after the `(comm)`) of `/proc/self/task/<tid>/stat`.
 fn stat_field(stat: &str, index: usize) -> String {
     let after = &stat[stat.rfind(')').unwrap() + 2..];
