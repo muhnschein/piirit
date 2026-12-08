@@ -1165,18 +1165,12 @@ var piiritVideo = (function () {
         };
     }
 
-    /* Page's audio contexts (ring tone): held, closed when page goes. One page lets go of can
-     * leave engine's audio running after call, ~180 wakeups a second (#386). */
-    var contexts = [];
-    var Context = window.AudioContext;
-    if (Context) {
-        var Held = function (options) {
-            var context = new Context(options);
-            contexts.push(context);
-            return context;
-        };
-        Held.prototype = Context.prototype;
-        window.AudioContext = Held;
+    /* Own audio context, silent, held while page is up: only then does engine reliably end
+     * call's audio with page. Else it can run on after call, ~180 wakeups a second (#386);
+     * page's own is gone by then (ring tone), or never was (incoming call). */
+    var held = window.AudioContext ? new window.AudioContext() : null;
+    if (held) {
+        held.suspend();
     }
 
     /* Page sets stream on picture: remote fitted, both watched for first frame. */
@@ -1211,11 +1205,9 @@ var piiritVideo = (function () {
     if (window.addEventListener) {
         window.addEventListener("resize", fitTheirs);
         window.addEventListener("pagehide", function () {
-            contexts.forEach(function (context) {
-                if (context.state !== "closed") {
-                    context.close();
-                }
-            });
+            if (held) {
+                held.close();
+            }
         });
     }
 

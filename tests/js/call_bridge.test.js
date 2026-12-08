@@ -77,14 +77,15 @@ class Stream {
 }
 
 class AudioContext {
-    constructor(options) {
-        this.options = options;
+    constructor() {
         this.state = "running";
-        this.closes = 0;
+    }
+    suspend() {
+        this.state = "suspended";
+        return Promise.resolve();
     }
     close() {
         this.state = "closed";
-        this.closes++;
         return Promise.resolve();
     }
 }
@@ -380,7 +381,12 @@ function makeWorld(search, options) {
         XMLHttpRequest,
         RTCPeerConnection: PeerConnection,
         HTMLMediaElement: opts.mediaElement ? HTMLMediaElement : undefined,
-        AudioContext: opts.noAudioContext ? undefined : AudioContext,
+        AudioContext: opts.noAudioContext ? undefined : class extends AudioContext {
+            constructor(options) {
+                super(options);
+                world.contexts.push(new WeakRef(this));
+            }
+        },
         Promise,
         JSON,
         console: {
@@ -401,6 +407,7 @@ function makeWorld(search, options) {
     };
     window.window = window;
     world.window = window;
+    world.contexts = [];
     world.console = [];
     world.context = vm.createContext(window);
     for (const { file, code } of FILES) {
@@ -1956,11 +1963,10 @@ test("shut while a failed opening waits to try again, it is not tried until open
     assert.equal(audioSender(connection).track.label, "mic-2");
 });
 
-test("an audio context the page let go of is still held", async () => {
+test("one silent audio context is held while the page is up, and closed when it goes", async () => {
     v8.setFlagsFromString("--expose_gc");
     const gc = vm.runInNewContext("gc");
-    const world = makeWorld("?noOutgoingVideoInitially");
-    const tone = new WeakRef(new world.window.AudioContext());
+    const world = makeWorld(VOICE);
     const loose = new WeakRef(new AudioContext());
     // WeakRef keeps its target until the turn ends.
     for (let i = 0; i < 20 && loose.deref(); i++) {
@@ -1968,27 +1974,18 @@ test("an audio context the page let go of is still held", async () => {
         gc();
     }
     assert.equal(loose.deref(), undefined, "collector ran");
-    assert.ok(tone.deref(), "collected: engine's audio can stay on after the call (#386)");
+    assert.equal(world.contexts.length, 1);
+    const held = world.contexts[0].deref();
+    assert.ok(held, "collected: engine's audio can stay on after the call (#386)");
+    assert.equal(held.state, "suspended", "makes no sound, and costs nothing in the call");
+
+    world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
+    assert.equal(held.state, "closed");
 });
 
-test("the page's audio contexts are the engine's own, and closed when the page goes", async () => {
-    const world = makeWorld("?noOutgoingVideoInitially");
-    const tone = new world.window.AudioContext({ latencyHint: "playback" });
-    assert.ok(tone instanceof world.window.AudioContext, "the page still makes its own kind of context");
-    assert.ok(tone instanceof AudioContext, "the engine's own context, not a stand-in for one");
-    assert.equal(tone.options.latencyHint, "playback", "asked for as the page asked");
-    const over = new world.window.AudioContext();
-    over.close();
-    assert.equal(tone.state, "running", "nothing closed while the page is up");
-
-    (world.windowListeners.pagehide || []).forEach((fn) => fn({ type: "pagehide" }));
-    assert.equal(tone.state, "closed");
-    assert.equal(over.closes, 1, "closed once by the page, not again");
-});
-
-test("a page whose engine has no audio contexts still gets its microphone", async () => {
-    const world = makeWorld("?noOutgoingVideoInitially", { noAudioContext: true });
+test("an engine without audio contexts still gets its microphone, and the page goes quietly", async () => {
+    const world = makeWorld(VOICE, { noAudioContext: true });
     const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
     assert.equal(stream.getAudioTracks().length, 1);
-    (world.windowListeners.pagehide || []).forEach((fn) => fn({ type: "pagehide" }));
+    world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
 });
