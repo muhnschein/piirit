@@ -140,7 +140,7 @@ Page {
 
     Connections {
         target: chats
-        onMessage_arrived: notifier.arrived(chat_id, chat_name, sender, preview)
+        onMessage_arrived: notifier.arrived(chat_id, chat_name, sender, preview, picture)
         onMessage_restated: notifier.restated(chat_id, chat_name, sender, preview, unread)
         // Emitted once rows set.
         onRows_changed: {

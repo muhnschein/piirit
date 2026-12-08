@@ -14,6 +14,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- A message notification shows the chat's picture, round as in Piirit, beside the text when the banner is opened and in the Events view, unless notifications are set to say only that a message arrived ([#380](https://github.com/muhnschein/piirit/issues/380)).
 - The quick action icons on Piirit's cover match the stock apps: search, photo, the microphone in a call and the star, person and speech bubble chat icons are the system's own, and the rest are redrawn in the same bold style ([#379](https://github.com/muhnschein/piirit/issues/379)).
 - Picking a webxdc app with "From the phone" now goes straight back to the chat instead of leaving the app store page on top ([#324](https://github.com/muhnschein/piirit/issues/324), [#375](https://github.com/muhnschein/piirit/issues/375)).
 - A picture Piirit can't show, because it is damaged or in a format the phone can't read, now shows its file name and size, and a tap opens it in another app, instead of an empty box ([#377](https://github.com/muhnschein/piirit/pull/377)).
