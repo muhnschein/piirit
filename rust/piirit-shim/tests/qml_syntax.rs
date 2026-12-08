@@ -1300,6 +1300,53 @@ fn the_share_methods_and_what_answers_them_agree() {
     }
 }
 
+/// Sailjail grants every place a shared or picked file comes from: Silica pickers
+/// and share sheet hand over paths the app itself must read. Missing grant shows
+/// on phone only, as unreadable file (#372, #373: memory card, `RemovableMedia`).
+#[test]
+fn the_sandbox_reaches_every_place_a_picked_or_shared_file_comes_from() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let sailjail = block_of(&desktop, "[X-Sailjail]");
+    let granted: Vec<&str> = sailjail
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Permissions="))
+        .map(|value| value.split(';').filter(|name| !name.is_empty()).collect())
+        .unwrap_or_default();
+    // Tracker index (picker lists), home folders, memory card and USB stick.
+    for needed in ["MediaIndexing", "Pictures", "UserDirs", "RemovableMedia"] {
+        assert!(
+            granted.contains(&needed),
+            "the sandbox lacks {needed:?}, so a file from there that the \
+             picker lists or the share sheet hands over cannot be read: {granted:?}"
+        );
+    }
+}
+
+/// Sailjail writes app's D-Bus service file only from `ExecDBus`. Without it, share sheet
+/// to closed app: "Failed to share", app never starts (#373). Same command as `Exec`.
+#[test]
+fn a_share_to_the_closed_app_can_start_it() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let exec = block_of(&desktop, "[Desktop Entry]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_string))
+        .unwrap_or_default();
+    let exec_dbus = block_of(&desktop, "[X-Sailjail]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_string))
+        .unwrap_or_default();
+    assert!(!exec.is_empty(), "the desktop entry has no Exec=");
+    assert_eq!(
+        exec_dbus, exec,
+        "[X-Sailjail] ExecDBus= is not the Exec= command, so D-Bus cannot \
+         start the app for a share"
+    );
+}
+
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
 /// files only from a `Loader` (window's share target, viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory

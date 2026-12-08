@@ -159,12 +159,19 @@ ApplicationWindow {
     }
     /// Live sharing on, no position going out: bars warn.
     readonly property bool locationStalled: locationFeed.stalled
-    /// Chat notification tapped: window's list opens it.
-    NotifierTaps {
+    /// Chat notification tapped: window's list opens it. Adaptor owns bus name, so built only
+    /// once share target settled: share sheet that started app calls `/share/files` the moment
+    /// name is taken (#373).
+    Loader {
         objectName: "notifierTaps"
-        onChatRequested: {
-            if (appWindow.chatList !== null) {
-                appWindow.chatList.showChat(chatId)
+        active: shareTarget.status === Loader.Ready || shareTarget.status === Loader.Error
+        sourceComponent: Component {
+            NotifierTaps {
+                onChatRequested: {
+                    if (appWindow.chatList !== null) {
+                        appWindow.chatList.showChat(chatId)
+                    }
+                }
             }
         }
     }

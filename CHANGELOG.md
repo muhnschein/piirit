@@ -14,7 +14,8 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- Piirit gives back the memory it used for turning voice messages into text. About 100 MB stayed taken until it was closed ([#387](https://github.com/muhnschein/piirit/issues/387)).
+- Sharing to Piirit from the Gallery or another app now works when Piirit is closed: it starts and asks which chat, instead of the share failing ([#373](https://github.com/muhnschein/piirit/issues/373)).
+- A picture on the memory card can now be shared to Piirit and attached in a chat, instead of ending in an error. Piirit asks once more for its permissions after the update, to add memory cards and USB sticks ([#372](https://github.com/muhnschein/piirit/issues/372)).
 - A message notification shows the chat's picture, round as in Piirit, beside the text when the banner is opened and in the Events view, unless notifications are set to say only that a message arrived ([#380](https://github.com/muhnschein/piirit/issues/380)).
 - The quick action icons on Piirit's cover match the stock apps: search, photo, the microphone in a call and the star, person and speech bubble chat icons are the system's own, and the rest are redrawn in the same bold style ([#379](https://github.com/muhnschein/piirit/issues/379)).
 - Picking a webxdc app with "From the phone" now goes straight back to the chat instead of leaving the app store page on top ([#324](https://github.com/muhnschein/piirit/issues/324), [#375](https://github.com/muhnschein/piirit/issues/375)).
@@ -25,6 +26,7 @@ docs/BUILDING.md, "Cutting a release").
 - A video that has played to its end shows its still frame again instead of a black picture ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - In a call, the camera switch is greyed out for the rest of the call when the camera does not start. The camera page says in Piirit's own words when a recording fails ([#359](https://github.com/muhnschein/piirit/pull/359)).
 - Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy ([#361](https://github.com/muhnschein/piirit/pull/361)).
+- Piirit gives back the memory it used for turning voice messages into text. About 100 MB stayed taken until it was closed ([#387](https://github.com/muhnschein/piirit/issues/387)).
 
 ## 2.4.0 — 2026-11-27
 
