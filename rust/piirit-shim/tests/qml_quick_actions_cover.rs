@@ -357,8 +357,9 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
         "false|true",
         "with room for one the cover offers more than one. {context}"
     );
-    assert!(
-        value("held-right-icon").ends_with("search-32-white.png"),
+    assert_eq!(
+        value("held-right-icon"),
+        "image://theme/icon-cover-search",
         "with room for one the cover does not offer the left action. {context}"
     );
     assert_eq!(
@@ -398,19 +399,38 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
         "a lit face was put in the fading strip rather than above it. {context}"
     );
 
-    // Each picture: whole path to a present file, stub small size, ambience ink.
+    // Platform's icon where it has one: theme scales and inks it, as stock apps'.
+    for (label, icon) in [
+        ("one-icon", "icon-cover-search"),
+        ("two-left", "icon-cover-search"),
+        ("two-right", "icon-cover-favorite"),
+    ] {
+        assert_eq!(
+            value(label),
+            format!("image://theme/{icon}"),
+            "{label} is not the platform's {icon}. {context}"
+        );
+    }
+    // Own picture: whole path to a present file, stub small size, ambience ink, stamped.
+    let stamp = format!("?{}", drawings_stamp());
     for (label, file) in [
-        ("one-icon", "search-32-white.png"),
-        ("two-left", "search-32-white.png"),
-        ("two-right", "star-32-white.png"),
         ("odd-icon", "heart-32-white.png"),
         ("odd-only", "heart-32-white.png"),
         ("light-icon", "heart-32-black.png"),
     ] {
         let url = value(label);
-        let path = url.strip_prefix("file://").unwrap_or_else(|| {
-            panic!("the home screen is not handed a file URL ({label}: {url}). {context}")
-        });
+        let path = url
+            .strip_prefix("file://")
+            .unwrap_or_else(|| {
+                panic!("the home screen is not handed a file URL ({label}: {url}). {context}")
+            })
+            .strip_suffix(&stamp)
+            .unwrap_or_else(|| {
+                panic!(
+                    "{label} does not end in {stamp}: the home screen would show an icon it \
+                     cached before ({url}). {context}"
+                )
+            });
         assert!(
             path.ends_with(&format!("/art/cover/{file}")),
             "{label} is not {file}: {url}. {context}"
@@ -420,6 +440,57 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
             "{label} names a file that is not there: {path}. {context}"
         );
     }
+}
+
+/// POSIX `cksum` of own icon pictures, name order: stamp their URLs must carry.
+fn drawings_stamp() -> u32 {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/art/cover");
+    let mut files: Vec<_> = std::fs::read_dir(&root)
+        .expect("read qml/art/cover")
+        .map(|entry| entry.expect("read a qml/art/cover entry").path())
+        .collect();
+    files.sort();
+    let mut crc = 0u32;
+    let mut feed = |byte: u8| {
+        crc ^= u32::from(byte) << 24;
+        for _ in 0..8 {
+            crc = if crc & 0x8000_0000 == 0 {
+                crc << 1
+            } else {
+                (crc << 1) ^ 0x04C1_1DB7
+            };
+        }
+    };
+    let mut length = 0usize;
+    for file in &files {
+        let bytes = std::fs::read(file).expect("read an icon picture");
+        length += bytes.len();
+        bytes.into_iter().for_each(&mut feed);
+    }
+    while length > 0 {
+        feed(length.to_le_bytes()[0]);
+        length >>= 8;
+    }
+    !crc
+}
+
+/// Home screen keeps a picture by URL till it restarts: redrawn icons under the old URL
+/// stay old after an update (#384). Stamp in URL follows pictures.
+#[test]
+fn own_icon_urls_change_when_the_drawings_do() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let script = std::fs::read_to_string(root.join("qml/js/QuickActions.js"))
+        .expect("read qml/js/QuickActions.js");
+    let stamp = script
+        .split("\nvar drawing = \"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("qml/js/QuickActions.js has no `var drawing`");
+    assert_eq!(
+        stamp,
+        drawings_stamp().to_string(),
+        "qml/art/cover changed but the stamp did not; run scripts/render-cover-icons.sh"
+    );
 }
 
 /// Strings or numbers in the JS array literal a line `var <name> = [` opens.
@@ -438,9 +509,64 @@ fn listed(script: &str, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every icon an action can wear (reader's, call microphone) drawn at every cover size, both
-/// inks, as square RGBA. Every icon drawn is one of those, from a present source.
+/// `name: value` string pairs in the JS object literal a line `var <name> = {` opens.
+fn mapped(script: &str, name: &str) -> Vec<(String, String)> {
+    let start = format!("\nvar {name} = {{");
+    let at = script
+        .find(&start)
+        .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
+    script[at + start.len()..]
+        .split('}')
+        .next()
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|pair| pair.split_once(':'))
+        .map(|(key, value)| {
+            let bare = |text: &str| text.trim().trim_matches('"').to_string();
+            (bare(key), bare(value))
+        })
+        .collect()
+}
+
+/// Platform's cover icon set (`icon-cover-*`, sailfish-content-graphics-default 1.4.6 on
+/// SFOS 5.2.0.22). Name outside it draws nothing on the home screen.
+const PLATFORM_COVER_ICONS: [&str; 29] = [
+    "alarm",
+    "answer",
+    "backup",
+    "camera",
+    "cancel",
+    "dialer",
+    "favorite",
+    "hangup",
+    "location",
+    "message",
+    "mute",
+    "new",
+    "next",
+    "next-song",
+    "pause",
+    "people",
+    "play",
+    "previous",
+    "previous-song",
+    "record",
+    "refresh",
+    "reject",
+    "search",
+    "shuffle",
+    "subview",
+    "sync",
+    "timer",
+    "transfers",
+    "unmute",
+];
+
+/// Every icon an action can wear (reader's, call microphone): the platform's where it has
+/// one, else own, drawn at every cover size, both inks, as square RGBA. Every icon drawn is
+/// one of those, from a present source.
 #[test]
+#[allow(clippy::too_many_lines)]
 fn every_quick_action_icon_is_drawn_at_every_size_in_both_inks() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let script = std::fs::read_to_string(root.join("qml/js/QuickActions.js"))
@@ -468,6 +594,31 @@ fn every_quick_action_icon_is_drawn_at_every_size_in_both_inks() {
         "the icons are not the twenty-one offered and the call's two: {icons:?}"
     );
     assert_eq!(sizes, [32, 40, 48, 56, 64], "the sizes moved");
+
+    let themed = mapped(&script, "themeIcons");
+    assert_eq!(
+        themed.len(),
+        7,
+        "the icons the platform draws are not search, photo, star, person, bubble and the \
+         microphone's two: {themed:?}"
+    );
+    for (icon, theme) in &themed {
+        assert!(
+            icons.contains(icon),
+            "{icon} is given a platform icon but no action wears it"
+        );
+        assert!(
+            theme
+                .strip_prefix("icon-cover-")
+                .is_some_and(|name| PLATFORM_COVER_ICONS.contains(&name)),
+            "{icon} is given {theme}, which is not one of the platform's cover icons"
+        );
+        assert!(
+            !root.join(format!("icons/cover/{icon}.svg")).exists(),
+            "icons/cover/{icon}.svg is kept, but the platform draws {icon}"
+        );
+    }
+    icons.retain(|icon| !themed.iter().any(|(name, _)| name == icon));
 
     let mut expected = std::collections::BTreeSet::new();
     for icon in &icons {

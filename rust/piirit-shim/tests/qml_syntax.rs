@@ -1909,52 +1909,100 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
     );
 }
 
-/// Own icons drawn like Sailfish's: every line 2 px per pixel ratio wide at the size shown
-/// (settings rows `Theme.iconSizeMedium`, 64 at ratio 1; cover `Theme.iconSizeSmall`, 32).
+/// Own settings icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide
+/// at the size shown (`Theme.iconSizeMedium`, 64 at ratio 1).
 #[test]
 fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for (dir, shown) in [("qml/art/settings", 64.0), ("icons/cover", 32.0)] {
-        let mut files: Vec<_> = fs::read_dir(root.join(dir))
-            .unwrap_or_else(|error| panic!("read {dir}: {error}"))
-            .map(|entry| entry.expect("read a directory entry").path())
-            .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+    let (dir, shown) = ("qml/art/settings", 64.0);
+    let mut files: Vec<_> = fs::read_dir(root.join(dir))
+        .unwrap_or_else(|error| panic!("read {dir}: {error}"))
+        .map(|entry| entry.expect("read a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+        .collect();
+    files.sort();
+    for file in files {
+        let text = fs::read_to_string(&file).expect("read an icon");
+        let name = file.display();
+        let view_box = text
+            .split("viewBox=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap_or_else(|| panic!("{name} has no viewBox"));
+        let units: f64 = view_box
+            .split_whitespace()
+            .nth(2)
+            .and_then(|width| width.parse().ok())
+            .unwrap_or_else(|| panic!("{name}'s viewBox has no width"));
+        let widths: Vec<f64> = text
+            .split("stroke-width=\"")
+            .skip(1)
+            .map(|rest| {
+                rest.split('"')
+                    .next()
+                    .and_then(|width| width.parse().ok())
+                    .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"))
+            })
             .collect();
-        files.sort();
-        for file in files {
-            let text = fs::read_to_string(&file).expect("read an icon");
-            let name = file.display();
-            let view_box = text
-                .split("viewBox=\"")
-                .nth(1)
-                .and_then(|rest| rest.split('"').next())
-                .unwrap_or_else(|| panic!("{name} has no viewBox"));
-            let units: f64 = view_box
-                .split_whitespace()
-                .nth(2)
+        assert!(!widths.is_empty(), "{name} sets no stroke-width");
+        for width in widths {
+            let pixels = width / units * shown;
+            assert!(
+                (pixels - 2.0).abs() < 0.01,
+                "{name} draws a line {pixels} px wide at {shown} px, not 2 as the theme's"
+            );
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 2, "not every own settings icon was checked");
+}
+
+/// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
+/// at `Theme.iconSizeSmall` (32 at ratio 1): square, any line at least 4 px there, second
+/// tone 0.4 as platform's.
+#[test]
+fn own_cover_icons_are_as_bold_as_the_theme_draws_them() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files: Vec<_> = fs::read_dir(root.join("icons/cover"))
+        .expect("read icons/cover")
+        .map(|entry| entry.expect("read a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+        .collect();
+    files.sort();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read an icon");
+        let name = file.display();
+        let view_box: Vec<f64> = text
+            .split("viewBox=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap_or_else(|| panic!("{name} has no viewBox"))
+            .split_whitespace()
+            .map(|number| number.parse().expect("a viewBox number"))
+            .collect();
+        assert!(
+            view_box.len() == 4 && (view_box[2] - view_box[3]).abs() < f64::EPSILON,
+            "{name} is not square: {view_box:?}"
+        );
+        for rest in text.split("stroke-width=\"").skip(1) {
+            let width: f64 = rest
+                .split('"')
+                .next()
                 .and_then(|width| width.parse().ok())
-                .unwrap_or_else(|| panic!("{name}'s viewBox has no width"));
-            let widths: Vec<f64> = text
-                .split("stroke-width=\"")
-                .skip(1)
-                .map(|rest| {
-                    rest.split('"')
-                        .next()
-                        .and_then(|width| width.parse().ok())
-                        .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"))
-                })
-                .collect();
-            assert!(!widths.is_empty(), "{name} sets no stroke-width");
-            for width in widths {
-                let pixels = width / units * shown;
-                assert!(
-                    (pixels - 2.0).abs() < 0.01,
-                    "{name} draws a line {pixels} px wide at {shown} px, not 2 as the theme's"
-                );
-            }
-            checked += 1;
+                .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"));
+            let pixels = width / view_box[2] * 32.0;
+            assert!(
+                pixels >= 4.0 - 0.01,
+                "{name} draws a line {pixels} px wide at 32 px, thinner than the platform's"
+            );
+        }
+        for tone in text.split("opacity=\"").skip(1) {
+            assert!(
+                tone.starts_with("0.4\""),
+                "{name} has a tone other than the platform's second one (0.4)"
+            );
         }
     }
-    assert_eq!(checked, 25, "not every own icon was checked");
+    assert_eq!(files.len(), 16, "not every own cover icon was checked");
 }

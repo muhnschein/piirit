@@ -63,8 +63,9 @@ BackgroundItem {
         if (name === "") {
             return ""
         }
-        return Qt.resolvedUrl("../" + QuickActions.iconFile(
-            name, preview.iconSize, QuickActions.isLight(Theme.primaryColor)))
+        return QuickActions.iconSource(name, preview.iconSize,
+                                       QuickActions.isLight(Theme.primaryColor),
+                                       Qt.resolvedUrl("../"))
     }
 
     height: picture.height + Theme.paddingSmall + caption.height
