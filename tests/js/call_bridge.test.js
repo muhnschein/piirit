@@ -14,6 +14,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const v8 = require("node:v8");
 const vm = require("node:vm");
 
 const SRC = path.join(__dirname, "..", "..", "rust", "piirit-shim", "src");
@@ -72,6 +73,19 @@ class Stream {
     }
     removeTrack(track) {
         this.tracks = this.tracks.filter((t) => t !== track);
+    }
+}
+
+class AudioContext {
+    constructor(options) {
+        this.options = options;
+        this.state = "running";
+        this.closes = 0;
+    }
+    close() {
+        this.state = "closed";
+        this.closes++;
+        return Promise.resolve();
     }
 }
 
@@ -366,6 +380,7 @@ function makeWorld(search, options) {
         XMLHttpRequest,
         RTCPeerConnection: PeerConnection,
         HTMLMediaElement: opts.mediaElement ? HTMLMediaElement : undefined,
+        AudioContext: opts.noAudioContext ? undefined : AudioContext,
         Promise,
         JSON,
         console: {
@@ -1939,4 +1954,41 @@ test("shut while a failed opening waits to try again, it is not tried until open
 
     await command(world, "microphone-on");
     assert.equal(audioSender(connection).track.label, "mic-2");
+});
+
+test("an audio context the page let go of is still held", async () => {
+    v8.setFlagsFromString("--expose_gc");
+    const gc = vm.runInNewContext("gc");
+    const world = makeWorld("?noOutgoingVideoInitially");
+    const tone = new WeakRef(new world.window.AudioContext());
+    const loose = new WeakRef(new AudioContext());
+    // WeakRef keeps its target until the turn ends.
+    for (let i = 0; i < 20 && loose.deref(); i++) {
+        await settle();
+        gc();
+    }
+    assert.equal(loose.deref(), undefined, "collector ran");
+    assert.ok(tone.deref(), "collected: engine's audio can stay on after the call (#386)");
+});
+
+test("the page's audio contexts are the engine's own, and closed when the page goes", async () => {
+    const world = makeWorld("?noOutgoingVideoInitially");
+    const tone = new world.window.AudioContext({ latencyHint: "playback" });
+    assert.ok(tone instanceof world.window.AudioContext, "the page still makes its own kind of context");
+    assert.ok(tone instanceof AudioContext, "the engine's own context, not a stand-in for one");
+    assert.equal(tone.options.latencyHint, "playback", "asked for as the page asked");
+    const over = new world.window.AudioContext();
+    over.close();
+    assert.equal(tone.state, "running", "nothing closed while the page is up");
+
+    (world.windowListeners.pagehide || []).forEach((fn) => fn({ type: "pagehide" }));
+    assert.equal(tone.state, "closed");
+    assert.equal(over.closes, 1, "closed once by the page, not again");
+});
+
+test("a page whose engine has no audio contexts still gets its microphone", async () => {
+    const world = makeWorld("?noOutgoingVideoInitially", { noAudioContext: true });
+    const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
+    assert.equal(stream.getAudioTracks().length, 1);
+    (world.windowListeners.pagehide || []).forEach((fn) => fn({ type: "pagehide" }));
 });

@@ -1165,6 +1165,20 @@ var piiritVideo = (function () {
         };
     }
 
+    /* Page's audio contexts (ring tone): held, closed when page goes. One page lets go of can
+     * leave engine's audio running after call, ~180 wakeups a second (#386). */
+    var contexts = [];
+    var Context = window.AudioContext;
+    if (Context) {
+        var Held = function (options) {
+            var context = new Context(options);
+            contexts.push(context);
+            return context;
+        };
+        Held.prototype = Context.prototype;
+        window.AudioContext = Held;
+    }
+
     /* Page sets stream on picture: remote fitted, both watched for first frame. */
     var Media = window.HTMLMediaElement;
     var source = Media && Object.getOwnPropertyDescriptor
@@ -1196,6 +1210,13 @@ var piiritVideo = (function () {
     /* Rotated: new screen shape. */
     if (window.addEventListener) {
         window.addEventListener("resize", fitTheirs);
+        window.addEventListener("pagehide", function () {
+            contexts.forEach(function (context) {
+                if (context.state !== "closed") {
+                    context.close();
+                }
+            });
+        });
     }
 
     /* Page console to call log: warnings, errors, remote picture/camera and command lines
