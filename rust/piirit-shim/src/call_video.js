@@ -1170,7 +1170,7 @@ var piiritVideo = (function () {
      * page's own is gone by then (ring tone), or never was (incoming call). */
     var held = window.AudioContext ? new window.AudioContext() : null;
     if (held) {
-        held.suspend();
+        held.suspend().catch(noop);
     }
 
     /* Page sets stream on picture: remote fitted, both watched for first frame. */
@@ -1206,7 +1206,7 @@ var piiritVideo = (function () {
         window.addEventListener("resize", fitTheirs);
         window.addEventListener("pagehide", function () {
             if (held) {
-                held.close();
+                held.close().catch(noop);
             }
         });
     }
