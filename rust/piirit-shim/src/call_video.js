@@ -1168,9 +1168,13 @@ var piiritVideo = (function () {
     /* Own audio context, silent, held while page is up: only then does engine reliably end
      * call's audio with page. Else it can run on after call, ~180 wakeups a second (#386);
      * page's own is gone by then (ring tone), or never was (incoming call). */
-    var held = window.AudioContext ? new window.AudioContext() : null;
-    if (held) {
+    var held = null;
+    try {
+        held = new window.AudioContext();
         held.suspend().catch(noop);
+    } catch (err) {
+        /* None to be had: call goes on without. */
+        held = null;
     }
 
     /* Page sets stream on picture: remote fitted, both watched for first frame. */

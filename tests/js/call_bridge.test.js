@@ -381,7 +381,7 @@ function makeWorld(search, options) {
         XMLHttpRequest,
         RTCPeerConnection: PeerConnection,
         HTMLMediaElement: opts.mediaElement ? HTMLMediaElement : undefined,
-        AudioContext: opts.noAudioContext ? undefined : class extends AudioContext {
+        AudioContext: "audioContext" in opts ? opts.audioContext : class extends AudioContext {
             constructor(options) {
                 super(options);
                 world.contexts.push(new WeakRef(this));
@@ -1983,9 +1983,16 @@ test("one silent audio context is held while the page is up, and closed when it 
     assert.equal(held.state, "closed");
 });
 
-test("an engine without audio contexts still gets its microphone, and the page goes quietly", async () => {
-    const world = makeWorld(VOICE, { noAudioContext: true });
-    const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
-    assert.equal(stream.getAudioTracks().length, 1);
-    world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
+test("an engine with no audio context to give still gets its microphone, and the page goes quietly", async () => {
+    class Refused {
+        constructor() {
+            throw new Error("no more contexts");
+        }
+    }
+    for (const audioContext of [undefined, Refused]) {
+        const world = makeWorld(VOICE, { audioContext });
+        const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
+        assert.equal(stream.getAudioTracks().length, 1);
+        world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
+    }
 });
