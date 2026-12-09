@@ -203,6 +203,22 @@
     </message>
 </context>
 <context>
+    <name>AttachContactPage</name>
+    <message>
+        <source>Contact</source>
+        <extracomment>Over the list of contacts, when picking the one to send to a chat as a contact card.</extracomment>
+        <translation>Kişi</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Ara</translation>
+    </message>
+    <message>
+        <source>No contacts yet</source>
+        <translation>Henüz kişi yok</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentBar</name>
     <message>
         <source>Sending %1</source>
@@ -929,6 +945,20 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <translation>
             <numerusform>%n sohbet</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <extracomment>Over the list of chats, when picking the one to send a contact to.</extracomment>
+        <translation>Şuraya gönder</translation>
+    </message>
+    <message>
+        <source>No chats yet</source>
+        <translation>Henüz sohbet yok</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
+        <translation>Paylaş</translation>
     </message>
 </context>
 <context>
