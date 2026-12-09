@@ -203,6 +203,22 @@
     </message>
 </context>
 <context>
+    <name>AttachContactPage</name>
+    <message>
+        <source>Contact</source>
+        <extracomment>Over the list of contacts, when picking the one to send to a chat as a contact card.</extracomment>
+        <translation>संपर्क</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>शोधा</translation>
+    </message>
+    <message>
+        <source>No contacts yet</source>
+        <translation>अजून संपर्क नाहीत</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentBar</name>
     <message>
         <source>Sending %1</source>
@@ -933,6 +949,20 @@ Other groups with blocked contacts will still show their messages.</source>
             <numerusform>%n चॅट</numerusform>
             <numerusform>%n चॅट्स</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <extracomment>Over the list of chats, when picking the one to send a contact to.</extracomment>
+        <translation>येथे पाठवा</translation>
+    </message>
+    <message>
+        <source>No chats yet</source>
+        <translation>अजून चॅट नाहीत</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
+        <translation>शेअर करा</translation>
     </message>
 </context>
 <context>

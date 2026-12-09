@@ -106,8 +106,7 @@ fn sweep(dir: &Path, now: SystemTime) {
 impl Captures {
     /// Fresh capture path.
     pub fn new_path(&mut self, kind: QString, extension: QString) -> QString {
-        let name = capture_name(&kind.to_string(), &extension.to_string(), now_stamp());
-        match cache_file(&format!("{CAPTURES_DIR}/{name}")) {
+        match new_capture(&kind.to_string(), &extension.to_string()) {
             Ok(path) => path.to_string_lossy().into_owned().into(),
             Err(err) => {
                 self.error(err.into());
@@ -128,6 +127,12 @@ impl Captures {
             }
         }
     }
+}
+
+/// Fresh capture path for `kind`, `extension`; dir made if absent.
+pub(crate) fn new_capture(kind: &str, extension: &str) -> Result<PathBuf, String> {
+    let name = capture_name(kind, extension, now_stamp());
+    cache_file(&format!("{CAPTURES_DIR}/{name}"))
 }
 
 impl Captures {

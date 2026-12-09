@@ -203,6 +203,22 @@
     </message>
 </context>
 <context>
+    <name>AttachContactPage</name>
+    <message>
+        <source>Contact</source>
+        <extracomment>Over the list of contacts, when picking the one to send to a chat as a contact card.</extracomment>
+        <translation>Kontakt</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Szukaj</translation>
+    </message>
+    <message>
+        <source>No contacts yet</source>
+        <translation>Nie ma jeszcze kontaktów</translation>
+    </message>
+</context>
+<context>
     <name>AttachmentBar</name>
     <message>
         <source>Sending %1</source>
@@ -937,6 +953,20 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
             <numerusform>%n czaty</numerusform>
             <numerusform>%n czatów</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Send to</source>
+        <extracomment>Over the list of chats, when picking the one to send a contact to.</extracomment>
+        <translation>Wyślij do</translation>
+    </message>
+    <message>
+        <source>No chats yet</source>
+        <translation>Nie ma jeszcze czatów</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
+        <translation>Udostępnij</translation>
     </message>
 </context>
 <context>

@@ -11,6 +11,7 @@ docs/BUILDING.md, "Cutting a release").
 **What's new**
 
 - "Save message" in a message's menu copies it to Saved Messages. Saved messages carry a star, their menu offers "Unsave", and in Saved Messages "Show in chat" opens the original ([#358](https://github.com/muhnschein/piirit/pull/358)).
+- Send a contact: the "+" beside the message field has a contact button. Pick one of your contacts and it is attached as a contact card, which Delta Chat shows with a button to start a chat. A contact's page offers the same as "Share" in its pulley menu ([#362](https://github.com/muhnschein/piirit/pull/362)).
 
 **Other changes**
 

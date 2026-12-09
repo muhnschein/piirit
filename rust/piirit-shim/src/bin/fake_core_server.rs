@@ -506,6 +506,9 @@ impl State {
         if let Some(sent) = self.sent_files.get(&id) {
             message["file"] = sent.file.clone();
             message["viewType"] = json!(sent.view_type);
+            if sent.view_type == "Vcard" {
+                message["vcardContact"] = vcard_contact(&sent.file);
+            }
             message["fromId"] = json!(SELF);
             if let Some(text) = &sent.text {
                 message["text"] = json!(text);
@@ -720,6 +723,28 @@ fn journal(method: &str, params: &Value) {
     {
         // One write, not `writeln!`'s two: concurrent newlines tore lines.
         let _ = file.write_all(line.as_bytes());
+    }
+}
+
+/// Contact core parses out of a sent `.vcf`: first card's name and address; null if unreadable.
+fn vcard_contact(file: &Value) -> Value {
+    let Some(card) = file
+        .as_str()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+    else {
+        return Value::Null;
+    };
+    let field = |name: &str| {
+        card.lines()
+            .find_map(|line| line.strip_prefix(name))
+            .map(|value| value.trim().to_string())
+    };
+    match (field("FN:"), field("EMAIL:")) {
+        (Some(name), Some(addr)) => json!({
+            "displayName": name, "addr": addr, "color": "#00875a",
+            "key": null, "profileImage": null, "timestamp": null,
+        }),
+        _ => Value::Null,
     }
 }
 
@@ -1958,6 +1983,33 @@ async fn serve() {
                         .collect();
                     ok(&id, &Value::Array(contacts))
                 }
+                // Card as core writes it: address, then name they chose (never reader's nickname).
+                "make_vcard" => {
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let cards: Option<Vec<String>> = positional(1)
+                        .as_array()
+                        .map(|ids| {
+                            ids.iter()
+                                .map(|contact| {
+                                    let contact = contact
+                                        .as_u64()
+                                        .and_then(|value| u32::try_from(value).ok())?;
+                                    let object = state.contact_object(account_id(), contact)?;
+                                    Some(format!(
+                                        "BEGIN:VCARD\r\nVERSION:4.0\r\nEMAIL:{}\r\nFN:{}\r\nEND:VCARD\r\n",
+                                        object["address"].as_str().unwrap_or_default(),
+                                        object["authName"].as_str().unwrap_or_default(),
+                                    ))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    match cards {
+                        Some(cards) if !cards.is_empty() => ok(&id, &json!(cards.concat())),
+                        _ => err(&id, "contact not found"),
+                    }
+                }
                 // Core refusing blocked list, accounts test names.
                 "get_blocked_contacts"
                     if env_ids("PIIRIT_FAKE_BLOCKED_FAIL").contains(&u64::from(account_id())) =>
@@ -3056,10 +3108,11 @@ async fn serve() {
                             _ if file.is_null() => "Text",
                             Some("png" | "jpg" | "jpeg") => "Image",
                             Some("xdc") => "Webxdc",
+                            Some("vcf") => "Vcard",
                             _ => "File",
                         };
-                        // As `send_msg`: refetched row stays app.
-                        if view_type == "Webxdc" {
+                        // As `send_msg`: refetched row stays app, or contact.
+                        if view_type == "Webxdc" || view_type == "Vcard" {
                             state.lock().await.sent_files.insert(
                                 msg,
                                 Sent {
@@ -3078,6 +3131,11 @@ async fn serve() {
                                  "showPadlock": true, "state": 20,
                                  "file": file, "fileName": file_name,
                                  "viewType": view_type,
+                                 "vcardContact": if view_type == "Vcard" {
+                                     vcard_contact(&file)
+                                 } else {
+                                     Value::Null
+                                 },
                                  "hasLocation": point.is_array()}
                             ]),
                         )
