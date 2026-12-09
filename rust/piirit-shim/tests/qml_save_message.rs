@@ -208,8 +208,16 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         call!("pick", 3, QString::from("originalItem"));
         common::record(&recorded, "raised", call!("raisedSignals"));
         let bubble = QString::from(common::component_url("MessageDelegate.qml"));
-        common::record(&recorded, "star", call!("starFits", bubble.clone(), true, false));
-        common::record(&recorded, "no-star", call!("starFits", bubble.clone(), false, false));
+        common::record(
+            &recorded,
+            "star",
+            call!("starFits", bubble.clone(), true, false),
+        );
+        common::record(
+            &recorded,
+            "no-star",
+            call!("starFits", bubble.clone(), false, false),
+        );
         common::record(&recorded, "star-pin", call!("starFits", bubble, true, true));
         (*engine_ptr).quit();
     });
