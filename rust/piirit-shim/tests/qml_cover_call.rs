@@ -734,7 +734,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "callActions=false;twoActions=false;oneAction=true",
         "without a call the cover does not offer the reader's action alone. {context}"
     );
-    assert_eq!(value("idle-drawn"), "search-32-white.png", "{context}");
+    assert_eq!(value("idle-drawn"), "icon-cover-search", "{context}");
 
     // Ringing here: call state, nothing to tap.
     assert_eq!(
@@ -783,7 +783,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     );
     assert_eq!(
         value("calling-drawn"),
-        "mic-off-32-white.png",
+        "icon-cover-mute",
         "the one action during a call is not the microphone. {context}"
     );
     assert_eq!(value("calling-notes"), "false|false", "{context}");
@@ -860,13 +860,14 @@ fn the_cover_shows_the_call_while_one_is_up() {
     );
     assert_eq!(
         value("both-drawn"),
-        "mic-32-white.png",
+        "icon-cover-unmute",
         "a video call has more than the microphone on the cover. {context}"
     );
 
-    // Mic action: icon is what a tap does, and a tap does it.
-    assert!(
-        value("live-icon").ends_with("/art/cover/mic-off-32-white.png"),
+    // Mic action: icon is what a tap does, and a tap does it. Platform's own, as its call app.
+    assert_eq!(
+        value("live-icon"),
+        "image://theme/icon-cover-mute",
         "with the microphone on, the action is not drawn as switching it off. {context}"
     );
     assert_eq!(
@@ -874,8 +875,9 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "off;|true",
         "a tap on the microphone does not switch it off. {context}"
     );
-    assert!(
-        value("muted-icon").ends_with("/art/cover/mic-32-white.png"),
+    assert_eq!(
+        value("muted-icon"),
+        "image://theme/icon-cover-unmute",
         "with the microphone off, the action is not drawn as switching it on. {context}"
     );
     assert_eq!(
@@ -883,24 +885,16 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "off;on;|false",
         "a second tap does not switch the microphone on again. {context}"
     );
-    assert!(
-        value("unmuted-icon").ends_with("/art/cover/mic-off-32-white.png"),
+    assert_eq!(
+        value("unmuted-icon"),
+        "image://theme/icon-cover-mute",
         "{context}"
     );
-    assert!(
-        value("light-icon").ends_with("/art/cover/mic-off-32-black.png"),
-        "a light ambience does not get the black microphone. {context}"
+    assert_eq!(
+        value("light-icon"),
+        "image://theme/icon-cover-mute",
+        "a light ambience does not get the theme's microphone, which the theme inks. {context}"
     );
-    for label in ["live-icon", "muted-icon", "light-icon"] {
-        let url = value(label);
-        let path = url.strip_prefix("file://").unwrap_or_else(|| {
-            panic!("the home screen is not handed a file URL ({label}: {url}). {context}")
-        });
-        assert!(
-            std::path::Path::new(path).is_file(),
-            "{label} names a file that is not there: {path}. {context}"
-        );
-    }
 
     // Their picture behind all; no avatar over name.
     assert_eq!(value("voice-backdrop"), "false|false|true", "{context}");
@@ -932,7 +926,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "callActions=false;twoActions=false;oneAction=true",
         "the reader's action does not come back after the call. {context}"
     );
-    assert_eq!(value("ended-drawn"), "search-32-white.png", "{context}");
+    assert_eq!(value("ended-drawn"), "icon-cover-search", "{context}");
     assert_eq!(value("reset-mode"), "false|true", "{context}");
 
     // Call fits cover at phone sizes. Every case: nothing past side margins or into action strip,

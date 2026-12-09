@@ -3,6 +3,7 @@ import QtMultimedia 5.6
 import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import Nemo.KeepAlive 1.2
+import Piirit 1.0
 
 /*
  * One video, played in-app (system player leaves Piirit, fails on device): GalleryPage's video
@@ -37,10 +38,27 @@ Item {
     /// declare one on Qt 5.6. See AttachmentPreview.
     readonly property int playingState: 1
 
+    /// `MediaPlayer.EndOfMedia` value, same reason.
+    readonly property int endOfMedia: 7
+
     readonly property bool playing: player.playbackState === root.playingState
 
     /// App on screen. Headless tests set it (can't change `Qt.application.state`).
     property bool appActive: Qt.application.state === Qt.ApplicationActive
+
+    /// File's display turn (phone recording upright: stored sideways), read once player has
+    /// file.
+    VideoTurn {
+        id: fileTurn
+        objectName: "fileTurn"
+        file_url: String(player.source)
+    }
+
+    /// Platform's player turns by file itself (hybris); Qt's own renderer (mainline) doesn't.
+    /// Headless tests set it.
+    property bool playerTurns: fileTurn.player_turns
+    /// Turn left to do here, clockwise degrees.
+    readonly property int turn: root.playerTurns ? 0 : fileTurn.degrees
 
     /// Seek asked before player knew length: done once it does.
     property int pendingSeek: -1
@@ -112,6 +130,8 @@ Item {
                 root.pendingSeek = -1
             }
         }
+        // Played out: stopped player draws black over poster.
+        onStatusChanged: if (player.status === root.endOfMedia) root.reset()
     }
 
     // Lit while playing (no touch while watching), app in front.
@@ -141,13 +161,17 @@ Item {
         source: visible ? root.fileUrl : ""
     }
 
+    // Item turned, as CapturePage's viewfinder: Nemo's backend reads `orientation` against
+    // stream's own turn. Not `autoOrientation`: page turns with screen already.
     VideoOutput {
         objectName: "videoOutput"
-        anchors.fill: parent
+        readonly property bool across: root.turn % 180 !== 0
+        anchors.centerIn: parent
+        width: across ? parent.height : parent.width
+        height: across ? parent.width : parent.height
+        rotation: root.turn
         // fillMode default; naming it needs enum stub lacks.
         source: player
-        // Not `autoOrientation`: turns with screen, and page turns too: twice, sideways or
-        // distorted.
     }
 
     // Not near edges (Silica's swipes start there). Double tap: 10 s on, as Jolla's.

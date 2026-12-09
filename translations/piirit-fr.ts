@@ -1023,6 +1023,21 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Transcrire</translation>
     </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Enregistrer le message</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Ne plus enregistrer</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Afficher dans la discussion</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -2544,6 +2559,11 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
     <message>
         <source>Connect</source>
         <translation>Se connecter</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Caméra indisponible.</translation>
     </message>
 </context>
 <context>

@@ -21,7 +21,7 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function arrived(chatId, name, sender, preview) {
-            loader.item.arrived(chatId, name, sender, preview)
+            loader.item.arrived(chatId, name, sender, preview, '')
             return 'ok'
         }
         function restated(chatId, name, sender, preview, unread) {

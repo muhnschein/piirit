@@ -343,3 +343,111 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
         "the core was asked for a different URL than the one followed"
     );
 }
+
+/// Stack as Silica's on the phone: picker reports, then pops itself; stack refuses ops
+/// mid-transition.
+const PHONE_PROBE_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    Item {
+        id: probe
+        property string chosen: ''
+        property QtObject pageStack: QtObject {
+            property string log: ''
+            property bool busy: false
+            function push(page, properties) {
+                log += 'push:' + ('' + page).split('/').pop() + '|'
+                return probe.picker
+            }
+            function previousPage(page) { return page === loader.item ? probe.conversation : null }
+            function pop(page) {
+                if (busy) { log += 'refused|'; return }
+                log += 'pop:' + (page ? page.objectName : 'top') + '|'
+                busy = true
+            }
+        }
+        property QtObject conversation: QtObject { objectName: 'conversation' }
+        property QtObject picker: QtObject { signal picked(string path) }
+        Loader { id: loader }
+        function load(url) {
+            loader.setSource(url, { accountId: 1 })
+            if (loader.status !== Loader.Ready) { return 'load-failed' }
+            loader.item.picked.connect(function (path) { chosen = path })
+            return 'ok'
+        }
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            return null
+        }
+        // Tap From the phone, pick a file: picker reports, then pops itself.
+        function pickFromPhone(path) {
+            var button = findIn(loader.item, 'fromPhoneButton')
+            if (!button) { return 'missing:fromPhoneButton' }
+            button.clicked()
+            picker.picked(path)
+            pageStack.pop()
+            return chosen + '|' + pageStack.log
+        }
+    }
+";
+
+#[test]
+fn an_app_picked_from_the_phone_lands_back_in_the_chat() {
+    let temp = std::env::temp_dir().join(format!("piirit-webxdc-phone-{}", std::process::id()));
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+
+    // SAFETY: single-threaded test; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    }
+
+    piirit_shim::register_qml_types();
+
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(PHONE_PROBE_QML));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let mut result = (String::new(), String::new());
+    let result_ptr = std::ptr::addr_of_mut!(result);
+
+    let mut plan = common::Plan::default();
+    plan.after(1, move || unsafe {
+        let call = |name: &str, arg: &str| {
+            QString::from_qvariant(
+                (*engine_ptr).invoke_method(name.into(), &[QVariant::from(QString::from(arg))]),
+            )
+            .map(|value| value.to_string())
+            .unwrap_or_default()
+        };
+        (*result_ptr).0 = call("load", &common::page_url("WebxdcStorePage.qml"));
+        (*result_ptr).1 = call("pickFromPhone", "/home/user/Downloads/checkers.xdc");
+        (*engine_ptr).quit();
+    });
+    plan.run();
+    engine.exec();
+    let _ = std::fs::remove_dir_all(&temp);
+
+    assert_eq!(result.0, "ok", "the store page did not load");
+    let (chosen, log) = result.1.split_once('|').unwrap_or_default();
+    assert_eq!(
+        chosen, "/home/user/Downloads/checkers.xdc",
+        "the picked app was not handed to the chat: {log}"
+    );
+    assert_eq!(
+        log, "push:AttachAppPage.qml|pop:conversation|refused|",
+        "the pick did not end back in the chat under the store, in one pop the picker's own \
+         can't undo: {log}"
+    );
+}

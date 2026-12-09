@@ -14,6 +14,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const v8 = require("node:v8");
 const vm = require("node:vm");
 
 const SRC = path.join(__dirname, "..", "..", "rust", "piirit-shim", "src");
@@ -72,6 +73,20 @@ class Stream {
     }
     removeTrack(track) {
         this.tracks = this.tracks.filter((t) => t !== track);
+    }
+}
+
+class AudioContext {
+    constructor() {
+        this.state = "running";
+    }
+    suspend() {
+        this.state = "suspended";
+        return Promise.resolve();
+    }
+    close() {
+        this.state = "closed";
+        return Promise.resolve();
     }
 }
 
@@ -366,6 +381,12 @@ function makeWorld(search, options) {
         XMLHttpRequest,
         RTCPeerConnection: PeerConnection,
         HTMLMediaElement: opts.mediaElement ? HTMLMediaElement : undefined,
+        AudioContext: "audioContext" in opts ? opts.audioContext : class extends AudioContext {
+            constructor(options) {
+                super(options);
+                world.contexts.push(new WeakRef(this));
+            }
+        },
         Promise,
         JSON,
         console: {
@@ -386,6 +407,7 @@ function makeWorld(search, options) {
     };
     window.window = window;
     world.window = window;
+    world.contexts = [];
     world.console = [];
     world.context = vm.createContext(window);
     for (const { file, code } of FILES) {
@@ -1939,4 +1961,38 @@ test("shut while a failed opening waits to try again, it is not tried until open
 
     await command(world, "microphone-on");
     assert.equal(audioSender(connection).track.label, "mic-2");
+});
+
+test("one silent audio context is held while the page is up, and closed when it goes", async () => {
+    v8.setFlagsFromString("--expose_gc");
+    const gc = vm.runInNewContext("gc");
+    const world = makeWorld(VOICE);
+    const loose = new WeakRef(new AudioContext());
+    // WeakRef keeps its target until the turn ends.
+    for (let i = 0; i < 20 && loose.deref(); i++) {
+        await settle();
+        gc();
+    }
+    assert.equal(loose.deref(), undefined, "collector ran");
+    assert.equal(world.contexts.length, 1);
+    const held = world.contexts[0].deref();
+    assert.ok(held, "collected: engine's audio can stay on after the call (#386)");
+    assert.equal(held.state, "suspended", "makes no sound, and costs nothing in the call");
+
+    world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
+    assert.equal(held.state, "closed");
+});
+
+test("an engine with no audio context to give still gets its microphone, and the page goes quietly", async () => {
+    class Refused {
+        constructor() {
+            throw new Error("no more contexts");
+        }
+    }
+    for (const audioContext of [undefined, Refused]) {
+        const world = makeWorld(VOICE, { audioContext });
+        const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
+        assert.equal(stream.getAudioTracks().length, 1);
+        world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
+    }
 });

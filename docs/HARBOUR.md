@@ -32,13 +32,10 @@ Check IDs = Jolla's.
 
 `ci/harbour-check-selftest.sh` breaks each rule in throwaway copy, asserts check names it: "ok"-only gate looks like one that stopped looking.
 
-## The SDK version is a Harbour rule
+## The SDK version
 
-- Binary must link `__libc_start_main@GLIBC_2.34` (glibc 2.34 merged libpthread, libdl into libc, re-versioned symbol). Older glibc → `@GLIBC_2.17` on aarch64 → rejected. Only 5.x SDK provides it; first real run (4.6.0.13 build) failed on this, rest = known blockers:
-
-        FAIL /usr/bin/harbour-piirit -- Binary does not link to __libc_start_main@GLIBC_2.34.
-
-- `rpm.yml` default **5.2.0.15** (Jolla Phone baseline): deliberate floor (`PROJECT.md`).
+- Validator expects `__libc_start_main@GLIBC_2.34` (glibc 2.34 merged libpthread, libdl into libc, re-versioned symbol); only 5.x SDK glibc has it. Since sailfishos/sdk-harbour-rpmvalidator c7ae148 (2026-09-06, JB#65087): older version (`@GLIBC_2.17` on aarch64, 4.x SDK) = warning, not rejection; no `__libc_start_main` at all = error.
+- `rpm.yml` default **5.2.0.15** (Jolla Phone baseline): deliberate floor (`PROJECT.md`), not Harbour's.
 
 ## Exporting `main()`
 
@@ -67,15 +64,13 @@ Check IDs = Jolla's.
 - `ci/vendor-check.sh`: crates.io tarball + patch must equal vendored tree exactly. Crate `tests/` not vendored, dropped both sides: 1,200 lines cargo never builds; CodeQL would flag high-severity in uncompiled code.
 - `#[derive(QObject)]` = stock CodeQL "Access of invalid pointer" (`rust/access-invalid-pointer`) on derive line, struct with `qt_signal!` only: `qmetaobject_impl` takes signal's field offset as `&(*null).field` (old `offset_of` hack; no memory read). Not our code. Our copy of query (`.github/codeql/rust-queries/`, same id) drops sinks inside derive-written `impl qmetaobject::QObject` only; hand-written code, other macros still reported. Test `.github/codeql/rust-queries-tests/` plants real bugs beside a derive; `codeql.yml` runs it.
 
-## The open blocker
+## The bundled core
 
-**Piirit passes the validator only with [sailfishos/sdk-harbour-rpmvalidator#189](https://github.com/sailfishos/sdk-harbour-rpmvalidator/pull/189) merged.** Unmerged as of 2026-11-06; Harbour rejected 2.2.0 on it.
-
-### The bundled core
+Blocker until sailfishos/sdk-harbour-rpmvalidator#189, merged 2026-11-12 (Harbour rejected 2.2.0 on it). Whether Harbour intake runs that validator yet: unknown until next submission.
 
 - `deltachat-rpc-server` = static ELF executable, subprocess, JSON-RPC over stdio. At `/usr/share/harbour-piirit/libexec/` (`BUNDLED_SERVER`, `rust/piirit-shim/src/core.rs`; `ci/packaging-lint.sh` keeps spec equal).
 - sailfishos/sdk-harbour-rpmvalidator#189 allows ELF under `/usr/share/<NAME>/libexec/` if `file` says executable (`.so` there = error), and executable bit there. Jolla: right place is this one, not `/usr/libexec/<NAME>/` (where 2.2.0 had it).
-- CI targets PR as if merged: `ci/harbour/UPSTREAM` pins validator to PR head (`scripts/update-harbour-rules.sh pull/189/head`); `ci/harbour-check.sh` 1.6.7 mirrors it. Once merged: rerun script without argument (master).
+- `ci/harbour/UPSTREAM` pins validator master with #189; `ci/harbour-check.sh` 1.6.7 mirrors it.
 - Validator before sailfishos/sdk-harbour-rpmvalidator#189: 3 errors on server (path, ELF location, executable bit).
 
 | Core option | Current API? | Buildable here? |

@@ -93,8 +93,9 @@ CoverBackground {
 
     /// Icon as whole URL: home screen reads it from outside app.
     function iconUrl(name) {
-        return Qt.resolvedUrl("../" + QuickActions.iconFile(
-            name, Theme.iconSizeSmall, QuickActions.isLight(Theme.primaryColor)))
+        return QuickActions.iconSource(name, Theme.iconSizeSmall,
+                                       QuickActions.isLight(Theme.primaryColor),
+                                       Qt.resolvedUrl("../"))
     }
 
     /// Action icon; "" for none.

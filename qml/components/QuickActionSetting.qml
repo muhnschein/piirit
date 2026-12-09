@@ -264,9 +264,9 @@ Column {
 
                 Image {
                     anchors.centerIn: parent
-                    source: Qt.resolvedUrl("../" + QuickActions.iconFile(
+                    source: QuickActions.iconSource(
                         modelData, Theme.iconSizeSmall,
-                        QuickActions.isLight(Theme.primaryColor)))
+                        QuickActions.isLight(Theme.primaryColor), Qt.resolvedUrl("../"))
                 }
             }
         }

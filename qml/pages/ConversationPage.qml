@@ -512,6 +512,7 @@ Page {
         // Off: `.xdc` is a file. `=== true`: dconf undefined before read.
         appsEnabled: Settings.webxdcEnabled === true
         locationsEnabled: Settings.locationStreamingEnabled === true
+        selfTalk: messages.is_self_talk
         accountId: page.accountId
         // What core takes an edit in: see model.
         canEdit: messages.can_send && messages.is_encrypted
@@ -588,6 +589,10 @@ Page {
         // opens over this one, Back returns; gone: said so. As reference clients.
         onQuoteRequested: messages.show_quoted(quotedId)
         onLocationRequested: map.show(page.chatId, senderId, messageId)
+        onSaveMessageRequested: messages.save_message(messageId)
+        onUnsaveMessageRequested: messages.unsave_message(messageId)
+        // Found as a quote's original is: other chat opens over this one; gone: said so.
+        onOriginalRequested: messages.show_quoted(originalId)
         onForwardRequested: {
             // Message id captured here for picker's report.
             var travelling = messageId

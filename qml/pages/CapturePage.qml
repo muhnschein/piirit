@@ -144,6 +144,14 @@ Page {
         flash.mode: page.flash
         exposure.exposureCompensation: page.exposure
         imageProcessing.whiteBalanceMode: page.whiteBalance
+        // Picked once running (`chooseVideoSize`); -1x-1: camera's own.
+        viewfinder.resolution: page.videoPick && page.videoPick.preview ? page.videoPick.preview
+                                                                        : Qt.size(-1, -1)
+        onCameraStatusChanged: {
+            if (camera.cameraStatus === Camera.ActiveStatus) {
+                page.chooseVideoSize(captures.video_sizes(camera))
+            }
+        }
 
         imageCapture {
             onImageSaved: page.report(path)
@@ -154,18 +162,66 @@ Page {
         }
 
         videoRecorder {
-            // Bitrate sets size, not resolution (encoder may refuse). Rates:
-            // deltachat-android recode ceiling, ~deltachat-ios low preset. No
+            // Rates: deltachat-android recode ceiling, ~deltachat-ios low preset. No
             // recode later: one chance to fit relay limit.
             videoBitRate: Settings.mediaQuality === 1 ? 500000 : 1500000
             audioBitRate: Settings.mediaQuality === 1 ? 24000 : 64000
+            resolution: page.videoPick ? page.videoPick.record : Qt.size(-1, -1)
+            // What file's name says.
+            audioCodec: Viewfinder.audioCodec
+            videoCodec: Viewfinder.videoCodec
+            mediaContainer: Viewfinder.mediaContainer
             // First Loaded after stop = file. Location set at record start by
             // backend: says nothing alone.
             onRecorderStatusChanged: page.checkVideo()
             onRecorderStateChanged: page.checkVideo()
             onActualLocationChanged: page.checkVideo()
-            // Pipeline refusal shown only here: state stays stopped.
-            onError: page.errorMessage = errorString
+            // Pipeline refusal shown only here: state stays stopped. Backend's text is
+            // English and technical: own words.
+            onError: page.errorMessage = qsTr("The video could not be saved")
+        }
+    }
+
+    /// Recording and viewfinder size per lens and quality ("device/quality": {record, preview}).
+    property var videoPicks: ({})
+    readonly property var videoPick: page.mode === 1
+                                     ? page.videoPicks[camera.deviceId + "/" + page.quality]
+                                     : undefined
+    readonly property int quality: Settings.mediaQuality === 1 ? 1 : 0
+
+    /// Size from `offered` (recording sizes; camera lists them only once running) for lens and
+    /// quality not picked yet. Sizes apply at start: camera starts again with them.
+    function chooseVideoSize(offered) {
+        var key = camera.deviceId + "/" + page.quality
+        if (page.mode !== 1 || page.filming || page.videoPicks[key] !== undefined) {
+            return
+        }
+        var record = Viewfinder.videoSize(offered, Viewfinder.videoCap(page.quality))
+        if (!record) {
+            return
+        }
+        var preview = Viewfinder.previewFor(camera.supportedViewfinderResolutions(), record)
+        var picks = {}
+        for (var known in page.videoPicks) {
+            picks[known] = page.videoPicks[known]
+        }
+        picks[key] = {
+            record: Qt.size(record.width, record.height),
+            preview: preview ? Qt.size(preview.width, preview.height) : null
+        }
+        page.videoPicks = picks
+        restartCamera.restart()
+    }
+
+    // Out of status handler: camera not stopped inside its own change.
+    Timer {
+        id: restartCamera
+        interval: 0
+        onTriggered: {
+            if (page.shown && !page.filming && !page.done) {
+                camera.stop()
+                camera.start()
+            }
         }
     }
 
@@ -349,11 +405,23 @@ Page {
         if (page.done) {
             return
         }
-        page.done = true
         stopFallback.stop()
         giveUp.stop()
+        var file = decodeURIComponent(path)
+        if (page.mode === 1) {
+            // Name follows content: backend may write another container than asked.
+            file = captures.named_by_content(file)
+            // Nothing written (asked encoder missing: camerabin logs it, reports nothing, records
+            // on). Said; camera stays for another try.
+            if (file.length === 0) {
+                page.stopping = false
+                page.errorMessage = qsTr("The video could not be saved")
+                return
+            }
+        }
+        page.done = true
         camera.stop()
-        page.picked(decodeURIComponent(path))
+        page.picked(file)
         // Answered: page goes (as Silica pickers), else sits under conversation.
         if (page.closeOnPick) {
             pageStack.pop()
@@ -714,12 +782,21 @@ Page {
         onGridChosen: Settings.cameraGrid = on
     }
 
+    // Under settings row, dark behind: picture may be bright.
+    Rectangle {
+        anchors.fill: errorBanner
+        visible: errorBanner.visible
+        color: Qt.rgba(0, 0, 0, 0.6)
+    }
+
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left
             right: parent.right
             top: parent.top
+            topMargin: page.topInset + Theme.itemSizeSmall
         }
         text: page.errorMessage
         timeout: 8

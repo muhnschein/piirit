@@ -24,6 +24,12 @@ var whiteBalanceFluorescent = 6
 /// `Camera.LockStatus`: Unlocked 0, Searching 1, Locked 2.
 var lockLocked = 2
 
+/// Recording as MP4, H.264, AAC (GStreamer caps, as jolla-camera's). Unset, Qt takes first
+/// combination it finds: Matroska.
+var mediaContainer = "video/quicktime, variant=(string)iso"
+var videoCodec = "video/x-h264"
+var audioCodec = "audio/mpeg, mpegversion=(int)4"
+
 /// Silica `Orientation` bit flags, All = 15.
 var portrait = 1
 var landscape = 2
@@ -220,6 +226,55 @@ function frameRatio(width, height) {
         return 4 / 3
     }
     return Math.max(width, height) / Math.min(width, height)
+}
+
+/// Recording's long side cap: long side ≤ 1280 balanced, ≤ 640 worse (`Settings.mediaQuality` 1).
+/// Phone default can be 4K: too big to send, too heavy for small phones to play.
+function videoCap(quality) {
+    return quality === 1 ? 640 : 1280
+}
+
+/// Recording size: largest offered within `cap` (long side, then pixels); none within: smallest.
+/// Only offered sizes: source fails on any other (E4504: "Internal data stream error").
+function videoSize(offered, cap) {
+    var best = null
+    var smallest = null
+    for (var i = 0; offered && i < offered.length; i++) {
+        var size = offered[i]
+        if (!size || !(size.width > 0) || !(size.height > 0)) {
+            continue
+        }
+        if (!smallest || longer(smallest, size)) {
+            smallest = size
+        }
+        if (Math.max(size.width, size.height) <= cap && (!best || longer(size, best))) {
+            best = size
+        }
+    }
+    return best || smallest
+}
+
+/// `a` bigger than `b`: long side, then pixels.
+function longer(a, b) {
+    var sideA = Math.max(a.width, a.height)
+    var sideB = Math.max(b.width, b.height)
+    return sideA !== sideB ? sideA > sideB : a.width * a.height > b.width * b.height
+}
+
+/// Viewfinder for recording `size`: largest offered of its shape, no bigger. Shows what is
+/// recorded; none: null (camera's own pick).
+function previewFor(offered, size) {
+    var best = null
+    for (var i = 0; size && offered && i < offered.length; i++) {
+        var view = offered[i]
+        if (!view || !(view.width > 0) || !(view.height > 0)
+                || Math.abs(view.width / view.height - size.width / size.height) > 0.05
+                || longer(view, size) || (best && !longer(view, best))) {
+            continue
+        }
+        best = view
+    }
+    return best
 }
 
 /// Self-timer seconds left, rounded up: 3, 2, 1, never 0.

@@ -146,9 +146,14 @@ fn an_unsent_message_is_kept_and_the_chat_list_says_so() {
     plan.after(0, move || unsafe {
         (*steps_ptr).push(("reopen", call!("open", QString::from(reopen.clone()), 1, 1)));
     });
-    plan.after(3, move || unsafe {
-        (*steps_ptr).push(("back", call!("typed")));
+    plan.until(1, 30, move |last| unsafe {
+        let back = call!("typed");
+        if back != DRAFT && !last {
+            return false;
+        }
+        (*steps_ptr).push(("back", back));
         (*steps_ptr).push(("listed", call!("refreshList")));
+        true
     });
     plan.after(2, move || unsafe {
         (*steps_ptr).push(("row", call!("summaryOfChatOne")));

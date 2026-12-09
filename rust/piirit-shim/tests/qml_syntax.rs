@@ -559,6 +559,16 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         "the tray's contact entry does not open the contact picker for this profile, or the \
          picked contact's card never reaches the attachment bar"
     );
+    // Save, Unsave, Show in chat: list only asks (`qml_save_message.rs`), model acts
+    // (`save_message.rs`); the page joins them, and says which chat is Saved Messages.
+    assert!(
+        text.contains("onSaveMessageRequested: messages.save_message(messageId)")
+            && text.contains("onUnsaveMessageRequested: messages.unsave_message(messageId)")
+            && text.contains("onOriginalRequested: messages.show_quoted(originalId)")
+            && text.contains("selfTalk: messages.is_self_talk"),
+        "the message menu's Save, Unsave or Show in chat does not reach the model, or the list \
+         is not told when it shows Saved Messages"
+    );
     // Return = line break only, as in reference clients; sending is the button's. Tests strip
     // `EnterKey.` lines (common::qml_tree_without_enter_key), so shipped file must carry none.
     assert!(
@@ -1301,6 +1311,53 @@ fn the_share_methods_and_what_answers_them_agree() {
     }
 }
 
+/// Sailjail grants every place a shared or picked file comes from: Silica pickers
+/// and share sheet hand over paths the app itself must read. Missing grant shows
+/// on phone only, as unreadable file (#372, #373: memory card, `RemovableMedia`).
+#[test]
+fn the_sandbox_reaches_every_place_a_picked_or_shared_file_comes_from() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let sailjail = block_of(&desktop, "[X-Sailjail]");
+    let granted: Vec<&str> = sailjail
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Permissions="))
+        .map(|value| value.split(';').filter(|name| !name.is_empty()).collect())
+        .unwrap_or_default();
+    // Tracker index (picker lists), home folders, memory card and USB stick.
+    for needed in ["MediaIndexing", "Pictures", "UserDirs", "RemovableMedia"] {
+        assert!(
+            granted.contains(&needed),
+            "the sandbox lacks {needed:?}, so a file from there that the \
+             picker lists or the share sheet hands over cannot be read: {granted:?}"
+        );
+    }
+}
+
+/// Sailjail writes app's D-Bus service file only from `ExecDBus`. Without it, share sheet
+/// to closed app: "Failed to share", app never starts (#373). Same command as `Exec`.
+#[test]
+fn a_share_to_the_closed_app_can_start_it() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let desktop =
+        fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
+    let exec = block_of(&desktop, "[Desktop Entry]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_string))
+        .unwrap_or_default();
+    let exec_dbus = block_of(&desktop, "[X-Sailjail]")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_string))
+        .unwrap_or_default();
+    assert!(!exec.is_empty(), "the desktop entry has no Exec=");
+    assert_eq!(
+        exec_dbus, exec,
+        "[X-Sailjail] ExecDBus= is not the Exec= command, so D-Bus cannot \
+         start the app for a share"
+    );
+}
+
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
 /// files only from a `Loader` (window's share target, viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory
@@ -1910,52 +1967,100 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
     );
 }
 
-/// Own icons drawn like Sailfish's: every line 2 px per pixel ratio wide at the size shown
-/// (settings rows `Theme.iconSizeMedium`, 64 at ratio 1; cover `Theme.iconSizeSmall`, 32).
+/// Own settings icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide
+/// at the size shown (`Theme.iconSizeMedium`, 64 at ratio 1).
 #[test]
 fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for (dir, shown) in [("qml/art/settings", 64.0), ("icons/cover", 32.0)] {
-        let mut files: Vec<_> = fs::read_dir(root.join(dir))
-            .unwrap_or_else(|error| panic!("read {dir}: {error}"))
-            .map(|entry| entry.expect("read a directory entry").path())
-            .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+    let (dir, shown) = ("qml/art/settings", 64.0);
+    let mut files: Vec<_> = fs::read_dir(root.join(dir))
+        .unwrap_or_else(|error| panic!("read {dir}: {error}"))
+        .map(|entry| entry.expect("read a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+        .collect();
+    files.sort();
+    for file in files {
+        let text = fs::read_to_string(&file).expect("read an icon");
+        let name = file.display();
+        let view_box = text
+            .split("viewBox=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap_or_else(|| panic!("{name} has no viewBox"));
+        let units: f64 = view_box
+            .split_whitespace()
+            .nth(2)
+            .and_then(|width| width.parse().ok())
+            .unwrap_or_else(|| panic!("{name}'s viewBox has no width"));
+        let widths: Vec<f64> = text
+            .split("stroke-width=\"")
+            .skip(1)
+            .map(|rest| {
+                rest.split('"')
+                    .next()
+                    .and_then(|width| width.parse().ok())
+                    .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"))
+            })
             .collect();
-        files.sort();
-        for file in files {
-            let text = fs::read_to_string(&file).expect("read an icon");
-            let name = file.display();
-            let view_box = text
-                .split("viewBox=\"")
-                .nth(1)
-                .and_then(|rest| rest.split('"').next())
-                .unwrap_or_else(|| panic!("{name} has no viewBox"));
-            let units: f64 = view_box
-                .split_whitespace()
-                .nth(2)
+        assert!(!widths.is_empty(), "{name} sets no stroke-width");
+        for width in widths {
+            let pixels = width / units * shown;
+            assert!(
+                (pixels - 2.0).abs() < 0.01,
+                "{name} draws a line {pixels} px wide at {shown} px, not 2 as the theme's"
+            );
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 2, "not every own settings icon was checked");
+}
+
+/// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
+/// at `Theme.iconSizeSmall` (32 at ratio 1): square, any line at least 4 px there, second
+/// tone 0.4 as platform's.
+#[test]
+fn own_cover_icons_are_as_bold_as_the_theme_draws_them() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files: Vec<_> = fs::read_dir(root.join("icons/cover"))
+        .expect("read icons/cover")
+        .map(|entry| entry.expect("read a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
+        .collect();
+    files.sort();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read an icon");
+        let name = file.display();
+        let view_box: Vec<f64> = text
+            .split("viewBox=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .unwrap_or_else(|| panic!("{name} has no viewBox"))
+            .split_whitespace()
+            .map(|number| number.parse().expect("a viewBox number"))
+            .collect();
+        assert!(
+            view_box.len() == 4 && (view_box[2] - view_box[3]).abs() < f64::EPSILON,
+            "{name} is not square: {view_box:?}"
+        );
+        for rest in text.split("stroke-width=\"").skip(1) {
+            let width: f64 = rest
+                .split('"')
+                .next()
                 .and_then(|width| width.parse().ok())
-                .unwrap_or_else(|| panic!("{name}'s viewBox has no width"));
-            let widths: Vec<f64> = text
-                .split("stroke-width=\"")
-                .skip(1)
-                .map(|rest| {
-                    rest.split('"')
-                        .next()
-                        .and_then(|width| width.parse().ok())
-                        .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"))
-                })
-                .collect();
-            assert!(!widths.is_empty(), "{name} sets no stroke-width");
-            for width in widths {
-                let pixels = width / units * shown;
-                assert!(
-                    (pixels - 2.0).abs() < 0.01,
-                    "{name} draws a line {pixels} px wide at {shown} px, not 2 as the theme's"
-                );
-            }
-            checked += 1;
+                .unwrap_or_else(|| panic!("{name} has a stroke-width that is no number"));
+            let pixels = width / view_box[2] * 32.0;
+            assert!(
+                pixels >= 4.0 - 0.01,
+                "{name} draws a line {pixels} px wide at 32 px, thinner than the platform's"
+            );
+        }
+        for tone in text.split("opacity=\"").skip(1) {
+            assert!(
+                tone.starts_with("0.4\""),
+                "{name} has a tone other than the platform's second one (0.4)"
+            );
         }
     }
-    assert_eq!(checked, 25, "not every own icon was checked");
+    assert_eq!(files.len(), 16, "not every own cover icon was checked");
 }

@@ -663,9 +663,11 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
     );
     assert_eq!(value("left-search"), "search|0|0|", "{context}");
     assert_eq!(value("left-search-says"), "Search", "{context}");
+    // Platform's own search icon, as the home screen draws it.
     for label in ["one-search", "two-left-search"] {
-        assert!(
-            value(label).starts_with("search-"),
+        assert_eq!(
+            value(label),
+            "icon-cover-search",
             "a picture does not show the search ({label}). {context}"
         );
     }
@@ -694,7 +696,13 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
          {context}"
     );
     for (kind, said, label) in CAMERA_KINDS {
-        let expected = format!("ok|{kind}|0|0||{said}|true|false|{kind}-");
+        // Photo: platform's camera; rest own.
+        let icon = if kind == "photo" {
+            "icon-cover-camera".to_string()
+        } else {
+            format!("{kind}-")
+        };
+        let expected = format!("ok|{kind}|0|0||{said}|true|false|{icon}");
         assert!(
             value(label).starts_with(&expected),
             "the {kind} action is not written on the tap, said by name, \

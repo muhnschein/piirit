@@ -118,6 +118,10 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
     let gif = temp.join("dot.gif");
     std::fs::write(&png, ONE_PIXEL_PNG).expect("write png");
     std::fs::write(&gif, TWO_FRAME_GIF).expect("write gif");
+    // Cut after half an IHDR: damaged file or format Qt can't read.
+    let broken = temp.join("holiday.png");
+    std::fs::write(&broken, ONE_PIXEL_PNG.get(..18).expect("header")).expect("write broken");
+    let broken = broken.to_string_lossy().into_owned();
     let png = png.to_string_lossy().into_owned();
     let gif = gif.to_string_lossy().into_owned();
 
@@ -368,6 +372,7 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         call!("set", QString::from("appsEnabled"), true);
     });
 
+    let broken_for_show = broken.clone();
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("app-showing", call!("showing")));
         (*steps_ptr).push((
@@ -384,7 +389,53 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         ));
         // Tap runs it, not handing file to another app.
         (*steps_ptr).push(("app-is-app", call!("get", QString::from("isApp"))));
+
+        // Picture Qt can't decode; core gives no size for it.
+        call!("set", QString::from("imageWidth"), 0);
+        call!("set", QString::from("imageHeight"), 0);
+        call!("set", QString::from("fileBytes"), 18);
+        (*steps_ptr).push((
+            "broken",
+            show!("Image", broken_for_show.as_str(), "holiday.png"),
+        ));
+    });
+
+    // Decode fails on Qt's reader thread: wait for it, not the clock.
+    plan.until(1, 20, move |last| unsafe {
+        if call!("get", QString::from("pictureFailed")) != "true" && !last {
+            return false;
+        }
+        (*steps_ptr).push(("broken-showing", call!("showing")));
+        (*steps_ptr).push((
+            "broken-label",
+            call!(
+                "textOf",
+                QString::from("attachmentLabel"),
+                QString::from("text")
+            ),
+        ));
+        (*steps_ptr).push(("broken-height", call!("get", QString::from("height"))));
+        (*steps_ptr).push((
+            "broken-label-height",
+            call!(
+                "textOf",
+                QString::from("attachmentLabel"),
+                QString::from("height")
+            ),
+        ));
+        (*steps_ptr).push(("broken-opens-as", call!("get", QString::from("openAs"))));
+        (*steps_ptr).push(("broken-openable", call!("get", QString::from("openable"))));
+        (*steps_ptr).push(("broken-gif", show!("Gif", broken.as_str(), "holiday.gif")));
+        true
+    });
+
+    plan.until(1, 20, move |last| unsafe {
+        if call!("get", QString::from("pictureFailed")) != "true" && !last {
+            return false;
+        }
+        (*steps_ptr).push(("broken-gif-showing", call!("showing")));
         (*engine_ptr).quit();
+        true
     });
 
     plan.run();
@@ -435,6 +486,8 @@ fn assert_outcome(steps: &[(&str, String)]) {
         ("xdc-showing", "attachmentLabel"),
         ("app-off-showing", "attachmentLabel"),
         ("app-showing", "attachmentApp"),
+        ("broken-showing", "attachmentLabel"),
+        ("broken-gif-showing", "attachmentLabel"),
     ] {
         assert_eq!(
             value(label),
@@ -609,6 +662,29 @@ fn assert_outcome(steps: &[(&str, String)]) {
         value("xdc-label").contains("game.xdc") && value("xdc-label").contains("2.4 MB"),
         "the fallback row does not name and size the file: {:?}. {context}",
         value("xdc-label")
+    );
+
+    // Undecodable picture: named and sized like any file, opened like one, no empty box.
+    assert!(
+        value("broken-label").contains("holiday.png") && value("broken-label").contains("18 B"),
+        "a picture that can't be decoded does not name and size its file: {:?}. {context}",
+        value("broken-label")
+    );
+    assert!(
+        height("broken-label-height") > 0.0
+            && (height("broken-height") - height("broken-label-height")).abs() < 0.5,
+        "a picture that can't be decoded still takes room beyond its file row. {context}"
+    );
+    assert_eq!(
+        value("broken-opens-as"),
+        "File",
+        "a tap on a picture that can't be decoded opens the gallery, which shows nothing, \
+         rather than handing the file on. {context}"
+    );
+    assert_eq!(
+        value("broken-openable"),
+        "true",
+        "a picture that can't be decoded can't be opened at all. {context}"
     );
 
     assert_eq!(value("sizes"), "999 B", "small sizes are wrong. {context}");
