@@ -176,6 +176,8 @@ struct State {
     pinned: std::collections::BTreeSet<u32>,
     /// Pin and unpin notices by message: who, pinned or not, which message.
     pin_notices: std::collections::BTreeMap<u32, (u32, bool, u32)>,
+    /// Saved Messages copy by original message (`save_msgs`).
+    saved: std::collections::BTreeMap<u32, u32>,
 }
 
 impl State {
@@ -579,6 +581,18 @@ impl State {
         });
         if std::env::var_os("PIIRIT_FAKE_PRE_MESSAGES").is_some() {
             pre_message(&mut message, msg, fetched);
+        }
+        // Both ends of a save, as core: only while other end exists.
+        let live = |other: &u32| self.chat_of(*other) != 0;
+        message["savedMessageId"] = json!(self.saved.get(&id).filter(|copy| live(copy)));
+        let original = self
+            .saved
+            .iter()
+            .find(|(_, copy)| **copy == id)
+            .map(|(original, _)| *original);
+        if let Some(original) = original {
+            message["text"] = message_object(u64::from(original))["text"].clone();
+            message["originalMsgId"] = json!(Some(original).filter(live));
         }
         message["reactions"] = self.reactions_object(id);
         // Sender's contact object, as core: says if blocked.
@@ -2641,6 +2655,45 @@ async fn serve() {
                     }
                     ok(&id, &json!(summary))
                 }
+                // Copy lands in Saved Messages (first `PIIRIT_FAKE_SELF_TALK` chat, else 90); core
+                // announces both ends. Copy of a copy refused, as core.
+                "save_msgs" => {
+                    let ids: Vec<u32> = positional(1)
+                        .as_array()
+                        .map(|array| {
+                            array
+                                .iter()
+                                .filter_map(Value::as_u64)
+                                .filter_map(|value| u32::try_from(value).ok())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let account = account_id();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    if ids.iter().any(|msg| state.saved.values().any(|copy| copy == msg)) {
+                        err(&id, "message already saved.")
+                    } else {
+                        let self_talk = env_ids("PIIRIT_FAKE_SELF_TALK")
+                            .first()
+                            .and_then(|chat| u32::try_from(*chat).ok())
+                            .unwrap_or(90);
+                        for msg in ids {
+                            let chat = state.chat_of(msg);
+                            state.next_message_id += 1;
+                            let copy = state.next_message_id;
+                            state.chats.entry(self_talk).or_default().push(copy);
+                            state.saved.insert(msg, copy);
+                            for (chat, msg) in [(chat, msg), (self_talk, copy)] {
+                                state.events.push_back(json!({
+                                    "contextId": account,
+                                    "event": {"kind": "MsgsChanged", "chatId": chat, "msgId": msg},
+                                }));
+                            }
+                        }
+                        ok(&id, &Value::Null)
+                    }
+                }
                 // Here, or everywhere (deletion request as own message). No delivery here: same to
                 // chat.
                 "delete_messages" | "delete_messages_for_all" => {
@@ -2713,8 +2766,7 @@ async fn serve() {
                             "isEncrypted": true,
                             "isMuted": state.muted.contains(&chat),
                             "isContactRequest": state.is_request(chat),
-                            "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK")
-                                .contains(&u64::from(chat)),
+                            "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&u64::from(chat)),
                         }),
                     )
                 }
@@ -2938,6 +2990,9 @@ async fn serve() {
                             json!({
                                 "kind": "ChatListItem",
                                 "name": format!("chat {chat}"),
+                                "avatarPath": u32::try_from(chat)
+                                    .ok()
+                                    .and_then(|chat| state.group_images.get(&chat)),
                                 "summaryText1": draft.map(|_| "Draft"),
                                 "summaryText2": draft.map_or_else(
                                     || if voice {
@@ -3070,6 +3125,10 @@ async fn serve() {
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
                     let text = positional(2).as_str().unwrap_or_default().to_string();
+                    // Slow write: held while `PIIRIT_FAKE_DRAFT_GATE` file there.
+                    if let Some(gate) = std::env::var_os("PIIRIT_FAKE_DRAFT_GATE") {
+                        file_present(std::path::Path::new(&gate), false).await;
+                    }
                     let mut state = state.lock().await;
                     state.drafts.insert(chat, text);
                     ok(&id, &Value::Null)

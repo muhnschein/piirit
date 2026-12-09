@@ -52,7 +52,7 @@ Item {
             // Apps run here; system opens nothing for .xdc.
             root.appRequested()
         } else if (preview && preview.openable) {
-            root.openRequested(preview.fileUrl, root.fileName, root.viewType,
+            root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
                                preview.contentWidth)
         } else if (root.showsLocation) {
             root.locationRequested()
@@ -73,6 +73,8 @@ Item {
     property int markdownMode: 1
     /// Sender edited: footer says so.
     property bool isEdited: false
+    /// Saved, or a copy in Saved Messages: star in footer (reference clients: bookmark).
+    property bool isSaved: false
     /// downloadState: Done, Available, InProgress, Failure, Undecipherable. Not Done, not empty:
     /// header only.
     property string downloadState: ""
@@ -235,6 +237,12 @@ Item {
     readonly property bool showsFull: root.hasBody
                                       && (root.wasCut || messageLabel.truncated)
 
+    /// Star's side, a footer line high.
+    readonly property real savedMarkSize: Theme.fontSizeExtraSmall
+    /// Room star takes beside footer text; 0 unsaved.
+    readonly property real savedMarkWidth: root.isSaved
+                                           ? root.savedMarkSize + Theme.paddingSmall : 0
+
     // Bubble as wide as content, measured off unconstrained copies (real label would loop).
     property real maxWidth: root.width * 0.78 - 2 * Theme.paddingMedium
     /// Width all but offer wants; body wraps here. Wrapping at offer-widened width loops (fits,
@@ -248,7 +256,7 @@ Item {
                  root.isCall ? callRow.wantedWidth : 0,
                  locationRow.shown ? locationRow.wantedWidth : 0,
                  reactionRow.wantedWidth,
-                 footerMetric.implicitWidth,
+                 footerMetric.implicitWidth + root.savedMarkWidth,
                  root.attachmentFillsBubble ? root.maxWidth : 0,
                  Theme.itemSizeSmall))
     /// Attachment fills bubble: preview's `wantsFullWidth`, computed here (preview null while
@@ -843,6 +851,20 @@ Item {
             color: Theme.secondaryColor
             textFormat: Text.PlainText
             text: root.footerText
+        }
+
+        // Before footer text, which is right-aligned in bubble.
+        Image {
+            objectName: "savedMark"
+            visible: root.isSaved
+            x: footerLabel.x + footerLabel.width - footerLabel.contentWidth
+               - root.savedMarkWidth
+            y: footerLabel.y + (footerLabel.height - height) / 2
+            width: root.savedMarkSize
+            height: root.savedMarkSize
+            sourceSize.width: width
+            sourceSize.height: height
+            source: root.isSaved ? "image://theme/icon-s-favorite?" + Theme.secondaryColor : ""
         }
     }
 

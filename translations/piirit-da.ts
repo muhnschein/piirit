@@ -997,6 +997,21 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Pin</source>
         <translation>Fastgør</translation>
     </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Gem besked</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Fjern fra gemte</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Vis i chatten</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -2541,6 +2556,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Connect</source>
         <translation>Forbind</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. Shown in place of the camera picture when the camera does not start.</extracomment>
+        <translation>Kamera ikke tilgængelig</translation>
     </message>
 </context>
 <context>

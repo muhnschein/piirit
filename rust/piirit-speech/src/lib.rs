@@ -102,7 +102,7 @@ pub enum Outcome {
     },
 }
 
-/// Loaded model. One run at a time; drop frees its memory.
+/// Loaded model. One run at a time; drop frees its memory, back to the system.
 pub struct Engine {
     speech: NonNull<c_void>,
     library: Library,
@@ -647,6 +647,17 @@ impl Drop for Library {
         unsafe {
             ffi::dlclose(self.handle.as_ptr());
         }
+        hand_back();
+    }
+}
+
+/// Freed memory back to the system. glibc keeps what engine's threads freed: ~100 MB (#387).
+fn hand_back() {
+    #[cfg(target_env = "gnu")]
+    // SAFETY: no preconditions; only gives up pages nothing uses.
+    #[allow(unsafe_code)]
+    unsafe {
+        ffi::malloc_trim(0);
     }
 }
 
@@ -744,6 +755,12 @@ mod ffi {
         pub fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
         pub fn dlclose(handle: *mut c_void) -> c_int;
         pub fn dlerror() -> *mut c_char;
+    }
+
+    #[cfg(target_env = "gnu")]
+    #[allow(unsafe_code)]
+    extern "C" {
+        pub fn malloc_trim(pad: usize) -> c_int;
     }
 }
 

@@ -543,6 +543,7 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
+            enabled: page.call !== null && !page.call.camera_unavailable
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()

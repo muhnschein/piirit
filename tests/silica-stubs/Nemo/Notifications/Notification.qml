@@ -5,6 +5,7 @@ import QtQuick 2.0
 QtObject {
     property string appName
     property string appIcon
+    property string icon
     property string summary
     property string body
     property string previewSummary

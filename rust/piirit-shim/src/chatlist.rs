@@ -16,6 +16,10 @@ use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
 use crate::transcripts::{self, Change, Previews};
 
+/// Notification chat picture side, pixels: lipstick draws it at `Theme.iconSizeMedium` (64 at
+/// ratio 1, 128 at 2).
+const NOTIFICATION_PICTURE: i32 = 128;
+
 /// One account's chats, most recent first.
 ///
 /// ```qml
@@ -104,8 +108,15 @@ pub struct ChatList {
     pub rows_changed: qt_signal!(),
 
     /// Message arrived. `IncomingMsg` only, once refetch landed (event's preview is older).
-    /// Muted: not announced. `sender`: name in group, empty in 1:1.
-    pub message_arrived: qt_signal!(chat_id: u32, chat_name: QString, sender: QString, preview: QString),
+    /// Muted: not announced. `sender`: name in group, empty in 1:1. `picture`: round copy of
+    /// chat's picture (PNG in cache), empty for none.
+    pub message_arrived: qt_signal!(
+        chat_id: u32,
+        chat_name: QString,
+        sender: QString,
+        preview: QString,
+        picture: QString
+    ),
 
     /// Messages changed without arrival (edit, delete), row read back; listener knows if a
     /// notification is up.
@@ -661,7 +672,7 @@ impl ChatList {
 
     /// Waiting announcements, rows current, unmuted chats; all waiting (`pending_announcements`).
     /// Mute pass spent either way.
-    fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString)> {
+    fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
         let waiting: Vec<u32> = self.pending_announcements.drain().collect();
         let mut announcements = Vec::new();
         for chat_id in waiting {
@@ -676,10 +687,22 @@ impl ChatList {
                     row.name.clone(),
                     row.preview_sender.clone(),
                     row.preview.clone(),
+                    Self::notification_picture(&row.avatar_path),
                 ));
             }
         }
         announcements
+    }
+
+    /// Chat picture as the notification shows it: round copy, `""` for none.
+    fn notification_picture(avatar_path: &QString) -> QString {
+        let path = avatar_path.to_string();
+        if path.is_empty() {
+            return QString::default();
+        }
+        crate::pictures::round_copy(&path, NOTIFICATION_PICTURE)
+            .map(QString::from)
+            .unwrap_or_default()
     }
 
     /// Waiting restatements, rows current. Unlisted chats dropped; filtered-out ones kept: their
@@ -779,9 +802,9 @@ impl ChatList {
                 this.borrow_mut().all_rows = target;
                 Self::show(this);
                 let announcements = this.borrow_mut().settled_announcements();
-                for (chat_id, name, sender, preview) in announcements {
+                for (chat_id, name, sender, preview, picture) in announcements {
                     this.borrow()
-                        .message_arrived(chat_id, name, sender, preview);
+                        .message_arrived(chat_id, name, sender, preview, picture);
                 }
                 let restatements = this.borrow_mut().settled_restatements();
                 for (chat_id, name, sender, preview, unread) in restatements {

@@ -157,7 +157,9 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         record!("file-shown", get!("attachmentLabel", "visible"));
         record!("file-name", get!("attachmentLabel", "text"));
 
-        // Image shown, not named.
+        // Image shown, not named. Real picture: one Qt can't read is named like a file.
+        set!("filePath", QString::from(common::a_real_picture()));
+        set!("fileName", QString::from("logo.png"));
         set!("viewType", QString::from("Image"));
     });
 

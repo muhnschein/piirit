@@ -4,20 +4,72 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use qmetaobject::*;
+use tokio::sync::oneshot;
 
 use crate::core::connection;
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
+
+/// Last draft call asked per (account, chat): its turn id, and what ends when it is answered.
+static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
+    Mutex::new(BTreeMap::new());
+
+/// One draft call's place in its chat's line. Core answers calls concurrently and each call is
+/// its own task: page left writes, page reopened reads, read could win and find nothing.
+struct DraftTurn {
+    chat: (u32, u32),
+    id: u64,
+    before: Option<oneshot::Receiver<()>>,
+    /// Dropped with turn: wakes the one after.
+    _ended: oneshot::Sender<()>,
+}
+
+impl DraftTurn {
+    /// Line up behind chat's last draft call. On Qt thread: asked order is line order.
+    fn take(account_id: u32, chat_id: u32) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let chat = (account_id, chat_id);
+        let (ended, end) = oneshot::channel();
+        let before = DRAFT_TURNS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(chat, (id, end))
+            .map(|(_, before)| before);
+        Self {
+            chat,
+            id,
+            before,
+            _ended: ended,
+        }
+    }
+
+    /// Until call before is answered (or given up).
+    async fn reached(&mut self) {
+        if let Some(before) = self.before.take() {
+            before.await.ok();
+        }
+    }
+}
+
+impl Drop for DraftTurn {
+    fn drop(&mut self) {
+        let mut turns = DRAFT_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+        if turns.get(&self.chat).is_some_and(|(id, _)| *id == self.id) {
+            turns.remove(&self.chat);
+        }
+    }
+}
 
 /// `DC_STATE_IN_FRESH`, `DC_STATE_IN_NOTICED`: unread incoming.
 const UNSEEN_STATES: [u32; 2] = [10, 13];
@@ -145,9 +197,9 @@ pub struct ChatMessages {
     pub is_channel: qt_property!(bool; NOTIFY is_channel_changed),
     /// Emitted once channel-ness known.
     pub is_channel_changed: qt_signal!(),
-    /// "Saved messages": nobody else to pin for.
+    /// Saved Messages: nothing saved from here; copies lead back to originals.
     pub is_self_talk: qt_property!(bool; NOTIFY is_self_talk_changed),
-    /// Emitted once known.
+    /// Emitted on `is_self_talk` change.
     pub is_self_talk_changed: qt_signal!(),
     /// Accept request: core makes it ordinary chat; shape re-read (field comes back).
     pub accept_chat: qt_method!(fn(&mut self)),
@@ -299,6 +351,10 @@ pub struct ChatMessages {
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
     /// Pin or unpin for everyone in chat. Refusal: `error`.
     pub pin_message: qt_method!(fn(&mut self, message_id: u32, pinned: bool)),
+    /// Copy message into Saved Messages (`save_msgs`); row then carries `saved_message_id`.
+    pub save_message: qt_method!(fn(&mut self, message_id: u32)),
+    /// Delete row's copy in Saved Messages; core has no other unsave.
+    pub unsave_message: qt_method!(fn(&mut self, message_id: u32)),
     /// Toggle `emoji` as own reaction; one per person, other emoji replaces.
     pub react: qt_method!(fn(&mut self, message_id: u32, emoji: QString)),
     /// Send request until core answers. Compose clears on answer (failed send keeps input), so
@@ -688,7 +744,9 @@ impl ChatMessages {
             this.borrow().draft_changed();
         });
 
+        let mut turn = DraftTurn::take(account_id, chat_id);
         runtime.spawn(async move {
+            turn.reached().await;
             // Null or a message object. Pinned: deltachat-jsonrpc/tests/real_server.rs.
             let draft: serde_json::Value = rpc
                 .call("get_draft", (account_id, chat_id))
@@ -722,7 +780,9 @@ impl ChatMessages {
             }
         });
 
+        let mut turn = DraftTurn::take(account_id, chat_id);
         runtime.spawn(async move {
+            turn.reached().await;
             let result = if text.is_empty() {
                 rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
                     .await
@@ -1086,7 +1146,16 @@ impl ChatMessages {
 
         match kind.as_str() {
             // New or changed content: sync what's lacking.
-            "IncomingMsg" | "MsgDeleted" => self.sync_rows(),
+            "IncomingMsg" => self.sync_rows(),
+            // Core names the message: its row goes even when newest, which the id-list read
+            // can't tell from a send not listed yet (`RowDiff::between`). Unsaved copy, with
+            // Saved Messages open under its original's chat.
+            "MsgDeleted" => {
+                if let Some(message_id) = json::u32_opt(&payload, "msgId") {
+                    self.drop_row(message_id);
+                }
+                self.sync_rows();
+            }
             // Plus re-read: limit-held download and other devices' edits land as this event, ids
             // unchanged (row said "Downloading…" till reopen).
             "MsgsChanged" => {
@@ -1615,6 +1684,43 @@ impl ChatMessages {
                 .await
                 .map_err(|err| err.to_string());
             done(result);
+        });
+    }
+
+    /// Save message; see `save_message` property.
+    pub fn save_message(&mut self, message_id: u32) {
+        self.act("save_msgs", message_id);
+    }
+
+    /// Unsave message; see `unsave_message` property. Core announces only the copy's chat: row
+    /// re-read on answer.
+    pub fn unsave_message(&mut self, message_id: u32) {
+        let account_id = self.account_id;
+        let saved = self
+            .rows
+            .borrow()
+            .iter()
+            .find(|row| row.message_id == message_id)
+            .map_or(0, |row| row.saved_message_id);
+        if account_id == 0 || saved == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |result: Result<(), String>| {
+            let Some(this) = ptr.as_pinned() else { return };
+            match result {
+                Ok(()) => this.borrow_mut().refresh_one(message_id),
+                Err(err) => this.borrow().error(err.into()),
+            }
+        });
+
+        runtime.spawn(async move {
+            done(act_on_message(&rpc, "delete_messages", account_id, saved).await);
         });
     }
 
@@ -2484,7 +2590,7 @@ pub(crate) struct ChatShape {
     pub is_channel_reader: bool,
     /// Channel, own or joined; see `ChatMessages::is_channel`.
     pub is_channel: bool,
-    /// "Saved messages"; see `ChatMessages::is_self_talk`.
+    /// Saved Messages; see `ChatMessages::is_self_talk`.
     pub is_self_talk: bool,
 }
 
@@ -2687,6 +2793,8 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         starts_location: json::str_at(message, "systemMessageType") == "LocationStreamingEnabled",
         sender_id: json::u32_at(message, "fromId"),
         is_pinned: json::flag(message, "isPinned"),
+        saved_message_id: json::u32_at(message, "savedMessageId"),
+        original_message_id: json::u32_at(message, "originalMsgId"),
         // Filled by `with_extras` for app rows (another call).
         ..MessageListItem::default()
     }

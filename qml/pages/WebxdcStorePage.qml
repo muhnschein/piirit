@@ -67,7 +67,9 @@ Page {
         if (picker) {
             picker.picked.connect(function (path) {
                 page.picked(path)
-                pageStack.pop(page)
+                // Picker reports before popping itself: pop past store too. Picker's own pop
+                // then comes mid-transition; Silica refuses it (journal line), harmless.
+                pageStack.pop(pageStack.previousPage(page))
             })
         }
     }

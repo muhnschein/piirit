@@ -66,6 +66,7 @@ mod signup;
 mod transcripts;
 mod transports;
 mod video;
+mod video_sizes;
 mod voice;
 mod webxdc;
 mod webxdc_host;
@@ -104,6 +105,7 @@ pub use crate::transcripts::{
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
+pub use crate::video::VideoTurn;
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.
@@ -163,10 +165,11 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(encryption), Ok(mute), Ok(pinned)) = (
+    let (Ok(encryption), Ok(mute), Ok(pinned), Ok(video_turn)) = (
         std::ffi::CStr::from_bytes_with_nul(b"EncryptionInfo\0"),
         std::ffi::CStr::from_bytes_with_nul(b"MuteState\0"),
         std::ffi::CStr::from_bytes_with_nul(b"PinnedMessages\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"VideoTurn\0"),
     ) else {
         return;
     };
@@ -198,6 +201,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<EncryptionInfo>(uri, 1, 0, encryption);
     qmetaobject::qml_register_type::<MuteState>(uri, 1, 0, mute);
     qmetaobject::qml_register_type::<PinnedMessages>(uri, 1, 0, pinned);
+    qmetaobject::qml_register_type::<VideoTurn>(uri, 1, 0, video_turn);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

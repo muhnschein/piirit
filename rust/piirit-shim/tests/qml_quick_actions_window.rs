@@ -4,6 +4,7 @@
 //! (backup, restore, code shown or read), anywhere in stack. Tap is read against settings
 //! and handed to chat list with what it needs (camera action: whether that side sends at
 //! once). Unknown kind: goes nowhere. Notification tap: window's adaptor hands chat to list.
+//! Bus name taken only once share target's objects are up (share sheet starts app, #373).
 
 // Qt harness: see qml_startup.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -20,6 +21,7 @@ fn probe_qml(components: &std::path::Path) -> String {
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Nemo.DBus 2.0
     import 'file://__COMPONENTS__'
     Item {
         id: probe
@@ -81,17 +83,22 @@ const PROBE_QML: &str = r"
             }
             return 'no-call-center'
         }
-        // Lipstick's call for a tapped chat notification.
-        function notificationTap(chatId) {
+        function taps() {
             var kids = loader.item.data
             for (var i = 0; i < kids.length; i++) {
-                if (kids[i].objectName === 'notifierTaps') {
-                    kids[i].showChat(chatId)
-                    return fakeList.shown
-                }
+                if (kids[i].objectName === 'notifierTaps') { return kids[i].item }
             }
-            return 'no-taps'
+            return null
         }
+        // Lipstick's call for a tapped chat notification.
+        function notificationTap(chatId) {
+            var adaptor = taps()
+            if (!adaptor) { return 'no-taps' }
+            adaptor.showChat(chatId)
+            return fakeList.shown
+        }
+        /// Bus names taken, each with the object paths already there.
+        function busClaims() { return StubBus.claims.join(';') }
         function land(there) {
             loader.item.chatList = there === 'true' ? fakeList : null
             return 'ok'
@@ -210,7 +217,18 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         record!("set-right", set!("right", "chat", 2, 7));
         record!("load", call!("load", QString::from(root.clone())));
         record!("call-wired", call!("callWired"));
-
+    });
+    // Share target loads in background; bus name waits for it.
+    plan.until(1, 30, move |last| unsafe {
+        let claims = call!("busClaims");
+        if claims.is_empty() && !last {
+            return false;
+        }
+        record!("bus-claims", claims);
+        true
+    });
+    // SAFETY: as above.
+    plan.after(0, move || unsafe {
         // Nothing to land on yet: phone still on way to profile.
         record!("no-list", call!("allowed"));
         record!("no-list-tap", call!("tap", QString::from("left")));
@@ -306,6 +324,13 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         value("call-wired"),
         "true",
         "the cover is not handed the window's call. {context}"
+    );
+    // Share sheet that started app calls `/share/files` once name is owned (#373).
+    assert_eq!(
+        value("bus-claims"),
+        "piirit.piirit with /,/call,/share/files,/share/text",
+        "the window took its bus name before the share target's objects \
+         were on the bus, or took it twice. {context}"
     );
     assert_eq!(
         value("no-list"),
