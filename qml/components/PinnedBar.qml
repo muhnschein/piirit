@@ -18,19 +18,22 @@ BackgroundItem {
 
     // Own flag: `visible` goes false under another page (MessageDelegate).
     readonly property bool shown: root.count > 0
+    /// Text colour; pin and summary's emoji grey toward it, as chat list previews.
+    readonly property color ink: root.highlighted ? Theme.highlightColor : Theme.primaryColor
     /// Summary with emoji pictures; "" for as written.
-    readonly property string emojiText: Emoji.inText(root.text, false, Theme.fontSizeSmall, "", 1)
+    readonly property string emojiText: Emoji.inText(root.text, false, Theme.fontSizeSmall, root.ink)
 
     visible: root.shown
     height: root.shown ? Theme.itemSizeExtraSmall : 0
 
-    EmojiGlyph {
+    Label {
         id: pin
         objectName: "pinnedMark"
         x: Theme.horizontalPageMargin
         anchors.verticalCenter: parent.verticalCenter
-        size: Theme.fontSizeSmall
-        emoji: "📌"
+        font.pixelSize: Theme.fontSizeSmall
+        textFormat: Text.StyledText
+        text: Emoji.inText("📌", false, Theme.fontSizeSmall, root.ink)
     }
 
     Label {
@@ -43,7 +46,7 @@ BackgroundItem {
         maximumLineCount: 1
         truncationMode: TruncationMode.Fade
         font.pixelSize: Theme.fontSizeSmall
-        color: root.highlighted ? Theme.highlightColor : Theme.primaryColor
+        color: root.ink
         // Sender's words: plain unless pictures need markup (Emoji.inText escapes rest).
         textFormat: root.emojiText.length > 0 ? Text.StyledText : Text.PlainText
         text: root.emojiText.length > 0 ? root.emojiText : root.text
