@@ -6,30 +6,26 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
-## Unreleased
+## 2.5.0 — 2026-12-10
 
 **What's new**
 
-- "Save message" in a message's menu copies it to Saved Messages. Saved messages carry a star, their menu offers "Unsave", and in Saved Messages "Show in chat" opens the original ([#358](https://github.com/muhnschein/piirit/pull/358)).
-- **Pinned messages:** pin or unpin a message for everyone from its menu. A bar at the top of the chat shows the pinned message, and a tap on it jumps there ([#360](https://github.com/muhnschein/piirit/pull/360)).
-- Send a contact: the "+" beside the message field has a contact button. Pick one of your contacts and it is attached as a contact card, which Delta Chat shows with a button to start a chat. A contact's page offers the same as "Share" in its pulley menu ([#362](https://github.com/muhnschein/piirit/pull/362)).
+- **Pinned messages:** pin a message for everyone from its menu. A bar at the top of the chat shows it, and a tap jumps there ([#360](https://github.com/muhnschein/piirit/pull/360)).
+- **Save a message** to Saved Messages from its menu, and unsave it. In Saved Messages, "Show in chat" opens the original ([#358](https://github.com/muhnschein/piirit/pull/358)).
+- **Send a contact** as a contact card, from the "+" beside the message field or from the contact's page ([#362](https://github.com/muhnschein/piirit/pull/362)).
+- **Notifications show the chat's picture**, round as in Piirit ([#385](https://github.com/muhnschein/piirit/pull/385)).
 
 **Other changes**
 
-- After a call, Piirit no longer keeps the phone's sound engine running in the background, which happened after many calls and used 3 to 5% of a processor, on some phones for hours ([#386](https://github.com/muhnschein/piirit/issues/386)).
-- Sharing to Piirit from the Gallery or another app now works when Piirit is closed: it starts and asks which chat, instead of the share failing ([#373](https://github.com/muhnschein/piirit/issues/373)).
-- A picture on the memory card can now be shared to Piirit and attached in a chat, instead of ending in an error. Piirit asks once more for its permissions after the update, to add memory cards and USB sticks ([#372](https://github.com/muhnschein/piirit/issues/372)).
-- A message notification shows the chat's picture, round as in Piirit, beside the text when the banner is opened and in the Events view, unless notifications are set to say only that a message arrived ([#380](https://github.com/muhnschein/piirit/issues/380)).
-- The quick action icons on Piirit's cover match the stock apps: search, photo, the microphone in a call and the star, person and speech bubble chat icons are the system's own, and the rest are redrawn in the same bold style ([#379](https://github.com/muhnschein/piirit/issues/379)).
-- Picking a webxdc app with "From the phone" now goes straight back to the chat instead of leaving the app store page on top ([#324](https://github.com/muhnschein/piirit/issues/324), [#375](https://github.com/muhnschein/piirit/issues/375)).
-- A picture Piirit can't show, because it is damaged or in a format the phone can't read, now shows its file name and size, and a tap opens it in another app, instead of an empty box ([#377](https://github.com/muhnschein/piirit/pull/377)).
-- Videos recorded with the phone upright or upside down now play the right way up on phones with a mainline kernel, such as the MEDION E4504, instead of lying on their side ([#365](https://github.com/muhnschein/piirit/pull/365)).
-- A video recorded in Piirit is written as MP4 (H.264, AAC), as its name says; on some phones it was a Matroska file named `.mp4`. It is recorded at most 1280 pixels on its long side (640 when media quality is set to use less data) instead of the camera's largest size, up to 4K on some phones. A recording that still holds another format gets that format's name ([#359](https://github.com/muhnschein/piirit/pull/359)).
-- The QR scanner is usable again after an invite link was refused, and says "Camera unavailable." when the camera does not start ([#359](https://github.com/muhnschein/piirit/pull/359)).
-- A video that has played to its end shows its still frame again instead of a black picture ([#359](https://github.com/muhnschein/piirit/pull/359)).
-- In a call, the camera switch is greyed out for the rest of the call when the camera does not start. The camera page says in Piirit's own words when a recording fails ([#359](https://github.com/muhnschein/piirit/pull/359)).
-- Unsent text is no longer missing from the message field when a chat is reopened right after leaving it while Piirit is busy ([#361](https://github.com/muhnschein/piirit/pull/361)).
-- Piirit gives back the memory it used for turning voice messages into text. About 100 MB stayed taken until it was closed ([#387](https://github.com/muhnschein/piirit/issues/387)).
+- After a call, the phone's sound engine no longer keeps running in the background, where it used 3 to 5% of a processor ([#390](https://github.com/muhnschein/piirit/pull/390)).
+- Turning voice messages into text gives back its memory afterwards, about 100 MB ([#391](https://github.com/muhnschein/piirit/pull/391)).
+- Sharing to Piirit works while it is closed, and pictures on the memory card can be shared and attached. Piirit asks once more for its permissions after the update ([#392](https://github.com/muhnschein/piirit/pull/392)).
+- The cover's quick action icons match the stock apps' ([#384](https://github.com/muhnschein/piirit/pull/384)).
+- A webxdc app picked "From the phone" goes straight back to the chat ([#383](https://github.com/muhnschein/piirit/pull/383)).
+- A picture that can't be shown names its file and opens in another app, instead of an empty box ([#377](https://github.com/muhnschein/piirit/pull/377)).
+- Videos play the right way up on phones with a mainline kernel, such as the MEDION E4504 ([#365](https://github.com/muhnschein/piirit/pull/365)).
+- Recorded videos are real MP4 files, at most 1280 pixels on the long side (640 for less data). The QR scanner, the camera and calls say when the camera won't start or a recording fails ([#359](https://github.com/muhnschein/piirit/pull/359)).
+- Unsent text no longer goes missing when a chat is reopened right after leaving it ([#361](https://github.com/muhnschein/piirit/pull/361)).
 
 ## 2.4.0 — 2026-11-27
 
