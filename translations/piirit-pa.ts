@@ -1024,6 +1024,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ਲਿਖਤ ਬਣਾਓ</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>ਅਨਪਿੰਨ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>ਪਿੰਨ ਕਰੋ</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>ਸੁਨੇਹਾ ਸੰਭਾਲੋ</translation>
@@ -2031,6 +2039,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>ਡਿਵਾਈਸ ਉੱਤੇ ਸੰਭਾਲੋ</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>ਸਾਰਿਆਂ ਲਈ ਪਿੰਨ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>ਸਾਰਿਆਂ ਲਈ ਅਨਪਿੰਨ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ਰੱਦ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>ਚੈਟ ਵਿੱਚ ਸਾਰਿਆਂ ਲਈ ਸੁਨੇਹਾ ਪਿੰਨ ਕਰਨਾ ਹੈ?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>ਚੈਟ ਵਿੱਚ ਸਾਰਿਆਂ ਲਈ ਸੁਨੇਹਾ ਅਨਪਿੰਨ ਕਰਨਾ ਹੈ?</translation>
     </message>
 </context>
 <context>

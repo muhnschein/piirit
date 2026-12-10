@@ -1024,6 +1024,14 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Transkribeeri</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Eemalda kinnitus</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Kinnita</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Salvesta sõnum</translation>
@@ -2031,6 +2039,29 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Save to device</source>
         <translation>Salvesta seadmesse</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Tõsta esile kõigi jaoks</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Lõpeta esiletõstmine kõigi jaoks</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Loobu</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Kas tõstad sõnumi selles vestluses kõigi jaoks esile?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Kas lõpetad selles vestluses sõnumi kõigi jaoks esiletõstmise?</translation>
     </message>
 </context>
 <context>

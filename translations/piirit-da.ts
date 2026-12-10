@@ -1020,6 +1020,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Transskribér</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Frigør</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fastgør</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Gem besked</translation>
@@ -2027,6 +2035,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Gem på enheden</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Fastgør for alle</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Frigør for alle</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annullér</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Fastgør beskeden for alle i chatten?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Frigør beskeden for alle i chatten?</translation>
     </message>
 </context>
 <context>

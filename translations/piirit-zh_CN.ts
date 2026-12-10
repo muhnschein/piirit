@@ -1020,6 +1020,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>转写</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>取消置顶</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>置顶</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>保存消息</translation>
@@ -2017,6 +2025,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>保存到设备</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>为所有人置顶</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>为所有人取消置顶</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>为该聊天中的所有人置顶消息吗？</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>为该聊天中的所有人取消置顶消息吗？</translation>
     </message>
 </context>
 <context>

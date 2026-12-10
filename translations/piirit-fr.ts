@@ -1024,6 +1024,14 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <translation>Transcrire</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Désépingler</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Épingler</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Enregistrer le message</translation>
@@ -2031,6 +2039,29 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
     <message>
         <source>Save to device</source>
         <translation>Enregistrer sur l&apos;appareil</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Épingler pour tout le monde</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Désépingler pour tout le monde</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Épingler le message pour tout le monde dans la discussion ?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Désépingler le message pour tout le monde dans la discussion ?</translation>
     </message>
 </context>
 <context>

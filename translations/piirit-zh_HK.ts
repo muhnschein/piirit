@@ -1016,6 +1016,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>轉寫</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>取消釘選</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>釘選</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>儲存訊息</translation>
@@ -2013,6 +2021,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>儲存到裝置</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>為所有人釘選</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>為所有人取消釘選</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>要為聊天中的所有人釘選訊息嗎？</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>要為聊天中的所有人取消釘選訊息嗎？</translation>
     </message>
 </context>
 <context>

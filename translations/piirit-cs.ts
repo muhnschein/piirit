@@ -1028,6 +1028,14 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <translation>Přepsat</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Odepnout</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Připnout</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Uložit zprávu</translation>
@@ -2045,6 +2053,29 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Save to device</source>
         <translation>Uložit do zařízení</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Připnout pro všechny</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Odepnout pro všechny</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušit</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Připnout zprávu pro všechny v chatu?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Odepnout zprávu pro všechny v chatu?</translation>
     </message>
 </context>
 <context>

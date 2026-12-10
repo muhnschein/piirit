@@ -1024,6 +1024,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Transkribuoti</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Atsegti</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Prisegti</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Įrašyti žinutę</translation>
@@ -2041,6 +2049,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Išsaugoti įrenginyje</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Prisegti visiems</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Atsegti visiems</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Atšaukti</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Prisegti žinutę visiems pokalbio dalyviams?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Atsegti žinutę visiems pokalbio dalyviams?</translation>
     </message>
 </context>
 <context>

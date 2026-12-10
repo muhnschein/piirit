@@ -1020,6 +1020,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Transcribir</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Desfijar</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fijar</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Guardar mensaje</translation>
@@ -2027,6 +2035,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Guardar en el dispositivo</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Fijar para todos</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Desfijar para todos</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>¿Fijar el mensaje para todos en el chat?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>¿Desfijar el mensaje para todos en el chat?</translation>
     </message>
 </context>
 <context>

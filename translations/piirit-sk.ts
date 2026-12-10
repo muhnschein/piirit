@@ -1028,6 +1028,14 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Prepísať</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Odopnúť</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Pripnúť</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Uložiť správu</translation>
@@ -2045,6 +2053,29 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Save to device</source>
         <translation>Uložiť do zariadenia</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Pripnúť pre všetkých</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Zrušiť pripnutie pre všetkých</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Zrušiť</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Pripnúť správu pre všetkých v konverzácii?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Zrušiť pripnutie správy pre všetkých v konverzácii?</translation>
     </message>
 </context>
 <context>

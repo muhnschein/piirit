@@ -152,6 +152,8 @@ pub struct MessageListItem {
     pub starts_location: bool,
     /// Sender's contact id (`fromId`); 1 = reader.
     pub sender_id: u32,
+    /// `isPinned`: pinned for everyone in chat.
+    pub is_pinned: bool,
     /// `savedMessageId`: copy in Saved Messages; 0 if not saved. Deleting copy unsaves.
     pub saved_message_id: u32,
     /// `originalMsgId`: message this Saved Messages row copies; 0 if none, or original gone.

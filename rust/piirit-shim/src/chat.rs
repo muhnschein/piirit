@@ -349,6 +349,8 @@ pub struct ChatMessages {
     pub edited: qt_signal!(message_id: u32),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
+    /// Pin or unpin for everyone in chat. Refusal: `error`.
+    pub pin_message: qt_method!(fn(&mut self, message_id: u32, pinned: bool)),
     /// Copy message into Saved Messages (`save_msgs`); row then carries `saved_message_id`.
     pub save_message: qt_method!(fn(&mut self, message_id: u32)),
     /// Delete row's copy in Saved Messages; core has no other unsave.
@@ -1722,6 +1724,33 @@ impl ChatMessages {
         });
     }
 
+    /// Pin or unpin; see `pin_message` property. Not `act`: takes state. Row and bar follow
+    /// core's `MsgsChanged`, `PinnedMessagesChanged`.
+    pub fn pin_message(&mut self, message_id: u32, pinned: bool) {
+        let account_id = self.account_id;
+        if account_id == 0 || message_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |result: Result<(), String>| {
+            let Some(this) = ptr.as_pinned() else { return };
+            if let Err(err) = result {
+                this.borrow().error(err.into());
+            }
+        });
+        runtime.spawn(async move {
+            let result = rpc
+                .call::<_, ()>("set_pinned_message_state", (account_id, message_id, pinned))
+                .await
+                .map_err(|err| err.to_string());
+            done(result);
+        });
+    }
+
     /// React, or remove own reaction. Toggle from row: core sets whole list, same emoji gives
     /// empty. Not `act`. Row re-read on answer (instant tap) and `ReactionsChanged` (others').
     pub fn react(&mut self, message_id: u32, emoji: QString) {
@@ -2763,6 +2792,7 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         has_location: json::flag(message, "hasLocation"),
         starts_location: json::str_at(message, "systemMessageType") == "LocationStreamingEnabled",
         sender_id: json::u32_at(message, "fromId"),
+        is_pinned: json::flag(message, "isPinned"),
         saved_message_id: json::u32_at(message, "savedMessageId"),
         original_message_id: json::u32_at(message, "originalMsgId"),
         // Filled by `with_extras` for app rows (another call).

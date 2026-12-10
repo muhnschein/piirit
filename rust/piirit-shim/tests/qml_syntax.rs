@@ -509,7 +509,7 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/pages/ConversationPage.qml");
     let text = fs::read_to_string(&path).expect("read ConversationPage.qml");
 
-    for piece in ["ReplyBar {", "JumpButton {", "Banner {"] {
+    for piece in ["ReplyBar {", "JumpButton {", "Banner {", "PinnedBar {"] {
         assert!(
             text.contains(piece),
             "the page does not use {piece} -- what a test measures is then not what runs"

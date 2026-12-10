@@ -1,11 +1,11 @@
-//! Emoji in one-line previews (chat list, chat picker, search hit, reply bar) drawn as Twemoji,
-//! grey, shaded toward preview's text colour by app's provider (`image://piirit/emoji`): full
-//! colour beside secondary text pulls eye off names. Pinned: preview with emoji is escaped
-//! `StyledText` with tinted pictures, without stays plain; reply bar cut, not elided, with
-//! pictures (elided last line misplaces them, `qml_emoji_cut.rs`). Pixels prove the grey: row's
-//! picture, drawn through `StyledText` and provider, has no colour; same picture as message
-//! draws it has. Picture gets a space more from text beside it than Qt's one (measured on
-//! phone: reads as touching).
+//! Emoji in one-line previews (chat list, chat picker, search hit, reply bar, pinned bar and its
+//! pin) drawn as Twemoji, grey, shaded toward preview's text colour by app's provider
+//! (`image://piirit/emoji`): full colour beside secondary text pulls eye off names. Pinned:
+//! preview with emoji is escaped `StyledText` with tinted pictures, without stays plain; reply
+//! bar cut, not elided, with pictures (elided last line misplaces them, `qml_emoji_cut.rs`).
+//! Pixels prove the grey: row's picture and bar's pin, drawn through `StyledText` and provider,
+//! have no colour; same picture as message draws it has. Picture gets a space more from text
+//! beside it than Qt's one (measured on phone: reads as touching).
 
 // Qt harness: see qml_pages.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -33,6 +33,7 @@ fn probe_qml() -> String {
             Loader {{ id: row }}
             Loader {{ id: result; y: 150 }}
             Loader {{ id: reply; y: 300 }}
+            Loader {{ id: bar; y: 650 }}
             Text {{
                 id: message
                 objectName: 'messageLabel'
@@ -51,14 +52,16 @@ fn probe_qml() -> String {
             return '' + metrics.advanceWidth(' ')
         }}
         function load(which, url, json) {{
-            var loader = which === 'row' ? row : which === 'result' ? result : reply
+            var loader = which === 'row' ? row : which === 'result' ? result
+                : which === 'bar' ? bar : reply
             var props = JSON.parse(json)
             props.width = 540
             loader.setSource(url, props)
             return loader.status === Loader.Ready ? 'ok' : 'load-failed:' + which
         }}
         function set(which, property, value) {{
-            var loader = which === 'row' ? row : which === 'result' ? result : reply
+            var loader = which === 'row' ? row : which === 'result' ? result
+                : which === 'bar' ? bar : reply
             loader.item[property] = value
             return 'ok'
         }}
@@ -77,7 +80,8 @@ fn probe_qml() -> String {
             return null
         }}
         function label(which, name) {{
-            var loader = which === 'row' ? row : which === 'result' ? result : reply
+            var loader = which === 'row' ? row : which === 'result' ? result
+                : which === 'bar' ? bar : reply
             var item = findIn(loader.item, name)
             if (!item) {{ return 'missing:' + name }}
             return (item.textFormat === Text.StyledText ? 'styled:' : 'plain:') + item.text
@@ -90,7 +94,8 @@ fn probe_qml() -> String {
         function savedShots() {{ return saved }}
         function shoot(name, path) {{
             var item = name === 'messageLabel' ? message : name === 'roomy' ? roomy
-                : name === 'tight' ? tight : findIn(row.item, name)
+                : name === 'tight' ? tight : name === 'pinnedMark' ? findIn(bar.item, name)
+                : findIn(row.item, name)
             var ok = item.grabToImage(function (shot) {{
                 if (shot.saveToFile(path)) {{ saved += name + ';' }}
             }})
@@ -180,6 +185,8 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
     let (row_path, message_path) = (row_shot.clone(), message_shot.clone());
     let (roomy_shot, tight_shot) = (shot("roomy"), shot("tight"));
     let (roomy_path, tight_path) = (roomy_shot.clone(), tight_shot.clone());
+    let pin_shot = shot("pinnedMark");
+    let pin_path = pin_shot.clone();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
@@ -325,6 +332,27 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         );
         record!("reply-plain-cut", call!("cut", QString::from("replyLabel")));
 
+        // Pin and core's summary, type emoji first; pressed: shaded toward highlight as text.
+        record!(
+            "bar-load",
+            call!(
+                "load",
+                QString::from("bar"),
+                QString::from(common::component_url("PinnedBar.qml")),
+                props!("count" => 1, "position" => 1, "text" => "📷 Photo")
+            )
+        );
+        for (label, down) in [("bar", false), ("bar-pressed", true)] {
+            call!("set", QString::from("bar"), QString::from("down"), down);
+            for (what, name) in [("mark", "pinnedMark"), ("emoji", "pinnedLabel")] {
+                record!(
+                    format!("{label}-{what}"),
+                    call!("label", QString::from("bar"), QString::from(name))
+                );
+            }
+        }
+        call!("set", QString::from("bar"), QString::from("down"), false);
+
         // Same picture twice: row's, as message draws it.
         call!(
             "set",
@@ -352,6 +380,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
             ("messageLabel", &message_path),
             ("roomy", &roomy_path),
             ("tight", &tight_path),
+            ("pinnedMark", &pin_path),
         ] {
             record!(
                 format!("{name}-shot"),
@@ -364,7 +393,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         let saved = QString::from_qvariant((*engine_ptr).invoke_method("savedShots".into(), &[]))
             .map(|value| value.to_string())
             .unwrap_or_default();
-        if saved.split(';').filter(|name| !name.is_empty()).count() < 4 && !last {
+        if saved.split(';').filter(|name| !name.is_empty()).count() < 5 && !last {
             return false;
         }
         (*engine_ptr).quit();
@@ -376,7 +405,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
 
     let value = |label: &str| common::value_of(&steps, label).to_string();
     let context = format!("steps: {steps:?}");
-    for which in ["row", "result", "reply"] {
+    for which in ["row", "result", "reply", "bar"] {
         assert_eq!(
             value(&format!("{which}-load")),
             "ok",
@@ -384,17 +413,20 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         );
     }
 
-    let grey = |picture: &str| {
+    let tinted = |picture: &str, tint: &str, edge: i32| {
         let file = common::art_dir()
             .join(format!("emoji/{picture}.svg"))
             .canonicalize()
             .unwrap_or_else(|err| panic!("{picture}.svg is not shipped ({err})"));
         format!(
-            "<img src=\"image://piirit/emoji?file={}&tint=%23a0a0a0&strength=0.5\" \
-             width=\"12\" height=\"12\" align=\"middle\">",
-            encode(&format!("file://{}", file.display()))
+            "<img src=\"image://piirit/emoji?file={}&tint={}&strength=0.5\" \
+             width=\"{edge}\" height=\"{edge}\" align=\"middle\">",
+            encode(&format!("file://{}", file.display())),
+            encode(tint)
         )
     };
+    // Chat list's: preview size (stub 10 px font), toward stub's secondary colour.
+    let grey = |picture: &str| tinted(picture, "#a0a0a0", 12);
     assert_eq!(
         value("row-emoji"),
         format!(
@@ -446,6 +478,19 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         format!("styled:Replying to Ada: on my way&nbsp;{}", grey("1f6b2")),
         "the reply bar's emoji is not a grey picture. {context}"
     );
+    // Bar: stub 12 px font, toward its text colour (stub primary, white; pressed, highlight).
+    for (label, tint) in [("bar", "#ffffff"), ("bar-pressed", HIGHLIGHT)] {
+        assert_eq!(
+            value(&format!("{label}-mark")),
+            format!("styled:{}", tinted("1f4cc", tint, 14)),
+            "the pinned bar's pin ({label}) is not grey as chat list's preview emoji. {context}"
+        );
+        assert_eq!(
+            value(&format!("{label}-emoji")),
+            format!("styled:{}&nbsp;Photo", tinted("1f4f7", tint, 14)),
+            "the pinned bar's summary emoji ({label}) is not grey as chat list's. {context}"
+        );
+    }
     assert_eq!(
         value("reply-plain"),
         "plain:Replying to Ada: on my way",
@@ -486,6 +531,18 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
     assert!(
         row_colour <= 8,
         "the row's emoji keep their colour, not grey as their text. {measured}"
+    );
+    assert_eq!(
+        value("pinnedMark-shot"),
+        "ok",
+        "the bar's pin could not be grabbed. {context}"
+    );
+    let (pin_colour, pin_lit) = colour_in(&pin_shot);
+    let pin = format!("pin colour {pin_colour} over {pin_lit} lit px. {context}");
+    assert!(pin_lit > 20, "the bar's pin is not drawn. {pin}");
+    assert!(
+        pin_colour <= 8,
+        "the bar's pin keeps its red, not grey as chat list's preview emoji. {pin}"
     );
 
     // Bare: Qt's one space either side, less overhang. With room: a space more.

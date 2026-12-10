@@ -2,7 +2,7 @@
 //!
 //! As reference clients: Save on any message but core notices, not inside Saved Messages; Unsave
 //! once saved; in Saved Messages, a copy offers the way to its original while core still has one.
-//! Star in footer on both ends. Core side: `save_message.rs`.
+//! Star in footer on both ends, beside a pinned message's 📌. Core side: `save_message.rs`.
 
 // Qt harness: see qml_reactions.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -124,14 +124,21 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function raisedSignals() { return raised }
+        /// Pin item on a row, chat taking pins: 'visible:words'.
+        function pinOffer(index) {
+            list.item.canPin = true
+            var item = findIn(rowsInOrder()[index].menu, 'pinItem')
+            return item ? item.visible + ':' + item.text : 'missing'
+        }
         function setSelfTalk(on) { list.item.selfTalk = on; return 'ok' }
 
         /// One bubble alone: 'room made for star / star inside bubble, clear of the time'.
-        function starFits(url, saved) {
+        /// Pinned: '/ 📌 still leads footer text'.
+        function starFits(url, saved, pinned) {
             single.source = ''
             single.setSource(url, {
                 width: 540, messageText: 'k', isEdited: true, isOutgoing: true,
-                deliveryState: 28, sentAt: 1700000000, isSaved: saved
+                deliveryState: 28, sentAt: 1700000000, isSaved: saved, isPinned: pinned
             })
             if (single.status !== Loader.Ready) { return 'load-failed' }
             var bubble = single.item
@@ -143,6 +150,7 @@ const PROBE_QML: &str = r"
                    + (mark.visible === saved) + ' '
                    + (!saved || (mark.x >= footer.x && mark.x + mark.width <= textStart))
                    + ' ' + (footer.contentWidth > 60)
+                   + (pinned ? ' ' + (footer.text.indexOf('📌') === 0) : '')
         }
     }
 ";
@@ -188,6 +196,7 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         common::record(&recorded, "saved", call!("offers", 1));
         common::record(&recorded, "notice", call!("offers", 2));
         common::record(&recorded, "copy-elsewhere", call!("offers", 3));
+        common::record(&recorded, "saved-pin", call!("pinOffer", 1));
         call!("pick", 0, QString::from("saveMessageItem"));
         call!("pick", 1, QString::from("unsaveMessageItem"));
         call!("setSelfTalk", true);
@@ -199,8 +208,17 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         call!("pick", 3, QString::from("originalItem"));
         common::record(&recorded, "raised", call!("raisedSignals"));
         let bubble = QString::from(common::component_url("MessageDelegate.qml"));
-        common::record(&recorded, "star", call!("starFits", bubble.clone(), true));
-        common::record(&recorded, "no-star", call!("starFits", bubble, false));
+        common::record(
+            &recorded,
+            "star",
+            call!("starFits", bubble.clone(), true, false),
+        );
+        common::record(
+            &recorded,
+            "no-star",
+            call!("starFits", bubble.clone(), false, false),
+        );
+        common::record(&recorded, "star-pin", call!("starFits", bubble, true, true));
         (*engine_ptr).quit();
     });
 
@@ -239,6 +257,11 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         "the way to an original is offered outside Saved Messages. {context}"
     );
     assert_eq!(
+        value("saved-pin"),
+        "true:Pin",
+        "a saved message must still offer Pin: save and pin are separate. {context}"
+    );
+    assert_eq!(
         value("copy"),
         "false false true true",
         "in Saved Messages a copy offers its original, not another save. {context}"
@@ -263,5 +286,10 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         value("no-star"),
         "true true true true",
         "an unsaved bubble drew the star or lost its footer. {context}"
+    );
+    assert_eq!(
+        value("star-pin"),
+        "true true true true true",
+        "saved and pinned: star must sit before 📌 and time, with room for both. {context}"
     );
 }

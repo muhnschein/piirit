@@ -1028,6 +1028,14 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Atšifrēt</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Atspraust</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Piespraust</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Saglabāt ziņu</translation>
@@ -2045,6 +2053,29 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Save to device</source>
         <translation>Saglabāt ierīcē</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Piespraust visiem</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Atspraust visiem</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Atcelt</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Piespraust ziņu visiem tērzēšanas dalībniekiem?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Atspraust ziņu visiem tērzēšanas dalībniekiem?</translation>
     </message>
 </context>
 <context>

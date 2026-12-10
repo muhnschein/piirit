@@ -1032,6 +1032,14 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <translation>Prepiši</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Odpni</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Pripni</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Shrani sporočilo</translation>
@@ -2059,6 +2067,29 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Save to device</source>
         <translation>Shrani na napravo</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Pripni za vse</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Odpni za vse</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Želite pripeti sporočilo za vse v klepetu?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Želite odpeti sporočilo za vse v klepetu?</translation>
     </message>
 </context>
 <context>

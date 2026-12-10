@@ -278,11 +278,15 @@ Page {
     Connections {
         target: core
         // Model ignores other accounts'/chats' events.
-        onCore_event: messages.handle_event(context_id, kind, payload_json)
+        onCore_event: {
+            messages.handle_event(context_id, kind, payload_json)
+            pins.handle_event(context_id, kind, payload_json)
+        }
         // Before core is up: nothing to load.
         onStatus_changed: {
             if (core.status === "ready") {
                 messages.reload()
+                pins.reload()
             }
         }
         onCore_error: page.errorMessage = message
@@ -365,7 +369,30 @@ Page {
     }
 
     HeaderBand {
-        lastBottom: conversationHeader.y + conversationHeader.height
+        lastBottom: pinnedBar.y + pinnedBar.height
+    }
+
+    PinnedMessages {
+        id: pins
+        objectName: "pinned"
+        account_id: page.accountId
+        chat_id: page.chatId
+    }
+
+    /// Pin or unpin for everyone, asked first; "Saved messages" has nobody to ask for (as
+    /// reference clients).
+    function askPin(messageId, pinning) {
+        if (messages.is_self_talk) {
+            messages.pin_message(messageId, pinning)
+            return
+        }
+        var dialog = pageStack.push(Qt.resolvedUrl("PinMessageDialog.qml"),
+                                    { pinning: pinning })
+        if (dialog) {
+            dialog.accepted.connect(function() {
+                messages.pin_message(messageId, pinning)
+            })
+        }
     }
 
     // Outside list (would scroll off). Not PageHeader: can't show other end's
@@ -489,12 +516,28 @@ Page {
         }
     }
 
+    // Under name, over messages (would scroll off inside list).
+    PinnedBar {
+        id: pinnedBar
+        objectName: "pinnedBar"
+        anchors.top: conversationHeader.bottom
+        count: pins.count
+        position: pins.position
+        text: pins.text
+        onHeightChanged: listView.keepEnd()
+        // Lit as search hit, older rows filled on the way (`showMessage`); next tap: next older.
+        onClicked: {
+            page.showMessage(pins.message_id)
+            pins.show_next()
+        }
+    }
+
     ConversationList {
         loaded: messages.loaded
         id: listView
         objectName: "messageList"
         anchors {
-            top: conversationHeader.bottom
+            top: pinnedBar.bottom
             left: parent.left
             right: parent.right
             bottom: banner.top
@@ -516,6 +559,8 @@ Page {
         accountId: page.accountId
         // What core takes an edit in: see model.
         canEdit: messages.can_send && messages.is_encrypted
+        canPin: messages.can_send && messages.is_encrypted
+        onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 
         // Reaching newest marks what is there read.

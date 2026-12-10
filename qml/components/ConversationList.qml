@@ -19,6 +19,9 @@ SilicaListView {
     property int markdownMode: 1
     /// Own messages editable: chat writable, encrypted. Row adds core's per-message check.
     property bool canEdit: false
+    /// Messages pinnable: chat writable, encrypted (as reference clients). Row adds core's
+    /// per-message check.
+    property bool canPin: false
     /// Webxdc apps on; off draws `.xdc` as file. Bound from setting.
     property bool appsEnabled: false
     /// Location on; off, location rows open no map. Bound from setting.
@@ -99,6 +102,8 @@ SilicaListView {
     signal unsaveMessageRequested(int messageId)
     /// Saved copy's original, in its own chat.
     signal originalRequested(int originalId)
+    /// `pinned`: state asked for. For everyone in chat; page asks first.
+    signal pinRequested(int messageId, bool pinned)
     /// Attachment tapped; page opens it. Message id: gallery swipes from it.
     signal openRequested(url fileUrl, string fileName, string viewType,
                          real previewWidth, int messageId)
@@ -192,6 +197,14 @@ SilicaListView {
                 root.positionViewAtEnd()
                 root.reachedEnd = true
             }
+        }
+    }
+
+    /// View resized by a bar over it (PinnedBar): Flickable keeps its top, so newest would
+    /// slide under the edge. Following view returns to end.
+    function keepEnd() {
+        if (root.following && !root.menuOpen) {
+            toEnd.restart()
         }
     }
 
@@ -683,6 +696,14 @@ SilicaListView {
                     onClicked: root.originalRequested(model.original_message_id)
                 }
                 MenuItem {
+                    objectName: "pinItem"
+                    // As core: not notices, not failed sends (24 = DC_STATE_OUT_FAILED).
+                    visible: root.canPin && !model.is_info && model.state !== 24
+                    text: model.is_pinned ? qsTr("Unpin") : qsTr("Pin")
+                    // Read now: row may be gone by answer.
+                    onClicked: root.pinRequested(model.message_id, !model.is_pinned)
+                }
+                MenuItem {
                     objectName: "resendItem"
                     // 24 = DC_STATE_OUT_FAILED, only retryable state.
                     visible: model.state === 24
@@ -881,6 +902,7 @@ SilicaListView {
                 isOutgoing: model.is_outgoing
                 isInfo: model.is_info
                 isForwarded: model.is_forwarded
+                isPinned: model.is_pinned === true
                 isSaved: (model.saved_message_id || 0) > 0
                          || (model.original_message_id || 0) > 0
                 isFound: root.foundMessageId === model.message_id

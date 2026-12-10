@@ -1020,6 +1020,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Transkriber</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Løsne</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fest</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Lagre melding</translation>
@@ -2027,6 +2035,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Lagre på enheten</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Fest for alle</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Løsne for alle</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Feste meldingen for alle i samtalen?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Løsne meldingen for alle i samtalen?</translation>
     </message>
 </context>
 <context>

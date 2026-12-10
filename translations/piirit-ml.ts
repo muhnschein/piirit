@@ -1024,6 +1024,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>എഴുത്താക്കുക</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>അൺപിൻ ചെയ്യുക</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>പിൻ ചെയ്യുക</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>സന്ദേശം സൂക്ഷിക്കുക</translation>
@@ -2031,6 +2039,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>ഉപകരണത്തിൽ സംരക്ഷിക്കുക</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>എല്ലാവർക്കുമായി പിൻ ചെയ്യുക</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>എല്ലാവർക്കുമായി അൺപിൻ ചെയ്യുക</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>റദ്ദാക്കുക</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>ചാറ്റിലെ എല്ലാവർക്കുമായി സന്ദേശം പിൻ ചെയ്യണോ?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>ചാറ്റിലെ എല്ലാവർക്കുമായി സന്ദേശം അൺപിൻ ചെയ്യണോ?</translation>
     </message>
 </context>
 <context>

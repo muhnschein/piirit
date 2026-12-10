@@ -1024,6 +1024,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Transcrie</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Anulează fixarea</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Fixează</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Salvează mesajul</translation>
@@ -2041,6 +2049,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Salvează pe dispozitiv</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Fixează pentru toți</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Anulează fixarea pentru toți</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anulează</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Fixezi mesajul pentru toți cei din conversație?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Anulezi fixarea mesajului pentru toți cei din conversație?</translation>
     </message>
 </context>
 <context>

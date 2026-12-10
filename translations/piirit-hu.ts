@@ -1016,6 +1016,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Átírás</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Kitűzés megszüntetése</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Kitűzés</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Üzenet mentése</translation>
@@ -2013,6 +2021,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Mentés az eszközre</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Kitűzés mindenkinek</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Kitűzés megszüntetése mindenkinek</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Mégse</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Kitűzi az üzenetet a csevegés minden tagjának?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Megszünteti az üzenet kitűzését a csevegés minden tagjánál?</translation>
     </message>
 </context>
 <context>

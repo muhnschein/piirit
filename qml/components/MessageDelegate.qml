@@ -81,6 +81,8 @@ Item {
     property bool isOutgoing: false
     property bool isInfo: false
     property bool isForwarded: false
+    /// Pinned for everyone: footer marks it.
+    property bool isPinned: false
     /// Search led here: flash.
     property bool isFound: false
     property bool showPadlock: true
@@ -212,8 +214,9 @@ Item {
     readonly property real actionsWidth: root.showsFull
                                          ? fullMetric.implicitWidth : 0
 
-    /// Footer: edited, unencrypted, time, progress. Built once.
-    readonly property string footerText: (root.isEdited ? qsTr("Edited") + " · " : "")
+    /// Footer: pinned, edited, unencrypted, time, progress. Built once.
+    readonly property string footerText: (root.isPinned ? "📌 " : "")
+                                         + (root.isEdited ? qsTr("Edited") + " · " : "")
                                          + (root.showPadlock ? "" : "✉ ")
                                          + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
                                          + (root.isOutgoing

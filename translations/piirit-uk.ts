@@ -1028,6 +1028,14 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Розшифрувати</translation>
     </message>
     <message>
+        <source>Unpin</source>
+        <translation>Відкріпити</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Закріпити</translation>
+    </message>
+    <message>
         <source>Save message</source>
         <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
         <translation>Зберегти повідомлення</translation>
@@ -2045,6 +2053,29 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>Зберегти на пристрій</translation>
+    </message>
+</context>
+<context>
+    <name>PinMessageDialog</name>
+    <message>
+        <source>Pin for everyone</source>
+        <translation>Закріпити для всіх</translation>
+    </message>
+    <message>
+        <source>Unpin for everyone</source>
+        <translation>Відкріпити для всіх</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Скасувати</translation>
+    </message>
+    <message>
+        <source>Pin message for everyone in the chat?</source>
+        <translation>Закріпити повідомлення для всіх у чаті?</translation>
+    </message>
+    <message>
+        <source>Unpin message for everyone in the chat?</source>
+        <translation>Відкріпити повідомлення для всіх у чаті?</translation>
     </message>
 </context>
 <context>

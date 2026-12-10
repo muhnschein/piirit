@@ -115,6 +115,14 @@ const PROBE_QML: &str = r"
             var item = findIn(row.menu, 'resendItem')
             return item ? '' + item.visible : 'missing'
         }
+        // Same question for Pin, in a chat that takes pins.
+        function pinVisible() {
+            loader.item.canPin = true
+            var row = findIn(loader.item, 'messageRow')
+            if (!row || !row.menu) { return 'no-menu' }
+            var item = findIn(row.menu, 'pinItem')
+            return item ? '' + item.visible : 'missing'
+        }
         function clearRaised() { raised = ''; return 'ok' }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
@@ -373,6 +381,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
 
     plan.after(1, move || unsafe {
         record!("resend-when-failed", call!("resendVisible"));
+        record!("pin-when-failed", call!("pinVisible"));
         // Same row is account's own and encrypted: ask says core would take delete for everyone.
         call!("clearRaised");
         call!("pickMenu", QString::from("deleteItem"));
@@ -382,6 +391,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
 
     plan.after(1, move || unsafe {
         record!("resend-when-delivered", call!("resendVisible"));
+        record!("pin-when-delivered", call!("pinVisible"));
         // Refill: `resetToState` left a handful of rows; list too short to scroll is near bottom by
         // definition, nothing to scroll away from.
         call!("append", 40);
@@ -628,6 +638,17 @@ fn assert_outcome(steps: &[(&str, String)]) {
         value("resend-when-delivered"),
         "false",
         "Send again is offered on a message that was delivered. {context}"
+    );
+
+    // Core refuses to pin what some member never got.
+    assert_eq!(
+        (
+            value("pin-when-failed").as_str(),
+            value("pin-when-delivered").as_str()
+        ),
+        ("false", "true"),
+        "Pin is offered on a message that failed to send, or not on one that was delivered. \
+         {context}"
     );
 
     assert_eq!(

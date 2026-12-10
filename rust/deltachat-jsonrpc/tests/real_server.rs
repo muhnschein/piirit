@@ -2398,6 +2398,26 @@ async fn unpinning_against(client: &RpcClient, account: u32, chat: u32, message:
             .await
             .unwrap_or_else(|err| panic!("get_pinned_messages: {err}"));
         assert_eq!(pinned.contains(&message), state, "pinned now: {pinned:?}");
+        // What message menu and footer read.
+        let rows: std::collections::HashMap<u32, Value> = client
+            .call("get_messages", (account, vec![message]))
+            .await
+            .unwrap_or_else(|err| panic!("get_messages: {err}"));
+        assert_eq!(
+            rows[&message].get("isPinned").and_then(Value::as_bool),
+            Some(state),
+            "{:?}",
+            rows[&message]
+        );
+        // Bar's words, asked as `pinned.rs` asks.
+        let summary: String = client
+            .call(
+                "get_message_summary_text",
+                (account, message, false, true, 100u32),
+            )
+            .await
+            .unwrap_or_else(|err| panic!("get_message_summary_text: {err}"));
+        assert_eq!(summary, "hello there");
         let row = last_row().await;
         assert_eq!(
             row.get("systemMessageType").and_then(Value::as_str),
