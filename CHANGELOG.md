@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Tapping a message notification opens the chat in the profile it came from, also after switching profiles or when the tap starts Piirit ([#422](https://github.com/muhnschein/piirit/pull/422)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
