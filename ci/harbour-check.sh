@@ -158,18 +158,31 @@ if [[ -f "$root/.github/workflows/rpm.yml" ]]; then
         "$root/.github/workflows/rpm.yml" | tr ',' '\n' | tr -d '[:space:]')
     note "[1.1.5] the rpm workflow offers only Harbour architectures"
 
-    # Stamped Release is the one reaching the RPM.
-    stamped=$(sed -n 's/.*release="\(.*\)".*/\1/p' "$root/.github/workflows/rpm.yml" | head -1)
-    if [[ -n "$stamped" ]]; then
-        # Plausible value per expansion, then judge shape.
-        # shellcheck disable=SC2016 # the patterns are the literal text.
-        shape=$(echo "$stamped" | sed -e 's/\${GITHUB_RUN_NUMBER}/17/g' -e 's/\${short}/abc1234/g')
-        if [[ $shape =~ ^[0-9._]+$ ]]; then
-            note "[1.1.4] the rpm workflow stamps a Harbour-legal Release"
-        else
-            fail 1.1.4 "$stamped" \
-                "the Release stamped by rpm.yml expands to '$shape', which is not digits, underscores and periods"
-        fi
+    # Stamped Release reaches the RPM: judge every value rpm.yml assigns, and that the spec
+    # gets exactly that.
+    wf="$root/.github/workflows/rpm.yml"
+    # shellcheck disable=SC2016 # the patterns are the literal text.
+    written=$(sed -n 's|.*"s/^Release:\.\*/Release:[[:space:]]*\([^/]*\)/".*|\1|p' "$wf")
+    if [[ "$written" != "\${release}" ]]; then
+        fail 1.1.4 "rpm.yml Release line" \
+            "rpm.yml writes Release '${written:-?}' into the spec, not the judged \${release}"
+    fi
+    stamps=$(sed -n 's/^[[:space:]]*release+\{0,1\}=//p' "$wf" |
+        sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | sort -u)
+    if [[ -z "$stamps" ]]; then
+        fail 1.1.4 "rpm.yml" "no release= stamp found in rpm.yml; nothing to judge"
+    else
+        while read -r stamped; do
+            # Plausible value per expansion, then judge shape.
+            # shellcheck disable=SC2016 # the patterns are the literal text.
+            shape=$(echo "$stamped" | sed -e 's/\${GITHUB_RUN_NUMBER}/17/g' -e 's/\${short}/abc1234/g')
+            if [[ $shape =~ ^[0-9._]+$ ]]; then
+                note "[1.1.4] the rpm workflow stamps a Harbour-legal Release ($stamped)"
+            else
+                fail 1.1.4 "$stamped" \
+                    "the Release stamped by rpm.yml expands to '$shape', which is not digits, underscores and periods"
+            fi
+        done <<< "$stamps"
     fi
 fi
 
