@@ -193,6 +193,18 @@ Page {
         pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }
 
+    /// Chat page of this profile on screen, however opened: its arrivals not announced.
+    function chatOnScreen(chatId) {
+        notifier.viewingChatId = chatId
+    }
+
+    /// That chat's page gone (back may land off list). Page below may have told already.
+    function chatGone(chatId) {
+        if (notifier.viewingChatId === chatId) {
+            notifier.viewingChatId = 0
+        }
+    }
+
     /// Open chat from notification tap.
     function showChat(chatId) {
         if (!page.comeForward()) {

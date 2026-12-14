@@ -126,8 +126,19 @@ Page {
         }
     }
 
+    /// Window's list of this profile, null none. Told when chat comes on screen and page goes:
+    /// openers going around list (new chat, QR, share, quote) leave it unknown, arrivals notify.
+    function windowList() {
+        return typeof appWindow !== "undefined" && appWindow.chatList !== null
+               && appWindow.chatList.accountId === page.accountId ? appWindow.chatList : null
+    }
+
     // List place held while away, restored to pixel.
     onStatusChanged: {
+        var list = page.windowList()
+        if (list && (page.status === PageStatus.Activating || page.status === PageStatus.Active)) {
+            list.chatOnScreen(page.chatId)
+        }
         if (page.status === PageStatus.Deactivating) {
             listView.rememberPlace()
             // Now: debounce may not have fired.
@@ -355,6 +366,10 @@ Page {
         if (!messages.sending) {
             page.dropAttachment()
             page.dropVoice()
+        }
+        var list = page.windowList()
+        if (list) {
+            list.chatGone(page.chatId)
         }
     }
 
