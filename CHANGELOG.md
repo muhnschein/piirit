@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - On the page of a group member, tapping your chat with them under "Chats in common" opens that chat instead of going back to the member list ([#431](https://github.com/muhnschein/piirit/pull/431)).
 
 ## 2.5.0 — 2026-12-11
