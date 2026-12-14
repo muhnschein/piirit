@@ -169,7 +169,7 @@ ApplicationWindow {
             NotifierTaps {
                 onChatRequested: {
                     if (appWindow.chatList !== null) {
-                        appWindow.chatList.showChat(chatId)
+                        appWindow.chatList.showChat(accountId, chatId)
                     }
                 }
             }

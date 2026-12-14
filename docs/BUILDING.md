@@ -55,7 +55,7 @@ cargo install --locked cargo-nextest
 5. **Static QML** (`tests/qml_syntax.rs`): Qt 5.6 rules Qt 5.15 accepts silently, plus tree rules: every peer-chosen string drawn as plain text (Silica headers can't, hence `ConversationHeader`); file URLs encoded per segment; only picker pages import `Sailfish.Pickers`; every delegate `model.<role>` exists in its model.
 6. **Real-core integration** (`real_server`, `real_core`): gated on `DELTACHAT_RPC_SERVER`, offline. `make test` skips them; `make integration` (in `check`, CI `integration`) sets it. `real_core.rs` tells undecodable request from undeliverable.
 7. **Packaging** (`ci/packaging-lint.sh`): spec parses, desktop entry validates, shell scripts clean, catalogs current, `lrelease`-clean, every `docs/*.md` a comment names exists. Missing tool = SKIP locally; CI `PACKAGING_LINT_STRICT=1` fails (as `HARBOUR_CHECK_STRICT=1`).
-8. **Report-script** (`ci/sonar-report-selftest.sh`): only script talking outside GitHub; run vs stub of SonarQube's four endpoints (no analysis at test time; CI can't reach `sonarcloud.io`, why script exists).
+8. **Report-script** (`ci/sonar-report-selftest.sh`): only script talking outside GitHub; run vs stub of SonarQube's four endpoints (no analysis at test time; CI can't reach `sonarcloud.io`, why script exists). Missing python3, jq or curl = SKIP locally, FAIL in CI.
 9. **Runner-setup** (`ci/apt-install-selftest.sh`): apt-source keep rule proved on test's own dir. Inverted = deletes install archive, fails everything. Mirror pick and fallback proved against stand-in apt (down, trickling) and curl (mirrors of set speed).
 10. **Change-filter** (`ci/changes-selftest.sh`): which PR skips Rust jobs. Most cases guard costly side: code read as docs = green without tests.
 11. **Crash stacks** (`ci/core-backtraces-selftest.sh`): real core (gdb-written) named as CI names one, read back to a stack. Missing gdb = SKIP locally, FAIL in CI.
@@ -190,10 +190,10 @@ Env requirements:
 
 Release = `rpm.yml` run for a version, on `main`:
 
-1. Bump `rpm/harbour-piirit.spec` `Version:` + three crates' `Cargo.toml`; refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section. Merge.
+1. Bump `rpm/harbour-piirit.spec` `Version:` + every workspace crate's `Cargo.toml` (`ci/packaging-lint.sh` fails on drift); refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section. Merge.
 2. Dispatch `rpm.yml` on `main`, version in `release` input (tags `v<version>` itself); or push `v<version>` tag on merge commit.
 
-Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`. Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
+Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`, `sfos_version` ≠ `build-in-container.sh` default (rebuild's SDK). Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
 
 Rehearsal: dispatch with `rehearse` ticked, any branch. Same cold build, rebuild, compare; tags and publishes nothing. Use when release path changed. Publishes GitHub release `v<version>`: device RPM, `SHA256SUMS`, `CHANGELOG.md` section as text (`scripts/release-notes.sh`; missing fails run). Debug/source RPMs stay run artifacts.
 

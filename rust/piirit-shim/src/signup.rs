@@ -344,9 +344,12 @@ async fn import_call(
     source: Source,
 ) -> Result<(), String> {
     let result = match source {
-        Source::Device(qr) => rpc.call::<_, ()>("get_backup", (account_id, qr)).await,
+        Source::Device(qr) => {
+            rpc.call_untimed::<_, ()>("get_backup", (account_id, qr))
+                .await
+        }
         Source::File(path) => {
-            rpc.call::<_, ()>("import_backup", (account_id, path, Option::<String>::None))
+            rpc.call_untimed::<_, ()>("import_backup", (account_id, path, Option::<String>::None))
                 .await
         }
     }

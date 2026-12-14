@@ -22,7 +22,8 @@ on:
         description: >
           Sailfish SDK version to build against. 5.2 is the Jolla Phone's
           baseline and the floor this project supports. An older SDK
-          builds a package for older phones, which nobody tests.
+          builds a package for older phones, which nobody tests. A
+          release or rehearsal takes only the default.
         type: string
         default: "5.2.0.15"
       release:
@@ -90,6 +91,14 @@ jobs:
         run: |
           [[ $SFOS =~ ^[0-9]+(\.[0-9]+){3}$ ]] || {
             echo "::error::sfos_version '$SFOS' is not a dotted version"; exit 1; }
+          # `reproduce` rebuilds on build-in-container.sh's default SDK only.
+          if [ -n "$RELEASE" ] || [ -n "$REHEARSE" ] || [[ $GITHUB_REF == refs/tags/v* ]]; then
+            rebuild=$(sed -n 's/^sfos=\${1:-\([0-9.]*\)}$/\1/p' scripts/build-in-container.sh)
+            [ -n "$rebuild" ] || {
+              echo "::error::can't read the default SDK from scripts/build-in-container.sh"; exit 1; }
+            [ "$SFOS" = "$rebuild" ] || {
+              echo "::error::a release or rehearsal is rebuilt on SDK $rebuild, so needs sfos_version $rebuild, not $SFOS"; exit 1; }
+          fi
           pinned=$(awk -v v="$SFOS" '$1 == v { print $2; exit }' ci/sdk-images)
           if [ -n "$pinned" ]; then
             echo "SDK_IMAGE=$pinned" >> "$GITHUB_ENV"

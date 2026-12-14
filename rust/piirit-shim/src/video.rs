@@ -6,7 +6,7 @@
 //! drops it; orphans swept a day later (`capture.rs`).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use piirit_video::{Outcome, Target};
@@ -82,6 +82,32 @@ pub(crate) fn discard(path: &str) {
     }
 }
 
+/// Recode threads not yet ended.
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+/// Recode threads still running: a stopped one removes its file only on the way out. Tests wait
+/// on it; app never asks.
+#[doc(hidden)]
+pub fn recodes_running() -> usize {
+    RUNNING.load(Ordering::SeqCst)
+}
+
+/// One recode thread in [`RUNNING`]; counted out when dropped, also when the thread never starts.
+struct Running;
+
+impl Running {
+    fn start() -> Self {
+        RUNNING.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// How a recoding came out.
 pub(crate) enum Prepared {
     /// Smaller file.
@@ -109,7 +135,9 @@ where
     P: Fn(f64) + Send + 'static,
     D: Fn(Prepared) + Send + 'static,
 {
+    let running = Running::start();
     let work = move || {
+        let _running = running;
         let output = match recoded_path() {
             Ok(output) => output,
             Err(err) => return done(Prepared::Failed(err)),
