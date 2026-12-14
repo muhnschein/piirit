@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- Stopping a voice message's transcription, or unplugging the charger during one, frees the processor right away instead of after up to 30 seconds ([#413](https://github.com/muhnschein/piirit/issues/413)).
+- Stopping a voice message's transcription, or unplugging the charger during one, frees the processor right away instead of after up to 30 seconds ([#427](https://github.com/muhnschein/piirit/pull/427)).
 
 ## 2.5.0 — 2026-12-11
 
