@@ -173,7 +173,7 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
             || last
     });
 
-    let last_gate = gate.clone();
+    let last_gate = gate;
     plan.after_busy(PAST_CAP, move || {
         let _ = std::fs::remove_file(&last_gate);
     });
