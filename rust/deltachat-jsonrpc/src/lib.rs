@@ -22,7 +22,7 @@ mod error;
 mod events;
 mod protocol;
 
-pub use client::RpcClient;
+pub use client::{set_call_timeout, RpcClient};
 pub use error::{RpcError, SpawnError};
 pub use events::{spawn_event_loop, CoreEvent, EventLoopHandle};
 pub use protocol::ErrorObject;
