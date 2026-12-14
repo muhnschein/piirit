@@ -34,6 +34,19 @@ QtObject {
         }
     }
 
+    // Real one: platform took it down (reason: 0 expired, 1 dismissed by user, 2 closed).
+    signal closed(int reason)
+
+    // Tests: platform takes it down, as real one hears it (`checkNotificationClosed`).
+    function closeOutside(reason) {
+        if (replacesId === 0) {
+            return
+        }
+        isPublished = false
+        closed(reason)
+        replacesId = 0
+    }
+
     function close() {
         isPublished = false
         closeCount += 1
