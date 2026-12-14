@@ -12,6 +12,8 @@ import Nemo.Notifications 1.0
 Item {
     id: notifier
 
+    /// Profile chats belong to; tap names it (chat ids are per profile).
+    property int accountId: 0
     /// Chat on screen; 0 for none.
     property int viewingChatId: 0
     /// False in background: on screen isn't seen.
@@ -113,8 +115,8 @@ Item {
             "service": notifier.busName,
             "path": notifier.busPath,
             "iface": notifier.busName,
-            "method": "showChat",
-            "arguments": [chatId]
+            "method": "openChat",
+            "arguments": [notifier.accountId, chatId]
         }]
         note.publish()
     }

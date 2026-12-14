@@ -11,6 +11,7 @@ docs/BUILDING.md, "Cutting a release").
 **Other changes**
 
 - Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
+- Tapping a message notification opens the chat in the profile it came from, also after switching profiles or when the tap starts Piirit ([#422](https://github.com/muhnschein/piirit/pull/422)).
 
 ## 2.5.0 — 2026-12-11
 
