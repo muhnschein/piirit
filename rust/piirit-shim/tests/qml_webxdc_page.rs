@@ -150,7 +150,7 @@ fn reachable(url: &str) -> String {
     let Some(authority) = rest.split('/').next().filter(|at| at.contains(':')) else {
         return format!("no-address:{url}");
     };
-    match std::net::TcpStream::connect(authority) {
+    match common::http::dial(authority) {
         Ok(_) => "yes".to_string(),
         Err(_) => "no".to_string(),
     }
@@ -422,7 +422,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     );
 
     assert!(
-        value("url").starts_with("http://127.0.0.1:"),
+        value("url").starts_with("http://acc1-msg5.localhost:"),
         "the view was not pointed at the app the shim serves: {}. {context}",
         value("url")
     );
@@ -491,14 +491,14 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     );
 
     assert!(
-        value("wander").starts_with("http://127.0.0.1:"),
+        value("wander").starts_with("http://acc1-msg5.localhost:"),
         "an app navigated itself off its own address and stayed there: {}. \
          {context}",
         value("wander")
     );
 
     assert!(
-        value("served").starts_with("http://127.0.0.1:"),
+        value("served").starts_with("http://acc1-msg5.localhost:"),
         "the app was never served, so there is nothing to stop: {}. \
          {context}",
         value("served")
@@ -542,7 +542,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     // Map: opened on its point, under chat's name, and kept there.
     assert_eq!(value("map"), "ok", "{context}");
     assert!(
-        value("map-url").starts_with("http://127.0.0.1:")
+        value("map-url").starts_with("http://acc1-msg5.localhost:")
             && value("map-url").ends_with("/index.html?poi=1.5,2.5"),
         "the map was not pointed where to look. {context}"
     );

@@ -60,8 +60,7 @@ const PROBE_QML: &str = r"
 /// One GET, whole answer; `Err` if host unreachable.
 fn get(authority: &str, path: &str) -> String {
     let answer = (|| -> Result<String, String> {
-        let mut stream =
-            std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+        let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .map_err(|err| err.to_string())?;

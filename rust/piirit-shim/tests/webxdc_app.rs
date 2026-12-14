@@ -70,8 +70,7 @@ fn ask(authority: &str, request: &str) -> Result<String, String> {
 
 /// Like `ask`, waiting up to `patience`; update requests held until one exists.
 fn ask_within(authority: &str, request: &str, patience: Duration) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(patience))
         .map_err(|err| err.to_string())?;
@@ -90,8 +89,7 @@ fn ask_within(authority: &str, request: &str, patience: Duration) -> Result<Stri
 ///
 /// Failed write = app sees unreachable host.
 fn post_apart(authority: &str, target: &str, body: &str) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|err| err.to_string())?;
@@ -290,6 +288,23 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
             )
             .unwrap_or_else(|err| err)
         );
+        // Old address, and another app's: same port, not this app's origin.
+        let port = authority.rsplit(':').next().unwrap_or_default();
+        for (label, host) in [
+            ("numeric-host", format!("127.0.0.1:{port}")),
+            ("other-app-host", format!("acc1-msg6.localhost:{port}")),
+        ] {
+            record!(
+                label,
+                ask(
+                    &authority,
+                    &format!(
+                        "GET /index.html HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+                    ),
+                )
+                .unwrap_or_else(|err| err)
+            );
+        }
         record!(
             "escape",
             get(&authority, "/../../etc/passwd").unwrap_or_else(|err| err)
@@ -403,8 +418,8 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     let context = format!("steps: {steps:?}");
 
     assert!(
-        value("url").starts_with("http://127.0.0.1:"),
-        "the app was not served on the loopback interface. {context}"
+        value("url").starts_with("http://acc1-msg5.localhost:"),
+        "the app was not served under its own host. {context}"
     );
     // Nothing played yet: app says nothing about itself.
     assert_eq!(
@@ -466,7 +481,15 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
          {context}",
         value("api")
     );
-    for refused in ["no-token", "wrong-token", "wrong-host", "escape", "missing"] {
+    for refused in [
+        "no-token",
+        "wrong-token",
+        "wrong-host",
+        "numeric-host",
+        "other-app-host",
+        "escape",
+        "missing",
+    ] {
         assert!(
             value(refused).starts_with("HTTP/1.1 404"),
             "{refused} was answered rather than refused: {}. {context}",

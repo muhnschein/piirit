@@ -9,7 +9,9 @@
 //! prefix blanks half the store.
 //!
 //! Guards:
-//! - 127.0.0.1 on kernel port: unreachable off device;
+//! - loopback only (`127.0.0.1`, `::1`): unreachable off device;
+//! - own host per app, `acc<A>-msg<M>.localhost`, port fixed per app: apps don't share storage,
+//!   app keeps its own run after run;
 //! - `Host:` must match: no DNS trick;
 //! - chat API under unguessable `/webxdc-api/<token>/`: port finder gets app files, not chat;
 //! - exists only while app open;
@@ -18,14 +20,14 @@
 //! App core lets online (maps integration) gets OSM tiles via core, behind token: [`TILES`].
 
 use std::io::Read;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use deltachat_jsonrpc::RpcClient;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
@@ -109,7 +111,8 @@ pub(crate) struct Host {
     url: String,
     running: Arc<AtomicBool>,
     changed: Arc<Notify>,
-    task: JoinHandle<()>,
+    /// One per listener: IPv4, IPv6 if phone has it.
+    tasks: Vec<JoinHandle<()>>,
 }
 
 impl Host {
@@ -128,7 +131,9 @@ impl Drop for Host {
     fn drop(&mut self) {
         // Flag stops accepted connections; abort closes listener.
         self.running.store(false, Ordering::SeqCst);
-        self.task.abort();
+        for task in &self.tasks {
+            task.abort();
+        }
         // Waiting update answers now: its page is gone.
         self.changed.notify_waiters();
     }
@@ -144,14 +149,17 @@ pub(crate) async fn start(
     instance: Instance,
     to_chat: HandedOver,
 ) -> Result<Host, String> {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .await
+    let (listener, beside) = listen(instance.account_id, instance.message_id)
         .map_err(|err| format!("cannot serve the app: {err}"))?;
-    let address = listener
+    let port = listener
         .local_addr()
-        .map_err(|err| format!("cannot serve the app: {err}"))?;
+        .map_err(|err| format!("cannot serve the app: {err}"))?
+        .port();
     let token = token();
-    let authority = format!("127.0.0.1:{}", address.port());
+    let authority = format!(
+        "acc{}-msg{}.localhost:{port}",
+        instance.account_id, instance.message_id
+    );
     // Front page at root.
     let url = format!("http://{authority}/index.html");
     let running = Arc::new(AtomicBool::new(true));
@@ -167,13 +175,74 @@ pub(crate) async fn start(
         running: Arc::clone(&running),
         changed: Arc::clone(&changed),
     });
-    let task = tokio::spawn(accept(listener, shared));
+    let mut tasks = Vec::with_capacity(2);
+    if let Some(beside) = beside {
+        tasks.push(tokio::spawn(accept(beside, Arc::clone(&shared))));
+    }
+    tasks.push(tokio::spawn(accept(listener, shared)));
     Ok(Host {
         url,
         running,
         changed,
-        task,
+        tasks,
     })
+}
+
+/// App ports: below Linux's ephemeral range (32768 up), so outgoing connections rarely hold one.
+const PORTS: std::ops::Range<u16> = 20_000..32_768;
+
+/// Same app, same port, run after run: origin (its storage) is host plus port. Port taken: kernel's
+/// pick, storage for that run only. `*.localhost` resolves to `::1` too: held there as well, else
+/// local app listening there gets app's origin.
+fn listen(account_id: u32, message_id: u32) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
+    let mut result = listen_on(fixed_port(account_id, message_id));
+    for _ in 0..8 {
+        if result.is_ok() {
+            break;
+        }
+        result = listen_on(0);
+    }
+    result
+}
+
+/// Loopback at `port` (0: kernel's pick), IPv4 and, phone having it, IPv6 at same port.
+fn listen_on(port: u16) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
+    let four = bound(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))?;
+    let port = four.local_addr()?.port();
+    match bound(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
+        Ok(six) => Ok((four, Some(six))),
+        // Someone else's: engine may connect there.
+        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => Err(err),
+        // No IPv6 loopback: engine can't connect there either.
+        Err(_) => Ok((four, None)),
+    }
+}
+
+/// `SO_REUSEADDR`: host closes first, last run's connections linger in `TIME_WAIT` a minute and
+/// would push reopened app off its port. Still refused while anyone listens there.
+fn bound(address: SocketAddr) -> std::io::Result<TcpListener> {
+    let socket = if address.is_ipv4() {
+        TcpSocket::new_v4()?
+    } else {
+        TcpSocket::new_v6()?
+    };
+    socket.set_reuseaddr(true)?;
+    socket.bind(address)?;
+    socket.listen(128)
+}
+
+/// Port of app `message_id` of `account_id`: FNV-1a, fixed across builds (std hasher isn't).
+fn fixed_port(account_id: u32, message_id: u32) -> u16 {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in account_id
+        .to_le_bytes()
+        .into_iter()
+        .chain(message_id.to_le_bytes())
+    {
+        hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+    }
+    let span = u32::from(PORTS.end - PORTS.start);
+    PORTS.start + u16::try_from(hash % span).unwrap_or(0)
 }
 
 /// Concurrent: page loads script, style, pictures at once; a slow blob would hold up the rest.
@@ -395,7 +464,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// Pick answer: unhandled paths are archive files.
 async fn route(shared: &Shared, request: &Request) -> Response {
-    // Browser reaches 127.0.0.1 too: given address only.
+    // Browser reaches 127.0.0.1 and other apps' hosts too: given address only.
     if !shared.running.load(Ordering::SeqCst) || request.host != shared.authority {
         return Response::empty("404 Not Found");
     }
@@ -992,8 +1061,8 @@ async fn write_response(stream: &mut TcpStream, response: &Response) -> std::io:
 #[cfg(test)]
 mod tests {
     use super::{
-        archive_path, content_type, decode_base64, in_outbox, inject, named_points, nothing_new,
-        only_link, percent_decode, token, Response,
+        archive_path, content_type, decode_base64, fixed_port, in_outbox, inject, listen,
+        named_points, nothing_new, only_link, percent_decode, token, Response, PORTS,
     };
 
     #[test]
@@ -1181,5 +1250,110 @@ mod tests {
         let (one, two) = (token(), token());
         assert_eq!(one.len(), 32);
         assert_ne!(one, two);
+    }
+
+    /// Listener's port; ids here used by no other test, so their port is free.
+    fn port_of(listener: &tokio::net::TcpListener) -> u16 {
+        listener.local_addr().expect("listener address").port()
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .build()
+            .expect("runtime")
+    }
+
+    /// No IPv6 loopback: fine on a box without it, not in CI (phone has it).
+    fn ipv6_or_skip() -> bool {
+        if std::net::TcpListener::bind("[::1]:0").is_ok() {
+            return true;
+        }
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "CI runner has no IPv6 loopback: the ::1 half of the host goes untested"
+        );
+        eprintln!("SKIP: no IPv6 loopback here");
+        false
+    }
+
+    #[test]
+    fn an_app_keeps_its_port_across_builds_and_apps_get_their_own() {
+        // Fixed numbers: a changed hash would move every app's storage away.
+        assert_eq!(fixed_port(1, 5), 25521);
+        assert_eq!(fixed_port(1, 6), 32034);
+        assert_eq!(fixed_port(2, 5), 22386);
+        for (account, message) in [(0, 0), (u32::MAX, u32::MAX), (1, 1), (5, 1)] {
+            assert!(PORTS.contains(&fixed_port(account, message)));
+        }
+        assert_ne!(fixed_port(1, 1), fixed_port(5, 1));
+    }
+
+    #[test]
+    fn a_reopened_app_gets_its_port_back_even_right_after_closing() {
+        let runtime = runtime();
+        runtime.block_on(async {
+            let (four, six) = listen(7, 4242).expect("listen");
+            assert_eq!(port_of(&four), fixed_port(7, 4242));
+            // Host closes first: its side of connection waits in TIME_WAIT.
+            let page = tokio::net::TcpStream::connect(four.local_addr().expect("address"));
+            let (page, accepted) = tokio::join!(page, four.accept());
+            let mut page = page.expect("connect");
+            drop(accepted.expect("accept"));
+            let mut rest = Vec::new();
+            tokio::io::AsyncReadExt::read_to_end(&mut page, &mut rest)
+                .await
+                .expect("read close");
+            drop(page);
+            drop((four, six));
+            let (again, _six) = listen(7, 4242).expect("listen again");
+            assert_eq!(
+                port_of(&again),
+                fixed_port(7, 4242),
+                "a reopened app lost its port, and with it its storage"
+            );
+        });
+    }
+
+    #[test]
+    fn a_port_someone_else_holds_is_given_up_for_another() {
+        let runtime = runtime();
+        runtime.block_on(async {
+            let fixed = fixed_port(7, 4343);
+            let squatter = std::net::TcpListener::bind(("127.0.0.1", fixed)).expect("squat");
+            let (four, _six) = listen(7, 4343).expect("listen");
+            assert_ne!(
+                port_of(&four),
+                fixed,
+                "bound beside a listener already there"
+            );
+            drop(squatter);
+        });
+    }
+
+    #[test]
+    fn the_app_is_served_on_ipv6_loopback_too_and_nobody_else_can_hold_it_there() {
+        if !ipv6_or_skip() {
+            return;
+        }
+        let runtime = runtime();
+        runtime.block_on(async {
+            let (four, six) = listen(7, 4444).expect("listen");
+            let six = six.expect("IPv6 listener beside IPv4 one");
+            assert_eq!(port_of(&six), port_of(&four));
+            drop((four, six));
+
+            // Squatter on ::1 only: engine might ask it first, so port is given up.
+            let fixed = fixed_port(7, 4545);
+            let squatter = std::net::TcpListener::bind(("::1", fixed)).expect("squat");
+            let (four, six) = listen(7, 4545).expect("listen");
+            assert_ne!(
+                port_of(&four),
+                fixed,
+                "served beside someone else's ::1 listener"
+            );
+            assert_eq!(six.map(|six| port_of(&six)), Some(port_of(&four)));
+            drop(squatter);
+        });
     }
 }
