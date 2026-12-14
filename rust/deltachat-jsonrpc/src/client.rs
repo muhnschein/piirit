@@ -39,7 +39,8 @@ pub struct RpcClient {
     writer_task: Mutex<Option<JoinHandle<()>>>,
     /// Last stderr lines, capped.
     stderr_tail: Arc<Mutex<Vec<String>>>,
-    /// Timed calls unanswered; event polls not counted. See [`RpcClient::quiet_for`].
+    /// Timed calls unanswered; untimed ones (event polls, backups) not counted. See
+    /// [`RpcClient::quiet_for`].
     in_flight: AtomicUsize,
     /// Last request sent or line read.
     last_traffic: Arc<Mutex<Instant>>,
@@ -57,9 +58,16 @@ impl Drop for InFlight<'_> {
 
 const STDERR_TAIL_CAPACITY: usize = 200;
 
-/// Call timeout, generous (slow phone, real work). Bounded: unanswered request (task panic,
-/// process still up) would hang caller forever.
-const CALL_TIMEOUT: Duration = Duration::from_secs(60);
+/// Call timeout in ms, generous (slow phone, real work). Bounded: unanswered request (task
+/// panic, process still up) would hang caller forever.
+static CALL_TIMEOUT_MS: AtomicU64 = AtomicU64::new(60_000);
+
+/// Set [`RpcClient::call`]'s timeout for this process. Tests only: outlasting 60 s takes 60 s.
+#[doc(hidden)]
+pub fn set_call_timeout(limit: Duration) {
+    let millis = u64::try_from(limit.as_millis()).unwrap_or(u64::MAX);
+    CALL_TIMEOUT_MS.store(millis, Ordering::SeqCst);
+}
 
 /// Write request lines to stdin until closed or failed.
 async fn write_requests(mut stdin: ChildStdin, mut requests: mpsc::UnboundedReceiver<String>) {
@@ -226,7 +234,8 @@ impl RpcClient {
         P: Serialize,
         R: DeserializeOwned,
     {
-        let value = self.call_raw(method, &params, Some(CALL_TIMEOUT)).await?;
+        let limit = Duration::from_millis(CALL_TIMEOUT_MS.load(Ordering::SeqCst));
+        let value = self.call_raw(method, &params, Some(limit)).await?;
         serde_json::from_value(value).map_err(|source| RpcError::Decode {
             method: method.to_string(),
             source,
@@ -254,7 +263,21 @@ impl RpcClient {
     where
         R: DeserializeOwned,
     {
-        let value = self.call_raw(method, &(), None).await?;
+        self.call_untimed(method, ()).await
+    }
+
+    /// Call answered only when its work ends (backup, transfer, import): no timeout. Ended by
+    /// `stop_ongoing_process` or caller's own deadline.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`RpcClient::call`], less [`RpcError::Timeout`].
+    pub async fn call_untimed<P, R>(&self, method: &str, params: P) -> Result<R, RpcError>
+    where
+        P: Serialize,
+        R: DeserializeOwned,
+    {
+        let value = self.call_raw(method, &params, None).await?;
         serde_json::from_value(value).map_err(|source| RpcError::Decode {
             method: method.to_string(),
             source,

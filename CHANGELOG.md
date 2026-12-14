@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#430](https://github.com/muhnschein/piirit/pull/430)).
 
 ## 2.5.0 — 2026-12-11
