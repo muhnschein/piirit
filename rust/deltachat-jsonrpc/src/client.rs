@@ -39,7 +39,8 @@ pub struct RpcClient {
     writer_task: Mutex<Option<JoinHandle<()>>>,
     /// Last stderr lines, capped.
     stderr_tail: Arc<Mutex<Vec<String>>>,
-    /// Timed calls unanswered; event polls not counted. See [`RpcClient::quiet_for`].
+    /// Timed calls unanswered; untimed ones (event polls, backups) not counted. See
+    /// [`RpcClient::quiet_for`].
     in_flight: AtomicUsize,
     /// Last request sent or line read.
     last_traffic: Arc<Mutex<Instant>>,

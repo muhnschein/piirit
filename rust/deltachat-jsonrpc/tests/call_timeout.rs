@@ -30,6 +30,8 @@ async fn an_untimed_call_outlasts_the_cap_on_timed_ones() {
         matches!(timed, Err(RpcError::Timeout { .. })),
         "a timed call outlived its cap: {timed:?}"
     );
+    // Back to default: rest of test must not race short cap. Held call keeps none.
+    set_call_timeout(Duration::from_secs(60));
     assert!(
         std::future::poll_fn(|cx| Poll::Ready(untimed.as_mut().poll(cx).is_pending())).await,
         "the untimed call ended with the cap"

@@ -1,9 +1,6 @@
 //! Core calls that answer only when their work ends outlast the call cap: backup write,
-//! second-device offer, takeover from a device or a file. Capped one reported failure while core
-//! went on, and a failed takeover removed the account core was importing into.
-//!
-//! Cap shortened to [`CAP`] for this process; fake core holds each call on
-//! `PIIRIT_FAKE_SLOW_GATE` till test has waited well past it.
+//! second-device offer, takeover from a device or a file. Cap shortened to [`CAP`] for this
+//! process; fake core holds each call on `PIIRIT_FAKE_SLOW_GATE` till test waited past it.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -15,11 +12,11 @@ use qmetaobject::*;
 
 mod common;
 
-/// Cap for this test: several fake answers under load, short of [`PAST_CAP`].
-const CAP: Duration = Duration::from_secs(2);
+/// Cap for this test, on every timed call: room for slow answers on loaded runner.
+const CAP: Duration = Duration::from_secs(5);
 
 /// Wait, s, once long calls reached core, before letting them end.
-const PAST_CAP: u64 = 5;
+const PAST_CAP: u64 = 8;
 
 /// Records each outcome; Qt 5.6 dialect.
 const PROBE_QML: &str = r"
