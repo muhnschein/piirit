@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#414](https://github.com/muhnschein/piirit/issues/414)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
