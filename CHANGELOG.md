@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#399](https://github.com/muhnschein/piirit/issues/399)).
+- Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#430](https://github.com/muhnschein/piirit/pull/430)).
 
 ## 2.5.0 — 2026-12-11
 
