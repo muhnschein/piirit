@@ -17,6 +17,7 @@ docs/BUILDING.md, "Cutting a release").
 - After a backup or handing a profile to a second device, new messages are notified once, not twice ([#425](https://github.com/muhnschein/piirit/pull/425)).
 - Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#430](https://github.com/muhnschein/piirit/pull/430)).
 - On the page of a group member, tapping your chat with them under "Chats in common" opens that chat instead of going back to the member list ([#431](https://github.com/muhnschein/piirit/pull/431)).
+- "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#432](https://github.com/muhnschein/piirit/pull/432)).
 
 ## 2.5.0 — 2026-12-11
 

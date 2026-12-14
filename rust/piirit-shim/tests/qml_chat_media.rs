@@ -7,9 +7,10 @@
 //! on both detail pages open each kind's own page or apps, no Apps row while apps off; audio and
 //! files rows sit under age headings.
 //!
-//! Long press on tile or row offers Show in chat and Delete. Show in chat walks stack down to the
-//! conversation this page was opened over, tells it the message, pops to it (stack here hands back
-//! a detail page that can't be asked, then a conversation that can). Delete waits out platform's
+//! Long press on tile or row offers Show in chat and Delete. Show in chat walks stack down to this
+//! chat's conversation, tells it the message, pops to it (stack here hands back a detail page that
+//! can't be asked, maybe another chat's conversation, then this chat's). None below (#410): chat
+//! opened at message through chat list, else pushed. Delete waits out platform's
 //! countdown, then asks core; row gone once core agrees.
 
 // Qt harness: see qml_chat_list.rs.
@@ -30,9 +31,9 @@ mod common;
 
 /// Silica's `pageStack`, recorded not performed: which page a tap opened, for which media kind.
 ///
-/// Pages under media page are two objects probe QML made and handed over (a `QVariant` carries a
-/// QML object); `previousPage` answers with them in turn: first a detail page that can't be asked
-/// to show a message, then the conversation, which can.
+/// Pages under media page are objects probe QML made and handed over (a `QVariant` carries a QML
+/// object); `previousPage` answers with them in turn: first a detail page that can't be asked to
+/// show a message, then another chat's conversation if set, then this chat's if set.
 #[derive(QObject, Default)]
 #[allow(non_snake_case)]
 struct PageStackProbe {
@@ -42,7 +43,9 @@ struct PageStackProbe {
     log_changed: qt_signal!(),
     /// Contact page under media page.
     detail: qt_property!(QVariant),
-    /// Conversation under that.
+    /// Another chat's conversation under that (group's, contact page opened from its Members).
+    other: qt_property!(QVariant),
+    /// This chat's conversation, lowest.
     chat: qt_property!(QVariant),
     /// Delete dialog, asking which kind of delete: `push` hands it back as Silica hands back the
     /// page it made, and test picks on it.
@@ -92,21 +95,43 @@ impl PageStackProbe {
                 .unwrap_or_default()
         };
         let map = format!("{}{}{}", text("query"), text("heading"), text("subheading"));
-        self.note(&format!("push:{name}({kind}{everyone}{at}{order}{map})"));
+        // Conversation: which chat, at which message.
+        let number = |key: &str, label: &str| {
+            i32::from_qvariant(properties.value(QString::from(key), QVariant::default()))
+                .map(|value| format!(",{label}={value}"))
+                .unwrap_or_default()
+        };
+        let find = if name == "ConversationPage.qml" {
+            format!(
+                "{}{}",
+                number("chatId", "chat"),
+                number("findMessageId", "find")
+            )
+        } else {
+            String::new()
+        };
+        self.note(&format!(
+            "push:{name}({kind}{everyone}{at}{order}{map}{find})"
+        ));
         if name == "DeleteMessageDialog.qml" {
             return self.chooser.clone();
         }
         QVariant::default()
     }
 
-    /// Page below: detail page first, conversation under it, nothing under that.
+    /// Page below: detail page first, other chat's conversation and this chat's under it (those
+    /// set), nothing under that.
     fn previousPage(&mut self, _page: QVariant) -> QVariant {
         self.hops += 1;
-        match self.hops {
-            1 => self.detail.clone(),
-            2 => self.chat.clone(),
-            _ => QVariant::default(),
-        }
+        let below: Vec<&QVariant> = [&self.detail, &self.other, &self.chat]
+            .into_iter()
+            .filter(|page| !page.is_null())
+            .collect();
+        usize::try_from(self.hops - 1)
+            .ok()
+            .and_then(|at| below.get(at).copied())
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn pop(&mut self, _page: QVariant) {
@@ -134,15 +159,40 @@ const PROBE_QML: &str = r"
         function loadDetail(url, chatId) {
             return load(url, { accountId: 1, chatId: chatId, chatName: 'from the list' })
         }
-        // The pages under the media page, as the stack answers for them:
-        // the contact's page, which cannot show a message, and the
-        // conversation, which can and remembers which.
-        QtObject { id: detailBelow; objectName: 'detailBelow' }
+        // Pages under media page, as stack answers: contact's page (chat's id and name, can't
+        // show a message), then conversation, which can and remembers which.
+        QtObject {
+            id: detailBelow
+            objectName: 'detailBelow'
+            property int chatId: 2
+            property string chatName: 'Anna'
+        }
         QtObject {
             id: chatBelow
             objectName: 'chatBelow'
+            property int chatId: 2
             property int shown: 0
             function showMessage(messageId) { shown = messageId }
+        }
+        // Group's conversation under a contact page opened from its Members.
+        QtObject {
+            id: otherBelow
+            objectName: 'otherBelow'
+            property int chatId: 99
+            property string chatName: 'the group'
+            property int shown: 0
+            function showMessage(messageId) { shown = messageId }
+        }
+        property QtObject listPage: QtObject {
+            property int accountId: 1
+            property string log: ''
+            function openChatAbove(chatId, chatName, file, text, messageId) {
+                log += 'above:' + chatId + ':' + chatName + ':' + messageId + '|'
+            }
+        }
+        property QtObject appWindow: QtObject {
+            property QtObject chatList: listPage
+            property QtObject transcriber: null
         }
         // The dialog Delete leads to, as the stack hands it back:
         // which kind of delete is asked there, and this is the answer.
@@ -160,6 +210,28 @@ const PROBE_QML: &str = r"
         }
         function pickDelete(forEveryone) { chooser.pick(forEveryone); return 'ok' }
         function shownInChat() { return '' + chatBelow.shown }
+        // Contact page opened from group's Members: group's conversation under it, this chat's
+        // under that (`mine`) or not; window's list's profile (0: no list).
+        function armOther(mine, listAccount) {
+            pageStack.hops = 0
+            chatBelow.shown = 0
+            pageStack.other = otherBelow
+            pageStack.chat = mine ? chatBelow : null
+            listPage.accountId = listAccount
+            appWindow.chatList = listAccount > 0 ? listPage : null
+            return 'ok'
+        }
+        function disarmOther() {
+            pageStack.hops = 0
+            pageStack.other = null
+            pageStack.chat = chatBelow
+            listPage.accountId = 1
+            appWindow.chatList = listPage
+            return 'ok'
+        }
+        function shownElsewhere() {
+            return chatBelow.shown + ':' + otherBelow.shown + ':' + listPage.log
+        }
         // The wait before a deletion, turned down from four seconds.
         function hurry(ms) { loader.item.pendingDelay = ms; return 'ok' }
         // Swipe back: Deactivating is when waits end.
@@ -352,6 +424,47 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
             )
         );
         record!("shown-in-chat", call!("shownInChat"));
+        // Group's conversation in between: passed over for this chat's.
+        record!("arm-other", call!("armOther", true, 1));
+        record!(
+            "show-past-other",
+            call!(
+                "clickIn",
+                QString::from("mediaTile15"),
+                QString::from("showItem")
+            )
+        );
+        record!("shown-past-other", call!("shownElsewhere"));
+        // Only the group's: this chat opened at message, through list, else pushed.
+        record!("arm-none", call!("armOther", false, 1));
+        record!(
+            "show-none",
+            call!(
+                "clickIn",
+                QString::from("mediaTile15"),
+                QString::from("showItem")
+            )
+        );
+        record!("shown-none", call!("shownElsewhere"));
+        record!("arm-other-profile", call!("armOther", false, 2));
+        record!(
+            "show-other-profile",
+            call!(
+                "clickIn",
+                QString::from("mediaTile15"),
+                QString::from("showItem")
+            )
+        );
+        record!("arm-no-list", call!("armOther", false, 0));
+        record!(
+            "show-no-list",
+            call!(
+                "clickIn",
+                QString::from("mediaTile15"),
+                QString::from("showItem")
+            )
+        );
+        record!("disarm-other", call!("disarmOther"));
         // Delete from picture tile: countdown over it, row stays while it runs, goes after.
         record!("hurry", call!("hurry", 200));
         record!(
@@ -681,6 +794,16 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
             "Show in chat did not tell the conversation which message",
         ),
         (
+            "shown-past-other",
+            "15:0:",
+            "Show in chat stopped at another chat's conversation (a group's, under a member's page)",
+        ),
+        (
+            "shown-none",
+            "0:0:above:2:Anna:15|",
+            "Show in chat with no conversation of this chat below did not open it at the message",
+        ),
+        (
             // Missing, not "false": countdown built first time a tile asks for one, and the asking
             // tap is page's answer, not menu entry.
             "countdown-before-pick",
@@ -875,7 +998,8 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
     assert_eq!(
         navigation,
         "push:GalleryPage.qml(at=10,newestFirst=true)|\
-         push:GalleryPage.qml(at=15,newestFirst=true)|pop|\
+         push:GalleryPage.qml(at=15,newestFirst=true)|pop|pop|\
+         push:ConversationPage.qml(,chat=2,find=15)|push:ConversationPage.qml(,chat=2,find=15)|\
          push:DeleteMessageDialog.qml(everyone=false)|\
          push:DeleteMessageDialog.qml(everyone=false)|push:WebxdcPage.qml(at=14)|\
          push:ChatMediaPage.qml(gallery)|push:ChatMediaPage.qml(audio)|\
