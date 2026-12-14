@@ -136,6 +136,21 @@ else
     status=1
 fi
 
+# Runner image may drop AGENT_TOOLSDIRECTORY: bare, the tool cache stays and
+# disk runs short. Defaulted like rpm.yml's.
+ran=$((ran + 1))
+# shellcheck disable=SC2016 # the workflow's text, not ours.
+bare=$(grep -n -e '"\$AGENT_TOOLSDIRECTORY"' -e '\${AGENT_TOOLSDIRECTORY}"' \
+    "$root"/.github/workflows/*.yml || true)
+if [ -z "$bare" ]; then
+    echo "packaging-lint: workflows default AGENT_TOOLSDIRECTORY"
+else
+    echo "$bare" >&2
+    echo "packaging-lint: FAIL bare AGENT_TOOLSDIRECTORY; write" \
+         "\"\${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}\"" >&2
+    status=1
+fi
+
 # mb2 takes package name from dir (rpm/<that>.spec). build-in-container.sh mounts
 # checkout at a path it chooses: that name and spec's must agree, or build
 # stops before rpmbuild.
