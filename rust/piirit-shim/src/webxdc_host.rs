@@ -157,8 +157,8 @@ pub(crate) async fn start(
         .port();
     let token = token();
     let authority = format!(
-        "acc{}-msg{}.localhost:{port}",
-        instance.account_id, instance.message_id
+        "{}:{port}",
+        crate::web_profile::host_of(instance.account_id, instance.message_id)
     );
     // Front page at root.
     let url = format!("http://{authority}/index.html");
@@ -190,12 +190,19 @@ pub(crate) async fn start(
 
 /// App ports: below Linux's ephemeral range (32768 up), so outgoing connections rarely hold one.
 const PORTS: std::ops::Range<u16> = 20_000..32_768;
+/// `PORTS` length.
+const SPAN: u16 = 12_768;
+/// Linux: no IPv6 in kernel. `ErrorKind` has no name for it.
+const EAFNOSUPPORT: i32 = 97;
 
 /// Same app, same port, run after run: origin (its storage) is host plus port. Port taken: kernel's
 /// pick, storage for that run only. `*.localhost` resolves to `::1` too: held there as well, else
 /// local app listening there gets app's origin.
 fn listen(account_id: u32, message_id: u32) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
     let mut result = listen_on(fixed_port(account_id, message_id));
+    if let Err(err) = &result {
+        eprintln!("piirit: webxdc: own port taken ({err}), storage for this run only");
+    }
     for _ in 0..8 {
         if result.is_ok() {
             break;
@@ -211,10 +218,14 @@ fn listen_on(port: u16) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
     let port = four.local_addr()?.port();
     match bound(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
         Ok(six) => Ok((four, Some(six))),
-        // Someone else's: engine may connect there.
-        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => Err(err),
-        // No IPv6 loopback: engine can't connect there either.
-        Err(_) => Ok((four, None)),
+        // No IPv6 loopback: engine can't connect there either. Else (taken, out of files): unsure.
+        Err(err)
+            if err.kind() == std::io::ErrorKind::AddrNotAvailable
+                || err.raw_os_error() == Some(EAFNOSUPPORT) =>
+        {
+            Ok((four, None))
+        }
+        Err(err) => Err(err),
     }
 }
 
@@ -241,16 +252,17 @@ fn fixed_port(account_id: u32, message_id: u32) -> u16 {
     {
         hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
     }
-    let span = u32::from(PORTS.end - PORTS.start);
-    PORTS.start + u16::try_from(hash % span).unwrap_or(0)
+    let offset = u16::try_from(hash.checked_rem(u32::from(SPAN)).unwrap_or(0)).unwrap_or(0);
+    PORTS.start.saturating_add(offset)
 }
 
 /// Concurrent: page loads script, style, pictures at once; a slow blob would hold up the rest.
 async fn accept(listener: TcpListener, shared: Arc<Shared>) {
     while shared.running.load(Ordering::SeqCst) {
-        // Listener can't accept: socket gone.
+        // Out of files, say: listener kept, else its port (`::1` half) is free to squat.
         let Ok((stream, _)) = listener.accept().await else {
-            return;
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            continue;
         };
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {

@@ -172,6 +172,9 @@ pub struct WebxdcApp {
     pub url: qt_property!(QString; NOTIFY url_changed),
     /// Emitted when serving starts or stops.
     pub url_changed: qt_signal!(),
+    /// Hosts of deleted apps whose storage is still in engine's profile, JSON list; set with
+    /// `url`. Page clears them (`qml/webxdc/sweep.js`), then calls `forget` for each.
+    pub stale_hosts: qt_property!(QString; NOTIFY url_changed),
 
     /// Something failed; core's message.
     pub error: qt_signal!(message: QString),
@@ -190,6 +193,8 @@ pub struct WebxdcApp {
     pub stop: qt_method!(fn(&mut self)),
     /// Delete handed-over file once page saved it.
     pub discard: qt_method!(fn(&mut self, file_path: QString)),
+    /// Host's storage cleared: drop it from the sweep list.
+    pub forget: qt_method!(fn(&mut self, host: QString)),
     /// Apply core event touching this app.
     pub handle_event:
         qt_method!(fn(&mut self, context_id: u32, kind: QString, payload_json: QString)),
@@ -304,16 +309,17 @@ impl WebxdcApp {
         let to_chat: crate::webxdc_host::HandedOver =
             Arc::new(move |path, text| raise((path, text)));
 
-        let done = queued_callback(move |result: Result<Host, String>| {
+        let done = queued_callback(move |result: Result<(Host, Vec<String>), String>| {
             let Some(this) = ptr.as_pinned() else { return };
             this.borrow_mut().starting = false;
             match result {
                 // Page closed mid-start: drop stops it.
                 Ok(_) if !this.borrow().wanted => {}
-                Ok(host) => {
+                Ok((host, stale)) => {
                     {
                         let mut this_mut = this.borrow_mut();
                         this_mut.url = host.url().into();
+                        this_mut.stale_hosts = serde_json::json!(stale).to_string().into();
                         this_mut.host = Some(host);
                     }
                     this.borrow().url_changed();
@@ -327,6 +333,15 @@ impl WebxdcApp {
         });
     }
 
+    /// See field `forget`.
+    pub fn forget(&mut self, host: QString) {
+        let Some((_, runtime)) = connection() else {
+            return;
+        };
+        let host = host.to_string();
+        runtime.spawn(async move { crate::web_profile::forget(&host).await });
+    }
+
     /// Delete cache original once page saved copy. Own outbox only; see
     /// `webxdc_host::discard_outgoing`.
     pub fn discard(&mut self, file_path: QString) {
@@ -336,10 +351,12 @@ impl WebxdcApp {
     /// Stop serving.
     pub fn stop(&mut self) {
         self.wanted = false;
-        // Dropping host stops it; see `webxdc_host::Host`.
-        if self.host.take().is_some() {
+        // Dropping host stops it; see `webxdc_host::Host`. View emptied first: once port is
+        // free, anyone may listen there.
+        if let Some(host) = self.host.take() {
             self.url = QString::default();
             self.url_changed();
+            drop(host);
         }
     }
 
@@ -484,7 +501,7 @@ async fn host_for(
     account_id: u32,
     message_id: u32,
     to_chat: crate::webxdc_host::HandedOver,
-) -> Result<Host, String> {
+) -> Result<(Host, Vec<String>), String> {
     let info = fetch_info(rpc, account_id, message_id).await?;
     // Name beside app's updates: profile name, else address.
     let display_name: String = rpc
@@ -498,7 +515,13 @@ async fn host_for(
     } else {
         display_name
     };
-    crate::webxdc_host::start(
+    // Listed before it can store anything; swept once message goes.
+    crate::web_profile::remember(account_id, message_id).await;
+    // Not own: core may not list a message mid-arrival.
+    let own = crate::web_profile::host_of(account_id, message_id);
+    let mut stale = crate::web_profile::stale_hosts(rpc).await;
+    stale.retain(|host| *host != own);
+    let host = crate::webxdc_host::start(
         Arc::clone(rpc),
         Instance {
             account_id,
@@ -511,7 +534,8 @@ async fn host_for(
         },
         to_chat,
     )
-    .await
+    .await?;
+    Ok((host, stale))
 }
 
 #[cfg(test)]

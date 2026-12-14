@@ -44,6 +44,51 @@ fn main() {
 
     // QtNetwork (Harbour-allowed) for speech model download.
     println!("cargo:rustc-link-lib=Qt5Network");
+
+    if std::env::var_os("CARGO_FEATURE_SAILFISH_WEBENGINE").is_some() {
+        web_profile(&include);
+    }
+}
+
+/// `cpp/web_profile.cpp` against SDK's `sailfishwebengine` (Harbour-allowed `libsailfishwebengine`).
+/// Own file, not `cpp!`: cpp_build compiles every block, header exists only in SDK.
+fn web_profile(qt_include: &str) {
+    println!("cargo:rerun-if-changed=cpp/web_profile.cpp");
+    let pkg_config = std::env::var("PKG_CONFIG").unwrap_or_else(|_| "pkg-config".into());
+    let output = std::process::Command::new(pkg_config)
+        .args(["--cflags", "--libs", "sailfishwebengine"])
+        .output();
+    let flags = match output {
+        Ok(output) if output.status.success() => {
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        }
+        _ => panic!(
+            "feature sailfish-webengine needs pkg-config sailfishwebengine (SDK devel package)"
+        ),
+    };
+    let mut build = cc::Build::new();
+    build
+        .cpp(true)
+        .include(qt_include)
+        .file("cpp/web_profile.cpp");
+    for flag in std::env::var("DEP_QT_COMPILE_FLAGS")
+        .unwrap_or_default()
+        .split_terminator(';')
+    {
+        build.flag(flag);
+    }
+    for flag in flags.split_whitespace() {
+        if let Some(dir) = flag.strip_prefix("-I") {
+            build.include(dir);
+        } else if let Some(dir) = flag.strip_prefix("-L") {
+            println!("cargo:rustc-link-search=native={dir}");
+        } else if let Some(lib) = flag.strip_prefix("-l") {
+            println!("cargo:rustc-link-lib={lib}");
+        } else {
+            build.flag(flag);
+        }
+    }
+    build.compile("piirit_web_profile");
 }
 
 /// Include dirs for `<pulse/pulseaudio.h>` from pkg-config.

@@ -377,6 +377,7 @@ dependencies = [
 name = "piirit-shim"
 version = "2.5.0"
 dependencies = [
+ "cc",
  "cpp",
  "cpp_build",
  "deltachat-jsonrpc",

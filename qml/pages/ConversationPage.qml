@@ -1008,6 +1008,7 @@ Page {
     // App store reports saved file. By URL (`Sailfish.WebView`): missing type
     // costs this button. Apps-on checked by tray/row.
     function pickApp() {
+        core.prepareWebEngine()
         var store = pageStack.push(Qt.resolvedUrl("WebxdcStorePage.qml"),
                                    { accountId: page.accountId })
         if (store) {
@@ -1027,6 +1028,7 @@ Page {
     // Webxdc app. Pushed by URL (`Sailfish.WebView`) with message, not file:
     // core knows app files by message.
     function openApp(messageId) {
+        core.prepareWebEngine()
         pageStack.push(Qt.resolvedUrl("WebxdcPage.qml"), {
             accountId: page.accountId,
             messageId: messageId

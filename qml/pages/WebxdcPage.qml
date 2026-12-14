@@ -40,7 +40,7 @@ Page {
     /// App drew once; later loads bring no spinner.
     property bool drew: false
 
-    /// Served `127.0.0.1:port`, which app may not leave.
+    /// Served `acc<A>-msg<M>.localhost:port`, which app may not leave.
     function authorityOf(where) {
         var at = ("" + where).indexOf("//")
         if (at < 0) {
@@ -136,7 +136,40 @@ Page {
         }
     }
 
-    Component.onCompleted: page.run()
+    // Frame script clearing deleted apps' storage (`qml/webxdc/sweep.js`). Here: view's
+    // `Component.onCompleted` would replace WebView.qml's.
+    Component.onCompleted: {
+        view.addMessageListener("piirit:cleared")
+        view.loadFrameScript(Qt.resolvedUrl("../webxdc/sweep.js"))
+        page.run()
+    }
+
+    /// Deleted apps' hosts come with app's address; engine clears them. Unsent or failed:
+    /// kept by shim, asked again next open.
+    function sweep() {
+        if (app.url.length === 0) {
+            return
+        }
+        var hosts = app.stale_hosts.length > 0 ? JSON.parse(app.stale_hosts) : []
+        if (hosts.length > 0) {
+            view.sendAsyncMessage("piirit:clear", { "hosts": hosts })
+        }
+    }
+
+    Connections {
+        target: app
+        onUrl_changed: page.sweep()
+    }
+
+    // Connections: listens beside WebView.qml's handler.
+    Connections {
+        target: view
+        onRecvAsyncMessage: {
+            if (message === "piirit:cleared" && data && data.failed === 0) {
+                app.forget(data.host)
+            }
+        }
+    }
 
     // Leaving (destruction: pop or replace) stops app; covering doesn't. Not `Deactivating`:
     // `sendToChat` picker over app would kill host mid-request.

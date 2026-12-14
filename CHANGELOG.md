@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Each webxdc app has its own storage, apart from other apps ([#406](https://github.com/muhnschein/piirit/issues/406)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**

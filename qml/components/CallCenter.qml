@@ -232,6 +232,7 @@ Item {
             }
             pushLater.stop()
             center.pageOwed = false
+            core.prepareWebEngine()
             var shown = center.stack.push(Qt.resolvedUrl("../pages/CallPage.qml"),
                                           { call: call, audio: callAudio })
             if (shown) {

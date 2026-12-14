@@ -18,6 +18,8 @@ Item {
     // either gets no frame script messages and no clue why.
     property string listeners: ""
     property string frameScripts: ""
+    // Messages to frame scripts, `name data;` each.
+    property string sent: ""
 
     // Raised on link tap, before engine picks type. Only moment app hears of
     // downloads.
@@ -28,7 +30,7 @@ Item {
 
     function addMessageListener(name) { listeners += name + ";" }
     function loadFrameScript(where) { frameScripts += where + ";" }
-    function sendAsyncMessage(name, data) {}
+    function sendAsyncMessage(name, data) { sent += name + " " + JSON.stringify(data) + ";" }
 
     function reload() {}
     function stop() {}

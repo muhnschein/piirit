@@ -1193,6 +1193,43 @@ fn only_the_webxdc_pages_import_sailfish_webview() {
     );
 }
 
+/// Pages with a web view pushed only after `core.prepareWebEngine()`: first engine init picks
+/// profile; plugin's own, on first compile, puts it on wiped tmpfs (#406).
+#[test]
+fn every_page_with_a_web_view_is_pushed_after_the_engine_is_given_its_profile() {
+    // CallView.qml: only via CallPage.qml's loader.
+    const PAGES: [&str; 3] = ["WebxdcPage.qml", "WebxdcStorePage.qml", "CallPage.qml"];
+    let mut pushes = 0;
+    let mut offenders = Vec::new();
+    for file in qml_files() {
+        let code = code_only_keeping_strings(&fs::read_to_string(&file).expect("read qml"));
+        let lines: Vec<&str> = code.lines().collect();
+        for (at, line) in lines.iter().enumerate() {
+            if !line.contains("push(") || !PAGES.iter().any(|page| line.contains(page)) {
+                continue;
+            }
+            pushes += 1;
+            let before = &lines[at.saturating_sub(3)..at];
+            if !before
+                .iter()
+                .any(|line| line.contains("core.prepareWebEngine()"))
+            {
+                offenders.push(format!("{}:{}", file.display(), at + 1));
+            }
+        }
+    }
+    assert!(
+        pushes >= 5,
+        "found only {pushes} pushes of web view pages: test lost its way"
+    );
+    assert!(
+        offenders.is_empty(),
+        "these push a page with a web view without core.prepareWebEngine() just before, so \
+         the engine may start on its default profile, wiped each start:\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
 /// Webxdc page must not set its `WebView`'s `active`.
 ///
 /// `WebView.qml` binds it to page status and app-in-front (when engine renders, returns

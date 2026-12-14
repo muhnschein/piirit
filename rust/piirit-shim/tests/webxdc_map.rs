@@ -132,6 +132,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
     }
 
     piirit_shim::register_qml_types();
