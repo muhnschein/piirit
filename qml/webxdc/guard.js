@@ -33,6 +33,10 @@
         }
     }, true);
 
-    /* Page points view at app only after this: no script, no app. */
-    sendAsyncMessage("piirit:guarded", {});
+    /* Page asks once engine took view (messages before are dropped), points view at app only
+     * after answer: no script, no app. Not sent unasked: engine adds page's listener after
+     * loading script, so script's first message went nowhere (device). */
+    addMessageListener("piirit:guard", function () {
+        sendAsyncMessage("piirit:guarded", {});
+    });
 })();

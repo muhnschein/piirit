@@ -151,6 +151,7 @@ Page {
     // Connections: listens beside WebView.qml's handler.
     Connections {
         target: view
+        onViewInitialized: view.sendAsyncMessage("piirit:guard", {})
         onRecvAsyncMessage: {
             if (message === "piirit:guarded") {
                 page.guarded = true

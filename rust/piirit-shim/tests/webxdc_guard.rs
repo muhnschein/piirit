@@ -17,8 +17,15 @@ const PROBE_QML: &str = r"
                 handlers[name] = { handler: handler, capture: capture }
             }
             var send = function (name) { sent.push(name) }
-            new Function('addEventListener', 'sendAsyncMessage', source)(add, send)
+            var asks = {}
+            var listen = function (name, handler) { asks[name] = handler }
+            new Function('addEventListener', 'sendAsyncMessage', 'addMessageListener', source)(
+                add, send, listen)
+            // Nothing unasked: engine adds page's listener only after script ran.
             var out = ['loaded=' + sent.join(',')]
+            if (!asks['piirit:guard']) { return out.concat(['no-ask']).join(';') }
+            asks['piirit:guard']({ data: {} })
+            out.push('asked=' + sent.join(','))
             var created = handlers['DOMWindowCreated']
             if (!created) { return out.concat(['no-handler']).join(';') }
             out.push('capture=' + created.capture)
@@ -73,8 +80,8 @@ fn every_window_loses_webrtc_for_good_and_the_page_is_told() {
     .unwrap_or_default();
 
     assert!(
-        said.starts_with("loaded=piirit:guarded;"),
-        "the guard did not tell the page it is in: {said}"
+        said.starts_with("loaded=;asked=piirit:guarded;"),
+        "the guard spoke unasked, or did not answer the page's ask: {said}"
     );
     assert!(
         said.contains(";after-two=piirit:guarded;")

@@ -105,10 +105,16 @@ const PROBE_QML: &str = r"
             view.loaded = true
             return 'ok'
         }
-        // Frame script reporting in, the engine's job; and what was loaded.
+        // Engine taking the view, then frame script answering the page's
+        // ask, the engine's job; and what was loaded.
         function guard() {
             var view = findIn(loader.item, 'webxdcView')
             if (!view) { return 'missing:webxdcView' }
+            if (!view.initialized) {
+                view.initialized = true
+                view.viewInitialized()
+            }
+            if (view.sent.indexOf('piirit:guard {};') < 0) { return 'not-asked:' + view.sent }
             view.recvAsyncMessage('piirit:guarded', {})
             return 'ok'
         }
@@ -467,6 +473,11 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not load the WebRTC guard and listen for it: {}. \
          {context}",
         value("frames")
+    );
+    assert_eq!(
+        value("guard"),
+        "ok",
+        "the page did not ask the guard once the engine took the view. {context}"
     );
     assert!(
         value("url").starts_with("http://127.0.0.1:"),
