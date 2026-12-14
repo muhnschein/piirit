@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - Webxdc apps can no longer reach the internet through WebRTC ([#405](https://github.com/muhnschein/piirit/issues/405)).
 
 ## 2.5.0 — 2026-12-11
