@@ -165,6 +165,25 @@ else
     status=1
 fi
 
+# About shows piirit-shim's CARGO_PKG_VERSION, the RPM the spec's Version: every
+# workspace crate must equal it.
+ran=$((ran + 1))
+spec_version=$(sed -n 's/^Version:[[:space:]]*//p' "$root/rpm/harbour-piirit.spec")
+members=$(sed -n '/^members = \[/,/^]/s/^[[:space:]]*"\([^"]*\)".*/\1/p' "$root/rust/Cargo.toml")
+drift=""
+for crate in $members; do
+    crate_version=$(sed -n '/^\[package]/,/^\[/s/^version = "\(.*\)"$/\1/p' \
+        "$root/rust/$crate/Cargo.toml" 2>/dev/null || true)
+    [ "$crate_version" = "$spec_version" ] || drift="$drift rust/$crate:${crate_version:-?}"
+done
+if [ -n "$spec_version" ] && [ -n "$members" ] && [ -z "$drift" ]; then
+    echo "packaging-lint: every crate is at the spec's Version ($spec_version)"
+else
+    echo "packaging-lint: FAIL crate versions differ from the spec's Version" \
+         "'$spec_version':${drift:- no workspace members found}" >&2
+    status=1
+fi
+
 # mb2 takes package name from dir (rpm/<that>.spec). build-in-container.sh mounts
 # checkout at a path it chooses: that name and spec's must agree, or build
 # stops before rpmbuild.

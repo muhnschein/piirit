@@ -190,7 +190,7 @@ Env requirements:
 
 Release = `rpm.yml` run for a version, on `main`:
 
-1. Bump `rpm/harbour-piirit.spec` `Version:` + three crates' `Cargo.toml`; refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section. Merge.
+1. Bump `rpm/harbour-piirit.spec` `Version:` + every workspace crate's `Cargo.toml` (`ci/packaging-lint.sh` fails on drift); refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section. Merge.
 2. Dispatch `rpm.yml` on `main`, version in `release` input (tags `v<version>` itself); or push `v<version>` tag on merge commit.
 
 Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`, `sfos_version` ≠ `build-in-container.sh` default (rebuild's SDK). Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
