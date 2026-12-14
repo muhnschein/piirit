@@ -427,8 +427,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         value("url")
     );
     assert!(
-        value("url").ends_with("/index.html"),
-        "the view was not pointed at the app's own page: {}. {context}",
+        value("url").contains("/webxdc-start/") && !value("url").contains('?'),
+        "the view was not pointed at the app's start address: {}. {context}",
         value("url")
     );
     assert_eq!(
@@ -543,7 +543,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     assert_eq!(value("map"), "ok", "{context}");
     assert!(
         value("map-url").starts_with("http://127.0.0.1:")
-            && value("map-url").ends_with("/index.html?poi=1.5,2.5"),
+            && value("map-url").contains("/webxdc-start/")
+            && value("map-url").ends_with("?poi=1.5,2.5"),
         "the map was not pointed where to look. {context}"
     );
     assert_eq!(

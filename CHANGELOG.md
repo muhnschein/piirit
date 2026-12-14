@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Other apps on the phone can no longer post, read updates or drop files through an open webxdc app ([#404](https://github.com/muhnschein/piirit/issues/404)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
