@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#399](https://github.com/muhnschein/piirit/issues/399)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**

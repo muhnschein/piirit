@@ -33,27 +33,35 @@ Page {
             page.errorMessage = message
             // Unsent voice message: discard, else lingers on phone.
             page.dropVoice()
-            // Refused file stays on bar, not retried.
-            if (page.sendingOnItsOwn) {
-                page.sendingOnItsOwn = false
-                page.sendWhenReady = false
+            // Send refused (other errors leave it running): file stays on bar, not retried.
+            if (!messages.sending) {
+                if (page.sendCarries === "bar") {
+                    page.sendWhenReady = false
+                }
+                page.sendCarries = ""
             }
         }
         // Sending means read: go to sent message.
         onSent: {
-            // File sent alone (`sendWhenReady`) keeps field, reply, draft.
-            var onItsOwn = page.sendingOnItsOwn
-            page.sendingOnItsOwn = false
-            if (!onItsOwn) {
+            // Only what this send took goes: voice, location leave field and bar.
+            var carries = page.sendCarries
+            page.sendCarries = ""
+            if (carries === "field") {
                 textField.text = ""
                 // Now: else chat list shows sent message as draft.
                 page.storeDraft()
+            }
+            if (carries !== "") {
+                // Core copied capture; library file stays.
+                captures.discard(page.attachmentPath)
+                page.attachmentPath = ""
+            }
+            // Reply goes once model dropped its quote (send took it); begun mid-send on no-quote
+            // send: stays.
+            if (messages.quoted_message_id === 0) {
                 page.replyBody = ""
                 page.replyAuthor = ""
             }
-            // Core copied capture; library file stays.
-            captures.discard(page.attachmentPath)
-            page.attachmentPath = ""
             page.dropVoice()
             page.sendWhenReady = false
             listView.jumpToNewest()
@@ -103,8 +111,22 @@ Page {
     /// rows in (else lands on replaced rows, missing till reopen). Cleared once
     /// sent, refused or taken over (other file, shrink stopped, reply/edit, send).
     property bool sendWhenReady: false
-    /// Send under way is that one, not reader's.
-    property bool sendingOnItsOwn: false
+    /// What send under way took from page, for `onSent`: "field" (text, bar file), "bar" (shared
+    /// file alone), "" (voice, location: neither).
+    property string sendCarries: ""
+
+    // Noted before call: refusal's error, raised inside it, sees what was tried. No send began
+    // (model's checks, video shrink started): nothing noted.
+    function startSend(carries, send) {
+        if (messages.sending) {
+            return
+        }
+        page.sendCarries = carries
+        send()
+        if (!messages.sending) {
+            page.sendCarries = ""
+        }
+    }
 
     // One event turn after model moved: mid-change it can't take send.
     // File alone: field text is draft, not caption. Reply/edit begun: file waits.
@@ -121,8 +143,7 @@ Page {
                 return
             }
             page.errorMessage = ""
-            page.sendingOnItsOwn = true
-            messages.send_file("", page.attachmentPath)
+            page.startSend("bar", function () { messages.send_file("", page.attachmentPath) })
         }
     }
 
@@ -869,7 +890,7 @@ Page {
             onRecorded: {
                 page.errorMessage = ""
                 page.pendingVoice = path
-                messages.send_voice(path)
+                page.startSend("", function () { messages.send_voice(path) })
             }
             onFailed: page.errorMessage = message
         }
@@ -988,7 +1009,7 @@ Page {
         if (dialog) {
             dialog.locationPicked.connect(function (latitude, longitude) {
                 page.errorMessage = ""
-                messages.send_location(latitude, longitude)
+                page.startSend("", function () { messages.send_location(latitude, longitude) })
             })
             dialog.sharingPicked.connect(function (seconds) {
                 messages.share_location(seconds)
@@ -1062,10 +1083,10 @@ Page {
         page.sendWhenReady = false
         if (page.attachmentPath.length > 0) {
             page.errorMessage = ""
-            messages.send_file(text, page.attachmentPath)
+            page.startSend("field", function () { messages.send_file(text, page.attachmentPath) })
         } else if (text.length > 0) {
             page.errorMessage = ""
-            messages.send(text)
+            page.startSend("field", function () { messages.send(text) })
         }
     }
 }
