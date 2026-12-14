@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- After a backup or handing a profile to a second device, new messages are notified once, not twice ([#425](https://github.com/muhnschein/piirit/pull/425)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
