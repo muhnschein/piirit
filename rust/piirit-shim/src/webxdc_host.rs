@@ -615,9 +615,9 @@ fn handover_asked(shared: &Shared, head: &Head) -> bool {
 }
 
 /// File and/or text leaving app. File is raw body, streamed to cache; name and text in query.
-/// No size limit (off heap; copy removed once saved, outbox emptied at start); full disk:
-/// `500`. Path handed on, as pickers do. Name: last component (`../../../etc/passwd` ->
-/// `passwd`).
+/// No size limit (off heap; copy removed once saved, outbox emptied at start); full disk or
+/// body cut short: `500`, copy removed. Path handed on, as pickers do. Name: last component
+/// (`../../../etc/passwd` -> `passwd`).
 async fn take_handover(
     shared: &Shared,
     stream: &mut TcpStream,
@@ -640,16 +640,17 @@ async fn take_handover(
         drain(stream, head.started.len(), head.length).await?;
         return Ok(Response::empty("400 Bad Request"));
     };
-    match write_streamed(stream, &path, &head).await? {
+    let written = write_streamed(stream, &path, &head).await;
+    if !matches!(written, Ok(Written::Done)) {
+        drop(tokio::fs::remove_file(&path).await);
+    }
+    match written? {
         Written::Done => Ok(handed_over(
             shared,
             path.to_string_lossy().into_owned(),
             message,
         )),
-        Written::Failed => {
-            drop(tokio::fs::remove_file(&path).await);
-            Ok(Response::empty("500 Internal Server Error"))
-        }
+        Written::Failed => Ok(Response::empty("500 Internal Server Error")),
     }
 }
 
@@ -691,7 +692,8 @@ async fn write_streamed(
         rest = arrived;
         taken = taken.saturating_add(read);
     }
-    if file.flush().await.is_err() {
+    // Page gone mid-body (reload, navigation): partial file is no file.
+    if taken < head.length || file.flush().await.is_err() {
         return Ok(Written::Failed);
     }
     Ok(Written::Done)

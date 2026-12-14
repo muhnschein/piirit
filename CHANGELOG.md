@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- A file a webxdc app hands over is no longer saved when it arrives cut short, for example when the app reloads halfway ([#402](https://github.com/muhnschein/piirit/issues/402)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
