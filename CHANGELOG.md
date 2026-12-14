@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- A notification you swiped away no longer comes back when a message in that chat is edited or deleted ([#423](https://github.com/muhnschein/piirit/pull/423)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
