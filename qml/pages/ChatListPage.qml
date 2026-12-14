@@ -123,8 +123,9 @@ Page {
         id: notifier
         objectName: "notifier"
         accountId: page.accountId
-        // Off: nothing announced, shown ones withdrawn; model still reports arrivals.
-        enabled: Settings.notificationsEnabled === true
+        // Off: nothing announced, shown ones withdrawn; model still reports arrivals. Attached
+        // list sits beside window's list of same profile: that one announces, else each twice.
+        enabled: Settings.notificationsEnabled === true && !page.attached
         detail: Settings.notificationDetail
     }
 
