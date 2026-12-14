@@ -114,13 +114,15 @@ Page {
         }
     }
 
-    // Own chat: back to it, also from the all-chats page.
+    // Own chat right below: back to it, also from the all-chats page. Opened from group's Members
+    // (MemberOpener): own chat opens like any other.
     function openChat(chatId, chatName) {
-        if (chatId === page.chatId) {
+        var below = pageStack.previousPage(page)
+        if (chatId === page.chatId && below && below.chatId === chatId) {
             if (pageStack.currentPage === page) {
                 pageStack.navigateBack()
             } else {
-                pageStack.pop(pageStack.previousPage(page))
+                pageStack.pop(below)
             }
             return
         }

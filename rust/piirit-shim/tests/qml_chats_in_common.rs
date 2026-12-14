@@ -1,6 +1,6 @@
 //! Contact page's "Chats in common": asked of core by contact, never as the whole list. One
 //! row (count, first names) opens the list; tap there opens the chat via the list page, the
-//! own chat goes back.
+//! own chat goes back when it is the page below, else opens like any other (#409).
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(
@@ -41,8 +41,21 @@ const PROBE_QML: &str = r"
                 return null
             }
             function navigateBack() { log += 'back|' }
-            function previousPage(page) { return page === loader.item ? 'conversation' : null }
-            function pop(page) { log += 'pop:' + page + '|' }
+            // Contact's own conversation, or a group's Members page (MemberOpener).
+            property var below: conversationBelow
+            function previousPage(page) { return page === loader.item ? below : null }
+            function pop(page) { log += 'pop:' + page.objectName + '|' }
+        }
+        QtObject {
+            id: conversationBelow
+            objectName: 'conversation'
+            property int chatId: 1
+        }
+        // Real page has no chatId; this one carries group's, so only own chat may go back.
+        QtObject {
+            id: membersBelow
+            objectName: 'members'
+            property int chatId: 2
         }
         property QtObject listPage: QtObject {
             property int accountId: 1
@@ -162,6 +175,21 @@ const PROBE_QML: &str = r"
                 pageStack.log = ''
                 record('all-tap-own', tapAll('allCommonChatRow1'))
                 record('all-stack-own', pageStack.log)
+                // Pushed from the group's Members: own chat opens through the list.
+                pageStack.below = membersBelow
+                pageStack.log = ''
+                var listed = listPage.log
+                listPage.log = ''
+                record('members-tap-own', tapAll('allCommonChatRow1'))
+                record('members-stack-own', pageStack.log)
+                record('members-list-own', listPage.log)
+                // Group's own row, page below carrying its id: still opens through the list.
+                listPage.log = ''
+                record('members-tap-group', tapAll('allCommonChatRow2'))
+                record('members-stack-group', pageStack.log)
+                record('members-list-group', listPage.log)
+                listPage.log = listed
+                pageStack.below = conversationBelow
                 pageStack.currentPage = loader.item
                 pageStack.log = ''
                 listPage.accountId = 2
@@ -292,6 +320,34 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
         ),
         "a chat tapped on the all-chats page does not open through the chat \
          list, or the contact's own chat is not gone back to. {context}"
+    );
+    assert_eq!(
+        (
+            value("members-tap-own"),
+            value("members-stack-own"),
+            value("members-list-own")
+        ),
+        (
+            "ok".to_string(),
+            String::new(),
+            "above:1:chat 1|".to_string()
+        ),
+        "on a contact page opened from a group's Members, the contact's own \
+         chat went back to Members instead of opening. {context}"
+    );
+    assert_eq!(
+        (
+            value("members-tap-group"),
+            value("members-stack-group"),
+            value("members-list-group")
+        ),
+        (
+            "ok".to_string(),
+            String::new(),
+            "above:2:chat 2|".to_string()
+        ),
+        "a chat in common other than the contact's own went back to the page \
+         below instead of opening. {context}"
     );
     assert_eq!(
         (

@@ -16,6 +16,7 @@ docs/BUILDING.md, "Cutting a release").
 - No notifications pop up for the chat you are reading when it was opened from New chat, a QR scan, a share, the camera quick action or a quote ([#424](https://github.com/muhnschein/piirit/pull/424)).
 - After a backup or handing a profile to a second device, new messages are notified once, not twice ([#425](https://github.com/muhnschein/piirit/pull/425)).
 - Sending a voice message or a location no longer clears the caption you were typing or deletes the photo waiting to be sent ([#430](https://github.com/muhnschein/piirit/pull/430)).
+- On the page of a group member, tapping your chat with them under "Chats in common" opens that chat instead of going back to the member list ([#431](https://github.com/muhnschein/piirit/pull/431)).
 
 ## 2.5.0 — 2026-12-11
 
