@@ -142,34 +142,61 @@ else
         "Release may contain only digits, underscores and periods"
 fi
 
-# 1.1.2 (file name) and 1.1.5 (arch) follow from Name/Version/Release/arch,
-# so decided by what the rpm workflow can be asked to build.
+# 1.1.2 (file name) and 1.1.5 (arch) follow from Name/Version/Release/arch:
+# arch = what rpm.yml and the container build hand the SDK.
 if [[ -f "$root/.github/workflows/rpm.yml" ]]; then
-    while read -r arch; do
-        case "$arch" in
-            armv7hl|aarch64|i486|noarch)
-                ;;
-            *)
-                fail 1.1.5 "$arch" \
-                    "architecture must be armv7hl, aarch64, i486 or noarch"
-                ;;
-        esac
-    done < <(sed -n 's/.*options:[[:space:]]*\[\(.*\)\].*/\1/p' \
-        "$root/.github/workflows/rpm.yml" | tr ',' '\n' | tr -d '[:space:]')
-    note "[1.1.5] the rpm workflow offers only Harbour architectures"
-
-    # Stamped Release is the one reaching the RPM.
-    stamped=$(sed -n 's/.*release="\(.*\)".*/\1/p' "$root/.github/workflows/rpm.yml" | head -1)
-    if [[ -n "$stamped" ]]; then
-        # Plausible value per expansion, then judge shape.
-        # shellcheck disable=SC2016 # the patterns are the literal text.
-        shape=$(echo "$stamped" | sed -e 's/\${GITHUB_RUN_NUMBER}/17/g' -e 's/\${short}/abc1234/g')
-        if [[ $shape =~ ^[0-9._]+$ ]]; then
-            note "[1.1.4] the rpm workflow stamps a Harbour-legal Release"
-        else
-            fail 1.1.4 "$stamped" \
-                "the Release stamped by rpm.yml expands to '$shape', which is not digits, underscores and periods"
+    for src in .github/workflows/rpm.yml scripts/build-in-container.sh; do
+        arches=$(sed -n -e 's/^[[:space:]]*ARCH:[[:space:]]*\([^[:space:]#]*\).*/\1/p' \
+            -e 's/^[[:space:]]*arch=\([^[:space:]#]*\).*/\1/p' "$root/$src" 2>/dev/null)
+        # Every assignment judged: one not at line start would slip by.
+        all=$(grep -cE '(^|[^[:alnum:]_])(ARCH:|arch=)' "$root/$src" 2>/dev/null)
+        if [[ -z "$arches" ]]; then
+            fail 1.1.5 "$src" "no ARCH: or arch= found in $src; nothing to judge"
+            continue
+        elif [[ "$all" -ne $(wc -l <<< "$arches") ]]; then
+            fail 1.1.5 "$src" "$src sets the arch where this check can't read it"
         fi
+        while read -r arch; do
+            case "$arch" in
+                armv7hl|aarch64|i486|noarch)
+                    note "[1.1.5] $src builds $arch, a Harbour architecture"
+                    ;;
+                *)
+                    fail 1.1.5 "$arch" \
+                        "$src builds $arch; architecture must be armv7hl, aarch64, i486 or noarch"
+                    ;;
+            esac
+        done <<< "$arches"
+    done
+
+    # Stamped Release reaches the RPM: every value rpm.yml assigns, written verbatim.
+    wf="$root/.github/workflows/rpm.yml"
+    # shellcheck disable=SC2016 # the patterns are the literal text.
+    written=$(sed -n 's|.*"s/^Release:\.\*/Release:[[:space:]]*\([^/]*\)/".*|\1|p' "$wf")
+    if [[ "$written" != "\${release}" ]] || [[ $(grep -c 'sed -i' "$wf") -ne 1 ]]; then
+        fail 1.1.4 "rpm.yml Release line" \
+            "rpm.yml must edit the spec once, writing the judged \${release}; it writes '${written:-?}'"
+    fi
+    stamps=$(sed -n 's/^[[:space:]]*release+\{0,1\}=//p' "$wf" |
+        sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" | sort -u)
+    if [[ $(grep -cE '(^|[^[:alnum:]_])release\+?=' "$wf") -ne \
+        $(grep -cE '^[[:space:]]*release\+?=' "$wf") ]]; then
+        fail 1.1.4 "rpm.yml" "rpm.yml sets release where this check can't read it"
+    fi
+    if [[ -z "$stamps" ]]; then
+        fail 1.1.4 "rpm.yml" "no release= stamp found in rpm.yml; nothing to judge"
+    else
+        while read -r stamped; do
+            # Plausible value per expansion, then judge shape.
+            # shellcheck disable=SC2016 # the patterns are the literal text.
+            shape=$(echo "$stamped" | sed -e 's/\${GITHUB_RUN_NUMBER}/17/g' -e 's/\${short}/abc1234/g')
+            if [[ $shape =~ ^[0-9._]+$ ]]; then
+                note "[1.1.4] the rpm workflow stamps a Harbour-legal Release ($stamped)"
+            else
+                fail 1.1.4 "$stamped" \
+                    "the Release stamped by rpm.yml expands to '$shape', which is not digits, underscores and periods"
+            fi
+        done <<< "$stamps"
     fi
 fi
 

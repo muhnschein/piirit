@@ -77,8 +77,19 @@ break_and_expect 1.1.3 "Version with a letter in it" \
 break_and_expect 1.1.4 "Release with a letter in it" \
     "sed -i 's/^Release:.*/Release:    1.gabc123/' $S"
 # No unescaped $ in case script: eval expands it before sed sees it.
+# Run-number stamp only: the one builds get.
 break_and_expect 1.1.4 "an rpm workflow that stamps a git hash into Release" \
-    "sed -i 's|^ *release=.*|          release=\"1.17.gabc1234\"|' .github/workflows/rpm.yml"
+    "sed -i 's|release=\"1\.\${GITHUB_RUN_NUMBER}\"|release=\"1.\${GITHUB_RUN_NUMBER}.g\${short}\"|' .github/workflows/rpm.yml && grep -q 'g\${short}' .github/workflows/rpm.yml"
+break_and_expect 1.1.4 "an rpm workflow that writes more than the judged Release into the spec" \
+    "sed -i 's|Release:    \${release}/|Release:    \${release}.g\${short}/|' .github/workflows/rpm.yml && grep -q 'release}.g' .github/workflows/rpm.yml"
+break_and_expect 1.1.4 "an rpm workflow whose Release stamp the check cannot find" \
+    "sed -i 's|release=|rel=|' .github/workflows/rpm.yml && ! grep -q 'release=' .github/workflows/rpm.yml"
+break_and_expect 1.1.5 "an rpm workflow building for x86_64" \
+    "sed -i 's|^      ARCH: aarch64|      ARCH: x86_64|' .github/workflows/rpm.yml && grep -q 'ARCH: x86_64' .github/workflows/rpm.yml"
+break_and_expect 1.1.5 "a container build for x86_64" \
+    "sed -i 's|^arch=aarch64|arch=x86_64|' scripts/build-in-container.sh && grep -q '^arch=x86_64' scripts/build-in-container.sh"
+break_and_expect 1.1.5 "a container build whose arch the check cannot find" \
+    "sed -i 's|^arch=aarch64|target_arch=aarch64|' scripts/build-in-container.sh && ! grep -q '^arch=' scripts/build-in-container.sh"
 break_and_expect 1.2.1 "a file installed outside the allowed paths" \
     "sed -i 's|^%{_bindir}/%{name}\$|%{_bindir}/%{name}\\n/etc/harbour-piirit.conf|' $S"
 break_and_expect 1.8.1 "a Vendor: tag" \
