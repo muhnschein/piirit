@@ -2030,6 +2030,22 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>ਖੋਲ੍ਹੋ</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ਰੱਦ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>ਕੀ ਤੁਸੀਂ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹਣਾ ਚਾਹੁੰਦੇ ਹੋ?</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
