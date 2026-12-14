@@ -119,6 +119,71 @@ else
     echo "packaging-lint: doctests run wherever nextest does"
 fi
 
+# No retries (AGENTS.md): second-try pass = defect; a retry hides it as FLAKY.
+ran=$((ran + 1))
+retried=$( {
+    grep -nE '^[^#]*retries' "$root/rust/.config/nextest.toml" /dev/null |
+        grep -vE ':[[:space:]]*retries[[:space:]]*=[[:space:]]*0[[:space:]]*(#.*)?$'
+    grep -nE -- '--retries|NEXTEST_RETRIES' "$root/Makefile" \
+        "$root"/.github/workflows/*.yml "$root"/ci/*.sh "$root"/scripts/*.sh |
+        grep -v '/ci/packaging-lint.sh:'
+} || true)
+if [ -z "$retried" ]; then
+    echo "packaging-lint: no test is retried"
+else
+    echo "$retried" >&2
+    echo "packaging-lint: FAIL tests are retried; fix the flaky test instead" >&2
+    status=1
+fi
+
+# Runner image may drop AGENT_TOOLSDIRECTORY: bare, the tool cache stays and
+# disk runs short. Defaulted like rpm.yml's.
+ran=$((ran + 1))
+# shellcheck disable=SC2016 # the workflow's text, not ours.
+bare=$(grep -n -e '"\$AGENT_TOOLSDIRECTORY"' -e '\${AGENT_TOOLSDIRECTORY}"' \
+    "$root"/.github/workflows/*.yml || true)
+if [ -z "$bare" ]; then
+    echo "packaging-lint: workflows default AGENT_TOOLSDIRECTORY"
+else
+    echo "$bare" >&2
+    echo "packaging-lint: FAIL bare AGENT_TOOLSDIRECTORY; write" \
+         "\"\${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}\"" >&2
+    status=1
+fi
+
+# A release is rebuilt on build-in-container.sh's default SDK; rpm.yml's must be it.
+ran=$((ran + 1))
+# shellcheck disable=SC2016 # the scripts' text, not ours.
+rebuild_sdk=$(sed -n 's/^sfos=\${1:-\([0-9.]*\)}$/\1/p' "$root/scripts/build-in-container.sh")
+if [ -n "$rebuild_sdk" ] &&
+    grep -qF "SFOS: \${{ inputs.sfos_version || '$rebuild_sdk' }}" "$root/.github/workflows/rpm.yml" &&
+    grep -qF "default: \"$rebuild_sdk\"" "$root/.github/workflows/rpm.yml"; then
+    echo "packaging-lint: rpm.yml's default SDK is the one a release is rebuilt on ($rebuild_sdk)"
+else
+    echo "packaging-lint: FAIL rpm.yml's default SDK is not build-in-container.sh's" \
+         "'${rebuild_sdk:-?}', which a release is rebuilt on" >&2
+    status=1
+fi
+
+# About shows piirit-shim's CARGO_PKG_VERSION, the RPM the spec's Version: every
+# workspace crate must equal it.
+ran=$((ran + 1))
+spec_version=$(sed -n 's/^Version:[[:space:]]*//p' "$root/rpm/harbour-piirit.spec")
+members=$(sed -n '/^members = \[/,/^]/s/^[[:space:]]*"\([^"]*\)".*/\1/p' "$root/rust/Cargo.toml")
+drift=""
+for crate in $members; do
+    crate_version=$(sed -n '/^\[package]/,/^\[/s/^version = "\(.*\)"$/\1/p' \
+        "$root/rust/$crate/Cargo.toml" 2>/dev/null || true)
+    [ "$crate_version" = "$spec_version" ] || drift="$drift rust/$crate:${crate_version:-?}"
+done
+if [ -n "$spec_version" ] && [ -n "$members" ] && [ -z "$drift" ]; then
+    echo "packaging-lint: every crate is at the spec's Version ($spec_version)"
+else
+    echo "packaging-lint: FAIL crate versions differ from the spec's Version" \
+         "'$spec_version':${drift:- no workspace members found}" >&2
+    status=1
+fi
+
 # mb2 takes package name from dir (rpm/<that>.spec). build-in-container.sh mounts
 # checkout at a path it chooses: that name and spec's must agree, or build
 # stops before rpmbuild.

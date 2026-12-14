@@ -108,7 +108,7 @@ pub use crate::transcripts::{
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
-pub use crate::video::VideoTurn;
+pub use crate::video::{recodes_running, VideoTurn};
 pub use crate::web_profile::prepared as web_engine_prepared;
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 

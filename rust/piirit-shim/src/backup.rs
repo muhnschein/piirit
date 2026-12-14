@@ -163,7 +163,7 @@ impl Backup {
 async fn export(rpc: &RpcClient, account_id: u32, folder: &str) -> Result<String, String> {
     let path = folder.to_string();
     let before = off_the_runtime(move || prepare(&path)).await?;
-    rpc.call::<_, ()>(
+    rpc.call_untimed::<_, ()>(
         "export_backup",
         (account_id, folder, Option::<String>::None),
     )
