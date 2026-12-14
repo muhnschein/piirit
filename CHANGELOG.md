@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- On the page of a group member, tapping your chat with them under "Chats in common" opens that chat instead of going back to the member list ([#409](https://github.com/muhnschein/piirit/issues/409)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
