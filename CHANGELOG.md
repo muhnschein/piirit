@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - Other apps on the phone can no longer post, read updates or drop files through an open webxdc app ([#436](https://github.com/muhnschein/piirit/pull/436)).
 
 ## 2.5.0 — 2026-12-11
