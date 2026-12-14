@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- A link whose text differs from where it leads now shows its real address and asks before it opens, so a message can no longer disguise one site as another ([#401](https://github.com/muhnschein/piirit/issues/401)).
+- A link whose text differs from where it leads now shows its real address and asks before it opens, so a message can no longer disguise one site as another ([#437](https://github.com/muhnschein/piirit/pull/437)).
 
 ## 2.5.0 — 2026-12-11
 
