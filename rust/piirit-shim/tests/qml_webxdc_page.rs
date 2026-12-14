@@ -96,6 +96,15 @@ const PROBE_QML: &str = r"
             loader.item.errorMessage = message
             return 'ok'
         }
+        // Engine taking the view, some time after the page made it: only
+        // now do messages to frame scripts get through.
+        function initialize() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.initialized = true
+            view.viewInitialized()
+            return 'ok'
+        }
         // The view saying it has arrived, which is the engine's job and
         // the one thing a stub cannot do by itself.
         function arrived() {
@@ -286,6 +295,12 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             call!("get", QString::from("webxdcBusy"), QString::from("running"))
         );
         record!("cleared", call!("fail", QString::from("")));
+        // Address came before engine took view: sweep not lost to it.
+        record!(
+            "sent-unready",
+            call!("get", QString::from("webxdcView"), QString::from("sent"))
+        );
+        record!("initialized", call!("initialize"));
         // The engine says it has the app.
         record!("arrived", call!("arrived"));
         record!(
@@ -532,6 +547,12 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         value("cleared"),
         "ok",
         "the reason did not clear. {context}"
+    );
+    assert_eq!(value("initialized"), "ok", "{context}");
+    assert_eq!(
+        value("sent-unready"),
+        "",
+        "the sweep reached the view before the engine took it. {context}"
     );
     assert_eq!(value("arrived"), "ok", "the view did not arrive. {context}");
     assert_eq!(

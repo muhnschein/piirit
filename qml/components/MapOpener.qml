@@ -25,7 +25,7 @@ LocationMap {
     readonly property string subheading: root.chatName.length > 0 ? qsTr("Map") : ""
 
     onOpened: {
-        core.prepareWebEngine()
+        core.prepare_web_engine()
         pageStack.push(Qt.resolvedUrl("../pages/WebxdcPage.qml"), {
             accountId: root.account_id,
             messageId: message_id,

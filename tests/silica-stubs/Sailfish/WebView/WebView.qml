@@ -18,8 +18,10 @@ Item {
     // either gets no frame script messages and no clue why.
     property string listeners: ""
     property string frameScripts: ""
-    // Messages to frame scripts, `name data;` each.
+    // Messages to frame scripts, `name data;` each. Dropped silently until engine
+    // has initialised view, as real one (`QMozViewPrivate::sendAsyncMessage`).
     property string sent: ""
+    property bool initialized: false
 
     // Raised on link tap, before engine picks type. Only moment app hears of
     // downloads.
@@ -27,10 +29,16 @@ Item {
 
     // Frame script message.
     signal recvAsyncMessage(string message, var data)
+    // Engine took view; frame scripts and listeners in place.
+    signal viewInitialized()
 
     function addMessageListener(name) { listeners += name + ";" }
     function loadFrameScript(where) { frameScripts += where + ";" }
-    function sendAsyncMessage(name, data) { sent += name + " " + JSON.stringify(data) + ";" }
+    function sendAsyncMessage(name, data) {
+        if (initialized) {
+            sent += name + " " + JSON.stringify(data) + ";"
+        }
+    }
 
     function reload() {}
     function stop() {}

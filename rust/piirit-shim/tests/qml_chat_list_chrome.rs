@@ -24,7 +24,10 @@ const PROBE_QML: &str = r"
                 for (var key in properties) {
                     shown[key] = properties[key] === loader.item ? 'page' : properties[key]
                 }
-                log = log + 'push:' + ('' + page).split('/').pop() + ' '
+                // Web view page pushed before engine got its profile: marked (#406).
+                var name = ('' + page).split('/').pop()
+                var unprepared = name.indexOf('Webxdc') === 0 && !core.web_engine_prepared()
+                log = log + (unprepared ? 'unprepared ' : '') + 'push:' + name + ' '
                     + JSON.stringify(shown) + '|'
             }
         }

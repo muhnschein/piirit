@@ -6,14 +6,16 @@
 (function () {
     "use strict";
 
-    /* Engine's flags: storage, cookies, caches, permissions; nothing else is per host. */
-    var everything = Components.interfaces.nsIClearDataService.CLEAR_ALL;
+    var flags = Components.interfaces.nsIClearDataService;
+    /* What an app keeps per host. Not CLEAR_ALL: cleaners without by-host step wipe everyone's. */
+    var kept = flags.CLEAR_COOKIES | flags.CLEAR_DOM_QUOTA | flags.CLEAR_NETWORK_CACHE
+        | flags.CLEAR_PERMISSIONS;
 
     addMessageListener("piirit:clear", function (message) {
         var hosts = (message.data && message.data.hosts) || [];
         hosts.forEach(function (host) {
             try {
-                Services.clearData.deleteDataFromHost(host, true, everything, {
+                Services.clearData.deleteDataFromHost(host, false, kept, {
                     onDataDeleted: function (failed) {
                         sendAsyncMessage("piirit:cleared", { host: host, failed: failed });
                     }

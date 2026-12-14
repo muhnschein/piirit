@@ -16,7 +16,9 @@ const PROBE_QML: &str = r"
             var asked = []
             var add = function (name, handler) { handlers[name] = handler }
             var send = function (name, data) { sent.push(name + ' ' + JSON.stringify(data)) }
-            var components = { interfaces: { nsIClearDataService: { CLEAR_ALL: 4095 } } }
+            var components = { interfaces: { nsIClearDataService: {
+                CLEAR_ALL: 0xFFFFFFFF, CLEAR_COOKIES: 1, CLEAR_DOM_QUOTA: 128,
+                CLEAR_NETWORK_CACHE: 2, CLEAR_PERMISSIONS: 16384 } } }
             var services = { clearData: { deleteDataFromHost: function (host, user, flags, done) {
                 asked.push(host + '/' + user + '/' + flags)
                 if (host === 'acc9-msg9.localhost') { throw new Error('engine said no') }
@@ -52,10 +54,10 @@ fn each_deleted_apps_host_is_cleared_whole_and_reported_with_how_it_went() {
 
     assert!(
         said.starts_with(
-            "asked=acc1-msg5.localhost/true/4095,acc2-msg3.localhost/true/4095,\
-             acc9-msg9.localhost/true/4095|"
+            "asked=acc1-msg5.localhost/false/16515,acc2-msg3.localhost/false/16515,\
+             acc9-msg9.localhost/false/16515|"
         ),
-        "the engine was not asked to clear each host of everything: {said}"
+        "the engine was not asked to clear each host of its cookies, storage, cache and permissions only: {said}"
     );
     assert!(
         said.contains(r#"piirit:cleared {"host":"acc1-msg5.localhost","failed":0}"#)

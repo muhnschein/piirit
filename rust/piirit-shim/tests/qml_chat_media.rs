@@ -92,7 +92,10 @@ impl PageStackProbe {
                 .unwrap_or_default()
         };
         let map = format!("{}{}{}", text("query"), text("heading"), text("subheading"));
-        self.note(&format!("push:{name}({kind}{everyone}{at}{order}{map})"));
+        // Web view page pushed before engine got its profile: marked (#406).
+        let unprepared = name.starts_with("Webxdc") && !piirit_shim::web_engine_prepared();
+        let mark = if unprepared { "unprepared " } else { "" };
+        self.note(&format!("{mark}push:{name}({kind}{everyone}{at}{order}{map})"));
         if name == "DeleteMessageDialog.qml" {
             return self.chooser.clone();
         }

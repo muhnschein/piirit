@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- Each webxdc app has its own storage, apart from other apps ([#406](https://github.com/muhnschein/piirit/issues/406)).
+- Webxdc apps keep what they saved when Piirit restarts, each apart from the others. A deleted app's data is cleared ([#406](https://github.com/muhnschein/piirit/issues/406)).
 
 ## 2.5.0 — 2026-12-11
 

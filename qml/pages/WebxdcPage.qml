@@ -144,12 +144,18 @@ Page {
         page.run()
     }
 
-    /// Deleted apps' hosts come with app's address; engine clears them. Unsent or failed:
-    /// kept by shim, asked again next open.
+    /// Engine took view: messages to frame scripts arrive from now, dropped before.
+    property bool viewReady: false
+    /// Asked once per page.
+    property bool swept: false
+
+    /// Deleted apps' hosts come with app's address; engine clears them. Unsent or failed: kept
+    /// by shim, asked again next open.
     function sweep() {
-        if (app.url.length === 0) {
+        if (!page.viewReady || page.swept || app.url.length === 0) {
             return
         }
+        page.swept = true
         var hosts = app.stale_hosts.length > 0 ? JSON.parse(app.stale_hosts) : []
         if (hosts.length > 0) {
             view.sendAsyncMessage("piirit:clear", { "hosts": hosts })
@@ -164,6 +170,10 @@ Page {
     // Connections: listens beside WebView.qml's handler.
     Connections {
         target: view
+        onViewInitialized: {
+            page.viewReady = true
+            page.sweep()
+        }
         onRecvAsyncMessage: {
             if (message === "piirit:cleared" && data && data.failed === 0) {
                 app.forget(data.host)

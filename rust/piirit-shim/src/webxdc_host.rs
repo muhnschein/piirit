@@ -258,12 +258,16 @@ fn fixed_port(account_id: u32, message_id: u32) -> u16 {
 
 /// Concurrent: page loads script, style, pictures at once; a slow blob would hold up the rest.
 async fn accept(listener: TcpListener, shared: Arc<Shared>) {
+    let mut wait = Duration::from_millis(100);
     while shared.running.load(Ordering::SeqCst) {
-        // Out of files, say: listener kept, else its port (`::1` half) is free to squat.
+        // Out of files, say: listener kept, else its port (`::1` half) is free to squat. Backs
+        // off: lasting error mustn't wake phone ten times a second.
         let Ok((stream, _)) = listener.accept().await else {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::sleep(wait).await;
+            wait = wait.saturating_mul(2).min(Duration::from_secs(5));
             continue;
         };
+        wait = Duration::from_millis(100);
         let shared = Arc::clone(&shared);
         tokio::spawn(async move {
             // Failed connection: page gave up.

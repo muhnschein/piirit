@@ -178,7 +178,7 @@ Item {
 
     /// Webxdc app, run here. See ConversationPage.openApp.
     function openApp(messageId) {
-        core.prepareWebEngine()
+        core.prepare_web_engine()
         pageStack.push(Qt.resolvedUrl("../pages/WebxdcPage.qml"), {
             accountId: view.accountId,
             messageId: messageId

@@ -43,12 +43,13 @@ pub fn prepared() -> bool {
 fn initialize() {
     use std::os::unix::ffi::OsStrExt;
     extern "C" {
-        fn piirit_web_profile(path: *const std::ffi::c_char);
+        fn piirit_web_profile(path: *const std::ffi::c_char, fresh: bool);
     }
     let Some(dir) = profile_dir() else {
         eprintln!("piirit: web profile: no HOME, engine keeps its default");
         return;
     };
+    let fresh = !dir.exists();
     if let Err(err) = std::fs::create_dir_all(&dir) {
         eprintln!("piirit: web profile: {}: {err}", dir.display());
         return;
@@ -57,7 +58,7 @@ fn initialize() {
         return;
     };
     // SAFETY: NUL-terminated, lives across call; C++ copies it into a QString.
-    unsafe { piirit_web_profile(path.as_ptr()) }
+    unsafe { piirit_web_profile(path.as_ptr(), fresh) }
 }
 
 #[cfg(not(feature = "sailfish-webengine"))]
@@ -78,22 +79,41 @@ pub fn host_of(account_id: u32, message_id: u32) -> String {
     format!("acc{account_id}-msg{message_id}.localhost")
 }
 
-async fn read_apps(file: &std::path::Path) -> Vec<(u32, u32)> {
-    let text = tokio::fs::read_to_string(file).await.unwrap_or_default();
-    text.lines()
-        .filter_map(|line| {
-            let (account, message) = line.split_once(' ')?;
-            Some((account.parse().ok()?, message.parse().ok()?))
-        })
-        .collect()
+/// None: unreadable. Not taken for empty: next write would drop every app on it.
+async fn read_apps(file: &std::path::Path) -> Option<Vec<(u32, u32)>> {
+    let text = match tokio::fs::read_to_string(file).await {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(err) => {
+            eprintln!("piirit: web profile: {}: {err}", file.display());
+            return None;
+        }
+    };
+    Some(
+        text.lines()
+            .filter_map(|line| {
+                let (account, message) = line.split_once(' ')?;
+                Some((account.parse().ok()?, message.parse().ok()?))
+            })
+            .collect(),
+    )
 }
 
+/// Whole or not at all: written aside, renamed over.
 async fn write_apps(file: &std::path::Path, apps: &[(u32, u32)]) {
     let text: String = apps
         .iter()
         .map(|(account, message)| format!("{account} {message}\n"))
         .collect();
-    if let Err(err) = tokio::fs::write(file, text).await {
+    let aside = file.with_extension("new");
+    let written = async {
+        if let Some(dir) = file.parent() {
+            tokio::fs::create_dir_all(dir).await?;
+        }
+        tokio::fs::write(&aside, text).await?;
+        tokio::fs::rename(&aside, file).await
+    };
+    if let Err(err) = written.await {
         eprintln!("piirit: web profile: {}: {err}", file.display());
     }
 }
@@ -102,7 +122,9 @@ async fn write_apps(file: &std::path::Path, apps: &[(u32, u32)]) {
 pub async fn remember(account_id: u32, message_id: u32) {
     let Some(file) = apps_file() else { return };
     let _one = APPS.lock().await;
-    let mut apps = read_apps(&file).await;
+    let Some(mut apps) = read_apps(&file).await else {
+        return;
+    };
     if !apps.contains(&(account_id, message_id)) {
         apps.push((account_id, message_id));
         write_apps(&file, &apps).await;
@@ -113,7 +135,9 @@ pub async fn remember(account_id: u32, message_id: u32) {
 pub async fn forget(host: &str) {
     let Some(file) = apps_file() else { return };
     let _one = APPS.lock().await;
-    let apps = read_apps(&file).await;
+    let Some(apps) = read_apps(&file).await else {
+        return;
+    };
     let kept: Vec<(u32, u32)> = apps
         .iter()
         .copied()
@@ -132,7 +156,7 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
     };
     let apps = {
         let _one = APPS.lock().await;
-        read_apps(&file).await
+        read_apps(&file).await.unwrap_or_default()
     };
     if apps.is_empty() {
         return Vec::new();
@@ -150,17 +174,23 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
             .filter(|(of, _)| *of == account)
             .map(|(_, message)| *message)
             .collect();
-        let existing = if accounts.contains(&account) {
-            match rpc
-                .call::<_, Vec<u32>>("get_existing_msg_ids", (account, &messages))
-                .await
-            {
-                Ok(existing) => existing,
-                Err(_) => continue,
+        let mut existing = Vec::new();
+        if accounts.contains(&account) {
+            let mut answered = true;
+            // Per call, as transcripts sweep (`transcripts/hub.rs`).
+            for some in messages.chunks(500) {
+                match rpc
+                    .call::<_, Vec<u32>>("get_existing_msg_ids", (account, some))
+                    .await
+                {
+                    Ok(found) => existing.extend(found),
+                    Err(_) => answered = false,
+                }
             }
-        } else {
-            Vec::new()
-        };
+            if !answered {
+                continue;
+            }
+        }
         stale.extend(
             messages
                 .iter()
@@ -169,4 +199,44 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
         );
     }
     stale
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime")
+    }
+
+    #[test]
+    fn the_app_list_is_written_whole_and_an_unreadable_one_is_left_alone() {
+        let data = std::env::temp_dir().join(format!("piirit-web-profile-{}", std::process::id()));
+        std::fs::remove_dir_all(&data).ok();
+        // SAFETY: nextest runs each test in own process; set before anything reads it.
+        #[allow(unused_unsafe)]
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", &data);
+        }
+        let file = apps_file().expect("apps file");
+        let read = || std::fs::read(&file).unwrap_or_default();
+        runtime().block_on(async {
+            // No list, no dir: both made.
+            remember(1, 5).await;
+            remember(2, 7).await;
+            remember(1, 5).await;
+            assert_eq!(read(), b"1 5\n2 7\n");
+            forget("acc1-msg5.localhost").await;
+            assert_eq!(read(), b"2 7\n");
+            // Not UTF-8: unreadable, not empty; else next write drops every app on it.
+            std::fs::write(&file, b"2 7\n\xff\n").expect("garble list");
+            remember(3, 9).await;
+            forget("acc2-msg7.localhost").await;
+            assert_eq!(read(), b"2 7\n\xff\n");
+        });
+        assert!(!file.with_extension("new").exists(), "write left its aside copy");
+        std::fs::remove_dir_all(&data).ok();
+    }
 }

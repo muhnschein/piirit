@@ -266,6 +266,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("ringing-feedback", get!("feedback", "called"));
         record!("ringing-mce", get!("mce", "called"));
         record!("ringing-awake", get!("callKeepAlive", "enabled"));
+        record!("ringing-engine", piirit_shim::web_engine_prepared().to_string());
         record!("ringing-lit", get!("callDisplay", "preventBlanking"));
         record!("clock", get!("callClock", "text"));
         record!("mute-ringing", get!("muteSwitch", "visible"));
@@ -285,6 +286,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("engine", call!("engine"));
         record!("answered-feedback", get!("feedback", "called"));
         record!("answered-mce", get!("mce", "called"));
+        record!("answered-engine", piirit_shim::web_engine_prepared().to_string());
         record!("ring-after", get!("ringNote", "isPublished"));
         record!("answered-lit", get!("callDisplay", "preventBlanking"));
         record!("answered-awake", get!("callKeepAlive", "enabled"));
@@ -540,6 +542,9 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         value("ringing-mce")
     );
     assert_eq!(value("ringing-awake"), "true", "{context}");
+    // Ring alone never starts Gecko; media loading gives it its profile first (#406).
+    assert_eq!(value("ringing-engine"), "false", "{context}");
+    assert_eq!(value("answered-engine"), "true", "{context}");
     assert_eq!(value("ringing-lit"), "true", "{context}");
     assert!(
         value("clock").len() == 5 && value("clock").as_bytes()[2] == b':',
