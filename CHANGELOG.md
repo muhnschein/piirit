@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Stopping a voice message's transcription, or unplugging the charger during one, frees the processor right away instead of after up to 30 seconds ([#413](https://github.com/muhnschein/piirit/issues/413)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
