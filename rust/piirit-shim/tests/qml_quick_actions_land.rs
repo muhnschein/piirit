@@ -118,6 +118,25 @@ const PROBE_QML: &str = r"
             loader.item.openChatAbove(chatId, chatName, file, text)
             return 'ok'
         }
+        // Chat page opened around the list (new chat, QR, share) says it is on screen, then
+        // gone: which of an arrival there and one elsewhere are announced.
+        function onScreen(chatId, otherId) {
+            var notifier = findIn(loader.item, 'notifier')
+            notifier.appActive = true
+            notifier.clearAll()
+            loader.item.chatOnScreen(chatId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            var shown = '' + notifier.publishedCount()
+            notifier.arrived(otherId, 'there', '', 'hi', '')
+            shown += ',' + notifier.publishedCount()
+            // Another chat's page gone: this one still on screen.
+            loader.item.chatGone(otherId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            shown += ',' + notifier.publishedCount()
+            loader.item.chatGone(chatId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            return shown + ',' + notifier.publishedCount()
+        }
         function aboveWhom() {
             return pageStack.target === loader.item ? 'list' : '' + pageStack.target
         }
@@ -358,6 +377,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             QString::from("ada@example.org")
         );
         record!("shared-text-stack", call!("stackLog"));
+        record!("on-screen", call!("onScreen", 8, 9));
         (*engine_ptr).quit();
     });
 
@@ -517,6 +537,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
                 .to_string()
         ),
         "a contact shared from its page does not reach the picked chat's bar or field. {context}"
+    );
+    assert_eq!(
+        value("on-screen"),
+        "0,1,1,2",
+        "a chat page opened around the list did not keep its arrivals quiet, or another \
+         chat's did, or once it was gone its arrivals stayed quiet. {context}"
     );
     let arrived = value("arrived-stack");
     assert!(
