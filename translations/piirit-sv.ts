@@ -3807,6 +3807,11 @@ Väntar på att enheten hos %2$s ska svara...</translation>
         <source>Copied to clipboard</source>
         <translation>Kopierat till urklipp</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit kunde inte blockera appens internetåtkomst.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

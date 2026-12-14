@@ -6,6 +6,12 @@ of the GitHub release, which `scripts/release-notes.sh` cuts out of this
 file when the release is made (`.github/workflows/rpm.yml`;
 docs/BUILDING.md, "Cutting a release").
 
+## Unreleased
+
+**Other changes**
+
+- Webxdc apps can no longer reach the internet through WebRTC ([#405](https://github.com/muhnschein/piirit/issues/405)).
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**

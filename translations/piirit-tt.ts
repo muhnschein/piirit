@@ -3790,6 +3790,11 @@ Waiting for the device of %2$s to reply…</source>
         <source>Copied to clipboard</source>
         <translation>Алмашу буферына күчерелде</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit бу кушымтаның интернетка керүен тыя алмады.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

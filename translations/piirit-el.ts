@@ -3803,6 +3803,11 @@ Waiting for the device of %2$s to reply…</source>
         <source>Copied to clipboard</source>
         <translation>Αντιγράφηκε στο πρόχειρο</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Το Piirit δεν μπόρεσε να αποκλείσει την πρόσβαση αυτής της εφαρμογής στο διαδίκτυο.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

@@ -436,6 +436,14 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         "the app's script was served as something a browser will not run: \
          {asset}. {context}"
     );
+    // Network outside CSP's reach: WebRTC (Chromium's directive; Gecko guard is
+    // `qml/webxdc/guard.js`) and DNS prefetch of links.
+    assert!(
+        index.contains("; webrtc 'block'\r\n")
+            && index.contains("\r\nX-DNS-Prefetch-Control: off\r\n"),
+        "the app's page came without the WebRTC block or with DNS prefetch on: \
+         {index}. {context}"
+    );
     assert!(
         index.contains("<script src=\"webxdc.js\"></script>"),
         "the API was not put in front of the app's page. {context}"

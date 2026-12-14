@@ -3824,6 +3824,11 @@ Czekam na odpowiedź urządzenia %2$s…</translation>
         <source>Copied to clipboard</source>
         <translation>Skopiowano do schowka</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nie mógł zablokować dostępu tej aplikacji do internetu.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

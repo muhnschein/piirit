@@ -3807,6 +3807,11 @@ Warte auf die Antwort des Gerätes von %2$s…</translation>
         <source>Copied to clipboard</source>
         <translation>In die Zwischenablage kopiert</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit konnte den Internetzugriff dieser App nicht sperren.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

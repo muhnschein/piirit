@@ -3807,6 +3807,11 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
         <source>Copied to clipboard</source>
         <translation>Kopeeritud lõikelauale</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit ei suutnud selle rakenduse internetiühendust blokeerida.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

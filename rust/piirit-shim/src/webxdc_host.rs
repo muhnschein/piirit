@@ -35,6 +35,7 @@ const BRIDGE: &str = include_str!("webxdc.js");
 const MAP_VIEW: &str = include_str!("map_view.js");
 
 /// `'self'`: this host only. `unsafe-inline`/`unsafe-eval` for app scripts: origin can't reach out.
+/// `webrtc`: Chromium's, as other clients; Gecko skips it, `qml/webxdc/guard.js` holds.
 const POLICY: &str = "default-src 'self'; \
      script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; \
      style-src 'self' 'unsafe-inline' blob:; \
@@ -43,7 +44,8 @@ const POLICY: &str = "default-src 'self'; \
      font-src 'self' data: blob:; \
      connect-src 'self' data: blob:; \
      form-action 'none'; \
-     frame-ancestors 'none'";
+     frame-ancestors 'none'; \
+     webrtc 'block'";
 
 /// Tile server maps app asks; rewritten in its scripts to `<api>/tile/`, fetched by core
 /// (`get_http_response`: its cache, user agent, proxy). OSM refuses browser engine's own asks.
@@ -977,6 +979,7 @@ async fn write_response(stream: &mut TcpStream, response: &Response) -> std::io:
          Content-Length: {}\r\n\
          Content-Security-Policy: {POLICY}\r\n\
          X-Content-Type-Options: nosniff\r\n\
+         X-DNS-Prefetch-Control: off\r\n\
          Cache-Control: no-store\r\n\
          Connection: close\r\n\
          \r\n",

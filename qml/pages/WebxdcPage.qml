@@ -32,8 +32,12 @@ Page {
     /// Appended to app's address, e.g. map's `?poi=…`.
     property string query: ""
 
-    /// Where view goes: app's address plus `query`; empty until host answers.
-    readonly property string address: app.url.length > 0 ? app.url + page.query : ""
+    /// Frame script took WebRTC from view (`webxdc/guard.js`); app loads only after.
+    property bool guarded: false
+
+    /// Where view goes: app's address plus `query`; empty until host answers and guard is in.
+    readonly property string address: app.url.length > 0 && page.guarded
+                                      ? app.url + page.query : ""
 
     property string errorMessage: ""
 
@@ -136,7 +140,28 @@ Page {
         }
     }
 
-    Component.onCompleted: page.run()
+    // Guard before address: view loads nothing until frame script reports.
+    Component.onCompleted: {
+        view.addMessageListener("piirit:guarded")
+        view.addMessageListener("piirit:unguarded")
+        view.loadFrameScript(Qt.resolvedUrl("../webxdc/guard.js"))
+        page.run()
+    }
+
+    // Connections: listens beside WebView.qml's handler.
+    Connections {
+        target: view
+        onRecvAsyncMessage: {
+            if (message === "piirit:guarded") {
+                page.guarded = true
+            } else if (message === "piirit:unguarded") {
+                // Window kept WebRTC: app goes, reader told.
+                page.guarded = false
+                //: Shown instead of a webxdc app that Piirit could not cut off from the internet.
+                page.errorMessage = qsTr("Piirit could not block this app's internet access.")
+            }
+        }
+    }
 
     // Leaving (destruction: pop or replace) stops app; covering doesn't. Not `Deactivating`:
     // `sendToChat` picker over app would kill host mid-request.

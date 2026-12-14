@@ -105,6 +105,24 @@ const PROBE_QML: &str = r"
             view.loaded = true
             return 'ok'
         }
+        // Frame script reporting in, the engine's job; and what was loaded.
+        function guard() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.recvAsyncMessage('piirit:guarded', {})
+            return 'ok'
+        }
+        function unguard() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.recvAsyncMessage('piirit:unguarded', {})
+            return '' + view.url + '|' + loader.item.errorMessage
+        }
+        function frames() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            return view.frameScripts + '|' + view.listeners
+        }
         // An app trying to take the view somewhere else, which is what
         // window.location does.
         function wander(where) {
@@ -238,6 +256,13 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     });
 
     plan.after(2, move || unsafe {
+        // Served, but frame script not in: view stays empty.
+        record!(
+            "unguarded-url",
+            call!("get", QString::from("webxdcView"), QString::from("url"))
+        );
+        record!("frames", call!("frames"));
+        record!("guard", call!("guard"));
         record!(
             "url",
             call!("get", QString::from("webxdcView"), QString::from("url"))
@@ -346,6 +371,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     });
 
     plan.until(1, 10, move |last| unsafe {
+        call!("guard");
         let url = call!("get", QString::from("webxdcView"), QString::from("url"));
         let done = !url.is_empty();
         if done || last {
@@ -368,6 +394,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                 "map-home",
                 call!("get", QString::from("webxdcView"), QString::from("url"))
             );
+            // A window kept WebRTC: app gone, reason shown.
+            record!("unguarded", call!("unguard"));
             record!(
                 "empty",
                 call!(
@@ -421,6 +449,25 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not carry over the name the row already knew. {context}"
     );
 
+    assert_eq!(
+        value("unguarded"),
+        "|Piirit could not block this app's internet access.",
+        "a view the guard reported as still holding WebRTC kept its app, or \
+         said nothing. {context}"
+    );
+    assert_eq!(
+        value("unguarded-url"),
+        "",
+        "the view was pointed at the app before the frame script that takes \
+         WebRTC away reported in. {context}"
+    );
+    assert!(
+        value("frames").contains("webxdc/guard.js;")
+            && value("frames").contains("|piirit:guarded;"),
+        "the page did not load the WebRTC guard and listen for it: {}. \
+         {context}",
+        value("frames")
+    );
     assert!(
         value("url").starts_with("http://127.0.0.1:"),
         "the view was not pointed at the app the shim serves: {}. {context}",
