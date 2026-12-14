@@ -94,6 +94,11 @@ const PROBE_QML: &str = r"
             loader.item.quickAction(kind, accountId, chatId)
             return 'ok'
         }
+        // Notification tapped, as the window hands it on.
+        function tapped(accountId, chatId) {
+            loader.item.showChat(accountId, chatId)
+            return 'ok'
+        }
         function type(text) { findIn(loader.item, 'chatSearchField').text = text; return 'ok' }
         // The keyboard is on its way to the field: asked for, or given.
         function searchAsked() {
@@ -112,6 +117,25 @@ const PROBE_QML: &str = r"
         function shareAbove(chatId, chatName, file, text) {
             loader.item.openChatAbove(chatId, chatName, file, text)
             return 'ok'
+        }
+        // Chat page opened around the list (new chat, QR, share) says it is on screen, then
+        // gone: which of an arrival there and one elsewhere are announced.
+        function onScreen(chatId, otherId) {
+            var notifier = findIn(loader.item, 'notifier')
+            notifier.appActive = true
+            notifier.clearAll()
+            loader.item.chatOnScreen(chatId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            var shown = '' + notifier.publishedCount()
+            notifier.arrived(otherId, 'there', '', 'hi', '')
+            shown += ',' + notifier.publishedCount()
+            // Another chat's page gone: this one still on screen.
+            loader.item.chatGone(otherId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            shown += ',' + notifier.publishedCount()
+            loader.item.chatGone(chatId)
+            notifier.arrived(chatId, 'here', '', 'hi', '')
+            return shown + ',' + notifier.publishedCount()
         }
         function aboveWhom() {
             return pageStack.target === loader.item ? 'list' : '' + pageStack.target
@@ -199,6 +223,11 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             )
         );
         record!("registered", call!("registered"));
+        // Its notifications name its profile when tapped.
+        record!(
+            "notifier-profile",
+            call!("get", QString::from("notifier"), QString::from("accountId"))
+        );
         record!("on-top", call!("onTop", QString::from("true")));
 
         // Search: emptied, keyboard asked for.
@@ -238,6 +267,17 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
 
     plan.after(2, move || unsafe {
         record!("chat-stack", call!("stackLog"));
+        // Notification of this profile's chat; then one an older version posted, no profile.
+        record!("tapped-here", call!("tapped", 1, 2));
+    });
+
+    plan.after(2, move || unsafe {
+        record!("tapped-here-stack", call!("stackLog"));
+        record!("tapped-old", call!("tapped", 0, 2));
+    });
+
+    plan.after(2, move || unsafe {
+        record!("tapped-old-stack", call!("stackLog"));
         record!("delete", call!("deleteChat", 1));
     });
 
@@ -258,6 +298,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
 
     plan.after(1, move || unsafe {
         record!("elsewhere-stack", call!("stackLog"));
+        // Notification of the other profile's chat: same way there.
+        record!("tapped-elsewhere", call!("tapped", 2, 2));
+    });
+
+    plan.after(1, move || unsafe {
+        record!("tapped-elsewhere-stack", call!("stackLog"));
         // List that replaced stack, arriving with chat to open.
         record!(
             "arrived-load",
@@ -331,6 +377,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             QString::from("ada@example.org")
         );
         record!("shared-text-stack", call!("stackLog"));
+        record!("on-screen", call!("onScreen", 8, 9));
         (*engine_ptr).quit();
     });
 
@@ -423,6 +470,21 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         "the chat is not opened by name in this profile: {chat}. {context}"
     );
     assert_eq!(
+        value("notifier-profile"),
+        "1",
+        "the list's notifier does not know its profile, so a tap can't name it. {context}"
+    );
+    for label in ["tapped-here-stack", "tapped-old-stack"] {
+        let tapped = value(label);
+        assert!(
+            tapped.starts_with("push:ConversationPage.qml:")
+                && tapped.contains(r#""accountId":1"#)
+                && tapped.contains(r#""chatId":2"#),
+            "a tapped notification of this profile's chat does not open it ({label}): \
+             {tapped}. {context}"
+        );
+    }
+    assert_eq!(
         value("gone-stack"),
         "",
         "a deleted chat was opened. {context}"
@@ -436,6 +498,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         value("elsewhere-stack"),
         r#"replaceAbove:ChatListPage.qml:{"accountId":2,"arrivingChatId":2,"arrivingChatName":"chat 2"}|"#,
         "another profile's chat does not bring that profile's list. {context}"
+    );
+    assert_eq!(
+        value("tapped-elsewhere-stack"),
+        value("elsewhere-stack"),
+        "a tapped notification of another profile's chat does not bring that profile's list, \
+         as its quick action does: chat ids are per profile. {context}"
     );
     assert_eq!(
         value("arrived"),
@@ -470,6 +538,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         ),
         "a contact shared from its page does not reach the picked chat's bar or field. {context}"
     );
+    assert_eq!(
+        value("on-screen"),
+        "0,1,1,2",
+        "a chat page opened around the list did not keep its arrivals quiet, or another \
+         chat's did, or once it was gone its arrivals stayed quiet. {context}"
+    );
     let arrived = value("arrived-stack");
     assert!(
         arrived.starts_with("push:ConversationPage.qml:")
@@ -478,5 +552,104 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             && arrived.contains(r#""chatName":"chat 2""#),
         "the other profile's list does not open the chat it came for: \
          {arrived}. {context}"
+    );
+}
+
+/// Tap on another profile's notification (or missed call) that started the app: core not up
+/// yet. Chat opened once it is, not dropped.
+#[test]
+fn a_chat_tapped_before_the_core_is_up_opens_once_it_is() {
+    let temp = std::env::temp_dir().join(format!("piirit-qml-quick-cold-{}", std::process::id()));
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+
+    // SAFETY: single-threaded; set before Qt and server start.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    }
+
+    piirit_shim::register_qml_types();
+
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(probe_qml().as_str()));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_ptr = std::ptr::addr_of!(core_box);
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+
+    macro_rules! call {
+        ($name:expr $(, $arg:expr)*) => {{
+            let result = (*engine_ptr).invoke_method(
+                $name.into(),
+                &[$(QVariant::from($arg)),*],
+            );
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        }};
+    }
+
+    let list = common::page_url("ChatListPage.qml");
+    let mut plan = common::Plan::default();
+
+    // SAFETY: callbacks run only inside `exec()` on this thread; all they point at outlives it.
+    plan.after(1, move || unsafe {
+        (*steps_ptr).push((
+            "load",
+            call!(
+                "load",
+                QString::from(list.clone()),
+                QString::from(r#"{"accountId": 1}"#)
+            ),
+        ));
+        call!("onTop", QString::from("true"));
+        call!("stackLog");
+        call!("tapped", 2, 2);
+        (*steps_ptr).push(("before-core", call!("stackLog")));
+        (*core_ptr)
+            .pinned()
+            .borrow_mut()
+            .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+    });
+
+    plan.until(1, 20, move |last| unsafe {
+        let log = call!("stackLog");
+        if log.is_empty() && !last {
+            return false;
+        }
+        (*steps_ptr).push(("after-core", log));
+        (*engine_ptr).quit();
+        true
+    });
+
+    plan.run();
+    engine.exec();
+
+    let value = |label: &str| {
+        steps
+            .iter()
+            .find(|(name, _)| *name == label)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    let context = format!("steps: {steps:?}");
+    assert_eq!(value("load"), "ok", "the chat list did not load. {context}");
+    assert_eq!(
+        value("before-core"),
+        "",
+        "a chat was opened before the core was up to look it up. {context}"
+    );
+    assert_eq!(
+        value("after-core"),
+        r#"replaceAbove:ChatListPage.qml:{"accountId":2,"arrivingChatId":2,"arrivingChatName":"chat 2"}|"#,
+        "a tap on another profile's chat that started the app was dropped, not opened once \
+         the core was up. {context}"
     );
 }
