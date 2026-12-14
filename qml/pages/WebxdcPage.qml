@@ -34,10 +34,16 @@ Page {
 
     /// Frame script took WebRTC from view (`webxdc/guard.js`); app loads only after.
     property bool guarded: false
+    /// Guard said a window kept WebRTC, or never answered: app unloaded for good.
+    property bool blocked: false
+    /// Engine took view: messages to frame scripts arrive from now, dropped before.
+    property bool viewReady: false
 
     /// Where view goes: app's address plus `query`; empty until host answers and guard is in.
-    readonly property string address: app.url.length > 0 && page.guarded
-                                      ? app.url + page.query : ""
+    /// Blocked: `about:blank`, engine ignores empty url and would keep app running.
+    readonly property string address: page.blocked ? "about:blank"
+                                      : app.url.length > 0 && page.guarded
+                                        ? app.url + page.query : ""
 
     property string errorMessage: ""
 
@@ -145,21 +151,39 @@ Page {
         view.addMessageListener("piirit:guarded")
         view.addMessageListener("piirit:unguarded")
         view.loadFrameScript(Qt.resolvedUrl("../webxdc/guard.js"))
+        // View already taken (page built late): asked here; else dropped, asked on init.
+        view.sendAsyncMessage("piirit:guard", {})
         page.run()
+    }
+
+    function block() {
+        page.blocked = true
+        //: Shown instead of a webxdc app that Piirit could not cut off from the internet.
+        page.errorMessage = qsTr("Piirit could not block this app's internet access.")
+    }
+
+    // Answer comes in milliseconds; none: script failed in engine. One-shot, not a spinner forever.
+    Timer {
+        id: guardWait
+        objectName: "guardWait"
+        interval: 10000
+        running: page.viewReady && !page.guarded && !page.blocked
+        onTriggered: page.block()
     }
 
     // Connections: listens beside WebView.qml's handler.
     Connections {
         target: view
-        onViewInitialized: view.sendAsyncMessage("piirit:guard", {})
+        onViewInitialized: {
+            page.viewReady = true
+            view.sendAsyncMessage("piirit:guard", {})
+        }
         onRecvAsyncMessage: {
             if (message === "piirit:guarded") {
                 page.guarded = true
             } else if (message === "piirit:unguarded") {
                 // Window kept WebRTC: app goes, reader told.
-                page.guarded = false
-                //: Shown instead of a webxdc app that Piirit could not cut off from the internet.
-                page.errorMessage = qsTr("Piirit could not block this app's internet access.")
+                page.block()
             }
         }
     }

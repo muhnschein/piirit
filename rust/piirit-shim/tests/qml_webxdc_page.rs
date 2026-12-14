@@ -118,6 +118,22 @@ const PROBE_QML: &str = r"
             view.recvAsyncMessage('piirit:guarded', {})
             return 'ok'
         }
+        // Engine took the view, but the guard never answers (script failed
+        // in the engine): the page gives up and says so. Wait cut short.
+        function silent() {
+            var view = findIn(loader.item, 'webxdcView')
+            var wait = findIn(loader.item, 'guardWait')
+            if (!view || !wait) { return 'missing' }
+            wait.interval = 1
+            view.initialized = true
+            view.viewInitialized()
+            return 'ok'
+        }
+        function shown() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            return '' + view.url + '|' + loader.item.errorMessage
+        }
         function unguard() {
             var view = findIn(loader.item, 'webxdcView')
             if (!view) { return 'missing:webxdcView' }
@@ -421,9 +437,25 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                     call!("get", QString::from(name), QString::from(property))
                 );
             }
-            (*engine_ptr).quit();
         }
         done
+    });
+
+    plan.after(1, move || unsafe {
+        record!(
+            "silent-load",
+            call!("loadMap", QString::from(common::page_url("WebxdcPage.qml")))
+        );
+        record!("silent", call!("silent"));
+    });
+    plan.until(1, 50, move |last| unsafe {
+        let shown = call!("shown");
+        if shown.starts_with("about:blank|") || last {
+            record!("silent-shown", shown);
+            (*engine_ptr).quit();
+            return true;
+        }
+        false
     });
 
     plan.run();
@@ -455,9 +487,16 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not carry over the name the row already knew. {context}"
     );
 
+    assert_eq!(value("silent-load"), "ok", "{context}");
+    assert_eq!(value("silent"), "ok", "{context}");
+    assert_eq!(
+        value("silent-shown"),
+        "about:blank|Piirit could not block this app's internet access.",
+        "a guard that never answered left the page waiting for good. {context}"
+    );
     assert_eq!(
         value("unguarded"),
-        "|Piirit could not block this app's internet access.",
+        "about:blank|Piirit could not block this app's internet access.",
         "a view the guard reported as still holding WebRTC kept its app, or \
          said nothing. {context}"
     );
