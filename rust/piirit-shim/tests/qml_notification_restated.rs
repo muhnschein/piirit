@@ -1,5 +1,6 @@
 //! Notification follows its chat once up: edited message shows edited text, deleted one comes
 //! off, and once nothing there is unread it comes down. All in place, no banner: nothing arrived.
+//! One the reader swiped away stays away until something new arrives.
 
 // Qt harness: see qml_chat_row.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -26,6 +27,11 @@ const PROBE_QML: &str = r"
         }
         function restated(chatId, name, sender, preview, unread) {
             loader.item.restated(chatId, name, sender, preview, unread)
+            return 'ok'
+        }
+        // Platform takes it down: swiped away (1), expired (0).
+        function closeOutside(chatId, reason) {
+            loader.item.notes[chatId].closeOutside(reason)
             return 'ok'
         }
         // What one chat's notification is saying, how many it counts,
@@ -131,6 +137,21 @@ fn a_notification_follows_edits_and_deletions_in_its_chat() {
         // Nor if reader dismissed it.
         restated!(9, "edited later", 2);
         record!("after-down", call!("state", 9));
+
+        // Three up, reader swipes it away, sender edits one: stays down.
+        arrived!(13, "one");
+        arrived!(13, "two");
+        arrived!(13, "three");
+        call!("closeOutside", 13, 1);
+        restated!(13, "three, edited", 3);
+        record!("swiped-edited", call!("state", 13));
+        // Next arrival: news again, counted from one.
+        arrived!(13, "four");
+        record!("swiped-then-arrival", call!("state", 13));
+        // Expired the same.
+        call!("closeOutside", 13, 0);
+        restated!(13, "four, edited", 1);
+        record!("expired-edited", call!("state", 13));
     });
 
     plan.after(1, move || unsafe {
@@ -182,5 +203,21 @@ fn a_notification_follows_edits_and_deletions_in_its_chat() {
         value("after-down"),
         "Ada/first/1//3/false",
         "a notification taken down came back up on a restatement. {context}"
+    );
+    assert_eq!(
+        value("swiped-edited"),
+        "Ada/three/3/three/3/false",
+        "a notification the reader swiped away came back when a message under it was edited. \
+         {context}"
+    );
+    assert_eq!(
+        value("swiped-then-arrival"),
+        "Ada/four/1/four/4/true",
+        "after a swipe, the next arrival was not announced afresh, counted from one. {context}"
+    );
+    assert_eq!(
+        value("expired-edited"),
+        "Ada/four/1/four/4/false",
+        "an expired notification came back when a message under it was edited. {context}"
     );
 }
