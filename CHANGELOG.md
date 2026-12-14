@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#432](https://github.com/muhnschein/piirit/pull/432)).
 
 ## 2.5.0 — 2026-12-11
