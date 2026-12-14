@@ -12,6 +12,8 @@ import Nemo.Notifications 1.0
 Item {
     id: notifier
 
+    /// Profile chats belong to; tap names it (chat ids are per profile).
+    property int accountId: 0
     /// Chat on screen; 0 for none.
     property int viewingChatId: 0
     /// False in background: on screen isn't seen.
@@ -93,6 +95,9 @@ Item {
             if (!note) {
                 return
             }
+            // Platform took it down (swiped away, tapped, expired): edit must not raise it again.
+            // Own `close()` drops id first, so never signals here.
+            note.closed.connect(function () { notifier.counts[chatId] = 0 })
             notifier.notes[chatId] = note
         }
         notifier.names[chatId] = chatName
@@ -113,8 +118,8 @@ Item {
             "service": notifier.busName,
             "path": notifier.busPath,
             "iface": notifier.busName,
-            "method": "showChat",
-            "arguments": [chatId]
+            "method": "openChat",
+            "arguments": [notifier.accountId, chatId]
         }]
         note.publish()
     }

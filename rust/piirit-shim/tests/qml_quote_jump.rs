@@ -1,6 +1,7 @@
 //! Tap on a reply's quote goes to quoted message, as reference clients: lit in place when in
 //! this chat, older rows filled on the way; another chat's opens at it over this one (private
 //! reply to group message); gone (deleted, or core keeps only text) says so, opens nothing.
+//! Page tells window's chat list it is on screen, however opened: else its arrivals notify.
 //!
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key`. Steps wait on what they need, not on time.
@@ -31,6 +32,16 @@ const PROBE_QML: &str = r"
             // Info page: not this test's; nothing attached.
             function pushAttached(page, properties) { return null }
             function nextPage(page) { return null }
+        }
+        // Window's chat list, as far as page tells it which chat is on screen.
+        property QtObject appWindow: QtObject {
+            property QtObject chatList: QtObject {
+                property int accountId: 1
+                property int onScreen: 0
+                property string gone: ''
+                function chatOnScreen(chatId) { onScreen = chatId }
+                function chatGone(chatId) { gone += chatId + ';' }
+            }
         }
         Loader { id: loader }
         function load(url) {
@@ -109,6 +120,11 @@ const PROBE_QML: &str = r"
         property var steps: ({})
         function note(label, value) { steps[label] = '' + value }
         function isFinished() { return '' + (phase === 'done') }
+        // Page popped and destroyed: list told the chat is gone.
+        function unload() {
+            loader.setSource('', {})
+            return appWindow.chatList.gone
+        }
         function stepsJson() { steps.phase = phase; return JSON.stringify(steps) }
 
         Timer {
@@ -125,6 +141,7 @@ const PROBE_QML: &str = r"
                     if (tapQuote('message 118')) { phase = 'gone' }
                 } else if (phase === 'gone') {
                     if (notice().length > 0) {
+                        note('on-screen-at-open', appWindow.chatList.onScreen)
                         note('gone', notice())
                         note('gone-pushed', pageStack.log)
                         clearNotice()
@@ -137,7 +154,20 @@ const PROBE_QML: &str = r"
                 } else if (phase === 'left') {
                     if (answeredElsewhere === 1) {
                         note('left-pushed', pageStack.log)
+                        // Back on it: told again. Window's list of another profile: not told.
+                        appWindow.chatList.onScreen = 0
+                        page.status = PageStatus.Activating
+                        note('on-screen-activating', appWindow.chatList.onScreen)
+                        page.status = PageStatus.Inactive
+                        appWindow.chatList.onScreen = 0
                         page.status = PageStatus.Active
+                        note('on-screen-back', appWindow.chatList.onScreen)
+                        appWindow.chatList.onScreen = 0
+                        appWindow.chatList.accountId = 2
+                        page.status = PageStatus.Inactive
+                        page.status = PageStatus.Active
+                        note('on-screen-other-profile', appWindow.chatList.onScreen)
+                        appWindow.chatList.accountId = 1
                         if (tapQuote('message 119')) { phase = 'elsewhere' }
                     }
                 } else if (phase === 'elsewhere') {
@@ -233,8 +263,16 @@ fn a_tap_on_a_quote_goes_to_the_quoted_message() {
             return false;
         }
         *steps_ptr = ask("stepsJson");
-        (*engine_ptr).quit();
         true
+    });
+
+    let mut gone = String::new();
+    let gone_ptr: *mut String = std::ptr::addr_of_mut!(gone);
+    plan.after(1, move || unsafe {
+        *gone_ptr = QString::from_qvariant((*engine_ptr).invoke_method("unload".into(), &[]))
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        (*engine_ptr).quit();
     });
 
     plan.run();
@@ -314,7 +352,32 @@ fn a_tap_on_a_quote_goes_to_the_quoted_message() {
             "true",
             "a long press on a quote did not open the row's menu",
         ),
+        (
+            "on-screen-at-open",
+            "1",
+            "the window's chat list was not told which chat is on screen: its arrivals notify",
+        ),
+        (
+            "on-screen-activating",
+            "1",
+            "coming on screen (mid-transition), the chat did not tell the window's chat list",
+        ),
+        (
+            "on-screen-back",
+            "1",
+            "back on the chat, the window's chat list was not told again",
+        ),
+        (
+            "on-screen-other-profile",
+            "0",
+            "the chat list of another profile was told this chat is on screen",
+        ),
     ] {
         assert_eq!(step(label), expected, "{complaint}. {context}");
     }
+    assert_eq!(
+        gone, "1;",
+        "the chat page, gone, did not tell the window's chat list: its arrivals stay silent. \
+         {context}"
+    );
 }

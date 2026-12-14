@@ -52,7 +52,8 @@ if [[ "$event" != pull_request ]]; then
 fi
 
 # PR checkout = merge commit: first parent = base, so this is the PR's change.
-if ! files=$(git diff --name-only HEAD^1 HEAD); then
+# --no-renames: rename detection lists new path only; `x.rs` -> `x.md` = docs.
+if ! files=$(git diff --no-renames --name-only HEAD^1 HEAD); then
     echo "changes: diff unreadable; running everything" >&2
     echo code=true
     exit 0
