@@ -43,7 +43,7 @@ jobs:
       - name: Make room for two SDK images
         run: |
           df -h / | tail -1
-          sudo rm -rf /usr/local/lib/android "$AGENT_TOOLSDIRECTORY" \
+          sudo rm -rf /usr/local/lib/android "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}" \
                       /usr/share/dotnet /opt/ghc /usr/local/share/boost
           df -h / | tail -1
 
