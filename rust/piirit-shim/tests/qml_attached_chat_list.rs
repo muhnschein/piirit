@@ -1,5 +1,6 @@
 //! Attached chat list (after backup, handover), swiped to: stack pops at once to window's
-//! list of same profile; finished pages can't be swiped back into (#201).
+//! list of same profile; finished pages can't be swiped back into (#201). Meanwhile only
+//! window's list announces arrivals: both would notify each one twice.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -66,6 +67,23 @@ const PROBE_QML: &str = r"
         function backOpen() { return '' + attachedLoader.item.backNavigation }
         function registered() {
             return appWindow.chatList === windowLoader.item ? 'window-list' : 'other'
+        }
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            return null
+        }
+        // Which lists would announce arrivals (notifications on by default): window's, attached.
+        function notifiers() {
+            var w = findIn(windowLoader.item, 'notifier')
+            var a = findIn(attachedLoader.item, 'notifier')
+            if (!w || !a) { return 'missing:' + !!w + ',' + !!a }
+            return w.enabled + ',' + a.enabled
         }
         function stackLog() {
             var log = pageStack.log
@@ -154,6 +172,7 @@ fn swiping_to_the_attached_chat_list_leaves_the_finished_flow_behind() {
         );
         record!("attached-waiting", call!("stackLog"));
         record!("attached-registered", call!("registered"));
+        record!("notifiers", call!("notifiers"));
 
         // Swiped to.
         call!("arrive", QString::from("attached"));
@@ -210,6 +229,12 @@ fn swiping_to_the_attached_chat_list_leaves_the_finished_flow_behind() {
         "the chat list did not load. {context}"
     );
     assert_eq!(value("attach"), "ok", "{context}");
+    assert_eq!(
+        value("notifiers"),
+        "true,false",
+        "the attached list of the window list's profile announces arrivals too: each one is \
+         notified twice. {context}"
+    );
     assert_eq!(value("registered"), "window-list", "{context}");
     assert_eq!(
         value("window-arrived"),

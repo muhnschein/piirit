@@ -11,6 +11,10 @@ docs/BUILDING.md, "Cutting a release").
 **Other changes**
 
 - Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
+- Tapping a message notification opens the chat in the profile it came from, also after switching profiles or when the tap starts Piirit ([#422](https://github.com/muhnschein/piirit/pull/422)).
+- A notification you swiped away no longer comes back when a message in that chat is edited or deleted ([#423](https://github.com/muhnschein/piirit/pull/423)).
+- No notifications pop up for the chat you are reading when it was opened from New chat, a QR scan, a share, the camera quick action or a quote ([#424](https://github.com/muhnschein/piirit/pull/424)).
+- After a backup or handing a profile to a second device, new messages are notified once, not twice ([#425](https://github.com/muhnschein/piirit/pull/425)).
 - "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#432](https://github.com/muhnschein/piirit/pull/432)).
 
 ## 2.5.0 — 2026-12-11

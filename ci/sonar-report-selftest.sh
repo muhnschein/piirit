@@ -17,8 +17,13 @@ if [[ ! -x "$script" ]]; then
     echo "selftest: FAIL $script is missing or not executable" >&2
     exit 1
 fi
+# Missing tool: SKIP locally, FAIL in CI.
 for tool in python3 jq curl; do
     if ! command -v "$tool" >/dev/null 2>&1; then
+        if [[ -n "${CI:-}" ]]; then
+            echo "selftest: FAIL $tool is not installed" >&2
+            exit 1
+        fi
         echo "selftest: SKIP $tool is not installed" >&2
         exit 0
     fi

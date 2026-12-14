@@ -278,10 +278,17 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         }
     });
 
-    plan.after(2, move || unsafe {
+    // Stopped recode removes its file on its own thread as it ends; a late one queued after.
+    let recoded_end = recoded_dir.clone();
+    plan.until(1, 30, move |last| unsafe {
+        let busy = piirit_shim::recodes_running() != 0 || mp4s_in(&recoded_end) != 0;
+        if busy && !last {
+            return false;
+        }
         probe!("preparing-end", "messages", "preparing");
         probe!("bar-end", "attachmentBar", "visible");
         (*engine_ptr).quit();
+        true
     });
 
     plan.run();
@@ -506,7 +513,18 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         "the button, tapped twice, did not stop and then drop it. {context}"
     );
 
-    let left = std::fs::read_dir(&recoded_dir).map_or(0, |dir| {
+    assert_eq!(
+        mp4s_in(&recoded_dir),
+        0,
+        "a dropped or sent video left its file behind"
+    );
+
+    let _ = std::fs::remove_dir_all(&temp);
+}
+
+/// Recoded videos in `dir`.
+fn mp4s_in(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir).map_or(0, |dir| {
         dir.flatten()
             .filter(|entry| {
                 entry
@@ -515,10 +533,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
                     .is_some_and(|s| s.eq_ignore_ascii_case("mp4"))
             })
             .count()
-    });
-    assert_eq!(left, 0, "a dropped or sent video left its file behind");
-
-    let _ = std::fs::remove_dir_all(&temp);
+    })
 }
 
 /// `Format.readableSize`: bar's size line.

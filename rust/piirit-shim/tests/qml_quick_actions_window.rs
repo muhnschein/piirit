@@ -60,7 +60,7 @@ const PROBE_QML: &str = r"
             function quickAction(kind, accountId, chatId, sendNow) {
                 asked += kind + '|' + accountId + '|' + chatId + '|' + sendNow + ';'
             }
-            function showChat(chatId) { shown += chatId + ';' }
+            function showChat(accountId, chatId) { shown += accountId + '|' + chatId + ';' }
         }
 
         Loader { id: loader }
@@ -91,9 +91,17 @@ const PROBE_QML: &str = r"
             return null
         }
         // Lipstick's call for a tapped chat notification.
-        function notificationTap(chatId) {
+        function notificationTap(accountId, chatId) {
             var adaptor = taps()
             if (!adaptor) { return 'no-taps' }
+            adaptor.openChat(accountId, chatId)
+            return fakeList.shown
+        }
+        // Same, for a notification an older version posted: chat id only.
+        function oldNotificationTap(chatId) {
+            var adaptor = taps()
+            if (!adaptor) { return 'no-taps' }
+            fakeList.shown = ''
             adaptor.showChat(chatId)
             return fakeList.shown
         }
@@ -232,14 +240,15 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         // Nothing to land on yet: phone still on way to profile.
         record!("no-list", call!("allowed"));
         record!("no-list-tap", call!("tap", QString::from("left")));
-        record!("no-list-notification", call!("notificationTap", 7));
+        record!("no-list-notification", call!("notificationTap", 2, 7));
 
         record!("land", call!("land", QString::from("true")));
         record!("listed", call!("allowed"));
         record!("tap-left", call!("tap", QString::from("left")));
         record!("tap-right", call!("tap", QString::from("right")));
         record!("tap-cover", call!("tapCover", QString::from("left")));
-        record!("notification-tap", call!("notificationTap", 7));
+        record!("notification-tap", call!("notificationTap", 2, 7));
+        record!("old-notification-tap", call!("oldNotificationTap", 7));
 
         // Room for one: right one not there to tap.
         record!("room-for-one", call!("count", 1));
@@ -354,8 +363,14 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
     );
     assert_eq!(
         value("notification-tap"),
-        "7;",
-        "a notification tap is not handed to the window's chat list. {context}"
+        "2|7;",
+        "a notification tap is not handed to the window's chat list with its profile. {context}"
+    );
+    assert_eq!(
+        value("old-notification-tap"),
+        "0|7;",
+        "a tap on an older version's notification, which names no profile, went nowhere. \
+         {context}"
     );
     assert_eq!(
         value("tap-left"),

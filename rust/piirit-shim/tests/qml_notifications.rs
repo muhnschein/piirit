@@ -16,14 +16,16 @@ const PROBE_QML: &str = r"
     import Nemo.DBus 2.0
     Item {
         id: probe
-        property int opened: 0
+        property string opened: ''
         property string notifierUrl: ''
         Loader { id: loader }
         // Window's tap adaptor first, as app builds it before any chat list.
         function load(url, tapsUrl) {
             var taps = Qt.createComponent(tapsUrl).createObject(probe)
             if (!taps) { return 'taps-failed' }
-            taps.chatRequested.connect(function(chatId) { opened = chatId })
+            taps.chatRequested.connect(function(accountId, chatId) {
+                opened = accountId + ':' + chatId
+            })
             notifierUrl = url
             loader.setSource(url, {})
             if (loader.status !== Loader.Ready) { return 'load-failed' }
@@ -73,7 +75,7 @@ const PROBE_QML: &str = r"
         // names, with the arguments it carries. Whatever adaptor holds that
         // path on the bus answers.
         function tap(chatId) {
-            opened = 0
+            opened = ''
             var note = loader.item.notes[chatId]
             if (!note || !note.remoteActions || note.remoteActions.length === 0) {
                 return 'no-action'
@@ -86,8 +88,12 @@ const PROBE_QML: &str = r"
             if (typeof adaptor[action.method] !== 'function') {
                 return 'no-method:' + action.method
             }
-            adaptor[action.method](action.arguments[0])
-            return '' + opened
+            // Nemo's adaptor calls only a method taking as many arguments as came.
+            if (adaptor[action.method].length !== action.arguments.length) {
+                return 'wrong-arguments:' + JSON.stringify(action.arguments)
+            }
+            adaptor[action.method].apply(adaptor, action.arguments)
+            return opened
         }
         function identity(chatId) {
             var note = loader.item.notes[chatId]
@@ -167,6 +173,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
             )
         );
         call!("set", QString::from("appActive"), true);
+        call!("set", QString::from("accountId"), 3);
         call!("set", QString::from("viewingChatId"), 0);
         call!("set", QString::from("detail"), 0);
 
@@ -212,7 +219,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         record!("arrival-only-picture", call!("pictured", 13));
         record!("name-kept", call!("nameOf", 13));
 
-        // Tap returns to chat via name adaptor owns.
+        // Tap returns to chat, in its profile, via name adaptor owns.
         record!("tap", call!("tap", 13));
         record!("second-list", call!("secondList"));
     });
@@ -351,12 +358,13 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         value("tap"),
-        "13",
-        "a tap on the notification did not come back to its chat. {context}"
+        "3:13",
+        "a tap on the notification did not come back to its chat, in its profile (chat \
+         ids are per profile). {context}"
     );
     assert_eq!(
         value("tap-after-second-list"),
-        "13",
+        "3:13",
         "after a second chat list came and went, a tap on the notification \
          went nowhere. {context}"
     );

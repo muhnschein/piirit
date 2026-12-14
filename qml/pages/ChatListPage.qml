@@ -122,8 +122,10 @@ Page {
     Notifier {
         id: notifier
         objectName: "notifier"
-        // Off: nothing announced, shown ones withdrawn; model still reports arrivals.
-        enabled: Settings.notificationsEnabled === true
+        accountId: page.accountId
+        // Off: nothing announced, shown ones withdrawn; model still reports arrivals. Attached
+        // list sits beside window's list of same profile: that one announces, else each twice.
+        enabled: Settings.notificationsEnabled === true && !page.attached
         detail: Settings.notificationDetail
     }
 
@@ -197,8 +199,25 @@ Page {
         pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }
 
-    /// Open chat from notification tap.
-    function showChat(chatId) {
+    /// Chat page of this profile on screen, however opened: its arrivals not announced.
+    function chatOnScreen(chatId) {
+        notifier.viewingChatId = chatId
+    }
+
+    /// That chat's page gone (back may land off list). Page below may have told already.
+    function chatGone(chatId) {
+        if (notifier.viewingChatId === chatId) {
+            notifier.viewingChatId = 0
+        }
+    }
+
+    /// Open chat from notification tap; 0 `accountId`: this profile. Other profile's chat
+    /// opens as cover's does.
+    function showChat(accountId, chatId) {
+        if (accountId > 0 && accountId !== page.accountId) {
+            page.quickAction("chat", accountId, chatId)
+            return
+        }
         if (!page.comeForward()) {
             return
         }
@@ -207,13 +226,14 @@ Page {
 
     /// Cover quick action (piirit.qml). Chat kinds need `accountId`, `chatId`; `sendNow`: capture
     /// sent once chat picked. Comes forward over open pages. Chat looked up first: deleted one
-    /// reported gone. Core away: ends at list.
+    /// reported gone. Core not up: ends at list, chat opens once it is.
     function quickAction(kind, accountId, chatId, sendNow) {
         if (!page.comeForward()) {
             return
         }
         // Earlier lookup no longer wanted.
         page.quickChatPending = false
+        page.chatWaiting = null
         if (QuickActions.isCapture(kind)) {
             page.capture(QuickActions.captures[kind], sendNow === true)
         } else if (kind === "search") {
@@ -229,7 +249,10 @@ Page {
             // As pull-down's Profiles does.
             pulleyHost.openPage(Qt.resolvedUrl("ProfilesPage.qml"),
                                 { currentAccountId: page.accountId })
-        } else if (kind === "chat" && core.status === "ready") {
+        } else if (kind === "chat" && core.status !== "ready") {
+            // Tap started app, or core away: looked up once core up.
+            page.chatWaiting = { accountId: accountId, chatId: chatId }
+        } else if (kind === "chat") {
             page.quickChatPending = true
             // Through 0: same chat twice still a change.
             quickChat.chat_id = 0
@@ -240,6 +263,8 @@ Page {
 
     /// Quick action's chat being looked up.
     property bool quickChatPending: false
+    /// Quick action's chat waiting for core, null none.
+    property var chatWaiting: null
 
     /// Camera quick action: capture, pick chat, open it with capture on bar. `sendNow` sends at
     /// once; else waits for caption and send, as share (piirit.qml). Pages replace, not stack:
@@ -455,6 +480,11 @@ Page {
                 chats.reload()
                 // Answer search typed before core up.
                 searchModel.reload()
+                if (page.chatWaiting) {
+                    var waiting = page.chatWaiting
+                    page.chatWaiting = null
+                    page.quickAction("chat", waiting.accountId, waiting.chatId)
+                }
             }
         }
         // Empty account list is window's (piirit.qml): lands mid-transition, when page can't

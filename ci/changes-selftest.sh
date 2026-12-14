@@ -78,6 +78,11 @@ event true "a manual run runs everything" workflow_dispatch
 echo b >"$work/main.rs"
 git_ add . && git_ commit -qm code
 event true "a PR touching code runs them" pull_request
+if ! { git_ mv main.rs main.md && git_ commit -qm mv; }; then
+    echo "selftest: FAIL could not commit the rename" >&2
+    status=1
+fi
+event true "a PR renaming code to docs runs them" pull_request
 
 echo "selftest: $cases case(s)"
 if [[ "$status" -ne 0 ]]; then
