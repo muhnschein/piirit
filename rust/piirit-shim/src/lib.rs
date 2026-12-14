@@ -107,7 +107,7 @@ pub use crate::transcripts::{
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
-pub use crate::video::VideoTurn;
+pub use crate::video::{recodes_running, VideoTurn};
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.

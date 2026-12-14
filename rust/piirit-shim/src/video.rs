@@ -6,7 +6,7 @@
 //! drops it; orphans swept a day later (`capture.rs`).
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use piirit_video::{Outcome, Target};
@@ -82,6 +82,25 @@ pub(crate) fn discard(path: &str) {
     }
 }
 
+/// Recode threads not yet ended.
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+/// Recode threads still running: a stopped one removes its file only on the way out. Tests wait
+/// on it; app never asks.
+#[doc(hidden)]
+pub fn recodes_running() -> usize {
+    RUNNING.load(Ordering::SeqCst)
+}
+
+/// Counts its thread out of [`RUNNING`] when it ends, however.
+struct Running;
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// How a recoding came out.
 pub(crate) enum Prepared {
     /// Smaller file.
@@ -110,6 +129,7 @@ where
     D: Fn(Prepared) + Send + 'static,
 {
     let work = move || {
+        let _running = Running;
         let output = match recoded_path() {
             Ok(output) => output,
             Err(err) => return done(Prepared::Failed(err)),
@@ -138,11 +158,15 @@ where
             }
         }
     };
+    RUNNING.fetch_add(1, Ordering::SeqCst);
     std::thread::Builder::new()
         .name("piirit-recode".into())
         .spawn(work)
         .map(drop)
-        .map_err(|err| format!("could not start recoding: {err}"))
+        .map_err(|err| {
+            RUNNING.fetch_sub(1, Ordering::SeqCst);
+            format!("could not start recoding: {err}")
+        })
 }
 
 /// `GStreamer` plugin of `droideglsink` (gst-droid, hybris phones only). Nemo's video backend

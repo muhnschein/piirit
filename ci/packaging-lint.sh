@@ -119,6 +119,23 @@ else
     echo "packaging-lint: doctests run wherever nextest does"
 fi
 
+# No retries (AGENTS.md): second-try pass = defect; a retry hides it as FLAKY.
+ran=$((ran + 1))
+retried=$( {
+    grep -nE '^[^#]*retries' "$root/rust/.config/nextest.toml" /dev/null |
+        grep -vE ':[[:space:]]*retries[[:space:]]*=[[:space:]]*0[[:space:]]*(#.*)?$'
+    grep -nE -- '--retries|NEXTEST_RETRIES' "$root/Makefile" \
+        "$root"/.github/workflows/*.yml "$root"/ci/*.sh "$root"/scripts/*.sh |
+        grep -v '/ci/packaging-lint.sh:'
+} || true)
+if [ -z "$retried" ]; then
+    echo "packaging-lint: no test is retried"
+else
+    echo "$retried" >&2
+    echo "packaging-lint: FAIL tests are retried; fix the flaky test instead" >&2
+    status=1
+fi
+
 # mb2 takes package name from dir (rpm/<that>.spec). build-in-container.sh mounts
 # checkout at a path it chooses: that name and spec's must agree, or build
 # stops before rpmbuild.
