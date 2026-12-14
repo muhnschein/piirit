@@ -159,11 +159,14 @@ const PROBE_QML: &str = r"
         function loadDetail(url, chatId) {
             return load(url, { accountId: 1, chatId: chatId, chatName: 'from the list' })
         }
-        // The pages under the media page, as the stack answers for them:
-        // the contact's page, which cannot show a message, and the
-        // conversation, which can and remembers which.
-        // Contact page carries the chat's id too, but cannot show a message.
-        QtObject { id: detailBelow; objectName: 'detailBelow'; property int chatId: 2 }
+        // Pages under media page, as stack answers: contact's page (chat's id and name, can't
+        // show a message), then conversation, which can and remembers which.
+        QtObject {
+            id: detailBelow
+            objectName: 'detailBelow'
+            property int chatId: 2
+            property string chatName: 'Anna'
+        }
         QtObject {
             id: chatBelow
             objectName: 'chatBelow'
@@ -176,6 +179,7 @@ const PROBE_QML: &str = r"
             id: otherBelow
             objectName: 'otherBelow'
             property int chatId: 99
+            property string chatName: 'the group'
             property int shown: 0
             function showMessage(messageId) { shown = messageId }
         }
@@ -183,7 +187,7 @@ const PROBE_QML: &str = r"
             property int accountId: 1
             property string log: ''
             function openChatAbove(chatId, chatName, file, text, messageId) {
-                log += 'above:' + chatId + ':' + messageId + '|'
+                log += 'above:' + chatId + ':' + chatName + ':' + messageId + '|'
             }
         }
         property QtObject appWindow: QtObject {
@@ -206,8 +210,8 @@ const PROBE_QML: &str = r"
         }
         function pickDelete(forEveryone) { chooser.pick(forEveryone); return 'ok' }
         function shownInChat() { return '' + chatBelow.shown }
-        // Pages under the contact page opened from a group's Members: group's conversation,
-        // with (`mine`) or without this chat's under it; then the window's list's profile (0: no list).
+        // Contact page opened from group's Members: group's conversation under it, this chat's
+        // under that (`mine`) or not; window's list's profile (0: no list).
         function armOther(mine, listAccount) {
             pageStack.hops = 0
             chatBelow.shown = 0
@@ -796,7 +800,7 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
         ),
         (
             "shown-none",
-            "0:0:above:2:15|",
+            "0:0:above:2:Anna:15|",
             "Show in chat with no conversation of this chat below did not open it at the message",
         ),
         (

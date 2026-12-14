@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- "Show in chat" in the gallery of a group member's page opens your chat with them at that picture, instead of the group chat ([#410](https://github.com/muhnschein/piirit/issues/410)).
+- "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#410](https://github.com/muhnschein/piirit/issues/410)).
 
 ## 2.5.0 — 2026-12-11
 

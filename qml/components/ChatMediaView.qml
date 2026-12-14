@@ -184,13 +184,18 @@ Item {
         })
     }
 
-    /// Back to conversation at this message: down stack to this chat's. Told first, popped to
+    /// Back to this chat's conversation at message: down stack to it. Told first, popped to
     /// second: acts once on screen, over restored place (ConversationPage.showMessage). None below
-    /// (contact page opened from a group's Members): chat opened at the message.
+    /// (contact page opened from group's Members): chat opened at message.
     function showInChat(messageId) {
         var below = pageStack.previousPage(view.host)
+        // Name from contact page on the way, for conversation's title till model's.
+        var name = ""
         while (below && !(typeof below.showMessage === "function"
                           && below.chatId === view.chatId)) {
+            if (below.chatId === view.chatId && typeof below.chatName === "string") {
+                name = below.chatName
+            }
             below = pageStack.previousPage(below)
         }
         if (below) {
@@ -198,15 +203,16 @@ Item {
             pageStack.pop(below)
             return
         }
-        // Via the list page: it tracks the open chat for notifications. Name: model's, once loaded.
+        // Via list page: it tracks open chat for notifications.
         if (typeof appWindow !== "undefined" && appWindow.chatList !== null
                 && appWindow.chatList.accountId === view.accountId) {
-            appWindow.chatList.openChatAbove(view.chatId, "", "", "", messageId)
+            appWindow.chatList.openChatAbove(view.chatId, name, "", "", messageId)
             return
         }
         pageStack.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), {
             accountId: view.accountId,
             chatId: view.chatId,
+            chatName: name,
             findMessageId: messageId
         })
     }
