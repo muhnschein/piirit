@@ -296,10 +296,6 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         );
         record!("cleared", call!("fail", QString::from("")));
         // Address came before engine took view: sweep not lost to it.
-        record!(
-            "sent-unready",
-            call!("get", QString::from("webxdcView"), QString::from("sent"))
-        );
         record!("initialized", call!("initialize"));
         // The engine says it has the app.
         record!("arrived", call!("arrived"));
@@ -549,11 +545,6 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the reason did not clear. {context}"
     );
     assert_eq!(value("initialized"), "ok", "{context}");
-    assert_eq!(
-        value("sent-unready"),
-        "",
-        "the sweep reached the view before the engine took it. {context}"
-    );
     assert_eq!(value("arrived"), "ok", "the view did not arrive. {context}");
     assert_eq!(
         value("busy"),

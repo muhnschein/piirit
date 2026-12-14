@@ -244,6 +244,10 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
         ),
         "All locations does not open every chat's map on this profile. {context}"
     );
+    assert!(
+        !value("map-opens").contains("unprepared"),
+        "the map's web view was pushed before the engine got its profile. {context}"
+    );
     assert_eq!(
         value("mark-unread"),
         "true",

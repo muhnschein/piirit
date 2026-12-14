@@ -79,18 +79,20 @@ pub fn host_of(account_id: u32, message_id: u32) -> String {
     format!("acc{account_id}-msg{message_id}.localhost")
 }
 
-/// None: unreadable. Not taken for empty: next write would drop every app on it.
+/// None: unreadable. Not taken for empty: next write would drop every app on it. Garbled
+/// lines skipped, rest kept.
 async fn read_apps(file: &std::path::Path) -> Option<Vec<(u32, u32)>> {
-    let text = match tokio::fs::read_to_string(file).await {
-        Ok(text) => text,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
+    let bytes = match tokio::fs::read(file).await {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(err) => {
             eprintln!("piirit: web profile: {}: {err}", file.display());
             return None;
         }
     };
     Some(
-        text.lines()
+        String::from_utf8_lossy(&bytes)
+            .lines()
             .filter_map(|line| {
                 let (account, message) = line.split_once(' ')?;
                 Some((account.parse().ok()?, message.parse().ok()?))
@@ -212,10 +214,10 @@ mod tests {
     }
 
     #[test]
-    fn the_app_list_is_written_whole_and_an_unreadable_one_is_left_alone() {
+    fn the_app_list_survives_a_garbled_line_and_an_unreadable_one_is_left_alone() {
         let data = std::env::temp_dir().join(format!("piirit-web-profile-{}", std::process::id()));
         std::fs::remove_dir_all(&data).ok();
-        // SAFETY: nextest runs each test in own process; set before anything reads it.
+        // SAFETY: only test reading it; nextest gives it own process.
         #[allow(unused_unsafe)]
         unsafe {
             std::env::set_var("XDG_DATA_HOME", &data);
@@ -230,11 +232,15 @@ mod tests {
             assert_eq!(read(), b"1 5\n2 7\n");
             forget("acc1-msg5.localhost").await;
             assert_eq!(read(), b"2 7\n");
-            // Not UTF-8: unreadable, not empty; else next write drops every app on it.
+            // Garbled line (not UTF-8): skipped, not every app with it.
             std::fs::write(&file, b"2 7\n\xff\n").expect("garble list");
             remember(3, 9).await;
-            forget("acc2-msg7.localhost").await;
-            assert_eq!(read(), b"2 7\n\xff\n");
+            assert_eq!(read(), b"2 7\n3 9\n");
+            // Unreadable (a dir here): left alone, not taken for empty.
+            std::fs::remove_file(&file).expect("drop list");
+            std::fs::create_dir(&file).expect("dir in its place");
+            remember(4, 1).await;
+            assert!(file.is_dir(), "an unreadable list was replaced");
         });
         assert!(!file.with_extension("new").exists(), "write left its aside copy");
         std::fs::remove_dir_all(&data).ok();
