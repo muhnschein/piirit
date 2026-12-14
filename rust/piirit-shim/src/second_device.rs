@@ -141,7 +141,7 @@ impl SecondDevice {
         let provider = rpc.clone();
         runtime.spawn(async move {
             let result = provider
-                .call::<_, ()>("provide_backup", (account_id,))
+                .call_untimed::<_, ()>("provide_backup", (account_id,))
                 .await
                 .map_err(|err| err.to_string());
             // `Ok`: wait for progress (module doc); refusal at once.
