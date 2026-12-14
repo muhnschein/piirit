@@ -10,7 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
-- A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#414](https://github.com/muhnschein/piirit/issues/414)).
+- A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#426](https://github.com/muhnschein/piirit/pull/426)).
 
 ## 2.5.0 — 2026-12-11
 
