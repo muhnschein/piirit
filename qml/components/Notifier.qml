@@ -95,6 +95,9 @@ Item {
             if (!note) {
                 return
             }
+            // Platform took it down (swiped away, tapped, expired): edit must not raise it again.
+            // Own `close()` drops id first, so never signals here.
+            note.closed.connect(function () { notifier.counts[chatId] = 0 })
             notifier.notes[chatId] = note
         }
         notifier.names[chatId] = chatName
