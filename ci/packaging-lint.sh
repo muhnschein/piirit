@@ -119,6 +119,20 @@ else
     echo "packaging-lint: doctests run wherever nextest does"
 fi
 
+# A release is rebuilt on build-in-container.sh's default SDK; rpm.yml's must be it.
+ran=$((ran + 1))
+# shellcheck disable=SC2016 # the scripts' text, not ours.
+rebuild_sdk=$(sed -n 's/^sfos=\${1:-\([0-9.]*\)}$/\1/p' "$root/scripts/build-in-container.sh")
+if [ -n "$rebuild_sdk" ] &&
+    grep -qF "SFOS: \${{ inputs.sfos_version || '$rebuild_sdk' }}" "$root/.github/workflows/rpm.yml" &&
+    grep -qF "default: \"$rebuild_sdk\"" "$root/.github/workflows/rpm.yml"; then
+    echo "packaging-lint: rpm.yml's default SDK is the one a release is rebuilt on ($rebuild_sdk)"
+else
+    echo "packaging-lint: FAIL rpm.yml's default SDK is not build-in-container.sh's" \
+         "'${rebuild_sdk:-?}', which a release is rebuilt on" >&2
+    status=1
+fi
+
 # mb2 takes package name from dir (rpm/<that>.spec). build-in-container.sh mounts
 # checkout at a path it chooses: that name and spec's must agree, or build
 # stops before rpmbuild.
