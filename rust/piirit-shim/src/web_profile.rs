@@ -242,7 +242,10 @@ mod tests {
             remember(4, 1).await;
             assert!(file.is_dir(), "an unreadable list was replaced");
         });
-        assert!(!file.with_extension("new").exists(), "write left its aside copy");
+        assert!(
+            !file.with_extension("new").exists(),
+            "write left its aside copy"
+        );
         std::fs::remove_dir_all(&data).ok();
     }
 }

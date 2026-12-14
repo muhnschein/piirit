@@ -266,7 +266,10 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("ringing-feedback", get!("feedback", "called"));
         record!("ringing-mce", get!("mce", "called"));
         record!("ringing-awake", get!("callKeepAlive", "enabled"));
-        record!("ringing-engine", piirit_shim::web_engine_prepared().to_string());
+        record!(
+            "ringing-engine",
+            piirit_shim::web_engine_prepared().to_string()
+        );
         record!("ringing-lit", get!("callDisplay", "preventBlanking"));
         record!("clock", get!("callClock", "text"));
         record!("mute-ringing", get!("muteSwitch", "visible"));
@@ -286,7 +289,10 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("engine", call!("engine"));
         record!("answered-feedback", get!("feedback", "called"));
         record!("answered-mce", get!("mce", "called"));
-        record!("answered-engine", piirit_shim::web_engine_prepared().to_string());
+        record!(
+            "answered-engine",
+            piirit_shim::web_engine_prepared().to_string()
+        );
         record!("ring-after", get!("ringNote", "isPublished"));
         record!("answered-lit", get!("callDisplay", "preventBlanking"));
         record!("answered-awake", get!("callKeepAlive", "enabled"));
