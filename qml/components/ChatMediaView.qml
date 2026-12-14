@@ -184,19 +184,31 @@ Item {
         })
     }
 
-    /// Back to conversation at this message: down stack to first page with
-    /// `showMessage`. Told first, popped to second: acts once on screen, over
-    /// restored place (ConversationPage.showMessage).
+    /// Back to conversation at this message: down stack to this chat's. Told first, popped to
+    /// second: acts once on screen, over restored place (ConversationPage.showMessage). None below
+    /// (contact page opened from a group's Members): chat opened at the message.
     function showInChat(messageId) {
         var below = pageStack.previousPage(view.host)
-        while (below && typeof below.showMessage !== "function") {
+        while (below && !(typeof below.showMessage === "function"
+                          && below.chatId === view.chatId)) {
             below = pageStack.previousPage(below)
         }
-        if (!below) {
+        if (below) {
+            below.showMessage(messageId)
+            pageStack.pop(below)
             return
         }
-        below.showMessage(messageId)
-        pageStack.pop(below)
+        // Via the list page: it tracks the open chat for notifications. Name: model's, once loaded.
+        if (typeof appWindow !== "undefined" && appWindow.chatList !== null
+                && appWindow.chatList.accountId === view.accountId) {
+            appWindow.chatList.openChatAbove(view.chatId, "", "", "", messageId)
+            return
+        }
+        pageStack.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), {
+            accountId: view.accountId,
+            chatId: view.chatId,
+            findMessageId: messageId
+        })
     }
 
     // Loader builds only shown view: hidden one would still build delegates.
