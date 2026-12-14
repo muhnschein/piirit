@@ -92,8 +92,15 @@ pub fn recodes_running() -> usize {
     RUNNING.load(Ordering::SeqCst)
 }
 
-/// Counts its thread out of [`RUNNING`] when it ends, however.
+/// One recode thread in [`RUNNING`]; counted out when dropped, also when the thread never starts.
 struct Running;
+
+impl Running {
+    fn start() -> Self {
+        RUNNING.fetch_add(1, Ordering::SeqCst);
+        Self
+    }
+}
 
 impl Drop for Running {
     fn drop(&mut self) {
@@ -128,8 +135,9 @@ where
     P: Fn(f64) + Send + 'static,
     D: Fn(Prepared) + Send + 'static,
 {
+    let running = Running::start();
     let work = move || {
-        let _running = Running;
+        let _running = running;
         let output = match recoded_path() {
             Ok(output) => output,
             Err(err) => return done(Prepared::Failed(err)),
@@ -158,15 +166,11 @@ where
             }
         }
     };
-    RUNNING.fetch_add(1, Ordering::SeqCst);
     std::thread::Builder::new()
         .name("piirit-recode".into())
         .spawn(work)
         .map(drop)
-        .map_err(|err| {
-            RUNNING.fetch_sub(1, Ordering::SeqCst);
-            format!("could not start recoding: {err}")
-        })
+        .map_err(|err| format!("could not start recoding: {err}"))
 }
 
 /// `GStreamer` plugin of `droideglsink` (gst-droid, hybris phones only). Nemo's video backend
