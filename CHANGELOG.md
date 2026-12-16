@@ -21,6 +21,7 @@ docs/BUILDING.md, "Cutting a release").
 - A link whose text differs from where it leads now shows its real address and asks before it opens, so a message can no longer disguise one site as another ([#437](https://github.com/muhnschein/piirit/pull/437)).
 - A file a webxdc app hands over is no longer saved when it arrives cut short, for example when the app reloads halfway ([#429](https://github.com/muhnschein/piirit/pull/429)).
 - Other apps on the phone can no longer post, read updates or drop files through an open webxdc app ([#436](https://github.com/muhnschein/piirit/pull/436)).
+- Webxdc apps can no longer reach the internet through WebRTC ([#445](https://github.com/muhnschein/piirit/pull/445)).
 
 ## 2.5.0 — 2026-12-11
 
