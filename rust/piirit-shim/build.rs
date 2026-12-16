@@ -56,7 +56,7 @@ fn web_profile(qt_include: &str) {
     println!("cargo:rerun-if-changed=cpp/web_profile.cpp");
     let pkg_config = std::env::var("PKG_CONFIG").unwrap_or_else(|_| "pkg-config".into());
     let output = std::process::Command::new(pkg_config)
-        .args(["--cflags", "--libs", "sailfishwebengine"])
+        .args(["--cflags", "sailfishwebengine"])
         .output();
     let flags = match output {
         Ok(output) if output.status.success() => {
@@ -80,15 +80,13 @@ fn web_profile(qt_include: &str) {
     for flag in flags.split_whitespace() {
         if let Some(dir) = flag.strip_prefix("-I") {
             build.include(dir);
-        } else if let Some(dir) = flag.strip_prefix("-L") {
-            println!("cargo:rustc-link-search=native={dir}");
-        } else if let Some(lib) = flag.strip_prefix("-l") {
-            println!("cargo:rustc-link-lib={lib}");
         } else {
             build.flag(flag);
         }
     }
     build.compile("piirit_web_profile");
+    // This lib only, not pkg-config's `--libs`: those pull in libxul, which Harbour rejects.
+    println!("cargo:rustc-link-lib=sailfishwebengine");
 }
 
 /// Include dirs for `<pulse/pulseaudio.h>` from pkg-config.
