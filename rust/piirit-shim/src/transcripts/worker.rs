@@ -27,7 +27,7 @@ pub(crate) struct Order {
     pub model: PathBuf,
     /// Engine libraries.
     pub libs: PathBuf,
-    /// Set: run stops at next progress call.
+    /// Set: run stops at engine's next step.
     pub cancel: Arc<AtomicBool>,
 }
 
@@ -141,7 +141,68 @@ fn run(
                 text: now.text.clone(),
             });
         }
-        !order.cancel.load(Ordering::Relaxed)
+        true
     };
-    engine.transcribe(&samples, &order.options, &mut progress)
+    engine.transcribe(&samples, &order.options, &order.cancel, &mut progress)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{run, Order, Report};
+    use piirit_speech::{Error, Options};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    /// `samples` repeated to `seconds`, as 16 kHz mono 16-bit WAV.
+    fn write_wav(path: &Path, samples: &[f32], seconds: usize) {
+        let count = seconds * 16_000;
+        let data = u32::try_from(count * 2).expect("fits");
+        let mut bytes = Vec::with_capacity(44 + count * 2);
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        for field in [16_u32, 1 | (1 << 16), 16_000, 32_000, 2 | (16 << 16)] {
+            bytes.extend_from_slice(&field.to_le_bytes());
+        }
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data.to_le_bytes());
+        for &sample in samples.iter().cycle().take(count) {
+            #[allow(clippy::cast_possible_truncation)]
+            let value = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        std::fs::write(path, bytes).expect("write wav");
+    }
+
+    /// #413: order's flag is what engine polls. Before fix this passed too (closure said
+    /// stop); fails if `run` hands engine another flag.
+    #[test]
+    fn a_cancel_between_reports_stops_the_engine() {
+        let whisper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party/whisper.cpp");
+        let jfk = piirit_speech::decode(&whisper.join("samples/jfk.wav"), 60).expect("decode");
+        // Long: four windows' work for cancel to cut short.
+        let voice = std::env::temp_dir().join(format!("piirit-worker-{}.wav", std::process::id()));
+        write_wav(&voice, &jfk, 120);
+        let cancel = Arc::new(AtomicBool::new(false));
+        let order = Order {
+            key: (1, 2),
+            path: voice.clone(),
+            options: Options::default(),
+            model: whisper.join("models/for-tests-ggml-tiny.bin"),
+            libs: PathBuf::from(piirit_speech::BUILT_LIBS),
+            cancel: Arc::clone(&cancel),
+        };
+        let reached = std::cell::RefCell::new(Vec::new());
+        let report = |report: Report| {
+            if let Report::Progress { permille, .. } = report {
+                reached.borrow_mut().push(permille);
+                cancel.store(true, Ordering::Relaxed);
+            }
+        };
+        let result = run(&mut None, &order, &report);
+        std::fs::remove_file(&voice).ok();
+        assert_eq!(result, Err(Error::Cancelled));
+        assert!(!reached.borrow().contains(&1000), "{:?}", reached.borrow());
+    }
 }

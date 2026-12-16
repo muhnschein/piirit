@@ -23,6 +23,7 @@ docs/BUILDING.md, "Cutting a release").
 - Other apps on the phone can no longer post, read updates or drop files through an open webxdc app ([#436](https://github.com/muhnschein/piirit/pull/436)).
 - Webxdc apps can no longer reach the internet through WebRTC ([#445](https://github.com/muhnschein/piirit/pull/445)).
 - A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#426](https://github.com/muhnschein/piirit/pull/426)).
+- Stopping a voice message's transcription, or unplugging the charger during one, frees the processor sooner: on a OnePlus 6 after about half a minute instead of over a minute ([#427](https://github.com/muhnschein/piirit/pull/427)).
 
 ## 2.5.0 — 2026-12-11
 
