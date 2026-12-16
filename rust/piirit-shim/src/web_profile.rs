@@ -7,6 +7,7 @@
 // FFI to `cpp/web_profile.cpp`.
 #![allow(unsafe_code)]
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -103,10 +104,11 @@ async fn read_apps(file: &std::path::Path) -> Option<Vec<(u32, u32)>> {
 
 /// Whole or not at all: written aside, renamed over.
 async fn write_apps(file: &std::path::Path, apps: &[(u32, u32)]) {
-    let text: String = apps
-        .iter()
-        .map(|(account, message)| format!("{account} {message}\n"))
-        .collect();
+    let mut text = String::new();
+    for (account, message) in apps {
+        // Into a String: can't fail.
+        writeln!(text, "{account} {message}").ok();
+    }
     let aside = file.with_extension("new");
     let written = async {
         if let Some(dir) = file.parent() {

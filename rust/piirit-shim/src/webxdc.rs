@@ -533,8 +533,7 @@ async fn host_for(
             internet_access: info.internet_access,
         },
         to_chat,
-    )
-    .await?;
+    )?;
     Ok((host, stale))
 }
 

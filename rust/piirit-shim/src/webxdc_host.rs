@@ -144,7 +144,7 @@ impl Drop for Host {
 /// # Errors
 ///
 /// Port can't bind.
-pub(crate) async fn start(
+pub(crate) fn start(
     rpc: Arc<RpcClient>,
     instance: Instance,
     to_chat: HandedOver,
