@@ -111,9 +111,6 @@ BuildRequires:  pkgconfig(sqlite3)
 BuildRequires:  pkgconfig(Qt5Network)
 # lrelease: translation catalogs in %%build.
 BuildRequires:  qt5-qttools-linguist
-# SailfishOS::WebEngine::initialize: web engine's profile in data dir, kept run to run
-# (piirit-shim/src/web_profile.rs). libsailfishwebengine.so.1 Harbour-allowed.
-BuildRequires:  pkgconfig(sailfishwebengine)
 
 %ifarch %arm
 %define rusttarget armv7-unknown-linux-gnueabihf
@@ -205,8 +202,7 @@ cargo build \
     --offline \
 %endif
     --manifest-path Cargo.toml \
-    --package piirit-app \
-    --features sailfish-webengine
+    --package piirit-app
 )
 
 # translations/piirit-<lang>.ts -> .qm at build time (not checked in).

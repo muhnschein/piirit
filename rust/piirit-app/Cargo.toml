@@ -16,10 +16,6 @@ cpp = "0.5"
 # Not Rust-used. build.rs reads DEP_QT_* from qttypes.
 qttypes = "0.2"
 
-[features]
-# See piirit-shim's. RPM spec turns it on.
-sailfish-webengine = ["piirit-shim/sailfish-webengine"]
-
 [build-dependencies]
 cpp_build = "0.5"
 

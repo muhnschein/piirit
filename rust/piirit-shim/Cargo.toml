@@ -38,13 +38,6 @@ miniz_oxide = "0.8"
 
 [build-dependencies]
 cpp_build = "0.5"
-# `cpp/web_profile.cpp` (feature `sailfish-webengine`). cpp_build's own: nothing new in Cargo.lock.
-cc = "1"
-
-[features]
-# Engine profile kept in data dir (`src/web_profile.rs`). RPM build only: needs SDK's
-# sailfish-components-webview-qt5-devel. Off: profile stays engine's default.
-sailfish-webengine = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["io-std", "io-util", "macros"] }

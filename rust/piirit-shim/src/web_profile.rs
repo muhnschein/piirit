@@ -3,13 +3,16 @@
 //! Plugins' default, `CacheLocation`, is sandbox tmpfs: wiped each start. Engine takes first
 //! profile it is given, so [`prepare`] runs before any QML importing `Sailfish.WebView` or
 //! `Sailfish.WebEngine` compiles. Not at app start: engine init loads Gecko (libxul) at once.
+//! `libsailfishwebengine` opened there too, not linked: linked, libxul maps at start (~19 MB).
 
-// FFI to `cpp/web_profile.cpp`.
+// `cpp!` is FFI: `unsafe`. Allowed here only: docs/BUILDING.md.
 #![allow(unsafe_code)]
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+use cpp::cpp;
 
 /// Set once [`prepare`] ran; engine keeps first profile anyway.
 static PREPARED: AtomicBool = AtomicBool::new(false);
@@ -25,8 +28,8 @@ pub fn profile_dir() -> Option<PathBuf> {
     Some(base.join("piirit/piirit/webview"))
 }
 
-/// Point engine at [`profile_dir`]. Before first page with a web view; later calls do nothing.
-/// Without engine (feature `sailfish-webengine` off: tests, desktop) nothing else.
+/// Point engine at `profile_dir`. Before first page with a web view; later calls do nothing.
+/// No `libsailfishwebengine` (tests, desktop): nothing, no dir made.
 pub fn prepare() {
     if PREPARED.swap(true, Ordering::SeqCst) {
         return;
@@ -40,30 +43,60 @@ pub fn prepared() -> bool {
     PREPARED.load(Ordering::SeqCst)
 }
 
-#[cfg(feature = "sailfish-webengine")]
+cpp! {{
+    #include <cstdio>
+    #include <dlfcn.h>
+    #include <QtCore/QFile>
+    #include <QtCore/QStandardPaths>
+    #include <QtCore/QString>
+
+    // `SailfishOS::WebEngine::initialize(const QString &, bool)`, libsailfishwebengine 1.x.
+    typedef void (*PiiritWebInit)(const QString &, bool);
+}}
+
 fn initialize() {
-    use std::os::unix::ffi::OsStrExt;
-    extern "C" {
-        fn piirit_web_profile(path: *const std::ffi::c_char, fresh: bool);
+    // SAFETY: dlopen/dlsym with constant names; handle kept open for process's life.
+    let init = cpp!(unsafe [] -> *mut std::ffi::c_void as "void*" {
+        // As Qt loads QML plugins; their NEEDED then reuses this copy.
+        void *lib = dlopen("libsailfishwebengine.so.1", RTLD_LAZY | RTLD_LOCAL);
+        void *init = lib ? dlsym(lib, "_ZN10SailfishOS9WebEngine10initializeERK7QStringb")
+                         : nullptr;
+        if (!init) {
+            std::fprintf(stderr, "piirit: web profile: %s, engine keeps its default\n",
+                         dlerror());
+        }
+        return init;
+    });
+    if init.is_null() {
+        return;
     }
     let Some(dir) = profile_dir() else {
         eprintln!("piirit: web profile: no HOME, engine keeps its default");
         return;
     };
+    let Some(text) = dir.to_str() else {
+        eprintln!("piirit: web profile: {}: not UTF-8", dir.display());
+        return;
+    };
+    let path = qmetaobject::QString::from(text);
     let fresh = !dir.exists();
     if let Err(err) = std::fs::create_dir_all(&dir) {
         eprintln!("piirit: web profile: {}: {err}", dir.display());
         return;
     }
-    let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
-        return;
-    };
-    // SAFETY: NUL-terminated, lives across call; C++ copies it into a QString.
-    unsafe { piirit_web_profile(path.as_ptr(), fresh) }
+    // SAFETY: `init` is symbol above, of that signature; `path` lives across call, engine
+    // copies it.
+    cpp!(unsafe [init as "void*", path as "QString", fresh as "bool"] {
+        // Plugin's once-only prefs (pixel ratio, ...) skipped while its marker stands; marker
+        // from old tmpfs profile would keep them out of new one. Same lookup as plugin's.
+        if (fresh) {
+            QFile::remove(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                          + QStringLiteral("/__PREFS_WRITTEN__"));
+        }
+        // First call wins: plugins' later calls with `CacheLocation` do nothing.
+        reinterpret_cast<PiiritWebInit>(init)(path, true);
+    });
 }
-
-#[cfg(not(feature = "sailfish-webengine"))]
-fn initialize() {}
 
 /// Apps that may hold storage in profile, `<account> <message>` per line. Beside profile, not in
 /// it: engine has no list of what it holds. See [`stale_hosts`].

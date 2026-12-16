@@ -109,7 +109,7 @@ pub use crate::transcripts::{
 };
 pub use crate::transports::Transports;
 pub use crate::video::{recodes_running, VideoTurn};
-pub use crate::web_profile::prepared as web_engine_prepared;
+pub use crate::web_profile::{prepare as prepare_web_engine, prepared as web_engine_prepared};
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.
