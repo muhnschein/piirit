@@ -3840,6 +3840,11 @@ Gaida %2$s ierīces atbildi…</translation>
         <source>Copied to clipboard</source>
         <translation>Nokopēts starpliktuvē</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nevarēja bloķēt šīs lietotnes piekļuvi internetam.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

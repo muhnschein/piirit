@@ -3819,6 +3819,11 @@ Waiting for the device of %2$s to reply…</source>
         <source>Copied to clipboard</source>
         <translation>క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit ఈ యాప్ ఇంటర్నెట్ యాక్సెస్‌ను బ్లాక్ చేయలేకపోయింది.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
