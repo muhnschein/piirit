@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prove scripts/changelog-draft.sh groups and orders entries, refuses bad
-# files, and passes the repo's own changelog.d/.
+# files, passes the repo's own changelog.d/, and CHANGELOG.md has no
+# Unreleased section left for an entry to hide in.
 #
 # Costly mistakes: an entry silently missing from release notes, or a bad
 # file that only shows at release.
@@ -58,12 +59,13 @@ mkdir "$work/d"
 printf 'other\n- Ten.\n' >"$work/d/10.md"
 printf 'new\n\n- **Nine:** two\n  lines.\n\n' >"$work/d/9.md"
 printf 'other\n- Eight.\n' >"$work/d/8.md"
-printf 'new\n- Eleven.\n' >"$work/d/11.md"
+printf 'new\n- Eleven.\n- Eleven again.\n' >"$work/d/11.md"
 prints "groups new before other, PR numbers in numeric order" "**What's new**
 
 - **Nine:** two
   lines.
 - Eleven.
+- Eleven again.
 
 **Other changes**
 
@@ -84,20 +86,55 @@ prints "no other entries: no Other changes heading" "**What's new**
 
 rm "$work/d/5.md"
 prints "empty dir prints nothing" ""
+
+cases=$((cases + 1))
 rmdir "$work/d"
-prints "no dir prints nothing" ""
+if got=$("$script" "$work/d" 2>&1); then
+    bad "missing dir named on command line -- accepted: $got"
+else
+    ok "missing dir named on command line fails"
+fi
 
 refuses "first line neither new nor other" 3.md $'fixed\n- Entry.\n'
 refuses "no entry after first line" 3.md $'other\n\n'
 refuses "entry not a list item" 3.md $'other\nEntry.\n'
 refuses "name not a PR number" fix-chat.md $'other\n- Entry.\n'
 refuses "name without .md" 3 $'other\n- Entry.\n'
+refuses "name only .md" .md $'other\n- Entry.\n'
+refuses "leading zero: second name for one PR" 03.md $'other\n- Entry.\n'
+refuses "later line neither entry nor continuation" 3.md $'other\n- A.\nnew\n- B.\n'
+refuses "blank line between entries" 3.md $'other\n- A.\n\n- B.\n'
+refuses "dash without space" 3.md $'other\n-A.\n'
+refuses "dash and space, no text" 3.md $'other\n- \n'
+refuses "Windows line ends" 3.md $'other\n- Entry.\r\n'
+refuses "continuation indented one space" 3.md $'other\n- Two\n lines.\n'
+refuses "first entry line indented" 3.md $'other\n  - Entry.\n'
+refuses "name with a space" "3 4.md" $'other\n- Entry.\n'
 
 cases=$((cases + 1))
-if got=$("$script" 2>&1); then
-    ok "repo's own changelog.d/ is valid"
+rm -rf "$work/d" && mkdir -p "$work/d/3.md"
+if got=$("$script" "$work/d" 2>&1); then
+    bad "directory among entries -- accepted: $got"
+elif [[ "$got" != *"3.md: not a file"* ]]; then
+    bad "directory among entries -- unclear message: $got"
 else
+    ok "directory among entries fails"
+fi
+
+cases=$((cases + 1))
+if ! got=$("$script" 2>&1); then
     bad "repo's own changelog.d/: $got"
+elif [[ "$got" != "$("$script" "$root/changelog.d" 2>/dev/null)" ]]; then
+    bad "default dir is not changelog.d/"
+else
+    ok "repo's own changelog.d/ is valid"
+fi
+
+cases=$((cases + 1))
+if grep -qi '^## unreleased' "$root/CHANGELOG.md"; then
+    bad "CHANGELOG.md has an Unreleased section; entries go in changelog.d/, release-notes.sh never prints it"
+else
+    ok "CHANGELOG.md has no Unreleased section"
 fi
 
 if [[ "$status" -eq 0 ]]; then
