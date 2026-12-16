@@ -24,6 +24,7 @@ struct Loaded {
     can_edit: bool,
     can_send: bool,
     can_call: bool,
+    keyless: bool,
     ephemeral_timer: u32,
     is_muted: bool,
     description: String,
@@ -74,8 +75,11 @@ pub struct ChatInfo {
     /// Account can write: false for left group, contact request. Gates whole-chat settings
     /// (disappearing messages).
     pub can_send: qt_property!(bool; NOTIFY loaded_changed),
-    /// Call placeable: 1:1, encrypted, takes messages. Same as `ChatMessages::can_call`.
+    /// Call placeable: 1:1 that takes messages. Same as `ChatMessages::can_call`.
     pub can_call: qt_property!(bool; NOTIFY loaded_changed),
+    /// No key to write with, so core sends nothing: old classic-email stub (core 2.71 migration
+    /// 171: 1:1 with address contact, group nobody is in), or 1:1 whose key hasn't come (QR join).
+    pub keyless: qt_property!(bool; NOTIFY loaded_changed),
     /// Group/channel description, line breaks kept; empty if none. From `get_chat_description`
     /// (`get_full_chat_by_id` lacks it).
     pub description: qt_property!(QString; NOTIFY loaded_changed),
@@ -257,6 +261,7 @@ impl ChatInfo {
                         this_mut.can_edit = found.can_edit;
                         this_mut.can_send = found.can_send;
                         this_mut.can_call = found.can_call;
+                        this_mut.keyless = found.keyless;
                         this_mut.ephemeral_timer = found.ephemeral_timer;
                         this_mut.is_muted = found.is_muted;
                         this_mut.description = found.description.into();
@@ -686,6 +691,17 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         String::new()
     };
     let self_in_group = json::flag(&chat, "selfInGroup");
+    let keyless = match chat_type {
+        // Core's `MissingKey`; request and device chat take nothing anyway.
+        "Single" => {
+            !can_send
+                && !json::flag(&chat, "isContactRequest")
+                && !json::flag(&chat, "isDeviceChat")
+        }
+        // Left group keeps others; stub keeps nobody.
+        "Group" => !self_in_group && ids.is_empty(),
+        _ => false,
+    };
     Ok(Loaded {
         name: json::str_at(&chat, "name").to_string(),
         avatar_path: json::str_at(&chat, "profileImage").to_string(),
@@ -695,6 +711,7 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         can_edit: is_group && self_in_group,
         can_send,
         can_call: crate::chat::takes_calls(&chat, is_group, can_send),
+        keyless,
         ephemeral_timer: json::u32_at(&chat, "ephemeralTimer"),
         is_muted: json::flag(&chat, "isMuted"),
         description,

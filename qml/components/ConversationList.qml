@@ -17,11 +17,13 @@ SilicaListView {
     property string placeholderText
     /// 0 Markdown, else as written; bound from setting.
     property int markdownMode: 1
-    /// Own messages editable: chat writable, encrypted. Row adds core's per-message check.
+    /// Own messages editable: chat writable. Row adds core's per-message check.
     property bool canEdit: false
-    /// Messages pinnable: chat writable, encrypted (as reference clients). Row adds core's
+    /// Messages pinnable: chat writable (as reference clients). Row adds core's
     /// per-message check.
     property bool canPin: false
+    /// Own messages deletable for everyone: chat writable (core refuses unencrypted).
+    property bool canDeleteForEveryone: false
     /// Webxdc apps on; off draws `.xdc` as file. Bound from setting.
     property bool appsEnabled: false
     /// Location on; off, location rows open no map. Bound from setting.
@@ -725,7 +727,8 @@ SilicaListView {
                     // only for own.
                     onClicked: root.deleteChoiceRequested(
                                    model.message_id,
-                                   model.is_outgoing && !model.is_info)
+                                   root.canDeleteForEveryone && model.is_outgoing
+                                   && !model.is_info)
                 }
             }
         }

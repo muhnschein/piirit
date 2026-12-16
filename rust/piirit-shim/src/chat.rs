@@ -333,8 +333,8 @@ pub struct ChatMessages {
     pub row_of: qt_method!(fn(&self, message_id: u32) -> i32),
     /// Delete here and on mail server, where this client keeps it.
     pub delete_message: qt_method!(fn(&mut self, message_id: u32)),
-    /// Delete for everyone (`delete_messages_for_all`). Core takes own messages only (menu
-    /// checks `is_outgoing`); refusal on `error`.
+    /// Delete for everyone (`delete_messages_for_all`). Core takes own encrypted ones only (menu
+    /// checks `is_outgoing`, `can_send`); refusal on `error`.
     pub delete_message_for_all: qt_method!(fn(&mut self, message_id: u32)),
     /// Retry failed message.
     pub resend_message: qt_method!(fn(&mut self, message_id: u32)),
@@ -2622,8 +2622,8 @@ pub(crate) async fn open_chat(
     }
 }
 
-/// Chat shape: kind, encryption (`get_basic_chat_info`), `can_send` (asked beside), group
-/// member count. Unknown = 1:1 taking nothing, offers least.
+/// Chat shape: kind (`get_basic_chat_info`), `can_send` (asked beside), group member
+/// count. Unknown = 1:1 taking nothing, offers least.
 async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> ChatShape {
     let can_send = {
         let rpc = Arc::clone(rpc);

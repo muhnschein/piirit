@@ -4,9 +4,9 @@ import "../components"
 import Piirit 1.0
 
 /*
- * Pick contact: known ones plus search. Adds none: address alone gives
- * unencryptable chat. Contacts from invites (QR page, chat list pull-down);
- * groups too.
+ * Pick contact: known ones plus search. Adds none: address alone gives no
+ * key, core 2.71 sends nothing to it. Contacts from invites (QR page, chat
+ * list pull-down); groups too.
  */
 Page {
     id: page

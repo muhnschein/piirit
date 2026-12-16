@@ -3596,6 +3596,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>İletinin sabitlemesi %1$s tarafından kaldırıldı</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Güvenliği daha da artırmak için Delta Chat artık şifrelenmemiş ileti gönderip almayı desteklemiyor.
+
+Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okunabilir durumda kalıyor. Gelecekte de şifrelenmemiş e-posta gönderip almak için normal bir e-posta uygulaması kullanın.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

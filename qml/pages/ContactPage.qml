@@ -106,7 +106,8 @@ Page {
             pageStack.push(Qt.resolvedUrl("ChatMediaPage.qml"), {
                 accountId: page.accountId,
                 chatId: page.chatId,
-                kind: kind
+                kind: kind,
+                canDeleteForEveryone: chat.can_send
             })
         }
     }
@@ -192,7 +193,7 @@ Page {
         id: card
         objectName: "card"
         account_id: page.accountId
-        onReady: page.openShared(page.shareChatId, page.shareChatName, path, "")
+        onReady: page.openShared(page.shareChatId, page.shareChatName, path)
         onError: page.errorMessage = message
     }
 
@@ -220,18 +221,17 @@ Page {
     }
 
     // Via the list page: it tracks the open chat for notifications.
-    function openShared(chatId, chatName, file, text) {
+    function openShared(chatId, chatName, file) {
         if (typeof appWindow !== "undefined" && appWindow.chatList !== null
                 && appWindow.chatList.accountId === page.accountId) {
-            appWindow.chatList.openChatAbove(chatId, chatName, file, text)
+            appWindow.chatList.openChatAbove(chatId, chatName, file)
             return
         }
         pageStack.replace(Qt.resolvedUrl("ConversationPage.qml"), {
             accountId: page.accountId,
             chatId: chatId,
             chatName: chatName,
-            sharedFile: file,
-            sharedText: text
+            sharedFile: file
         })
     }
 
@@ -304,8 +304,8 @@ Page {
             }
             MenuItem {
                 objectName: "shareContact"
-                // Real contacts only: ids up to 9 are self and devices.
-                visible: page.contactId > 9
+                // Real contacts only: ids up to 9 are self and devices. Keyless card: no use.
+                visible: page.contactId > 9 && !chat.keyless
                 //: Pulley on a contact's page: sends this contact to another chat.
                 text: qsTr("Share")
                 onClicked: page.shareContact()
@@ -370,6 +370,8 @@ Page {
                 // Tap: keys to compare.
                 Label {
                     objectName: "encryptionLabel"
+                    // Keyless: pulley's info says so in core's words.
+                    visible: chat.loaded && !chat.keyless
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall

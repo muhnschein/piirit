@@ -3630,6 +3630,15 @@ Laukiama, kol atsakys naudotojo %2$s įrenginys…</translation>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s atsegė žinutę</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Siekdama dar labiau padidinti saugumą, Delta Chat nebepalaiko nešifruotų žinučių siuntimo ir gavimo.
+
+Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi. Norėdami ir toliau siųsti bei gauti nešifruotus el. laiškus, naudokite įprastą el. pašto programėlę.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

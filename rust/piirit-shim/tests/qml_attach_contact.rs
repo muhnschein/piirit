@@ -39,8 +39,8 @@ const PROBE_QML: &str = r"
         property QtObject otherList: QtObject {
             property int accountId: 1
             property string log: ''
-            function openChatAbove(chatId, chatName, file, text) {
-                log += 'above:' + chatId + ':' + chatName + ':' + file + ':' + text + '|'
+            function openChatAbove(chatId, chatName, file) {
+                log += 'above:' + chatId + ':' + chatName + ':' + file + '|'
             }
         }
         property string asked: ''
@@ -313,7 +313,7 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     );
     assert_eq!(
         shape(value("share-lands"), &captures),
-        r#"replace:ConversationPage.qml:{"accountId":1,"chatId":5,"chatName":"chat 5","sharedFile":"<card>","sharedText":""}|"#,
+        r#"replace:ConversationPage.qml:{"accountId":1,"chatId":5,"chatName":"chat 5","sharedFile":"<card>"}|"#,
         "the picked chat does not open in the picker's place with the card on its bar. {context}"
     );
     assert_eq!(
@@ -321,7 +321,7 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
             shape(value("share-via-list"), &captures).as_str(),
             value("share-not-stack")
         ),
-        ("above:6:chat 6:<card>:|", ""),
+        ("above:6:chat 6:<card>|", ""),
         "with the chat list at hand the chat must open through it (it tracks the open chat for \
          notifications). {context}"
     );

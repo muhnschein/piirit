@@ -233,6 +233,9 @@ function all() {
         //: Written by the core: Delta Chat's "message_unpinned_by_you".
         246: qsTr("You unpinned a message"),
         //: Written by the core: Delta Chat's "message_unpinned_by_other".
-        247: qsTr("Message unpinned by %1$s")
+        247: qsTr("Message unpinned by %1$s"),
+        //: Written by the core once, as a device message, for profiles that used
+        //: classic unencrypted email: Delta Chat's "devicemsg_no_more_unencrypted".
+        250: qsTr("To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.\n\nIf you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.")
     }
 }

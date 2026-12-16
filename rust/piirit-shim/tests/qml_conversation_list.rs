@@ -68,8 +68,9 @@ const PROBE_QML: &str = r"
             loader.setSource(url, { model: rows, title: 'Ada' })
             if (loader.status !== Loader.Ready) { return 'load-failed' }
             var view = loader.item
-            // As the page binds it.
+            // As the page binds it, in a chat that takes messages.
             view.messageCount = Qt.binding(function() { return rows.count })
+            view.canDeleteForEveryone = true
             view.replyRequested.connect(function(id, body, author) {
                 raised = 'reply:' + id + ':' + body + ':' + author
             })
@@ -124,6 +125,10 @@ const PROBE_QML: &str = r"
             return item ? '' + item.visible : 'missing'
         }
         function clearRaised() { raised = ''; return 'ok' }
+        function setCanDeleteForEveryone(can) {
+            loader.item.canDeleteForEveryone = can
+            return 'ok'
+        }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
             loader.item.confirmDelete(messageId, forEveryone)
@@ -386,6 +391,12 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("clearRaised");
         call!("pickMenu", QString::from("deleteItem"));
         record!("delete-ask-own", call!("raisedSignal"));
+        // Chat takes nothing (old classic email): core refuses for everyone.
+        call!("setCanDeleteForEveryone", false);
+        call!("clearRaised");
+        call!("pickMenu", QString::from("deleteItem"));
+        record!("delete-ask-own-stub", call!("raisedSignal"));
+        call!("setCanDeleteForEveryone", true);
         call!("resetToState", 26);
     });
 
@@ -604,6 +615,12 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "the ask does not offer to delete this account's own encrypted \
          message for everyone, which is exactly what the core takes. \
          {context}"
+    );
+    assert_eq!(
+        value("delete-ask-own-stub"),
+        "ask:1:false",
+        "the ask offers delete for everyone in a chat that takes no \
+         messages; core refuses it for old unencrypted ones. {context}"
     );
     assert_eq!(
         value("delete"),

@@ -526,6 +526,9 @@ impl State {
         if std::env::var_os("PIIRIT_FAKE_SELF_SENT").is_some() && self.sent.contains(&id) {
             message["fromId"] = json!(SELF);
         }
+        if env_ids("PIIRIT_FAKE_OWN_MESSAGES").contains(&u64::from(id)) {
+            message["fromId"] = json!(SELF);
+        }
         if let Some(text) = self.edits.get(&id) {
             message["text"] = json!(text);
             message["isEdited"] = json!(true);
@@ -2340,7 +2343,14 @@ async fn serve() {
                     let is_group = state.is_group(chat);
                     // Channel subscriber: no writing, as left group.
                     let left = state.left_groups.contains(&chat) || state.is_channel(chat);
-                    let members = state.members(chat);
+                    // Old classic-email chat after core 2.71's migration: nobody in, nothing sent.
+                    let stub = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat));
+                    let device = env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat));
+                    let members = if stub && is_group {
+                        Vec::new()
+                    } else {
+                        state.members(chat)
+                    };
                     // Core's words for a missing chat.
                     if state.deleted_chats.contains(&chat) {
                         err(
@@ -2358,10 +2368,11 @@ async fn serve() {
                                 "color": "#0071c7",
                                 "contactIds": members,
                                 // Both false once left, as core; 1:1 no group to be "in".
-                                "selfInGroup": is_group && !left,
-                                "canSend": !left,
+                                "selfInGroup": is_group && !left && !stub,
+                                "canSend": !left && !stub && !device && !state.is_request(chat),
+                                "isContactRequest": state.is_request(chat),
                                 "isSelfTalk": false,
-                                "isDeviceChat": false,
+                                "isDeviceChat": device,
                                 "ephemeralTimer": state.timers.get(&chat).copied().unwrap_or(0),
                                 "isMuted": state.muted.contains(&chat),
                             }),
@@ -2855,6 +2866,7 @@ async fn serve() {
                             !state.left_groups.contains(&chat)
                                 && !state.is_request(chat)
                                 && !state.is_channel(chat)
+                                && !env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
                         ),
                     )
                 }

@@ -233,7 +233,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
         record!("menu-offered", get!("groupMenu", "visible"));
         record!("edit-offered", get!("editGroup", "visible"));
         record!("delete-offered", get!("deleteChat", "visible"));
-        // Core 2.71 sends no `isEncrypted`: every chat is.
+        // Member of group: encrypted. Old stubs: `qml_unencrypted_chats`.
         record!("encryption-offered", get!("encryptionInfo", "visible"));
         record!("encryption-shown", get!("encryptionLabel", "visible"));
         // Members row, a media row: each opens its page.
@@ -384,6 +384,8 @@ fn the_group_page_shows_the_group_and_renames_it() {
         record!("left-edit", get!("editGroup", "visible"));
         record!("left-leave", get!("leaveButton", "visible"));
         record!("left-delete", get!("deleteChat", "visible"));
+        // Left, others still in: not an old classic-email stub, keys still worth showing.
+        record!("left-encryption", get!("encryptionInfo", "visible"));
         // One-to-one chat: shown, nothing changeable.
         record!("load-single", call!("load", QString::from(url.clone()), 1));
     });
@@ -617,6 +619,12 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
         ),
         ("false".to_string(), "false".to_string(), "true".to_string()),
         "a group the account has left still offers edits, or no Delete chat. {context}"
+    );
+    assert_eq!(
+        value("left-encryption"),
+        "true",
+        "a group left with others still in is taken for an old stub: no encryption info. \
+         {context}"
     );
 
     assert_eq!(

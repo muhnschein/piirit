@@ -14,6 +14,8 @@ Page {
     property int chatId
     /// Gallery, audio, files or apps (ChatMedia.kind).
     property string kind: "gallery"
+    /// Own messages deletable for everyone: chat takes messages.
+    property bool canDeleteForEveryone: false
     property string errorMessage: ""
 
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
@@ -53,6 +55,7 @@ Page {
         accountId: page.accountId
         chatId: page.chatId
         kind: page.kind
+        canDeleteForEveryone: page.canDeleteForEveryone
         host: page
         header: titleHeader
         transcriber: page.transcriber

@@ -180,7 +180,7 @@ const PROBE_QML: &str = r"
                 } else if (phase === 'gone') {
                     if (strip.shown) { return }
                     note('gone-bar', bar())
-                    // Chat that takes no sends (or unencrypted): no offer.
+                    // Chat that takes no sends: no offer.
                     list.canPin = false
                     note('cannot-offer', offer('message 120'))
                     phase = 'done'

@@ -3630,6 +3630,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Pripnutie správy zrušil používateľ %1$s</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Pre ešte lepšie zabezpečenie Delta Chat už nepodporuje odosielanie a prijímanie nešifrovaných správ.
+
+Ak ste predtým používali nešifrované čety, nestratili sa a zostávajú čitateľné. Ak chcete aj naďalej odosielať a prijímať nešifrované e-maily, použite bežnú e-mailovú aplikáciu.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

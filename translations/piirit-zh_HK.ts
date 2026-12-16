@@ -3590,6 +3590,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s 已取消釘選訊息</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>為了進一步提升安全性，Delta Chat 不再支援傳送和接收未加密的訊息。
+
+如果你以前使用過未加密的聊天，它們並未遺失，仍然可以閱讀。如果日後仍要傳送和接收未加密的電郵，請使用一般的電郵應用程式。</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

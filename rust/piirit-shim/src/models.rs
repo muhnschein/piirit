@@ -237,7 +237,7 @@ pub struct ContactItem {
     pub color: QString,
     /// Picture path; empty if none.
     pub avatar_path: QString,
-    /// Not seen long or ever (core's "Old"; key contacts).
+    /// Not seen long or ever (core's "Old").
     pub seen_long_ago: bool,
 }
 

@@ -46,7 +46,6 @@ Item {
                                                         Theme.secondaryColor)
 
     // Pin/mute on right: placement, not name.
-    readonly property string nameText: root.chatName
     /// Marked StyledText, or "" for plain. Name only: mark stays font's glyph.
     readonly property string markedName: Marks.marked(root.chatName, root.match,
                                                       Theme.highlightColor)
@@ -54,7 +53,6 @@ Item {
     readonly property string drawnName: Emoji.drawn(root.chatName, root.markedName,
                                                     Theme.fontSizeMedium,
                                                     "", Emoji.nameSaturation)
-    readonly property string shownName: root.drawnName
 
     height: Math.max(avatar.height, previewLabel.y + previewLabel.height)
             + 2 * Theme.paddingMedium
@@ -109,8 +107,8 @@ Item {
         y: Theme.paddingMedium
         width: marks.x - x - Theme.paddingMedium
         truncationMode: TruncationMode.Fade
-        textFormat: root.shownName.length > 0 ? Text.StyledText : Text.PlainText
-        text: root.shownName.length > 0 ? root.shownName : root.nameText
+        textFormat: root.drawnName.length > 0 ? Text.StyledText : Text.PlainText
+        text: root.drawnName.length > 0 ? root.drawnName : root.chatName
     }
 
     // Contact request: tagged before preview (Accept or Block waits in the chat).

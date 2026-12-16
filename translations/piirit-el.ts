@@ -3609,6 +3609,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Μήνυμα ξεκαρφιτσώθηκε από %1$s</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Για ακόμη μεγαλύτερη ασφάλεια, το Delta Chat δεν υποστηρίζει πλέον την αποστολή και λήψη μη κρυπτογραφημένων μηνυμάτων.
+
+Αν χρησιμοποιούσατε μη κρυπτογραφημένες συνομιλίες στο παρελθόν, δεν έχουν χαθεί και παραμένουν αναγνώσιμες. Για να συνεχίσετε να στέλνετε και να λαμβάνετε μη κρυπτογραφημένα email, χρησιμοποιήστε μια κανονική εφαρμογή email.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

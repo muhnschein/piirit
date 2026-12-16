@@ -19,6 +19,8 @@ Item {
     property int chatId
     /// Gallery, audio, files or apps (ChatMedia.kind).
     property string kind: "gallery"
+    /// Own messages deletable for everyone: chat takes messages (core refuses unencrypted).
+    property bool canDeleteForEveryone: false
     /// Page this sits on: "Show in chat" goes down stack from it.
     property Item host: null
     /// Grid's or list's header: page's PageHeader.
@@ -314,7 +316,8 @@ Item {
                             // DeleteMessageDialog.
                             onClicked: view.askDelete(
                                            model.message_id,
-                                           model.is_outgoing && !model.is_info)
+                                           view.canDeleteForEveryone && model.is_outgoing
+                                           && !model.is_info)
                         }
                     }
                 }
@@ -540,7 +543,8 @@ Item {
                             // Page told, not row; see tile.
                             onClicked: view.askDelete(
                                            model.message_id,
-                                           model.is_outgoing && !model.is_info)
+                                           view.canDeleteForEveryone && model.is_outgoing
+                                           && !model.is_info)
                         }
                     }
                 }

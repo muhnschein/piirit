@@ -596,6 +596,7 @@ Page {
         // What core takes an edit in: see model.
         canEdit: messages.can_send
         canPin: messages.can_send
+        canDeleteForEveryone: messages.can_send
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 

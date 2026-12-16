@@ -3630,6 +3630,15 @@ Czekam na odpowiedź urządzenia %2$s…</translation>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Wiadomość odpięta przez %1$s</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Aby jeszcze bardziej zwiększyć bezpieczeństwo, Delta Chat nie obsługuje już wysyłania ani odbierania niezaszyfrowanych wiadomości.
+
+Niezaszyfrowane czaty, z których korzystano wcześniej, nie zostały utracone i nadal można je czytać. Aby w przyszłości wysyłać i odbierać niezaszyfrowane e-maile, użyj zwykłej aplikacji pocztowej.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

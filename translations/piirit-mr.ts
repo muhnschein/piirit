@@ -3613,6 +3613,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s यांनी संदेश अनपिन केला</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>सुरक्षा आणखी सुधारण्यासाठी, Delta Chat आता एन्क्रिप्ट न केलेले संदेश पाठवणे आणि मिळवणे यांना समर्थन देत नाही.
+
+तुम्ही पूर्वी एन्क्रिप्ट न केलेल्या चॅट्स वापरल्या असतील, तर त्या हरवलेल्या नाहीत आणि वाचता येतात. पुढेही एन्क्रिप्ट न केलेले ईमेल पाठवण्यासाठी आणि मिळवण्यासाठी, सामान्य ईमेल ॲप वापरा.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

@@ -495,6 +495,28 @@ async fn offline_round_trip_against_real_core() {
         .call("create_chat_by_contact_id", (account_id, contact_id))
         .await
         .expect("create_chat_by_contact_id");
+    // Address alone, no key: core 2.71 sends nothing there. Edit, pin, call gates read this.
+    let writable: bool = client
+        .call("can_send", (account_id, chat_id))
+        .await
+        .expect("can_send");
+    assert!(!writable, "core takes messages for a keyless address chat");
+    // `ChatInfo.keyless` reads these three: only `canSend` says no.
+    let full: Value = client
+        .call("get_full_chat_by_id", (account_id, chat_id))
+        .await
+        .expect("get_full_chat_by_id");
+    for (flag, expected) in [
+        ("canSend", false),
+        ("isContactRequest", false),
+        ("isDeviceChat", false),
+    ] {
+        assert_eq!(
+            full.get(flag).and_then(Value::as_bool),
+            Some(expected),
+            "the keyless address chat's {flag} is not {expected}: {full:?}"
+        );
+    }
 
     client
         .call::<_, ()>(

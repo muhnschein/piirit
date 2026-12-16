@@ -3609,6 +3609,15 @@ Esperando que el dispositivo de %2$s responda…</translation>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s dejó de fijar un mensaje</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Para mejorar aún más la seguridad, Delta Chat ya no permite enviar ni recibir mensajes sin cifrar.
+
+Si usabas chats sin cifrar, no se han perdido y siguen siendo legibles. Para seguir enviando y recibiendo correos sin cifrar, usa una aplicación de correo normal.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

@@ -3609,6 +3609,15 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Bericht losgemaakt door %1$s</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Om de beveiliging verder te verbeteren, ondersteunt Delta Chat het verzenden en ontvangen van onversleutelde berichten niet meer.
+
+Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en blijven ze leesbaar. Gebruik een gewone e-mailapp om in de toekomst onversleutelde e-mail te blijven verzenden en ontvangen.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

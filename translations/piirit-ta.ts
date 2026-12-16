@@ -3609,6 +3609,15 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s செய்தியை பின் நீக்கினார்</translation>
     </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>பாதுகாப்பை மேலும் மேம்படுத்த, மறைகுறியாக்கப்படாத செய்திகளை அனுப்புவதையும் பெறுவதையும் Delta Chat இனி ஆதரிக்காது.
+
+நீங்கள் முன்பு மறைகுறியாக்கப்படாத அரட்டைகளைப் பயன்படுத்தியிருந்தால், அவை இழக்கப்படவில்லை, இன்னும் படிக்கலாம். இனியும் மறைகுறியாக்கப்படாத மின்னஞ்சல்களை அனுப்பவும் பெறவும், வழக்கமான மின்னஞ்சல் செயலியைப் பயன்படுத்தவும்.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>

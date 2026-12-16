@@ -83,7 +83,8 @@ Page {
             pageStack.push(Qt.resolvedUrl("ChatMediaPage.qml"), {
                 accountId: page.accountId,
                 chatId: page.chatId,
-                kind: kind
+                kind: kind,
+                canDeleteForEveryone: chat.can_send
             })
         }
     }
@@ -151,6 +152,8 @@ Page {
 
             MenuItem {
                 objectName: "encryptionInfo"
+                // Mailing-list stub keeps List-ID: core's info would claim encryption.
+                visible: !chat.keyless
                 text: qsTr("Show encryption info")
                 onClicked: page.showEncryption()
             }
@@ -214,6 +217,7 @@ Page {
                 // Tap: members' keys.
                 Label {
                     objectName: "encryptionLabel"
+                    visible: chat.loaded && !chat.keyless
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall

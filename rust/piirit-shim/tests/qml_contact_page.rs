@@ -472,7 +472,7 @@ fn assert_actions(steps: &[(&str, String)], calls: &[(String, Value)]) {
     for kind in ["gallery", "audio", "files"] {
         assert!(
             opened.contains(&format!(
-                "push:ChatMediaPage.qml:{{\"accountId\":1,\"chatId\":1,\"kind\":\"{kind}\"}}|"
+                "push:ChatMediaPage.qml:{{\"accountId\":1,\"chatId\":1,\"kind\":\"{kind}\",\"canDeleteForEveryone\":true}}|"
             )),
             "the {kind} row does not open that kind's own page. {context}"
         );
