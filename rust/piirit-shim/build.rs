@@ -51,7 +51,7 @@ fn main() {
 }
 
 /// `cpp/web_profile.cpp` against SDK's `sailfishwebengine` (Harbour-allowed `libsailfishwebengine`).
-/// Own file, not `cpp!`: cpp_build compiles every block, header exists only in SDK.
+/// Own file, not `cpp!`: `cpp_build` compiles every block, header exists only in SDK.
 fn web_profile(qt_include: &str) {
     println!("cargo:rerun-if-changed=cpp/web_profile.cpp");
     let pkg_config = std::env::var("PKG_CONFIG").unwrap_or_else(|_| "pkg-config".into());
