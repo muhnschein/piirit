@@ -20,6 +20,8 @@ docs/BUILDING.md, "Cutting a release").
 - On the page of a group member, tapping your chat with them under "Chats in common" opens that chat instead of going back to the member list ([#431](https://github.com/muhnschein/piirit/pull/431)).
 - "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#432](https://github.com/muhnschein/piirit/pull/432)).
 - A link whose text differs from where it leads now shows its real address and asks before it opens, so a message can no longer disguise one site as another ([#437](https://github.com/muhnschein/piirit/pull/437)).
+- A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#426](https://github.com/muhnschein/piirit/pull/426)).
+- Stopping a voice message's transcription, or unplugging the charger during one, frees the processor sooner: on a OnePlus 6 after about half a minute instead of over a minute ([#427](https://github.com/muhnschein/piirit/pull/427)).
 
 ## 2.5.0 — 2026-12-11
 

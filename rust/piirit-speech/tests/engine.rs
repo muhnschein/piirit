@@ -8,6 +8,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use piirit_speech::{
@@ -47,6 +48,9 @@ fn longer(samples: &[f32], seconds: usize) -> Vec<f32> {
         .take(seconds * SAMPLE_RATE as usize)
         .collect()
 }
+
+/// Never set: runs end only by `progress`.
+static NO_STOP: AtomicBool = AtomicBool::new(false);
 
 fn keep_going(_: &Progress) -> bool {
     true
@@ -93,7 +97,7 @@ fn sound_without_speech_stops_before_any_decoding() {
                 languages,
                 ..Options::default()
             };
-            let outcome = engine.transcribe(sound, &options, &mut |_| {
+            let outcome = engine.transcribe(sound, &options, &NO_STOP, &mut |_| {
                 calls += 1;
                 true
             });
@@ -113,7 +117,7 @@ fn short_speech_gets_past_the_speech_detector() {
     };
     for seconds in [1, 2] {
         let speech = decode(&third_party("samples/jfk.wav"), seconds).expect("decode jfk.wav");
-        let outcome = engine.transcribe(&speech, &unknown, &mut |_| false);
+        let outcome = engine.transcribe(&speech, &unknown, &NO_STOP, &mut |_| false);
         // Language detection ran: reported, or chosen and under way.
         assert!(
             matches!(
@@ -134,7 +138,7 @@ fn a_message_in_another_language_reports_no_progress() {
         ..Options::default()
     };
     let mut calls = 0;
-    let outcome = engine.transcribe(&one_second(), &options, &mut |_| {
+    let outcome = engine.transcribe(&one_second(), &options, &NO_STOP, &mut |_| {
         calls += 1;
         true
     });
@@ -169,10 +173,15 @@ fn a_run_reports_progress_to_the_end() {
     let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
     let mut seen = Vec::new();
     let outcome = engine
-        .transcribe(&one_second(), &Options::default(), &mut |progress| {
-            seen.push(progress.permille);
-            true
-        })
+        .transcribe(
+            &one_second(),
+            &Options::default(),
+            &NO_STOP,
+            &mut |progress| {
+                seen.push(progress.permille);
+                true
+            },
+        )
         .expect("transcribe");
     // Weightless model: whisper.cpp keeps no text from it.
     assert_eq!(outcome, Outcome::NoSpeech);
@@ -185,21 +194,42 @@ fn a_run_reports_progress_to_the_end() {
 fn a_long_clip_is_reported_window_by_window() {
     let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
     let mut seen = Vec::new();
-    let result = engine.transcribe(&longer(&jfk(), 45), &Options::default(), &mut |progress| {
-        seen.push(progress.permille);
-        // Second window reached: enough.
-        progress.permille == 0
-    });
+    let result = engine.transcribe(
+        &longer(&jfk(), 45),
+        &Options::default(),
+        &NO_STOP,
+        &mut |progress| {
+            seen.push(progress.permille);
+            // Second window reached: enough.
+            progress.permille == 0
+        },
+    );
     assert_eq!(result, Err(Error::Cancelled));
     // 45 s: windows start at 0 and 30 s.
     assert_eq!(seen, vec![0, 660]);
+}
+
+/// #413: stop set between reports is seen mid-window, not after window's work.
+#[test]
+fn a_stop_set_between_reports_ends_the_run() {
+    let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    let stop = AtomicBool::new(false);
+    let mut seen = Vec::new();
+    // Long: four windows' work for stop to cut short.
+    let result = engine.transcribe(&longer(&jfk(), 120), &Options::default(), &stop, &mut |p| {
+        seen.push(p.permille);
+        stop.store(true, Ordering::Relaxed);
+        true
+    });
+    assert_eq!(result, Err(Error::Cancelled));
+    assert!(!seen.contains(&1000), "ran to the end: {seen:?}");
 }
 
 #[test]
 fn a_false_from_progress_cancels() {
     let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
     let mut calls = 0;
-    let result = engine.transcribe(&jfk(), &Options::default(), &mut |_| {
+    let result = engine.transcribe(&jfk(), &Options::default(), &NO_STOP, &mut |_| {
         calls += 1;
         false
     });
@@ -208,7 +238,7 @@ fn a_false_from_progress_cancels() {
 
     // Engine still good after: runs again.
     let mut started = false;
-    let again = engine.transcribe(&one_second(), &Options::default(), &mut |_| {
+    let again = engine.transcribe(&one_second(), &Options::default(), &NO_STOP, &mut |_| {
         started = true;
         false
     });
@@ -225,7 +255,7 @@ fn languages_are_detected_chosen_or_given() {
         languages: vec!["fi".into(), "de".into(), "sv".into()],
         ..Options::default()
     };
-    let outcome = engine.transcribe(&speech, &several, &mut |_| false);
+    let outcome = engine.transcribe(&speech, &several, &NO_STOP, &mut |_| false);
     assert!(
         matches!(
             outcome,
@@ -239,7 +269,7 @@ fn languages_are_detected_chosen_or_given() {
             languages: vec![language.into()],
             ..Options::default()
         };
-        let outcome = engine.transcribe(&speech, &one, &mut |_| false);
+        let outcome = engine.transcribe(&speech, &one, &NO_STOP, &mut |_| false);
         assert!(
             matches!(
                 outcome,
@@ -254,7 +284,7 @@ fn languages_are_detected_chosen_or_given() {
 fn too_little_sound_is_no_speech() {
     let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
     for samples in [Vec::new(), vec![0.0; 800]] {
-        let outcome = engine.transcribe(&samples, &Options::default(), &mut keep_going);
+        let outcome = engine.transcribe(&samples, &Options::default(), &NO_STOP, &mut keep_going);
         assert_eq!(outcome, Ok(Outcome::NoSpeech), "{} samples", samples.len());
     }
 }
@@ -291,7 +321,7 @@ fn an_engine_unloads_and_loads_again() {
     for _ in 0..2 {
         let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
         let mut started = false;
-        let outcome = engine.transcribe(&one_second(), &Options::default(), &mut |_| {
+        let outcome = engine.transcribe(&one_second(), &Options::default(), &NO_STOP, &mut |_| {
             started = true;
             false
         });
@@ -386,7 +416,7 @@ fn a_background_run_is_pinned_and_lowered_on_its_own_threads_only() {
         background: true,
     };
     let mut during = Vec::new();
-    let result = engine.transcribe(&jfk(), &options, &mut |_| {
+    let result = engine.transcribe(&jfk(), &options, &NO_STOP, &mut |_| {
         during = engine_threads().iter().map(|task| manners(task)).collect();
         false
     });
@@ -432,6 +462,7 @@ fn real_speech_is_transcribed() {
                 cpus: piirit_speech::big_cores(),
                 ..Options::default()
             },
+            &NO_STOP,
             &mut |progress| {
                 partial.push(progress.clone());
                 true
@@ -464,7 +495,7 @@ fn real_speech_in_an_unselected_language_is_reported_not_transcribed() {
         ..Options::default()
     };
     let other = engine
-        .transcribe(&speech, &options(&["fi", "de"]), &mut keep_going)
+        .transcribe(&speech, &options(&["fi", "de"]), &NO_STOP, &mut keep_going)
         .expect("detect");
     assert_eq!(
         other,
@@ -473,7 +504,7 @@ fn real_speech_in_an_unselected_language_is_reported_not_transcribed() {
         }
     );
     let chosen = engine
-        .transcribe(&speech, &options(&["fi", "en"]), &mut keep_going)
+        .transcribe(&speech, &options(&["fi", "en"]), &NO_STOP, &mut keep_going)
         .expect("transcribe");
     assert!(
         matches!(&chosen, Outcome::Text { language, .. } if language == "en"),
@@ -500,7 +531,7 @@ fn real_silence_hiss_and_tones_are_no_speech_whatever_the_languages() {
                 ..Options::default()
             };
             let outcome = engine
-                .transcribe(sound, &options, &mut keep_going)
+                .transcribe(sound, &options, &NO_STOP, &mut keep_going)
                 .expect("transcribe");
             // Whisper alone says "Thank you.", "you" or "I" here.
             assert_eq!(outcome, Outcome::NoSpeech, "{:?}", options.languages);
@@ -521,7 +552,7 @@ fn real_short_speech_is_transcribed() {
         ..Options::default()
     };
     let outcome = engine
-        .transcribe(&speech, &english, &mut keep_going)
+        .transcribe(&speech, &english, &NO_STOP, &mut keep_going)
         .expect("transcribe");
     let Outcome::Text { text, .. } = outcome else {
         panic!("2 s of speech: {outcome:?}");
@@ -533,7 +564,7 @@ fn real_short_speech_is_transcribed() {
         .unwrap()
         .to_vec();
     let outcome = engine
-        .transcribe(&word, &english, &mut keep_going)
+        .transcribe(&word, &english, &NO_STOP, &mut keep_going)
         .expect("transcribe");
     assert!(
         matches!(&outcome, Outcome::Text { text, .. } if !text.is_empty()),
