@@ -3,10 +3,19 @@
 use std::io::{Read, Write};
 use std::time::Duration;
 
+/// Connect as engine does: `*.localhost` is loopback (test box's resolver may not know it).
+pub fn dial(authority: &str) -> std::io::Result<std::net::TcpStream> {
+    match authority.rsplit_once(':') {
+        Some((host, port)) if host.ends_with(".localhost") => {
+            std::net::TcpStream::connect(format!("127.0.0.1:{port}"))
+        }
+        _ => std::net::TcpStream::connect(authority),
+    }
+}
+
 /// One request, whole answer. `Err`: nothing listening.
 pub fn ask(authority: &str, head: &str, body: &[u8]) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(30)))
         .map_err(|err| err.to_string())?;

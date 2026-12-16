@@ -3,7 +3,8 @@
 # `cargo test` runs one binary at a time; 100+, each idle on Qt/timers. nextest runs each
 # test in own process, in parallel.
 #
-# Tests share nothing (port 0 binding, per-pid QML dirs, fake-server /tmp strings).
+# Tests share nothing (port 0 binding, per-pid QML dirs, fake-server /tmp strings), except
+# webxdc hosts: app's port fixed by its ids, so those binaries take turns (`webxdc-host`).
 #
 # Doctests: not nextest. Makefile and ci.yml run `cargo test --doc`; packaging-lint checks both.
 
@@ -32,10 +33,16 @@ priority = 100
 # so several runs at once starve each other. One at a time; rest of suite alongside.
 [test-groups]
 speech-engine = { max-threads = 1 }
+webxdc-host = { max-threads = 1 }
 
 [[profile.default.overrides]]
 filter = "binary_id(piirit-speech::engine) | binary_id(piirit-shim::transcripts_engine)"
 test-group = "speech-engine"
+
+# Same app (acc 1, msg 5) in each: one stopping, other starting would answer its probe.
+[[profile.default.overrides]]
+filter = "binary_id(piirit-shim::webxdc_app) | binary_id(piirit-shim::webxdc_map) | binary_id(piirit-shim::qml_webxdc_page)"
+test-group = "webxdc-host"
 
 [profile.ci]
 # One failure should not hide others.

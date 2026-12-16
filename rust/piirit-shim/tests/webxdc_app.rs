@@ -91,8 +91,7 @@ fn ask(authority: &str, request: &str) -> Result<String, String> {
 
 /// Like `ask`, waiting up to `patience`; update requests held until one exists.
 fn ask_within(authority: &str, request: &str, patience: Duration) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(patience))
         .map_err(|err| err.to_string())?;
@@ -106,13 +105,39 @@ fn ask_within(authority: &str, request: &str, patience: Duration) -> Result<Stri
     Ok(String::from_utf8_lossy(&answer).into_owned())
 }
 
+/// GET over `::1`, where `*.localhost` also points: host must answer there too.
+fn get_six(authority: &str, path: &str) -> String {
+    let port = authority.rsplit(':').next().unwrap_or_default();
+    let Ok(port) = port.parse::<u16>() else {
+        return format!("no port in {authority}");
+    };
+    let Ok(mut stream) = std::net::TcpStream::connect(("::1", port)) else {
+        return "connect failed".to_string();
+    };
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
+    let mut answer = Vec::new();
+    if stream.write_all(request.as_bytes()).is_err() || stream.read_to_end(&mut answer).is_err() {
+        return "write or read failed".to_string();
+    }
+    String::from_utf8_lossy(&answer).into_owned()
+}
+
+/// Box has IPv6 loopback. CI must: phone does.
+fn has_six() -> bool {
+    let here = std::net::TcpListener::bind("[::1]:0").is_ok();
+    assert!(
+        here || std::env::var_os("CI").is_none(),
+        "CI runner has no IPv6 loopback: the ::1 half of the host goes untested"
+    );
+    here
+}
+
 /// POST with head and body as separate writes, as real clients send (`ask`
 /// sends both at once, hiding a host that answers before reading body).
 ///
 /// Failed write = app sees unreachable host.
 fn post_apart(authority: &str, target: &str, body: &str) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|err| err.to_string())?;
@@ -142,8 +167,7 @@ fn post_apart(authority: &str, target: &str, body: &str) -> Result<String, Strin
 /// POST declaring `declared` bytes, sending `sent`, then closing its end: page
 /// reloaded or left mid-handover.
 fn post_cut(authority: &str, target: &str, declared: usize, sent: usize) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|err| err.to_string())?;
@@ -171,8 +195,7 @@ fn post_cut(authority: &str, target: &str, declared: usize, sent: usize) -> Resu
 /// POST declaring `declared` bytes, sending `sent`, then resetting the connection once
 /// `partial` is on disk: page's process gone mid-handover.
 fn post_reset(authority: &str, target: &str, partial: &std::path::Path) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     let mut request = format!(
         "POST {target} HTTP/1.1\r\nHost: {authority}\r\n\
          Content-Type: application/octet-stream\r\nContent-Length: 1000000\r\n\
@@ -264,6 +287,8 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         // Icon written here, not runner's cache; fresh dir proves it.
         std::env::set_var("XDG_CACHE_HOME", &cache);
+        // Sweep list (`web_profile`) here, not runner's home.
+        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
     }
 
     piirit_shim::register_qml_types();
@@ -449,6 +474,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
             .unwrap_or_else(|err| err)
         );
         // Page in browser, under its own name.
+        record!("index-six", get_six(&authority, "/index.html"));
         record!(
             "wrong-host",
             ask(
@@ -458,6 +484,23 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
             )
             .unwrap_or_else(|err| err)
         );
+        // Old address, and another app's: same port, not this app's origin.
+        let port = authority.rsplit(':').next().unwrap_or_default();
+        for (label, host) in [
+            ("numeric-host", format!("127.0.0.1:{port}")),
+            ("other-app-host", format!("acc1-msg6.localhost:{port}")),
+        ] {
+            record!(
+                label,
+                ask(
+                    &authority,
+                    &format!(
+                        "GET /index.html HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+                    ),
+                )
+                .unwrap_or_else(|err| err)
+            );
+        }
         record!(
             "escape",
             get(&authority, "/../../etc/passwd").unwrap_or_else(|err| err)
@@ -616,6 +659,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
             "after-stop",
             get(&authority, "/index.html").unwrap_or_else(|err| err)
         );
+        record!("after-stop-six", get_six(&authority, "/index.html"));
         record!("log", call!("said"));
         (*engine_ptr).quit();
     });
@@ -632,10 +676,26 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     };
     let context = format!("steps: {steps:?}");
 
+    // Port fixed by ids (`webxdc_host::fixed_port`): reopened app finds its storage.
     assert!(
-        value("url").starts_with("http://127.0.0.1:"),
-        "the app was not served on the loopback interface. {context}"
+        value("url").starts_with("http://acc1-msg5.localhost:25521/"),
+        "the app was not served under its own host and port. {context}"
     );
+    if has_six() {
+        assert!(
+            value("index-six").starts_with("HTTP/1.1 200"),
+            "the app was not served over ::1, where another app could listen instead: {}. \
+             {context}",
+            value("index-six")
+        );
+        assert!(
+            !value("after-stop-six").starts_with("HTTP/1.1 200"),
+            "a closed app still answers over ::1: {}. {context}",
+            value("after-stop-six")
+        );
+    } else {
+        eprintln!("SKIP: no IPv6 loopback here, ::1 half untested");
+    }
 
     // Only view holds key: port finder gets no bridge, no token, no chat.
     for bare in [
@@ -759,7 +819,15 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
          {context}",
         value("api")
     );
-    for refused in ["no-token", "wrong-token", "wrong-host", "escape", "missing"] {
+    for refused in [
+        "no-token",
+        "wrong-token",
+        "wrong-host",
+        "numeric-host",
+        "other-app-host",
+        "escape",
+        "missing",
+    ] {
         assert!(
             value(refused).starts_with("HTTP/1.1 404"),
             "{refused} was answered rather than refused: {}. {context}",

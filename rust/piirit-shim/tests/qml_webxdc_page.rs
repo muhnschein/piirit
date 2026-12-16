@@ -96,6 +96,15 @@ const PROBE_QML: &str = r"
             loader.item.errorMessage = message
             return 'ok'
         }
+        // Engine taking the view, some time after the page made it: only
+        // now do messages to frame scripts get through.
+        function initialize() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.initialized = true
+            view.viewInitialized()
+            return 'ok'
+        }
         // The view saying it has arrived, which is the engine's job and
         // the one thing a stub cannot do by itself.
         function arrived() {
@@ -165,6 +174,13 @@ const PROBE_QML: &str = r"
             loader.item.status = PageStatus.Active
             return 'ok'
         }
+        // Engine's answer to the sweep: storage of `host` gone, or not.
+        function cleared(host, failed) {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.recvAsyncMessage('piirit:cleared', { host: host, failed: failed })
+            return 'ok'
+        }
         // Leaving for good: a popped page is destroyed, and so is one
         // whose stack was replaced.
         function leave() {
@@ -190,7 +206,7 @@ fn reachable(url: &str) -> String {
     let Some(authority) = rest.split('/').next().filter(|at| at.contains(':')) else {
         return format!("no-address:{url}");
     };
-    match std::net::TcpStream::connect(authority) {
+    match common::http::dial(authority) {
         Ok(_) => "yes".to_string(),
         Err(_) => "no".to_string(),
     }
@@ -209,7 +225,12 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
     }
+    // Apps run earlier: one deleted, one of an account since removed. This one (1 5) not yet.
+    let apps = temp.join("data/piirit/piirit/webxdc-apps");
+    std::fs::create_dir_all(apps.parent().expect("apps dir")).expect("create data dir");
+    std::fs::write(&apps, "1 999\n42 1\n").expect("write apps list");
 
     piirit_shim::register_qml_types();
 
@@ -321,6 +342,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             call!("get", QString::from("webxdcBusy"), QString::from("running"))
         );
         record!("cleared", call!("fail", QString::from("")));
+        // Address came before engine took view: sweep not lost to it.
+        record!("initialized", call!("initialize"));
         // The engine says it has the app.
         record!("arrived", call!("arrived"));
         record!(
@@ -355,6 +378,43 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         record!("cover", call!("cover"));
     });
 
+    // Deleted apps' hosts went to engine with app's address; cleared one leaves the list.
+    plan.after(1, move || unsafe {
+        record!(
+            "frames",
+            call!(
+                "get",
+                QString::from("webxdcView"),
+                QString::from("frameScripts")
+            )
+        );
+        record!(
+            "listeners",
+            call!(
+                "get",
+                QString::from("webxdcView"),
+                QString::from("listeners")
+            )
+        );
+        record!(
+            "sent",
+            call!("get", QString::from("webxdcView"), QString::from("sent"))
+        );
+        record!(
+            "sweep-done",
+            call!("cleared", QString::from("acc1-msg999.localhost"), 0)
+        );
+        record!(
+            "sweep-failed",
+            call!("cleared", QString::from("acc42-msg1.localhost"), 8)
+        );
+    });
+    let swept = apps.clone();
+    plan.until(1, 50, move |_| {
+        !std::fs::read_to_string(&swept)
+            .unwrap_or_default()
+            .contains("1 999")
+    });
     plan.after(1, move || unsafe {
         // Covered: app still there and served; app that asked for picker awaits its answer.
         record!(
@@ -471,6 +531,27 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
+
+    // Storage of deleted apps (#406): engine asked, list kept until it says done.
+    assert!(
+        value("frames").contains("webxdc/sweep.js;")
+            && value("listeners").contains("piirit:cleared;"),
+        "the sweep's frame script or its answer was not set up. {context}"
+    );
+    assert_eq!(
+        value("sent")
+            .split(';')
+            .filter(|sent| sent.starts_with("piirit:clear "))
+            .collect::<Vec<_>>(),
+        [r#"piirit:clear {"hosts":["acc1-msg999.localhost","acc42-msg1.localhost"]}"#],
+        "the engine was not asked once to clear exactly the deleted apps' storage. {context}"
+    );
+    let left = std::fs::read_to_string(&apps).unwrap_or_default();
+    assert!(
+        !left.contains("1 999\n") && left.contains("42 1\n") && left.contains("1 5\n"),
+        "the sweep list lost an app not yet cleared, kept a cleared one, or missed the one \
+         opened: {left:?}. {context}"
+    );
     assert_eq!(
         value("early-url"),
         "",
@@ -519,7 +600,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not ask the guard once the engine took the view. {context}"
     );
     assert!(
-        value("url").starts_with("http://127.0.0.1:"),
+        value("url").starts_with("http://acc1-msg5.localhost:"),
         "the view was not pointed at the app the shim serves: {}. {context}",
         value("url")
     );
@@ -563,6 +644,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "ok",
         "the reason did not clear. {context}"
     );
+    assert_eq!(value("initialized"), "ok", "{context}");
     assert_eq!(value("arrived"), "ok", "the view did not arrive. {context}");
     assert_eq!(
         value("busy"),
@@ -588,14 +670,14 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     );
 
     assert!(
-        value("wander").starts_with("http://127.0.0.1:"),
+        value("wander").starts_with("http://acc1-msg5.localhost:"),
         "an app navigated itself off its own address and stayed there: {}. \
          {context}",
         value("wander")
     );
 
     assert!(
-        value("served").starts_with("http://127.0.0.1:"),
+        value("served").starts_with("http://acc1-msg5.localhost:"),
         "the app was never served, so there is nothing to stop: {}. \
          {context}",
         value("served")
@@ -639,7 +721,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     // Map: opened on its point, under chat's name, and kept there.
     assert_eq!(value("map"), "ok", "{context}");
     assert!(
-        value("map-url").starts_with("http://127.0.0.1:")
+        value("map-url").starts_with("http://acc1-msg5.localhost:")
             && value("map-url").contains("/webxdc-start/")
             && value("map-url").ends_with("?poi=1.5,2.5"),
         "the map was not pointed where to look. {context}"

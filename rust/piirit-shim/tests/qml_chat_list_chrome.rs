@@ -24,7 +24,10 @@ const PROBE_QML: &str = r"
                 for (var key in properties) {
                     shown[key] = properties[key] === loader.item ? 'page' : properties[key]
                 }
-                log = log + 'push:' + ('' + page).split('/').pop() + ' '
+                // Web view page pushed before engine got its profile: marked (#406).
+                var name = ('' + page).split('/').pop()
+                var unprepared = name.indexOf('Webxdc') === 0 && !core.web_engine_prepared()
+                log = log + (unprepared ? 'unprepared ' : '') + 'push:' + name + ' '
                     + JSON.stringify(shown) + '|'
             }
         }
@@ -240,6 +243,10 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
             r#"push:WebxdcPage.qml {"accountId":1,"messageId":101,"query":"?bounds=60.1,24.9,60.2,25","heading":"All locations","subheading":""}|"#
         ),
         "All locations does not open every chat's map on this profile. {context}"
+    );
+    assert!(
+        !value("map-opens").contains("unprepared"),
+        "the map's web view was pushed before the engine got its profile. {context}"
     );
     assert_eq!(
         value("mark-unread"),

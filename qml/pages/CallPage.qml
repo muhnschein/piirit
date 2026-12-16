@@ -199,6 +199,17 @@ Page {
 
     /// Leaving: popped, or swiped once over. New call gets own page after (CallCenter.qml).
     property bool leaving: false
+    readonly property bool viewWanted: page.call !== null && page.call.url.length > 0
+    // Engine given its profile only once media loads: a ring alone never starts Gecko.
+    property bool engineReady: false
+    onViewWantedChanged: page.readyEngine()
+
+    function readyEngine() {
+        if (page.viewWanted && !page.engineReady) {
+            core.prepare_web_engine()
+            page.engineReady = true
+        }
+    }
 
     Timer {
         id: leave
@@ -252,6 +263,7 @@ Page {
 
     // Over when pushed (failed, or ended while stack busy): said, gone.
     Component.onCompleted: {
+        page.readyEngine()
         if (page.call && page.call.state === "ended") {
             leave.restart()
         }
@@ -298,7 +310,7 @@ Page {
         objectName: "callViewLoader"
         anchors.fill: parent
         opacity: page.video ? 1 : 0
-        active: page.call !== null && page.call.url.length > 0
+        active: page.viewWanted && page.engineReady
         source: Qt.resolvedUrl("../components/CallView.qml")
         onLoaded: {
             // Before `url`: page loads only once call sound has output.

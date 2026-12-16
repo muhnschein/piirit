@@ -24,13 +24,16 @@ LocationMap {
     //: Under a chat's name above the map of its shared locations.
     readonly property string subheading: root.chatName.length > 0 ? qsTr("Map") : ""
 
-    onOpened: pageStack.push(Qt.resolvedUrl("../pages/WebxdcPage.qml"), {
-        accountId: root.account_id,
-        messageId: message_id,
-        query: query,
-        heading: root.heading,
-        subheading: root.subheading
-    })
+    onOpened: {
+        core.prepare_web_engine()
+        pageStack.push(Qt.resolvedUrl("../pages/WebxdcPage.qml"), {
+            accountId: root.account_id,
+            messageId: message_id,
+            query: query,
+            heading: root.heading,
+            subheading: root.subheading
+        })
+    }
     onEmpty: pageStack.push(Qt.resolvedUrl("../pages/NoLocationsPage.qml"), {
         heading: root.heading,
         subheading: root.subheading
