@@ -59,6 +59,7 @@ cargo install --locked cargo-nextest
 9. **Runner-setup** (`ci/apt-install-selftest.sh`): apt-source keep rule proved on test's own dir. Inverted = deletes install archive, fails everything. Mirror pick and fallback proved against stand-in apt (down, trickling) and curl (mirrors of set speed).
 10. **Change-filter** (`ci/changes-selftest.sh`): which PR skips Rust jobs. Most cases guard costly side: code read as docs = green without tests.
 11. **Crash stacks** (`ci/core-backtraces-selftest.sh`): real core (gdb-written) named as CI names one, read back to a stack. Missing gdb = SKIP locally, FAIL in CI.
+12. **Changelog entries** (`ci/changelog-selftest.sh`): `scripts/changelog-draft.sh` groups, orders, refuses bad files; repo's own `changelog.d/` valid; no `## Unreleased` back in `CHANGELOG.md`. Wrong = entry missing from release notes.
 
 Aspiration, tracked not gated: test volume > source volume.
 
@@ -190,7 +191,7 @@ Env requirements:
 
 Release = `rpm.yml` run for a version, on `main`:
 
-1. Bump `rpm/harbour-piirit.spec` `Version:` + every workspace crate's `Cargo.toml` (`ci/packaging-lint.sh` fails on drift); refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section. Merge.
+1. Bump `rpm/harbour-piirit.spec` `Version:` + every workspace crate's `Cargo.toml` (`ci/packaging-lint.sh` fails on drift); refresh `Cargo.lock` (`cargo check`); write version's `CHANGELOG.md` section from `scripts/changelog-draft.sh` output (condense), remove `changelog.d/` files in same commit. After last `main` merge into release PR, redo for entries it brought. Merge. Release run fails while `changelog.d/` has entries.
 2. Dispatch `rpm.yml` on `main`, version in `release` input (tags `v<version>` itself); or push `v<version>` tag on merge commit.
 
 Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`, `sfos_version` ≠ `build-in-container.sh` default (rebuild's SDK). Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
