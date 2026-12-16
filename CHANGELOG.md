@@ -20,6 +20,7 @@ docs/BUILDING.md, "Cutting a release").
 - "Show in chat" on the pictures, files, voice messages or apps of a group member's page opens your chat with them at that message, instead of the group chat ([#432](https://github.com/muhnschein/piirit/pull/432)).
 - A link whose text differs from where it leads now shows its real address and asks before it opens, so a message can no longer disguise one site as another ([#437](https://github.com/muhnschein/piirit/pull/437)).
 - A file a webxdc app hands over is no longer saved when it arrives cut short, for example when the app reloads halfway ([#429](https://github.com/muhnschein/piirit/pull/429)).
+- Other apps on the phone can no longer post, read updates or drop files through an open webxdc app ([#436](https://github.com/muhnschein/piirit/pull/436)).
 
 ## 2.5.0 — 2026-12-11
 
