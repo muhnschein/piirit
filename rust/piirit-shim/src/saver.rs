@@ -159,13 +159,15 @@ pub(crate) fn copy_into(
     if there {
         return Ok(target.to_string_lossy().into_owned());
     }
-    std::fs::copy(source, &target).map_err(|err| {
-        format!(
+    if let Err(err) = std::fs::copy(source, &target) {
+        // Cut-off copy looks saved. Name was free just now, under lock: file is this copy's.
+        std::fs::remove_file(&target).ok();
+        return Err(format!(
             "cannot copy {} to {}: {err}",
             source.display(),
             target.display()
-        )
-    })?;
+        ));
+    }
     Ok(target.to_string_lossy().into_owned())
 }
 
@@ -290,6 +292,31 @@ mod tests {
             false,
         )
         .unwrap_err();
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    /// #414: copy failing after target is made (storage full on phone) leaves no file.
+    /// `/proc/self/mem` stands in: regular file, read fails (EIO) once copy has begun.
+    #[test]
+    fn a_failed_copy_leaves_no_partial_file() {
+        let temp = std::env::temp_dir().join(format!("piirit-saver-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).expect("temp dir");
+        let source = "/proc/self/mem";
+        // Premise: plain copy fails and leaves target. Else this test proves nothing.
+        let probe = temp.join("probe");
+        std::fs::copy(source, &probe).expect_err("copy of /proc/self/mem");
+        assert!(probe.exists(), "std::fs::copy no longer leaves its target");
+
+        let downloads = temp.join("Downloads");
+        let error = copy_into(source, &downloads.to_string_lossy(), "clip.mp4", false)
+            .expect_err("copy that fails midway");
+        assert!(error.contains("cannot copy"), "{error}");
+        let left: Vec<_> = std::fs::read_dir(&downloads)
+            .expect("Downloads made")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        assert!(left.is_empty(), "partial copy left: {left:?}");
         let _ = std::fs::remove_dir_all(&temp);
     }
 
