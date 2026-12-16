@@ -33,6 +33,7 @@ says() {
 
 says false "docs alone skip the Rust jobs" $'docs/BUILDING.md\nREADME.md'
 says false "changelog alone skips them" "CHANGELOG.md"
+says false "changelog entry alone skips them" "changelog.d/437.md"
 says true "a source file runs them" "rust/piirit-shim/src/chat.rs"
 says true "a page runs them" $'docs/BUILDING.md\nqml/pages/GalleryPage.qml'
 says true "code after docs still runs them" $'README.md\nMakefile'

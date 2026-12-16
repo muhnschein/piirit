@@ -67,8 +67,8 @@ User tests RPM on phone; that test judges feel, lag, transitions. Say exactly wh
 - Caveman-full = drop articles, filler, pleasantries, hedging. Fragments OK, short words. Identifiers, paths, code, errors exact. E.g. "`rust/Cargo.lock` stays v3: SDK cargo 1.75 can't read v4."
 - Code comments, `docs/*.md`, this file: caveman-full, rules in BUILDING.md "Comments".
 - Default: no comment. One only for constraint, external quirk, invariant code can't show; one line where possible, four max. Applies to new and touched code; trim old long comments when changing that code anyway, no sweep.
-- `README.md`, `CHANGELOG.md`, release notes, forum posts: plain prose for users, as short and to the point as possible.
-- User-visible change → line in `CHANGELOG.md` under `## Unreleased` (create if missing), same PR.
+- `README.md`, `CHANGELOG.md`, `changelog.d/`, release notes, forum posts: plain prose for users, as short and to the point as possible.
+- User-visible change → new file `changelog.d/<PR number>.md`, same PR: first line `new` (feature) or `other`, then entry as `- ` line with PR link, as in `CHANGELOG.md`. Never edit `CHANGELOG.md` outside a release: own file per PR = no merge conflicts. Format: `scripts/changelog-draft.sh`.
 - No plans, research notes, scratch files in repo.
 
 ## Git and PRs
