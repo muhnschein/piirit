@@ -5,4 +5,4 @@
 # delete a published version: older releases verify against it.
 #
 # <sfos-version> <image@digest>
-5.2.0.15 ghcr.io/muhnschein/piirit-sdk@sha256:870013c63021a7549989bec7f15b5d55b43570cb1ce377482578ae5d577243ac
+5.2.0.15 ghcr.io/muhnschein/piirit-sdk@sha256:fef6a8da2c1de6502ec4e5703f11d454f056a7e8f63060a850269f4e8a73b272
