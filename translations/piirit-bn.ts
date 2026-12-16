@@ -3823,6 +3823,11 @@ Waiting for the device of %2$s to reply…</source>
         <source>Copied to clipboard</source>
         <translation>ক্লিপবোর্ডে কপি করা হয়েছে</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit এই অ্যাপের ইন্টারনেট অ্যাক্সেস বন্ধ করতে পারেনি।</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

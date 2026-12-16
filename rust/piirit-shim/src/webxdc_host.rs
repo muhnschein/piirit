@@ -11,7 +11,9 @@
 //! Guards:
 //! - 127.0.0.1 on kernel port: unreachable off device;
 //! - `Host:` must match: no DNS trick;
-//! - chat API under unguessable `/webxdc-api/<token>/`: port finder gets app files, not chat;
+//! - chat API under unguessable `/webxdc-api/<token>/`; token (bridge, map's scripts) and API
+//!   only to requests with view's cookie, set from key in start address: port finder gets app
+//!   files, not chat;
 //! - exists only while app open;
 //! - CSP: this origin only, no network.
 //!
@@ -35,6 +37,7 @@ const BRIDGE: &str = include_str!("webxdc.js");
 const MAP_VIEW: &str = include_str!("map_view.js");
 
 /// `'self'`: this host only. `unsafe-inline`/`unsafe-eval` for app scripts: origin can't reach out.
+/// `webrtc`: Chromium's, as other clients; Gecko skips it, `qml/webxdc/guard.js` holds.
 const POLICY: &str = "default-src 'self'; \
      script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; \
      style-src 'self' 'unsafe-inline' blob:; \
@@ -43,7 +46,8 @@ const POLICY: &str = "default-src 'self'; \
      font-src 'self' data: blob:; \
      connect-src 'self' data: blob:; \
      form-action 'none'; \
-     frame-ancestors 'none'";
+     frame-ancestors 'none'; \
+     webrtc 'block'";
 
 /// Tile server maps app asks; rewritten in its scripts to `<api>/tile/`, fetched by core
 /// (`get_http_response`: its cache, user agent, proxy). OSM refuses browser engine's own asks.
@@ -95,6 +99,11 @@ struct Shared {
     to_chat: HandedOver,
     /// `/webxdc-api/<token>`: chat; app files at root.
     api: String,
+    /// `/webxdc-start/<key>`: only in view's address; sets [`Shared::cookie`].
+    start: String,
+    /// `name=value` view's requests carry; bridge and chat need it. Name per port: cookies
+    /// ignore port, two open apps share 127.0.0.1.
+    cookie: String,
     /// Required `Host:`.
     authority: String,
     /// Cleared on close; late connections stop.
@@ -150,10 +159,12 @@ pub(crate) async fn start(
     let address = listener
         .local_addr()
         .map_err(|err| format!("cannot serve the app: {err}"))?;
+    let key = token();
     let token = token();
     let authority = format!("127.0.0.1:{}", address.port());
-    // Front page at root.
-    let url = format!("http://{authority}/index.html");
+    let start = format!("/webxdc-start/{key}");
+    // Start sets cookie, then sends view to front page at root.
+    let url = format!("http://{authority}{start}");
     let running = Arc::new(AtomicBool::new(true));
     let changed = Arc::new(Notify::new());
     // Last run's leftovers; see `empty_outbox`.
@@ -163,6 +174,8 @@ pub(crate) async fn start(
         instance,
         to_chat,
         api: format!("/webxdc-api/{token}"),
+        start,
+        cookie: format!("webxdc-{}={key}", address.port()),
         authority,
         running: Arc::clone(&running),
         changed: Arc::clone(&changed),
@@ -203,6 +216,7 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
             let target = head.target.clone();
             let host = head.host.clone();
             let method = head.method.clone();
+            let cookie = head.cookie.clone();
             match read_body(&mut stream, head).await? {
                 None => Response::empty("413 Payload Too Large"),
                 Some(body) => {
@@ -212,6 +226,7 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
                             method,
                             target,
                             host,
+                            cookie,
                             body,
                         },
                     )
@@ -234,6 +249,7 @@ struct Request {
     method: String,
     target: String,
     host: String,
+    cookie: String,
     body: Vec<u8>,
 }
 
@@ -241,6 +257,8 @@ struct Request {
 struct Response {
     status: &'static str,
     content_type: String,
+    /// Extra header lines, `Name: value`.
+    headers: Vec<String>,
     body: Vec<u8>,
     /// Runs after answer is on wire. See `to_chat`.
     after: Option<Box<dyn FnOnce() + Send + Sync>>,
@@ -251,6 +269,7 @@ impl Response {
         Self {
             status: "200 OK",
             content_type: content_type.to_string(),
+            headers: Vec::new(),
             body,
             after: None,
         }
@@ -261,6 +280,7 @@ impl Response {
         Self {
             status,
             content_type: "text/plain; charset=utf-8".to_string(),
+            headers: Vec::new(),
             body: status.as_bytes().to_vec(),
             after: None,
         }
@@ -279,6 +299,7 @@ impl Response {
         Self {
             status,
             content_type: "text/html; charset=utf-8".to_string(),
+            headers: Vec::new(),
             body: body.into_bytes(),
             after: None,
         }
@@ -297,6 +318,8 @@ pub(crate) struct Head {
     pub(crate) method: String,
     pub(crate) target: String,
     pub(crate) host: String,
+    /// `Cookie:` lines, joined.
+    pub(crate) cookie: String,
     /// `Content-Length`, 0 if absent.
     pub(crate) length: usize,
     /// Body bytes already read with head.
@@ -335,6 +358,7 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
     };
 
     let mut host = String::new();
+    let mut cookie = String::new();
     let mut length = 0_usize;
     for line in lines {
         let Some((name, value)) = line.split_once(':') else {
@@ -343,6 +367,11 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
         let value = value.trim();
         if name.eq_ignore_ascii_case("host") {
             host = value.to_string();
+        } else if name.eq_ignore_ascii_case("cookie") {
+            if !cookie.is_empty() {
+                cookie.push_str("; ");
+            }
+            cookie.push_str(value);
         } else if name.eq_ignore_ascii_case("content-length") {
             length = value.parse().unwrap_or(0);
         }
@@ -352,6 +381,7 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
         method: method.to_string(),
         target: target.to_string(),
         host,
+        cookie,
         length,
         started,
     }))
@@ -403,9 +433,15 @@ async fn route(shared: &Shared, request: &Request) -> Response {
         Some((path, query)) => (path, query),
         None => (request.target.as_str(), ""),
     };
+    if path.starts_with("/webxdc-start/") {
+        return started(shared, path, query);
+    }
     // Chat behind token, checked first; missing token refused, not searched.
     if path.starts_with("/webxdc-api") {
-        let Some(rest) = path.strip_prefix(&shared.api) else {
+        let (Some(rest), true) = (
+            path.strip_prefix(&shared.api),
+            has_cookie(shared, &request.cookie),
+        ) else {
             return Response::empty("404 Not Found");
         };
         // `/to-chat` answered before body read (see `handover_asked`).
@@ -422,13 +458,41 @@ async fn route(shared: &Shared, request: &Request) -> Response {
     // Bridge answered before archive: app's own `webxdc.js` is shadowed.
     match (request.method.as_str(), path) {
         ("GET", "" | "/" | "/index.html") => index(shared).await,
-        ("GET", "/webxdc.js") => Response::new(
+        ("GET", "/webxdc.js") if has_cookie(shared, &request.cookie) => Response::new(
             "text/javascript; charset=utf-8",
             bridge(shared).into_bytes(),
         ),
-        ("GET", inner) => blob(shared, inner).await,
+        ("GET", "/webxdc.js") => Response::empty("404 Not Found"),
+        ("GET", inner) => blob(shared, inner, has_cookie(shared, &request.cookie)).await,
         _ => Response::empty("404 Not Found"),
     }
+}
+
+/// View's first ask (again after `keepInside`): cookie set, sent on to front page with query
+/// kept. Wrong key: 404.
+fn started(shared: &Shared, path: &str, query: &str) -> Response {
+    if path != shared.start {
+        return Response::empty("404 Not Found");
+    }
+    let mut response = Response::empty("303 See Other");
+    let query = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{query}")
+    };
+    response.headers = vec![
+        format!("Location: /index.html{query}"),
+        format!(
+            "Set-Cookie: {}; Path=/; HttpOnly; SameSite=Strict",
+            shared.cookie
+        ),
+    ];
+    response
+}
+
+/// Request carries view's cookie?
+fn has_cookie(shared: &Shared, cookie: &str) -> bool {
+    cookie.split(';').any(|pair| pair.trim() == shared.cookie)
 }
 
 /// App's front page, API put first.
@@ -443,14 +507,15 @@ async fn index(shared: &Shared) -> Response {
     }
 }
 
-/// One archive file, named as asked.
-async fn blob(shared: &Shared, path: &str) -> Response {
+/// One archive file, named as asked. Map's scripts carry token: rewritten for view only.
+async fn blob(shared: &Shared, path: &str, view: bool) -> Response {
     let Some(name) = archive_path(path) else {
         return Response::empty("404 Not Found");
     };
     match file(shared, &name).await {
         Ok(bytes)
-            if shared.instance.internet_access
+            if view
+                && shared.instance.internet_access
                 && content_type(&name).starts_with("text/javascript") =>
         {
             let script =
@@ -611,13 +676,15 @@ fn handover_asked(shared: &Shared, head: &Head) -> bool {
         return false;
     }
     let path = head.target.split('?').next().unwrap_or_default();
-    head.method == "POST" && path == format!("{}/to-chat", shared.api)
+    head.method == "POST"
+        && path == format!("{}/to-chat", shared.api)
+        && has_cookie(shared, &head.cookie)
 }
 
 /// File and/or text leaving app. File is raw body, streamed to cache; name and text in query.
-/// No size limit (off heap; copy removed once saved, outbox emptied at start); full disk:
-/// `500`. Path handed on, as pickers do. Name: last component (`../../../etc/passwd` ->
-/// `passwd`).
+/// No size limit (off heap; copy removed once saved, outbox emptied at start); full disk or
+/// body cut short: `500`, copy removed. Path handed on, as pickers do. Name: last component
+/// (`../../../etc/passwd` -> `passwd`).
 async fn take_handover(
     shared: &Shared,
     stream: &mut TcpStream,
@@ -640,16 +707,17 @@ async fn take_handover(
         drain(stream, head.started.len(), head.length).await?;
         return Ok(Response::empty("400 Bad Request"));
     };
-    match write_streamed(stream, &path, &head).await? {
+    let written = write_streamed(stream, &path, &head).await;
+    if !matches!(written, Ok(Written::Done)) {
+        drop(tokio::fs::remove_file(&path).await);
+    }
+    match written? {
         Written::Done => Ok(handed_over(
             shared,
             path.to_string_lossy().into_owned(),
             message,
         )),
-        Written::Failed => {
-            drop(tokio::fs::remove_file(&path).await);
-            Ok(Response::empty("500 Internal Server Error"))
-        }
+        Written::Failed => Ok(Response::empty("500 Internal Server Error")),
     }
 }
 
@@ -691,7 +759,8 @@ async fn write_streamed(
         rest = arrived;
         taken = taken.saturating_add(read);
     }
-    if file.flush().await.is_err() {
+    // Page gone mid-body (reload, navigation): partial file is no file.
+    if taken < head.length || file.flush().await.is_err() {
         return Ok(Written::Failed);
     }
     Ok(Written::Done)
@@ -971,13 +1040,23 @@ pub(crate) fn token() -> String {
 
 /// Writes answer with policy: own origin, what it may do.
 async fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Result<()> {
+    let extra = response
+        .headers
+        .iter()
+        .fold(String::new(), |mut lines, line| {
+            lines.push_str(line);
+            lines.push_str("\r\n");
+            lines
+        });
     let head = format!(
         "HTTP/1.1 {}\r\n\
          Content-Type: {}\r\n\
          Content-Length: {}\r\n\
          Content-Security-Policy: {POLICY}\r\n\
          X-Content-Type-Options: nosniff\r\n\
+         X-DNS-Prefetch-Control: off\r\n\
          Cache-Control: no-store\r\n\
+         {extra}\
          Connection: close\r\n\
          \r\n",
         response.status,

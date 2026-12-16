@@ -105,6 +105,46 @@ const PROBE_QML: &str = r"
             view.loaded = true
             return 'ok'
         }
+        // Engine taking the view, then frame script answering the page's
+        // ask, the engine's job; and what was loaded.
+        function guard() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            if (!view.initialized) {
+                view.initialized = true
+                view.viewInitialized()
+            }
+            if (view.sent.indexOf('piirit:guard {};') < 0) { return 'not-asked:' + view.sent }
+            view.recvAsyncMessage('piirit:guarded', {})
+            return 'ok'
+        }
+        // Engine took the view, but the guard never answers (script failed
+        // in the engine): the page gives up and says so. Wait cut short.
+        function silent() {
+            var view = findIn(loader.item, 'webxdcView')
+            var wait = findIn(loader.item, 'guardWait')
+            if (!view || !wait) { return 'missing' }
+            wait.interval = 1
+            view.initialized = true
+            view.viewInitialized()
+            return 'ok'
+        }
+        function shown() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            return '' + view.url + '|' + loader.item.errorMessage
+        }
+        function unguard() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            view.recvAsyncMessage('piirit:unguarded', {})
+            return '' + view.url + '|' + loader.item.errorMessage
+        }
+        function frames() {
+            var view = findIn(loader.item, 'webxdcView')
+            if (!view) { return 'missing:webxdcView' }
+            return view.frameScripts + '|' + view.listeners
+        }
         // An app trying to take the view somewhere else, which is what
         // window.location does.
         function wander(where) {
@@ -238,6 +278,13 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     });
 
     plan.after(2, move || unsafe {
+        // Served, but frame script not in: view stays empty.
+        record!(
+            "unguarded-url",
+            call!("get", QString::from("webxdcView"), QString::from("url"))
+        );
+        record!("frames", call!("frames"));
+        record!("guard", call!("guard"));
         record!(
             "url",
             call!("get", QString::from("webxdcView"), QString::from("url"))
@@ -346,6 +393,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     });
 
     plan.until(1, 10, move |last| unsafe {
+        call!("guard");
         let url = call!("get", QString::from("webxdcView"), QString::from("url"));
         let done = !url.is_empty();
         if done || last {
@@ -368,6 +416,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                 "map-home",
                 call!("get", QString::from("webxdcView"), QString::from("url"))
             );
+            // A window kept WebRTC: app gone, reason shown.
+            record!("unguarded", call!("unguard"));
             record!(
                 "empty",
                 call!(
@@ -387,9 +437,25 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                     call!("get", QString::from(name), QString::from(property))
                 );
             }
-            (*engine_ptr).quit();
         }
         done
+    });
+
+    plan.after(1, move || unsafe {
+        record!(
+            "silent-load",
+            call!("loadMap", QString::from(common::page_url("WebxdcPage.qml")))
+        );
+        record!("silent", call!("silent"));
+    });
+    plan.until(1, 50, move |last| unsafe {
+        let shown = call!("shown");
+        if shown.starts_with("about:blank|") || last {
+            record!("silent-shown", shown);
+            (*engine_ptr).quit();
+            return true;
+        }
+        false
     });
 
     plan.run();
@@ -421,14 +487,45 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not carry over the name the row already knew. {context}"
     );
 
+    assert_eq!(value("silent-load"), "ok", "{context}");
+    assert_eq!(value("silent"), "ok", "{context}");
+    assert_eq!(
+        value("silent-shown"),
+        "about:blank|Piirit could not block this app's internet access.",
+        "a guard that never answered left the page waiting for good. {context}"
+    );
+    assert_eq!(
+        value("unguarded"),
+        "about:blank|Piirit could not block this app's internet access.",
+        "a view the guard reported as still holding WebRTC kept its app, or \
+         said nothing. {context}"
+    );
+    assert_eq!(
+        value("unguarded-url"),
+        "",
+        "the view was pointed at the app before the frame script that takes \
+         WebRTC away reported in. {context}"
+    );
+    assert!(
+        value("frames").contains("webxdc/guard.js;")
+            && value("frames").contains("|piirit:guarded;"),
+        "the page did not load the WebRTC guard and listen for it: {}. \
+         {context}",
+        value("frames")
+    );
+    assert_eq!(
+        value("guard"),
+        "ok",
+        "the page did not ask the guard once the engine took the view. {context}"
+    );
     assert!(
         value("url").starts_with("http://127.0.0.1:"),
         "the view was not pointed at the app the shim serves: {}. {context}",
         value("url")
     );
     assert!(
-        value("url").ends_with("/index.html"),
-        "the view was not pointed at the app's own page: {}. {context}",
+        value("url").contains("/webxdc-start/") && !value("url").contains('?'),
+        "the view was not pointed at the app's start address: {}. {context}",
         value("url")
     );
     assert_eq!(
@@ -543,7 +640,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     assert_eq!(value("map"), "ok", "{context}");
     assert!(
         value("map-url").starts_with("http://127.0.0.1:")
-            && value("map-url").ends_with("/index.html?poi=1.5,2.5"),
+            && value("map-url").contains("/webxdc-start/")
+            && value("map-url").ends_with("?poi=1.5,2.5"),
         "the map was not pointed where to look. {context}"
     );
     assert_eq!(
