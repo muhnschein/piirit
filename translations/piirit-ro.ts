@@ -3836,6 +3836,11 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
         <source>Copied to clipboard</source>
         <translation>Copiat în clipboard</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nu a putut bloca accesul la internet al acestei aplicații.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

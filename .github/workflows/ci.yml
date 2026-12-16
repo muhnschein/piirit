@@ -167,6 +167,8 @@ jobs:
       - run: ./ci/apt-install-selftest.sh
       # ci/changes.sh: wrong rule = code PR green without tests.
       - run: ./ci/changes-selftest.sh
+      # changelog.d/: bad entry = lost from release notes.
+      - run: ./ci/changelog-selftest.sh
       # ci/core-backtraces.sh: wrong = a crashed test leaves no stack.
       - run: ./ci/core-backtraces-selftest.sh
 

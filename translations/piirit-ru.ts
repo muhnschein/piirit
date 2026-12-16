@@ -3840,6 +3840,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Copied to clipboard</source>
         <translation>Скопировано в буфер обмена</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit не удалось заблокировать доступ этого приложения к интернету.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

@@ -3819,6 +3819,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Copied to clipboard</source>
         <translation>கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>இந்தச் செயலியின் இணைய அணுகலை Piirit-ஆல் தடுக்க முடியவில்லை.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

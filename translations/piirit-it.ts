@@ -3823,6 +3823,11 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <source>Copied to clipboard</source>
         <translation>Copiato negli appunti</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit non è riuscito a bloccare l’accesso a internet di questa app.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

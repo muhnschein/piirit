@@ -46,7 +46,7 @@ on:
     tags: ["v*", "build-*"]
     branches: [main]
     # Docs only: nothing packaged changes. Tags ignore path filters.
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "changelog.d/**"]
 
 # Workflow needs tree read only; each job adds its own extra permissions, so
 # neither holds the other's.
@@ -166,6 +166,9 @@ jobs:
           if [ -n "$wanted" ]; then
             [ "$wanted" = "$version" ] || {
               echo "::error::release $wanted, but rpm/harbour-piirit.spec says Version: $version"; exit 1; }
+            entries=$(./scripts/changelog-draft.sh)
+            [ -z "$entries" ] || {
+              echo "::error::changelog.d/ has entries not in CHANGELOG.md; fold them into $version's section"; exit 1; }
             release="1"
           elif [ -n "$REHEARSE" ]; then
             release="1"

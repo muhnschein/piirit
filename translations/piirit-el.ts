@@ -3819,6 +3819,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Copied to clipboard</source>
         <translation>Αντιγράφηκε στο πρόχειρο</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Το Piirit δεν μπόρεσε να αποκλείσει την πρόσβαση αυτής της εφαρμογής στο διαδίκτυο.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

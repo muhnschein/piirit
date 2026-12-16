@@ -3840,6 +3840,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <source>Copied to clipboard</source>
         <translation>Zkopírováno do schránky</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nemohl zablokovat přístup této aplikace k internetu.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

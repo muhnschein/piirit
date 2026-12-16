@@ -3840,6 +3840,11 @@ Ak ste predtým používali nešifrované čety, nestratili sa a zostávajú či
         <source>Copied to clipboard</source>
         <translation>Skopírované do schránky</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nemohol zablokovať prístup tejto aplikácie na internet.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

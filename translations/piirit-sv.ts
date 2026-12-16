@@ -3823,6 +3823,11 @@ Om du tidigare använde okrypterade chattar är de inte förlorade och går fort
         <source>Copied to clipboard</source>
         <translation>Kopierat till urklipp</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit kunde inte blockera appens internetåtkomst.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

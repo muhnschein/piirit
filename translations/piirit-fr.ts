@@ -3823,6 +3823,11 @@ Si vous utilisiez des discussions non chiffrées, elles ne sont pas perdues et r
         <source>Copied to clipboard</source>
         <translation>Copié dans le presse-papiers</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit n’a pas pu bloquer l’accès à internet de cette application.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

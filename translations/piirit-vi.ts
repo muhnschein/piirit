@@ -3802,6 +3802,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <source>Copied to clipboard</source>
         <translation>Đã sao chép vào bộ nhớ tạm</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit không thể chặn quyền truy cập internet của ứng dụng này.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

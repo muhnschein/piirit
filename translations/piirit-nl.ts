@@ -3819,6 +3819,11 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
         <source>Copied to clipboard</source>
         <translation>Gekopieerd naar klembord</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit kon de internettoegang van deze app niet blokkeren.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

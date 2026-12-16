@@ -3823,6 +3823,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Copied to clipboard</source>
         <translation>ਕਲਿੱਪਬੋਰਡ ਉੱਤੇ ਕਾਪੀ ਕੀਤਾ</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit ਇਸ ਐਪ ਦੀ ਇੰਟਰਨੈੱਟ ਪਹੁੰਚ ਨੂੰ ਬਲੌਕ ਨਹੀਂ ਕਰ ਸਕਿਆ।</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

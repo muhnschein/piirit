@@ -3806,6 +3806,11 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <source>Copied to clipboard</source>
         <translation>Panoya kopyalandı</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit bu uygulamanın internet erişimini engelleyemedi.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>

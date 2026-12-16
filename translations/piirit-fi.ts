@@ -3819,6 +3819,11 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
         <source>Copied to clipboard</source>
         <translation>Kopioitu leikepöydälle</translation>
     </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit ei voinut estää tämän sovelluksen internetyhteyttä.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
