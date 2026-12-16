@@ -1,0 +1,391 @@
+//! Message link whose label is not its address asks first, showing address (#401); plain link
+//! opens at once. Bubble and message page both; dialog opens address on accept.
+//!
+//! Opening reads back from Qt's own log: offscreen platform opens nothing, says what it was asked.
+
+// Qt harness: see qml_voice.rs.
+#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+
+use std::sync::Mutex;
+
+use piirit_shim::DeltaChatCore;
+use qmetaobject::log::{install_message_handler, QMessageLogContext, QtMsgType};
+use qmetaobject::*;
+
+mod common;
+
+/// Qt's messages while test runs.
+static QT_MESSAGES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+extern "C" fn keep_message(_: QtMsgType, _: &QMessageLogContext, message: &QString) {
+    if let Ok(mut messages) = QT_MESSAGES.lock() {
+        messages.push(message.to_string());
+    }
+}
+
+/// Addresses Qt was asked to open so far.
+fn opened() -> Vec<String> {
+    QT_MESSAGES
+        .lock()
+        .map(|messages| {
+            messages
+                .iter()
+                .filter_map(|line| line.split("openUrl() for '").nth(1))
+                .filter_map(|rest| rest.split('\'').next())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+const PROBE_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    Item {
+        width: 540
+        height: 900
+        // Silica's `pageStack`, recorded not performed.
+        property QtObject pageStack: QtObject {
+            property string log: ''
+            function push(page, properties) {
+                log += ('' + page).split('/').pop() + '(' + properties.url + ')|'
+                return null
+            }
+        }
+        function pushed() { var was = pageStack.log; pageStack.log = ''; return was }
+        Loader { id: loader; width: 540; height: 900 }
+        function load(url, properties) {
+            loader.setSource('', {})
+            loader.setSource(url, JSON.parse(properties))
+            return loader.status === Loader.Ready ? 'ok' : 'load-failed'
+        }
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            if (node.contentItem && node.contentItem !== node) {
+                return findIn(node.contentItem, name)
+            }
+            return null
+        }
+        function get(name, property) {
+            var item = findIn(loader.item, name)
+            return item ? '' + item[property] : 'missing:' + name
+        }
+        // Tap on link in label, as Qt reports it.
+        function tapLink(name, link) {
+            var item = findIn(loader.item, name)
+            if (!item) { return 'missing:' + name }
+            item.linkActivated(link)
+            return 'ok'
+        }
+        function accept() { loader.item.accepted(); return 'ok' }
+    }
+";
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn a_labelled_link_shows_its_address_before_it_opens() {
+    let temp = common::temp_tree("open-link");
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // SAFETY: single-threaded; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    }
+    install_message_handler(Some(keep_message));
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(PROBE_QML));
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    macro_rules! call {
+        ($name:expr $(, $arg:expr)*) => {{
+            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
+        }};
+    }
+    macro_rules! record {
+        ($label:expr, $value:expr) => {
+            (*steps_ptr).push(($label, $value))
+        };
+    }
+    let asked = "piirit-ask:https://evil.example/login";
+    let direct = "https://example.org/a";
+    let mut plan = common::Plan::default();
+    plan.after(1, move || unsafe {
+        // Bubble.
+        record!(
+            "bubble",
+            call!(
+                "load",
+                QString::from(common::component_url("MessageDelegate.qml")),
+                QString::from(r#"{"width": 540, "messageText": "x"}"#)
+            )
+        );
+        record!(
+            "bubble-asked",
+            call!(
+                "tapLink",
+                QString::from("messageLabel"),
+                QString::from(asked)
+            )
+        );
+        record!("bubble-asked-push", call!("pushed"));
+        record!(
+            "bubble-plain",
+            call!(
+                "tapLink",
+                QString::from("messageLabel"),
+                QString::from(direct)
+            )
+        );
+        record!("bubble-plain-push", call!("pushed"));
+        record!("bubble-opened", opened().join(","));
+        // Message page.
+        record!(
+            "page",
+            call!(
+                "load",
+                QString::from(common::page_url("MessagePage.qml")),
+                QString::from(r#"{"accountId": 1, "messageId": 11, "senderName": "Ada"}"#)
+            )
+        );
+        record!(
+            "page-asked",
+            call!("tapLink", QString::from("bodyLabel"), QString::from(asked))
+        );
+        record!("page-asked-push", call!("pushed"));
+        record!(
+            "page-plain",
+            call!("tapLink", QString::from("bodyLabel"), QString::from(direct))
+        );
+        record!("page-plain-push", call!("pushed"));
+        record!("page-opened", opened().join(","));
+        // Dialog: real address shown, opened on accept only.
+        record!(
+            "dialog",
+            call!(
+                "load",
+                QString::from(common::page_url("OpenLinkDialog.qml")),
+                QString::from(r#"{"url": "https://evil.example/login"}"#)
+            )
+        );
+        record!(
+            "dialog-address",
+            call!(
+                "get",
+                QString::from("openLinkAddress"),
+                QString::from("text")
+            )
+        );
+        record!(
+            "dialog-address-format",
+            call!(
+                "get",
+                QString::from("openLinkAddress"),
+                QString::from("textFormat")
+            )
+        );
+        record!(
+            "dialog-question",
+            call!(
+                "get",
+                QString::from("openLinkQuestion"),
+                QString::from("text")
+            )
+        );
+        record!("dialog-unopened", opened().join(","));
+        record!("dialog-accept", call!("accept"));
+        record!("dialog-opened", opened().join(","));
+        (*engine_ptr).quit();
+    });
+    plan.run();
+    engine.exec();
+
+    let value = |label: &str| {
+        steps
+            .iter()
+            .find(|(name, _)| *name == label)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    };
+    let context = format!("steps: {steps:?}");
+    for page in ["bubble", "page", "dialog"] {
+        assert_eq!(value(page), "ok", "{page} did not load. {context}");
+    }
+    assert_eq!(
+        (value("bubble-asked-push"), value("page-asked-push")),
+        (
+            "OpenLinkDialog.qml(https://evil.example/login)|".to_string(),
+            "OpenLinkDialog.qml(https://evil.example/login)|".to_string()
+        ),
+        "a labelled link did not ask first with its real address. {context}"
+    );
+    assert_eq!(
+        (
+            value("bubble-plain-push"),
+            value("bubble-opened"),
+            value("page-plain-push"),
+            value("page-opened")
+        ),
+        (
+            String::new(),
+            direct.to_string(),
+            String::new(),
+            format!("{direct},{direct}")
+        ),
+        "a plain link did not open at once, or a labelled one opened without asking. {context}"
+    );
+    assert_eq!(
+        (
+            value("dialog-address"),
+            value("dialog-address-format"),
+            value("dialog-question")
+        ),
+        (
+            "https://evil.example/login".to_string(),
+            // Text.PlainText.
+            "0".to_string(),
+            "Do you want to open this link?".to_string()
+        ),
+        "the dialog does not show the real address as plain text. {context}"
+    );
+    assert_eq!(
+        (value("dialog-unopened"), value("dialog-opened")),
+        (
+            format!("{direct},{direct}"),
+            format!("{direct},{direct},https://evil.example/login")
+        ),
+        "the dialog opened the address before it was accepted, or not on accept. {context}"
+    );
+}
+
+/// Sent messages drawn as bubble draws them; each one link only, so its first char is link.
+const LINKS_QML: &str = r"
+    import QtQuick 2.0
+    import Piirit 1.0
+    Item {
+        ChatMessages { id: chat; account_id: 1; chat_id: 1 }
+        Column {
+            Repeater {
+                id: rows
+                model: chat.rows
+                Text {
+                    property string sent: model.text
+                    width: 4000
+                    textFormat: Text.StyledText
+                    text: model.styled_text
+                }
+            }
+        }
+        function send(text) { chat.send(text); return 'ok' }
+        // Link Qt hands to `onLinkActivated` for tap on first char of sent text.
+        function tapped(text) {
+            for (var i = 0; i < rows.count; i++) {
+                var row = rows.itemAt(i)
+                if (row && row.sent === text) { return row.linkAt(2, row.height / 2) }
+            }
+            return 'missing'
+        }
+    }
+";
+
+#[test]
+fn qt_takes_the_address_the_message_gave_and_no_other() {
+    let temp = common::temp_tree("open-link-qt");
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // SAFETY: single-threaded; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(LINKS_QML));
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+
+    // (sent, link Qt must hand over).
+    let cases: [(&str, &str); 5] = [
+        // Quote used to end href; message's own second href won, unmarked (#401).
+        (
+            "[https://bank.example/](https://bank.example/'href='https://evil.example/)",
+            "piirit-ask:https://bank.example/%27href=%27https://evil.example/",
+        ),
+        (
+            "[x](https://a.example/\"href=\"https://evil.example/)",
+            "piirit-ask:https://a.example/%22href=%22https://evil.example/",
+        ),
+        // Qt reads href raw: `&amp;` would reach browser as is.
+        ("https://x.example/?a=1&b=2", "https://x.example/?a=1&b=2"),
+        (
+            "[x](https://x.example/?a=1&b=2)",
+            "piirit-ask:https://x.example/?a=1&b=2",
+        ),
+        (
+            "[https://x.example/a](https://x.example/a)",
+            "https://x.example/a",
+        ),
+    ];
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let tapped: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let mut plan = common::Plan::default();
+    // One at a time: model takes no send while one is out.
+    for (sent, _) in cases {
+        plan.after(1, move || unsafe {
+            (*engine_ptr).invoke_method("send".into(), &[QVariant::from(QString::from(sent))]);
+        });
+    }
+    let seen = tapped.clone();
+    plan.until(1, 30, move |last| unsafe {
+        let links: Vec<String> = cases
+            .iter()
+            .map(|(sent, _)| {
+                let result = (*engine_ptr)
+                    .invoke_method("tapped".into(), &[QVariant::from(QString::from(*sent))]);
+                QString::from_qvariant(result)
+                    .map(|value| value.to_string())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let done = !links.iter().any(|link| link == "missing");
+        if done || last {
+            *seen.borrow_mut() = links;
+            (*engine_ptr).quit();
+        }
+        done
+    });
+    plan.run();
+    engine.exec();
+
+    let want: Vec<String> = cases.iter().map(|(_, link)| (*link).to_string()).collect();
+    assert_eq!(
+        *tapped.borrow(),
+        want,
+        "a tap did not hand Qt the address as sent, marked when its label is not the address"
+    );
+}

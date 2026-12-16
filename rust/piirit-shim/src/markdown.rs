@@ -3,9 +3,9 @@
 //! Sailfish Qt 5.6 has no Markdown (`Text` got it in 5.14); other clients send it. Typed subset:
 //! emphasis, strikethrough, code, headings, links; no block model.
 //!
-//! Safe: every message char escaped; only tags are ours. `<img src="https://tracker/p.gif">`
-//! stays text (hence plain labels, `tests/qml_syntax.rs`). Links reach network only on tap.
-//! Rendered or off; no marker-stripping mode.
+//! Safe: text escaped, hrefs percent-encoded (`push_href`); only tags are ours.
+//! `<img src="https://tracker/p.gif">` stays text (hence plain labels, `tests/qml_syntax.rs`).
+//! Links reach network only on tap. Rendered or off; no marker-stripping mode.
 
 use crate::links::url_spans;
 
@@ -152,6 +152,21 @@ fn push_escaped(out: &mut String, text: &str) {
     }
 }
 
+/// URL as `StyledText` href. Qt reads attribute raw (`&amp;` stays literal), value ends at any
+/// quote: `'` would let message add own href (#401). `>` encoded too: `Emoji.js` ends tag at
+/// first `>`. Rest kept.
+fn push_href(out: &mut String, url: &str) {
+    for c in url.chars() {
+        match c {
+            '"' => out.push_str("%22"),
+            '\'' => out.push_str("%27"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            _ => out.push(c),
+        }
+    }
+}
+
 /// One line of text: emphasis, code, links, rest escaped.
 fn inline(line: &str, out: &mut String) {
     let mut links = url_spans(line).into_iter().peekable();
@@ -203,7 +218,12 @@ fn code_span(rest: &str, out: &mut String) -> Option<usize> {
     Some(code.len().saturating_add(2))
 }
 
+/// Href mark of link whose label is not its address: tap shows address first
+/// (`OpenLinkDialog.qml`).
+const ASK_FIRST: &str = "piirit-ask:";
+
 /// `[text](https://...)`: text shown, link on tap. Web and mail only; no `file:`, `javascript:`.
+/// Label not the address: marked [`ASK_FIRST`], label can name another site (#401).
 fn link_span(line: &str, at: usize, searches: &mut Searches, out: &mut String) -> Option<usize> {
     if !line.get(at..)?.starts_with('[') {
         return None;
@@ -247,13 +267,18 @@ fn link_span(line: &str, at: usize, searches: &mut Searches, out: &mut String) -
             return None;
         }
     }
-    push_link(out, url.trim_end(), text);
+    let url = url.trim_end();
+    if text.trim() == url {
+        push_link(out, url, text);
+    } else {
+        push_link(out, &format!("{ASK_FIRST}{url}"), text);
+    }
     Some(text.len().saturating_add(url_typed.len()).saturating_add(4))
 }
 
 fn push_link(out: &mut String, url: &str, text: &str) {
     out.push_str("<a href=\"");
-    push_escaped(out, url);
+    push_href(out, url);
     out.push_str("\">");
     push_escaped(out, text);
     out.push_str("</a>");
@@ -503,11 +528,12 @@ mod tests {
         assert_eq!(render("*a **b* c*"), "<i>a **b</i> c*");
         assert_eq!(
             render("[a [b](https://x.org/) c]"),
-            "<a href=\"https://x.org/\">a [b</a> c]"
+            "<a href=\"piirit-ask:https://x.org/\">a [b</a> c]"
         );
         assert_eq!(
             render("[a](mailto:x y) [b]( mailto:z ) [c](http://q)"),
-            "[a](mailto:x y) <a href=\"mailto:z\">b</a> <a href=\"http://q\">c</a>"
+            "[a](mailto:x y) <a href=\"piirit-ask:mailto:z\">b</a> \
+             <a href=\"piirit-ask:http://q\">c</a>"
         );
     }
 
@@ -519,17 +545,45 @@ mod tests {
         );
         assert_eq!(
             render("[the page](https://example.org/)"),
-            "<a href=\"https://example.org/\">the page</a>"
+            "<a href=\"piirit-ask:https://example.org/\">the page</a>"
         );
         assert_eq!(
             render("[mail](mailto:a@example.org)"),
-            "<a href=\"mailto:a@example.org\">mail</a>"
+            "<a href=\"piirit-ask:mailto:a@example.org\">mail</a>"
         );
         assert_eq!(
             styled("[x](javascript:alert(1))"),
             "[x](javascript:alert(1))"
         );
         assert_eq!(styled("[x](file:///etc/passwd)"), "[x](file:///etc/passwd)");
+    }
+
+    #[test]
+    fn a_label_that_is_not_its_address_is_marked_to_ask_first() {
+        // Label naming one site, link to another (#401).
+        assert_eq!(
+            render("[https://bank.example/login](https://evil.example/login)"),
+            "<a href=\"piirit-ask:https://evil.example/login\">https://bank.example/login</a>"
+        );
+        // Quote must not end href: Qt would take message's own second href, unmarked.
+        assert_eq!(
+            render("[https://bank.example/](https://bank.example/'href='https://evil.example/)"),
+            "<a href=\"piirit-ask:https://bank.example/%27href=%27https://evil.example/\">\
+             https://bank.example/</a>"
+        );
+        assert_eq!(
+            render("[x](https://a.example/\"<b>)"),
+            "<a href=\"piirit-ask:https://a.example/%22%3Cb%3E\">x</a>"
+        );
+        // Label that is the address hides nothing.
+        assert_eq!(
+            render("[ https://example.org/a ]( https://example.org/a )"),
+            "<a href=\"https://example.org/a\"> https://example.org/a </a>"
+        );
+        assert_eq!(
+            render("go to https://example.org/a"),
+            "go to <a href=\"https://example.org/a\">https://example.org/a</a>"
+        );
     }
 
     #[test]
@@ -548,7 +602,7 @@ mod tests {
         assert_eq!(render("`<b>`"), "<tt>&lt;b&gt;</tt>");
         assert_eq!(
             render("[<i>](https://example.org/?a=1&b=2)"),
-            "<a href=\"https://example.org/?a=1&amp;b=2\">&lt;i&gt;</a>"
+            "<a href=\"piirit-ask:https://example.org/?a=1&b=2\">&lt;i&gt;</a>"
         );
     }
 

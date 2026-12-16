@@ -118,6 +118,10 @@ const PROBE_QML: &str = r"
             loader.item.openChatAbove(chatId, chatName, file, text)
             return 'ok'
         }
+        function openAboveAt(chatId, messageId) {
+            loader.item.openChatAbove(chatId, '', '', '', messageId)
+            return 'ok'
+        }
         // Chat page opened around the list (new chat, QR, share) says it is on screen, then
         // gone: which of an arrival there and one elsewhere are announced.
         function onScreen(chatId, otherId) {
@@ -377,6 +381,17 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             QString::from("ada@example.org")
         );
         record!("shared-text-stack", call!("stackLog"));
+        // Media page's Show in chat with no conversation of that chat below: opens at message.
+        call!("openAboveAt", 7, 15);
+        record!("at-message-stack", call!("stackLog"));
+        record!(
+            "at-message-viewing",
+            call!(
+                "get",
+                QString::from("notifier"),
+                QString::from("viewingChatId")
+            )
+        );
         record!("on-screen", call!("onScreen", 8, 9));
         (*engine_ptr).quit();
     });
@@ -537,6 +552,16 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
                 .to_string()
         ),
         "a contact shared from its page does not reach the picked chat's bar or field. {context}"
+    );
+    assert_eq!(
+        (value("at-message-stack"), value("at-message-viewing")),
+        (
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":7,"chatName":"","findMessageId":15}|"#
+                .to_string(),
+            "7".to_string()
+        ),
+        "Show in chat from a media page with no conversation below does not open that chat \
+         at the message, or the list does not count it as the open chat. {context}"
     );
     assert_eq!(
         value("on-screen"),

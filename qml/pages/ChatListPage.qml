@@ -178,8 +178,9 @@ Page {
     }
 
     /// Replaces the pages above the list, so back returns here; sets the open chat for notifications.
-    /// `sharedFile`, `sharedText`: handed to chat as a share is (ContactPage's Share).
-    function openChatAbove(chatId, chatName, sharedFile, sharedText) {
+    /// `sharedFile`, `sharedText`: handed to chat as a share is (ContactPage's Share). `messageId`:
+    /// opens at it (media page's Show in chat).
+    function openChatAbove(chatId, chatName, sharedFile, sharedText, messageId) {
         notifier.viewingChatId = chatId
         var properties = {
             accountId: page.accountId,
@@ -191,6 +192,9 @@ Page {
         }
         if (sharedText) {
             properties.sharedText = sharedText
+        }
+        if (messageId) {
+            properties.findMessageId = messageId
         }
         pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }

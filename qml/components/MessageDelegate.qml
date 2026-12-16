@@ -751,8 +751,15 @@ Item {
             // Plain unless shim rendered: see top.
             textFormat: root.bodyStyled ? Text.StyledText : Text.PlainText
             text: root.bodyText
-            // Link followed on tap only.
-            onLinkActivated: Qt.openUrlExternally(link)
+            // Link followed on tap only; labelled one shows its address first (OpenLinkDialog).
+            onLinkActivated: {
+                if (link.indexOf("piirit-ask:") === 0) {
+                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
+                                   { url: link.substring("piirit-ask:".length) })
+                } else {
+                    Qt.openUrlExternally(link)
+                }
+            }
 
             // Big emoji in place of text.
             Repeater {
