@@ -260,7 +260,7 @@ pub struct DeltaChatCore {
     /// Web engine's profile into Piirit's data dir. Before pushing any page that has a web view
     /// (each push site; `qml_syntax.rs` checks); see `web_profile`.
     pub prepare_web_engine: qt_method!(fn(&self)),
-    /// [`crate::web_profile::prepare`] ran (tests' page stacks check at push).
+    /// `prepare_web_engine` ran (tests' page stacks check at push).
     pub web_engine_prepared: qt_method!(fn(&self) -> bool),
 
     /// Create unconfigured account.

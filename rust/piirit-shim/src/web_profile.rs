@@ -34,7 +34,7 @@ pub fn prepare() {
     initialize();
 }
 
-/// Whether [`prepare`] ran.
+/// Whether `prepare` ran.
 #[must_use]
 pub fn prepared() -> bool {
     PREPARED.load(Ordering::SeqCst)
