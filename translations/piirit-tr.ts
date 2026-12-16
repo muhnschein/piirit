@@ -2016,6 +2016,22 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>Aç</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>Bu bağlantıyı açmak istiyor musunuz?</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
@@ -3789,6 +3805,11 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Copied to clipboard</source>
         <translation>Panoya kopyalandı</translation>
+    </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit bu uygulamanın internet erişimini engelleyemedi.</translation>
     </message>
 </context>
 <context>

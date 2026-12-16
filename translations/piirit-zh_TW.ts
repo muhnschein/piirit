@@ -2012,6 +2012,22 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>開啟</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>你想開啟此連結嗎？</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
@@ -3783,6 +3799,11 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Copied to clipboard</source>
         <translation>已複製到剪貼簿</translation>
+    </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit 無法阻止此應用程式存取網際網路。</translation>
     </message>
 </context>
 <context>

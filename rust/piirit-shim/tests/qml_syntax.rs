@@ -1847,7 +1847,7 @@ fn qualified_uses(code: &str) -> Vec<(usize, String)> {
 #[test]
 fn qml_reads_no_name_that_is_not_there() {
     // In scope without declaring.
-    const IN_SCOPE: [&str; 26] = [
+    const IN_SCOPE: [&str; 27] = [
         // Grouped props and configured element's props, unqualified.
         "anchors",
         "font",
@@ -1877,6 +1877,8 @@ fn qml_reads_no_name_that_is_not_there() {
         "pinch",
         // MouseEvent to MouseArea handlers.
         "mouse",
+        // Text `linkActivated` argument; message bubble, message page.
+        "link",
         // Delegate scope.
         "model",
         "modelData",

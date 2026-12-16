@@ -136,7 +136,15 @@ Page {
                 textFormat: page.drawsStyled || page.emojiText.length > 0
                             ? Text.StyledText : Text.PlainText
                 text: page.emojiText.length > 0 ? page.emojiText : page.shownText
-                onLinkActivated: Qt.openUrlExternally(link)
+                // Labelled link shows its address first (OpenLinkDialog).
+                onLinkActivated: {
+                    if (link.indexOf("piirit-ask:") === 0) {
+                        pageStack.push(Qt.resolvedUrl("OpenLinkDialog.qml"),
+                                       { url: link.substring("piirit-ask:".length) })
+                    } else {
+                        Qt.openUrlExternally(link)
+                    }
+                }
             }
 
             // As written, as Copy copies. focusOnClick lets read-only field focus.

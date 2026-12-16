@@ -2030,6 +2030,22 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>Ava</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Loobu</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>Kas sa soovid selle lingi avada?</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
@@ -3806,6 +3822,11 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
     <message>
         <source>Copied to clipboard</source>
         <translation>Kopeeritud lõikelauale</translation>
+    </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit ei suutnud selle rakenduse internetiühendust blokeerida.</translation>
     </message>
 </context>
 <context>

@@ -2044,6 +2044,22 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>Otwórz</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>Czy chcesz otworzyć ten link?</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
@@ -3823,6 +3839,11 @@ Czekam na odpowiedź urządzenia %2$s…</translation>
     <message>
         <source>Copied to clipboard</source>
         <translation>Skopiowano do schowka</translation>
+    </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nie mógł zablokować dostępu tej aplikacji do internetu.</translation>
     </message>
 </context>
 <context>

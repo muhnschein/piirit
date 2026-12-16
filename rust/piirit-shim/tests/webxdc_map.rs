@@ -57,15 +57,27 @@ const PROBE_QML: &str = r"
     }
 ";
 
-/// One GET, whole answer; `Err` if host unreachable.
-fn get(authority: &str, path: &str) -> String {
+/// View's cookie (`Cookie:` line) from its start address `url`.
+fn view_cookie(authority: &str, url: &str) -> String {
+    let start = url.split_once(authority).map_or("", |(_, path)| path);
+    get(authority, "", start)
+        .lines()
+        .find_map(|line| line.strip_prefix("Set-Cookie: "))
+        .and_then(|value| value.split(';').next())
+        .map(|cookie| format!("Cookie: {cookie}\r\n"))
+        .unwrap_or_default()
+}
+
+/// One GET as view (`cookie`: `Cookie:` line or empty), whole answer; `Err` if host unreachable.
+fn get(authority: &str, cookie: &str, path: &str) -> String {
     let answer = (|| -> Result<String, String> {
         let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .map_err(|err| err.to_string())?;
-        let request =
-            format!("GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
+        let request = format!(
+            "GET {path} HTTP/1.1\r\nHost: {authority}\r\n{cookie}Connection: close\r\n\r\n"
+        );
         stream
             .write_all(request.as_bytes())
             .map_err(|err| format!("write: {err}"))?;
@@ -189,26 +201,37 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         let done = !url.is_empty();
         if done || last {
             let authority = authority_of(&url);
-            let bridge = get(&authority, "/webxdc.js");
+            let cookie = view_cookie(&authority, &url);
+            let bridge = get(&authority, &cookie, "/webxdc.js");
             let api = api_of(&bridge);
             let record = |label: &str, value: String| common::record(&s, label, value.into());
             record("api", api.clone());
             record("view", bridge.contains("map.zoom").to_string());
             record(
                 "points",
-                labels(&get(&authority, &format!("{api}/updates?serial=0"))),
+                labels(&get(
+                    &authority,
+                    &cookie,
+                    &format!("{api}/updates?serial=0"),
+                )),
             );
-            record("script", summary(&get(&authority, "/index.js")));
+            record("script", summary(&get(&authority, &cookie, "/index.js")));
+            // Port finder: script unchanged (no token in it), tiles refused even with token.
+            record("bare-script", summary(&get(&authority, "", "/index.js")));
+            record(
+                "bare-tile",
+                summary(&get(&authority, "", &format!("{api}/tile/3/4/5.png"))),
+            );
             // Not a script: left as is.
-            record("text", summary(&get(&authority, "/notes.txt")));
+            record("text", summary(&get(&authority, &cookie, "/notes.txt")));
             record(
                 "tile",
-                summary(&get(&authority, &format!("{api}/tile/3/4/5.png"))),
+                summary(&get(&authority, &cookie, &format!("{api}/tile/3/4/5.png"))),
             );
             // Server's error page, not a picture: page never gets it.
             record(
                 "blocked",
-                summary(&get(&authority, &format!("{api}/tile/7/1/1.png"))),
+                summary(&get(&authority, &cookie, &format!("{api}/tile/7/1/1.png"))),
             );
             for (label, path) in [
                 ("jpg", "/tile/3/4/5.jpg"),
@@ -219,10 +242,16 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
                 ("huge", "/tile/12345678/4/5.png"),
                 ("escape", "/tile/../../3/4/5.png"),
             ] {
-                record(label, summary(&get(&authority, &format!("{api}{path}"))));
+                record(
+                    label,
+                    summary(&get(&authority, &cookie, &format!("{api}{path}"))),
+                );
             }
-            // Port finder: no token, no tiles.
-            record("no-token", summary(&get(&authority, "/tile/3/4/5.png")));
+            // View without token: no tiles.
+            record(
+                "no-token",
+                summary(&get(&authority, &cookie, "/tile/3/4/5.png")),
+            );
             call!("start", false);
         }
         done
@@ -235,7 +264,8 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         let done = !url.is_empty() && call!("error").is_empty();
         if done || last {
             let authority = authority_of(&url);
-            let bridge = get(&authority, "/webxdc.js");
+            let cookie = view_cookie(&authority, &url);
+            let bridge = get(&authority, &cookie, "/webxdc.js");
             let api = api_of(&bridge);
             common::record(
                 &s,
@@ -245,7 +275,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
             common::record(
                 &s,
                 "other-tile",
-                summary(&get(&authority, &format!("{api}/tile/3/4/5.png"))).into(),
+                summary(&get(&authority, &cookie, &format!("{api}/tile/3/4/5.png"))).into(),
             );
             unsafe { (*engine_ptr).quit() };
         }
@@ -287,6 +317,20 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
              let url = '{api}/tile/{{z}}/{{x}}/{{y}}.png';\n"
         ),
         "map's tile address not turned to host's own. {context}"
+    );
+    assert!(
+        value("bare-script").starts_with("HTTP/1.1 200 OK|")
+            && value("bare-script").contains("https://tile.openstreetmap.org/")
+            && !value("bare-script").contains("/webxdc-api/"),
+        "a request without the view's cookie got the map's script with the \
+         chat token in it: {}. {context}",
+        value("bare-script")
+    );
+    assert!(
+        value("bare-tile").starts_with("HTTP/1.1 404"),
+        "a tile was served to a request with the token but not the view's \
+         cookie: {}. {context}",
+        value("bare-tile")
     );
     assert_eq!(
         value("text"),

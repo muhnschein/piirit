@@ -2044,6 +2044,22 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
 </context>
 <context>
+    <name>OpenLinkDialog</name>
+    <message>
+        <source>Open</source>
+        <extracomment>Accepts opening a link from a message in the browser.</extracomment>
+        <translation>Atvērt</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Atcelt</translation>
+    </message>
+    <message>
+        <source>Do you want to open this link?</source>
+        <translation>Vai vēlaties atvērt šo saiti?</translation>
+    </message>
+</context>
+<context>
     <name>PictureView</name>
     <message>
         <source>Open in another app</source>
@@ -3823,6 +3839,11 @@ Gaida %2$s ierīces atbildi…</translation>
     <message>
         <source>Copied to clipboard</source>
         <translation>Nokopēts starpliktuvē</translation>
+    </message>
+    <message>
+        <source>Piirit could not block this app&apos;s internet access.</source>
+        <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
+        <translation>Piirit nevarēja bloķēt šīs lietotnes piekļuvi internetam.</translation>
     </message>
 </context>
 <context>
