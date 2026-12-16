@@ -117,6 +117,66 @@ fn post_apart(authority: &str, target: &str, body: &str) -> Result<String, Strin
     Ok(String::from_utf8_lossy(&answer).into_owned())
 }
 
+/// POST declaring `declared` bytes, sending `sent`, then closing its end: page
+/// reloaded or left mid-handover.
+fn post_cut(authority: &str, target: &str, declared: usize, sent: usize) -> Result<String, String> {
+    let mut stream =
+        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .map_err(|err| err.to_string())?;
+    let mut request = format!(
+        "POST {target} HTTP/1.1\r\nHost: {authority}\r\n\
+         Content-Type: application/octet-stream\r\nContent-Length: {declared}\r\n\
+         Connection: close\r\n\r\n"
+    )
+    .into_bytes();
+    request.extend(std::iter::repeat(b'A').take(sent));
+    stream
+        .write_all(&request)
+        .map_err(|err| format!("write: {err}"))?;
+    stream
+        .shutdown(std::net::Shutdown::Write)
+        .map_err(|err| format!("shutdown: {err}"))?;
+    let mut answer = Vec::new();
+    stream
+        .read_to_end(&mut answer)
+        .map_err(|err| format!("read: {err}"))?;
+    Ok(String::from_utf8_lossy(&answer).into_owned())
+}
+
+/// POST declaring `declared` bytes, sending `sent`, then resetting the connection once
+/// `partial` is on disk: page's process gone mid-handover.
+fn post_reset(authority: &str, target: &str, partial: &std::path::Path) -> Result<String, String> {
+    let mut stream =
+        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut request = format!(
+        "POST {target} HTTP/1.1\r\nHost: {authority}\r\n\
+         Content-Type: application/octet-stream\r\nContent-Length: 1000000\r\n\
+         Connection: close\r\n\r\n"
+    )
+    .into_bytes();
+    request.extend(std::iter::repeat(b'A').take(1000));
+    stream
+        .write_all(&request)
+        .map_err(|err| format!("write: {err}"))?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !partial.exists() {
+        if std::time::Instant::now() > deadline {
+            return Err("the host never started writing the file".into());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let socket = tokio::net::TcpSocket::from_std_stream(stream);
+    // Zero linger: close sends RST, never blocks.
+    #[allow(deprecated)]
+    socket
+        .set_linger(Some(Duration::ZERO))
+        .map_err(|err| format!("linger: {err}"))?;
+    drop(socket);
+    Ok("reset".into())
+}
+
 /// GET `path` on host, as a phone browser sends it.
 fn get(authority: &str, path: &str) -> Result<String, String> {
     ask(
@@ -158,6 +218,8 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     std::fs::create_dir_all(&outbox).expect("create outbox");
     let stale = outbox.join("stale.bin");
     std::fs::write(&stale, "left over").expect("write a stale handover");
+    let reset_partial = outbox.join("reset.bin");
+    let reset_gone = reset_partial.clone();
 
     // SAFETY: single-threaded; set before Qt.
     unsafe {
@@ -344,6 +406,29 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
                 .unwrap_or_else(|err| err)
         );
 
+        // Page gone 1000 bytes into a 1 MB handover.
+        record!(
+            "to-chat-cut",
+            post_cut(
+                &authority,
+                &format!("{api}/to-chat?name=export.bin"),
+                1_000_000,
+                1000
+            )
+            .unwrap_or_else(|err| err)
+        );
+
+        // Page's process killed mid-handover: connection reset, not closed.
+        record!(
+            "to-chat-reset",
+            post_reset(
+                &authority,
+                &format!("{api}/to-chat?name=reset.bin"),
+                &reset_partial
+            )
+            .unwrap_or_else(|err| err)
+        );
+
         record!("info-calls-before", info_calls());
         record!(
             "held-before-send",
@@ -369,6 +454,9 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
             get(&authority, &format!("{api}/updates?serial=0")).unwrap_or_else(|err| err)
         );
     });
+
+    // Reset noticed off this thread: wait for its copy to go.
+    plan.until(1, 10, move |_| !reset_gone.exists());
 
     // Send's event had a loop turn to arrive; woken request answered by then.
     plan.after(2, move || unsafe {
@@ -513,6 +601,27 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         value("to-chat-empty")
     );
 
+    assert!(
+        value("to-chat-cut").starts_with("HTTP/1.1 500"),
+        "a handover cut short at 1000 of 1000000 bytes was answered {:?}, \
+         not refused. {context}",
+        value("to-chat-cut")
+    );
+    assert!(
+        !outbox.join("export.bin").exists(),
+        "the cut-short handover was left in the outbox. {context}"
+    );
+    assert_eq!(
+        value("to-chat-reset"),
+        "reset",
+        "the reset handover did not get as far as a file on disk. {context}"
+    );
+    assert!(
+        !outbox.join("reset.bin").exists(),
+        "a handover whose connection was reset mid-body was left in the \
+         outbox. {context}"
+    );
+
     // What page is told, and what is on disk for it to act on.
     let said = value("log");
     let handed: Vec<&str> = said
@@ -523,7 +632,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         handed.len(),
         4,
         "the page was told about {} handovers rather than the four that \
-         were accepted: {said:?}. {context}",
+         were accepted (a fifth is the cut-short one): {said:?}. {context}",
         handed.len()
     );
     let video = handed
