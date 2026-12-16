@@ -37,7 +37,7 @@ pub const BUILT_LIBS: &str = env!("PIIRIT_SPEECH_LIBS");
 /// Why a step failed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
-    /// Progress callback asked to stop.
+    /// Caller's flag set, or progress callback asked to stop.
     Cancelled,
     /// Engine library missing or unloadable.
     Unavailable(String),
@@ -140,7 +140,9 @@ impl Engine {
         Ok(Self { speech, library })
     }
 
-    /// Transcribes [`SAMPLE_RATE`] mono samples. `progress` returning false cancels.
+    /// Transcribes [`SAMPLE_RATE`] mono samples. `asked` set (any thread) or `progress`
+    /// returning false cancels; `asked` is seen at engine's next abort check, not next report.
+    /// Speech check and language detection have no abort check (whisper.cpp): seen after.
     ///
     /// # Errors
     ///
@@ -149,6 +151,7 @@ impl Engine {
         &mut self,
         samples: &[f32],
         options: &Options,
+        asked: &AtomicBool,
         progress: &mut dyn FnMut(&Progress) -> bool,
     ) -> Result<Outcome, Error> {
         let n_samples = i32::try_from(samples.len())
@@ -182,6 +185,7 @@ impl Engine {
                     let mut hooks = Hooks {
                         events,
                         cancel,
+                        asked,
                         selected: &options.languages,
                         stop: None,
                     };
@@ -467,6 +471,8 @@ enum Stop {
 struct Hooks<'a> {
     events: mpsc::Sender<Event>,
     cancel: &'a AtomicBool,
+    /// Caller's stop flag.
+    asked: &'a AtomicBool,
     selected: &'a [String],
     stop: Option<Stop>,
 }
@@ -553,7 +559,8 @@ extern "C" fn on_segment(context: *mut c_void, text: *const c_char) {
 }
 
 extern "C" fn on_cancelled(context: *mut c_void) -> i32 {
-    i32::from(hooks(context).cancel.load(Ordering::Relaxed))
+    let hooks = hooks(context);
+    i32::from(hooks.cancel.load(Ordering::Relaxed) || hooks.asked.load(Ordering::Relaxed))
 }
 
 /// Engine lib's file in `libs`: 8.2 build where CPU has dotprod and fp16, else 8.0.
