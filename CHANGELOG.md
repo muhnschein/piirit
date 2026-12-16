@@ -10,6 +10,7 @@ docs/BUILDING.md, "Cutting a release").
 
 **Other changes**
 
+- Bundles Delta Chat core 2.71.0 (was 2.69.0). Core now sends and receives only end-to-end encrypted messages, so the ✉ mark for classic email is gone; old classic-email chats stay readable but get no new messages (PRLINK).
 - Backups, restores and setting up a second device no longer give up after one minute while the work goes on, so large profiles and slow hand-overs finish ([#411](https://github.com/muhnschein/piirit/issues/411)).
 - Tapping a message notification opens the chat in the profile it came from, also after switching profiles or when the tap starts Piirit ([#422](https://github.com/muhnschein/piirit/pull/422)).
 - A notification you swiped away no longer comes back when a message in that chat is edited or deleted ([#423](https://github.com/muhnschein/piirit/pull/423)).

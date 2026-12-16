@@ -722,11 +722,10 @@ SilicaListView {
                     objectName: "deleteItem"
                     text: qsTr("Delete")
                     // Kind asked in dialog: side-by-side items got mis-tapped. Read now; everyone
-                    // only for own encrypted.
+                    // only for own.
                     onClicked: root.deleteChoiceRequested(
                                    model.message_id,
-                                   model.is_outgoing && model.show_padlock
-                                   && !model.is_info)
+                                   model.is_outgoing && !model.is_info)
                 }
             }
         }
@@ -906,7 +905,6 @@ SilicaListView {
                 isSaved: (model.saved_message_id || 0) > 0
                          || (model.original_message_id || 0) > 0
                 isFound: root.foundMessageId === model.message_id
-                showPadlock: model.show_padlock
                 deliveryState: model.state
                 sentAt: model.timestamp
                 senderName: model.sender_name

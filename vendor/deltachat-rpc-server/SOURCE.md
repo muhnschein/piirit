@@ -4,18 +4,18 @@ Binaries bundled by Piirit's RPM (installed to `/usr/share/harbour-piirit/libexe
 
 - **Project:** Delta Chat core (chatmail core library)
 - **Source:** https://github.com/chatmail/core
-- **Version / tag:** `v2.69.0`
+- **Version / tag:** `v2.71.0`
 - **License:** MPL-2.0. Piirit GPL-3.0-or-later; the two sit side by side in RPM as separate works. This file installed with package for MPL-2.0 §3.2(a): recipients told how to get Source Code Form.
 - **Build:** upstream release builds from `.github/workflows/deltachat-rpc-server.yml` nix builds, **statically linked against musl libc** ("to avoid problems with glibc version incompatibility", per that workflow). Triples: `aarch64-unknown-linux-musl`, `armv7-unknown-linux-musleabihf` (hard-float, matches Sailfish `armv7hl`), `x86_64-unknown-linux-musl`.
-- **Channel:** PyPI `deltachat-rpc-server==2.69.0` wheels = same binaries as upstream GitHub release (both nix output). Fetched, checksum-verified, placed by `scripts/fetch-rpc-server.sh`, which pins sha256 of every wheel *and* every extracted binary.
+- **Channel:** PyPI `deltachat-rpc-server==2.71.0` wheels = same binaries as upstream GitHub release (both nix output). Fetched, checksum-verified, placed by `scripts/fetch-rpc-server.sh`, which pins sha256 of every wheel *and* every extracted binary.
 
 ## Layout
 
 ```
 vendor/deltachat-rpc-server/
-  aarch64/deltachat-rpc-server   sha256 206beb5ff18ed1cb2929f822dee95fed4d1793a1bbdffecb1925793d8fd4b978
-  armv7hl/deltachat-rpc-server   sha256 fd388e10dce4d6d2bc68c3b1bc5d9a42cd72e403d36c787a81e60f96d84cdfb4
-  x86_64/deltachat-rpc-server    sha256 db1a2c08375c9c2e73c8d6009cc99094e642722a41d06370cdb4dc680247eaa0
+  aarch64/deltachat-rpc-server   sha256 b0b6332e6579cdd60bd637a9b74ef4a432087edcf0f95f5fc0738d9b7e369d68
+  armv7hl/deltachat-rpc-server   sha256 5d83387e1a3cd9ef9721e9eb14219b88c82d7e7a541508e1516357a401e97bf5
+  x86_64/deltachat-rpc-server    sha256 dfec8325b51e6fd6cb5a6774e8f058249feb944136ead48229348882eae09d1f
 ```
 
 Dir names = Sailfish arch names (`%{_target_cpu}`, not `%{_arch}`, which maps every armv7h* to `arm`). `rpm/harbour-piirit.spec` `%install` keys on them.

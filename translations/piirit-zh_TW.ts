@@ -873,10 +873,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>端對端加密</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>未加密：一般電子郵件聯絡人</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>很久以前上線</translation>
@@ -3543,11 +3539,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>你正在使用代理伺服器連接。如果你在連線時遇到問題，請嘗試其他代理伺服器。</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>此聊天中的訊息使用傳統電子郵件，並未進行端對端加密。</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

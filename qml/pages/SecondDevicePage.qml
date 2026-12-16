@@ -140,7 +140,6 @@ Page {
                 showAddress: true
                 ownColor: profile.color
                 picturePath: profile.avatar_path
-                isKeyContact: true
             }
 
             // What to do on other device: only thing reader can't work out here.

@@ -29,7 +29,7 @@ const PROBE_QML: &str = r"
                 rows.append({
                     message_id: i + 1,
                     text: 'message number ' + (i + 1),
-                    is_outgoing: false, is_info: false, show_padlock: true,
+                    is_outgoing: false, is_info: false,
                     state: 16, timestamp: 1700000000 + i,
                     day_number: 19675, sender_name: 'Ada',
                     sender_color: '#00875a', quote_text: '',

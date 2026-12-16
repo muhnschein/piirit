@@ -151,7 +151,6 @@ Page {
 
             MenuItem {
                 objectName: "encryptionInfo"
-                visible: chat.is_encrypted
                 text: qsTr("Show encryption info")
                 onClicked: page.showEncryption()
             }
@@ -215,7 +214,6 @@ Page {
                 // Tap: members' keys.
                 Label {
                     objectName: "encryptionLabel"
-                    visible: chat.is_encrypted
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall

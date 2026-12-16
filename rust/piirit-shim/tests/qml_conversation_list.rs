@@ -30,7 +30,7 @@ const PROBE_QML: &str = r"
                     message_id: rows.count + 1,
                     text: 'message number ' + rows.count + ', long enough '
                           + 'to take a line of its own in the list',
-                    is_outgoing: false, is_info: false, show_padlock: true,
+                    is_outgoing: false, is_info: false,
                     state: 16, timestamp: 1700000000 + rows.count,
                     day_number: 19675, sender_name: 'Ada',
                     sender_color: '#00875a', quote_text: '', quote_author: '',
@@ -51,7 +51,7 @@ const PROBE_QML: &str = r"
         function appendOwn() {
             rows.append({
                 message_id: rows.count + 1, text: 'mine',
-                is_outgoing: true, is_info: false, show_padlock: true,
+                is_outgoing: true, is_info: false,
                 state: 26, timestamp: 1700000000 + rows.count,
                 day_number: 19675, sender_name: 'Me',
                 sender_color: '#00875a', quote_text: '', quote_author: '',
@@ -100,7 +100,7 @@ const PROBE_QML: &str = r"
             rows.clear()
             rows.append({
                 message_id: 1, text: 'one', is_outgoing: true,
-                is_info: false, show_padlock: true, state: state,
+                is_info: false, state: state,
                 timestamp: 1700000000, day_number: 19675,
                 sender_name: 'Me', sender_color: '#00875a',
                 quote_text: '', quote_author: '', file_path: '',

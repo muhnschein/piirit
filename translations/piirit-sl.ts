@@ -886,10 +886,6 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <translation>Šifrirano od konca do konca</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nešifrirano: navaden e-poštni stik</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Nazadnje viden(a) pred dolgim časom</translation>
@@ -3600,11 +3596,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>Uporabljate posrednika (proxy). Če imate težave s povezavo, poskusite drugega.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Sporočila v tem klepetu uporabljajo klasično e-pošto in niso šifrirana od konca do konca.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

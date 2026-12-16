@@ -161,7 +161,6 @@ Page {
                 picturePath: model.avatar_path
                 // Reader's own: tells profiles apart.
                 showAddress: true
-                isKeyContact: true
                 // Long name fades before badge and mark.
                 trailingSpace: marks.width + Theme.paddingMedium
             }

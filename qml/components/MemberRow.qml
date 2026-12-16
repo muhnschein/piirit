@@ -13,7 +13,6 @@ ListItem {
     property string displayName
     property string ownColor
     property string picturePath
-    property bool isKeyContact: true
     property bool isSelf: false
     /// Search text, marked in name.
     property string match
@@ -67,7 +66,6 @@ ListItem {
         displayName: row.displayName
         ownColor: row.ownColor
         picturePath: row.picturePath
-        isKeyContact: row.isKeyContact
         match: row.match
         //: Under the reader's own name in a group's member list.
         address: row.isSelf ? qsTr("You") : ""

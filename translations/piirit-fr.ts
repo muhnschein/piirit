@@ -880,10 +880,6 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <translation>Chiffré de bout en bout</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Non chiffré : un simple contact e-mail</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Vu il y a longtemps</translation>
@@ -3566,11 +3562,6 @@ En attente de réponse de l&apos;appareil de %2$s...</translation>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>Vous utilisez un proxy. Si vous rencontrez des difficultés pour vous connecter, essayez un autre proxy.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Les messages de cette discussion utilisent le courriel classique et ne sont pas chiffrés de bout en bout.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

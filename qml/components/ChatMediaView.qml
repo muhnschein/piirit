@@ -314,8 +314,7 @@ Item {
                             // DeleteMessageDialog.
                             onClicked: view.askDelete(
                                            model.message_id,
-                                           model.is_outgoing && model.show_padlock
-                                           && !model.is_info)
+                                           model.is_outgoing && !model.is_info)
                         }
                     }
                 }
@@ -541,8 +540,7 @@ Item {
                             // Page told, not row; see tile.
                             onClicked: view.askDelete(
                                            model.message_id,
-                                           model.is_outgoing && model.show_padlock
-                                           && !model.is_info)
+                                           model.is_outgoing && !model.is_info)
                         }
                     }
                 }

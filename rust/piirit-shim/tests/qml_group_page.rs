@@ -233,6 +233,9 @@ fn the_group_page_shows_the_group_and_renames_it() {
         record!("menu-offered", get!("groupMenu", "visible"));
         record!("edit-offered", get!("editGroup", "visible"));
         record!("delete-offered", get!("deleteChat", "visible"));
+        // Core 2.71 sends no `isEncrypted`: every chat is.
+        record!("encryption-offered", get!("encryptionInfo", "visible"));
+        record!("encryption-shown", get!("encryptionLabel", "visible"));
         // Members row, a media row: each opens its page.
         for row in ["membersRow", "galleryRow"] {
             record!(row, call!("click", QString::from(row)));
@@ -504,6 +507,8 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
         "menu-offered",
         "edit-offered",
         "change-picture",
+        "encryption-offered",
+        "encryption-shown",
     ] {
         assert_eq!(
             value(label),

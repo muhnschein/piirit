@@ -437,8 +437,6 @@ impl State {
             "authName": auth_name,
             "name": name,
             "displayName": display_name,
-            "isKeyContact": true,
-            "e2eeAvail": true,
             "isBlocked": self.blocked.contains(&contact),
             "isBot": false,
             "status": if contact == 10 { "Poet and mathematician" } else { "" },
@@ -897,7 +895,6 @@ fn message_object(msg: u64) -> Value {
         },
         "fromId": 10,
         "timestamp": timestamp,
-        "showPadlock": true,
         // Seeded and test-added messages unread: arrivals worth covering.
         "state": if msg == 2 || msg > 100 { 10 } else { 16 },
         // Real chat's first message: core's "end-to-end encrypted" notice, which day heading was
@@ -1633,7 +1630,7 @@ async fn serve() {
             let response = match method.as_str() {
                 "get_system_info" => ok(
                     &id,
-                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.69.0"}),
+                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.71.0"}),
                 ),
                 "get_all_accounts" => {
                     let mut state = state.lock().await;
@@ -2363,8 +2360,6 @@ async fn serve() {
                                 // Both false once left, as core; 1:1 no group to be "in".
                                 "selfInGroup": is_group && !left,
                                 "canSend": !left,
-                                // All chats here chatmail.
-                                "isEncrypted": true,
                                 "isSelfTalk": false,
                                 "isDeviceChat": false,
                                 "ephemeralTimer": state.timers.get(&chat).copied().unwrap_or(0),
@@ -2815,7 +2810,6 @@ async fn serve() {
                             "id": chat,
                             "chatType": state.chat_type(chat),
                             "name": state.chat_name(chat),
-                            "isEncrypted": true,
                             "isMuted": state.muted.contains(&chat),
                             "isContactRequest": state.is_request(chat),
                             "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&u64::from(chat)),
@@ -3058,7 +3052,6 @@ async fn serve() {
                                 "lastMessageType": last_type,
                                 "summaryStatus": if draft.is_some() { 19 } else { 0 },
                                 "freshMessageCounter": u32::from(fresh),
-                                "isEncrypted": true,
                                 "isMuted": u32::try_from(chat)
                                     .is_ok_and(|chat| state.muted.contains(&chat)),
                                 // Self and device chats when named; cover omits.
@@ -3271,7 +3264,7 @@ async fn serve() {
                             &json!([
                                 msg,
                                 {"text": text, "fromId": 1, "timestamp": 0,
-                                 "showPadlock": true, "state": 20,
+                                 "state": 20,
                                  "file": file, "fileName": file_name,
                                  "viewType": view_type,
                                  "vcardContact": if view_type == "Vcard" {

@@ -883,10 +883,6 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <translation>Szyfrowanie od końca do końca</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Bez szyfrowania: zwykły kontakt e-mail</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Ostatnio widziany(-a) dawno temu</translation>
@@ -3583,11 +3579,6 @@ Czekam na odpowiedź urządzenia %2$s…</translation>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>Używasz serwera proxy. Jeśli masz problemy z połączeniem, spróbuj użyć innego serwera proxy.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Wiadomości w tym czacie są przesyłane za pomocą klasycznych e-maili i nie są szyfrowane metodą end-to-end.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

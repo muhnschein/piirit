@@ -30,7 +30,7 @@ const PROBE_QML: &str = r"
             // A note, and a message with nothing attached to it.
             rows.append({
                 message_id: 7, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000000, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',
@@ -47,7 +47,7 @@ const PROBE_QML: &str = r"
             rows.append({
                 message_id: 8, text: 'just words', styled_text: '',
                 is_outgoing: false, is_info: false,
-                show_padlock: true, state: 16, timestamp: 1700000100,
+                state: 16, timestamp: 1700000100,
                 day_number: 19675, sender_name: 'Ada',
                 sender_color: '#00875a', is_forwarded: false,
                 quote_text: '', quote_author: '', file_path: '',
@@ -63,7 +63,7 @@ const PROBE_QML: &str = r"
             // whether the reader asked for apps at all.
             rows.append({
                 message_id: 9, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000200, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',
@@ -80,7 +80,7 @@ const PROBE_QML: &str = r"
             // A picture and a video: each opens on a page of its own.
             rows.append({
                 message_id: 10, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000300, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',
@@ -96,7 +96,7 @@ const PROBE_QML: &str = r"
             })
             rows.append({
                 message_id: 11, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000400, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',
@@ -113,7 +113,7 @@ const PROBE_QML: &str = r"
             // A voice message (plays in its row) and a sound file.
             rows.append({
                 message_id: 12, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000500, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',
@@ -129,7 +129,7 @@ const PROBE_QML: &str = r"
             })
             rows.append({
                 message_id: 13, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000600, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',

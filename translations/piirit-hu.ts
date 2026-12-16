@@ -873,10 +873,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Végpontok között titkosított</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nem titkosított: egyszerű e-mail-névjegy</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Utoljára régen volt látható</translation>
@@ -3545,11 +3541,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>Ön jelenleg proxyt használ. Ha problémája van a kapcsolódással, próbáljon ki egy másik proxyt.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Az ebben a csevegésben lévő üzenetek hagyományos e-mailt használnak, és nem végpontok között titkosítottak.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

@@ -172,12 +172,7 @@ pub struct ChatMessages {
     pub can_send: qt_property!(bool; NOTIFY can_send_changed),
     /// Emitted once can-send known.
     pub can_send_changed: qt_signal!(),
-    /// End-to-end encrypted. Plain-email chat gets no edit: mail program shows it as another
-    /// mail (reference client likewise).
-    pub is_encrypted: qt_property!(bool; NOTIFY is_encrypted_changed),
-    /// Emitted once encryption known.
-    pub is_encrypted_changed: qt_signal!(),
-    /// Call placeable: one other person, encrypted, writable, not "Saved messages" (reference
+    /// Call placeable: one other person, writable, not "Saved messages" (reference
     /// clients' rule; core refuses elsewhere).
     pub can_call: qt_property!(bool; NOTIFY can_call_changed),
     /// Emitted once call-ability known.
@@ -338,8 +333,8 @@ pub struct ChatMessages {
     pub row_of: qt_method!(fn(&self, message_id: u32) -> i32),
     /// Delete here and on mail server, where this client keeps it.
     pub delete_message: qt_method!(fn(&mut self, message_id: u32)),
-    /// Delete for everyone (`delete_messages_for_all`). Core takes own encrypted messages only
-    /// (menu checks `is_outgoing`, `show_padlock`); refusal on `error`.
+    /// Delete for everyone (`delete_messages_for_all`). Core takes own messages only (menu
+    /// checks `is_outgoing`); refusal on `error`.
     pub delete_message_for_all: qt_method!(fn(&mut self, message_id: u32)),
     /// Retry failed message.
     pub resend_message: qt_method!(fn(&mut self, message_id: u32)),
@@ -892,7 +887,6 @@ impl ChatMessages {
     fn take_shape(&mut self, shape: ChatShape) {
         self.is_group = shape.is_group;
         self.can_send = shape.can_send;
-        self.is_encrypted = shape.is_encrypted;
         self.can_call = shape.can_call;
         self.member_count = shape.member_count;
         self.is_contact_request = shape.is_contact_request;
@@ -901,7 +895,6 @@ impl ChatMessages {
         self.is_self_talk = shape.is_self_talk;
         self.is_group_changed();
         self.can_send_changed();
-        self.is_encrypted_changed();
         self.can_call_changed();
         self.member_count_changed();
         self.is_contact_request_changed();
@@ -2569,7 +2562,7 @@ pub(crate) fn is_group_info(info: &serde_json::Value) -> bool {
     !matches!(json::str_at(info, "chatType"), "Single" | "")
 }
 
-/// Chat facts beside messages: sender shown, writable, encrypted, calls, request, channel.
+/// Chat facts beside messages: sender shown, writable, calls, request, channel.
 #[derive(Clone, Copy, Default)]
 // Facts, each bound on its own; see `ChatMessages`.
 #[allow(clippy::struct_excessive_bools)]
@@ -2578,8 +2571,6 @@ pub(crate) struct ChatShape {
     pub is_group: bool,
     /// Account can send (not if left group / unaccepted request).
     pub can_send: bool,
-    /// End-to-end encrypted (all chatmail chats are).
-    pub is_encrypted: bool,
     /// Call placeable; see `ChatMessages::can_call`.
     pub can_call: bool,
     /// Member count incl. reader, for group header; 0 elsewhere (1:1 too).
@@ -2647,7 +2638,6 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
         return ChatShape::default();
     };
     let is_group = is_group_info(&info);
-    let is_encrypted = json::flag(&info, "isEncrypted");
     let member_count = if is_group {
         member_count(rpc, account_id, chat_id).await
     } else {
@@ -2657,7 +2647,6 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
     ChatShape {
         is_group,
         can_send,
-        is_encrypted,
         can_call: takes_calls(&info, is_group, can_send),
         member_count,
         is_contact_request: json::flag(&info, "isContactRequest"),
@@ -2673,11 +2662,7 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
 /// Call placeable, from core flags (basic and full chat info). `can_send` rules out device
 /// chat and contact request; rest pre-asks core's refusal.
 pub(crate) fn takes_calls(info: &serde_json::Value, is_group: bool, can_send: bool) -> bool {
-    !is_group
-        && can_send
-        && json::flag(info, "isEncrypted")
-        && !json::flag(info, "isSelfTalk")
-        && !json::flag(info, "isDeviceChat")
+    !is_group && can_send && !json::flag(info, "isSelfTalk") && !json::flag(info, "isDeviceChat")
 }
 
 /// Member count, 0 if unlisted (`get_chat_contacts` ids; members are `chat_info.rs`'s).
@@ -2754,7 +2739,6 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         is_outgoing,
         timestamp,
         day_number: local_day_number(timestamp),
-        show_padlock: json::flag(message, "showPadlock"),
         state,
         // Set at build, rebuilt on change; playing GIF keeps its runs, unscrolled-to one still new.
         is_new: !is_outgoing && UNSEEN_STATES.contains(&state),

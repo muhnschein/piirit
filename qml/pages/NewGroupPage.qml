@@ -284,7 +284,6 @@ Page {
                         displayName: modelData.display_name
                         ownColor: modelData.color
                         picturePath: modelData.avatar_path
-                        isKeyContact: modelData.is_key_contact
                     }
                 }
             }
@@ -313,7 +312,6 @@ Page {
                         displayName: modelData.display_name
                         ownColor: modelData.color
                         picturePath: modelData.avatar_path
-                        isKeyContact: modelData.is_key_contact
                     }
                 }
             }

@@ -79,7 +79,7 @@ const PROBE_QML: &str = r"
             rows.append({
                 message_id: 7, text: longText, styled_text: '',
                 is_edited: false, is_outgoing: false, is_info: false,
-                show_padlock: true, state: 16, timestamp: 1700000000,
+                state: 16, timestamp: 1700000000,
                 day_number: 19675, sender_name: 'Ada',
                 sender_color: '#00875a', is_forwarded: false,
                 quote_text: '', quote_author: '', file_path: '',

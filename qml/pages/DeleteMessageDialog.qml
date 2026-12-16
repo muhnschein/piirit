@@ -11,8 +11,7 @@ import Sailfish.Silica 1.0
 Dialog {
     id: dialog
 
-    /// Delete-for-everyone allowed: own, encrypted only (row's `is_outgoing`,
-    /// `show_padlock`). Else greyed.
+    /// Delete-for-everyone allowed: own only (row's `is_outgoing`). Else greyed.
     property bool canDeleteForEveryone: false
 
     /// "me", "everyone", or "" until picked.

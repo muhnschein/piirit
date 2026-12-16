@@ -85,7 +85,6 @@ Item {
     property bool isPinned: false
     /// Search led here: flash.
     property bool isFound: false
-    property bool showPadlock: true
     // DC_STATE_*: 20 pending, 24 failed, 26 delivered, 28 read.
     property int deliveryState: 0
     // Unix seconds.
@@ -214,10 +213,9 @@ Item {
     readonly property real actionsWidth: root.showsFull
                                          ? fullMetric.implicitWidth : 0
 
-    /// Footer: pinned, edited, unencrypted, time, progress. Built once.
+    /// Footer: pinned, edited, time, progress. Built once.
     readonly property string footerText: (root.isPinned ? "📌 " : "")
                                          + (root.isEdited ? qsTr("Edited") + " · " : "")
-                                         + (root.showPadlock ? "" : "✉ ")
                                          + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
                                          + (root.isOutgoing
                                             ? " " + Format.stateMark(root.deliveryState) : "")
@@ -846,7 +844,7 @@ Item {
             }
         }
 
-        // Time; own: progress. Mail icon: unencrypted. "Edited": changed later.
+        // Time; own: progress. "Edited": changed later.
         Label {
             id: footerLabel
             objectName: "footerLabel"

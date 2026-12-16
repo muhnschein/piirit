@@ -883,10 +883,6 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <translation>Šifrováno mezi koncovými body</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nešifrováno: běžný e-mailový kontakt</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Naposledy viděn(a) před dlouhou dobou</translation>
@@ -3583,11 +3579,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>Používáte proxy server. Pokud máte potíže s připojením, zkuste použít jiný proxy server.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Zprávy v tomto chatu používají klasický e-mail a nejsou šifrovány end-to-end.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

@@ -213,7 +213,6 @@ Page {
                     showAddress: true
                     ownColor: profile.color
                     picturePath: profile.avatar_path
-                    isKeyContact: true
                 }
 
                 Label {

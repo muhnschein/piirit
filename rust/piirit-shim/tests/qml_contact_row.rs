@@ -40,7 +40,7 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-fn a_contact_row_marks_who_can_be_written_to_encrypted() {
+fn a_contact_row_shows_name_address_and_initial() {
     // SAFETY: single-threaded; set pre-Qt.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -89,7 +89,6 @@ fn a_contact_row_marks_who_can_be_written_to_encrypted() {
             QString::from("address"),
             QString::from("ada@example.org")
         );
-        call!("set", QString::from("isKeyContact"), true);
         record!(
             "key-name",
             call!("get", QString::from("contactName"), QString::from("text"))
@@ -119,13 +118,8 @@ fn a_contact_row_marks_who_can_be_written_to_encrypted() {
             call!("get", QString::from("avatarInitial"), QString::from("text"))
         );
 
-        // Core can't encrypt to them: mail mark. Checked in person: nothing (a tick in a list is a
-        // pick, so row can't be told to draw one).
-        call!("set", QString::from("isKeyContact"), false);
-        record!(
-            "plain-name",
-            call!("get", QString::from("contactName"), QString::from("text"))
-        );
+        // Checked in person: nothing (a tick in a list is a pick, so row can't be told to draw
+        // one).
         record!(
             "verified-property",
             call!("own", QString::from("isVerified"))
@@ -159,7 +153,7 @@ fn assert_outcome(steps: &[(&str, String)]) {
     assert_eq!(
         value("key-name"),
         "Ada",
-        "a contact that can be encrypted to is wearing a mark. {context}"
+        "the contact's name is wearing a mark. {context}"
     );
     assert_eq!(
         value("address-hidden"),
@@ -175,12 +169,6 @@ fn assert_outcome(steps: &[(&str, String)]) {
         value("initial"),
         "A",
         "the avatar is not standing in with an initial. {context}"
-    );
-    assert_eq!(
-        value("plain-name"),
-        "✉ Ada",
-        "a contact that cannot be encrypted to is not marked, so it looks \
-         the same as one that can. {context}"
     );
     assert_eq!(
         value("verified-property"),

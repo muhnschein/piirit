@@ -904,7 +904,6 @@ Page {
                     previewSender: model.preview_sender
                     unreadCount: model.unread_count
                     lastUpdated: model.last_updated
-                    isEncrypted: model.is_encrypted
                     isPinned: model.is_pinned
                     isMuted: model.is_muted
                     isContactRequest: model.is_contact_request

@@ -25,13 +25,13 @@ set -eu
 check_only=0
 [ "${1:-}" = --check ] && check_only=1
 
-VERSION="2.69.0"
+VERSION="2.71.0"
 
 # sailfish-arch  upstream-arch  wheel-tag                                                                     wheel-sha256                                                       binary-sha256
 TABLE="
-aarch64 aarch64 py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64 262d107d4108d1847fe3a73eb59bb0b8ca84d501e40bcb7c1363ef649a89ba11 206beb5ff18ed1cb2929f822dee95fed4d1793a1bbdffecb1925793d8fd4b978
-armv7hl armv7l py3-none-linux_armv7l.manylinux_2_17_armv7l.manylinux2014_armv7l.musllinux_1_1_armv7l 6a8edc99ca575a1da6b3db1a37c8713724dacd4170c6b8a3473f4584124054a3 fd388e10dce4d6d2bc68c3b1bc5d9a42cd72e403d36c787a81e60f96d84cdfb4
-x86_64 x86_64 py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64 682c275e34ce3def2a17069225d667d2fde368d4c774eb3d51c8c2d952fef6ac db1a2c08375c9c2e73c8d6009cc99094e642722a41d06370cdb4dc680247eaa0
+aarch64 aarch64 py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64 daf37f230bba6d964b370c4afe7545b04734c0ba5e7ac70e490b54fcc6faf681 b0b6332e6579cdd60bd637a9b74ef4a432087edcf0f95f5fc0738d9b7e369d68
+armv7hl armv7l py3-none-linux_armv7l.manylinux_2_17_armv7l.manylinux2014_armv7l.musllinux_1_1_armv7l 86eb3dcb840599237334d2eeabe574bdd950c0980c14c42b1020ab19feb6035b 5d83387e1a3cd9ef9721e9eb14219b88c82d7e7a541508e1516357a401e97bf5
+x86_64 x86_64 py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64 b7f938c00ff6920513d8e2eb60f74eb423b3a3e4eb55351f2d092e99afe5c6b4 dfec8325b51e6fd6cb5a6774e8f058249feb944136ead48229348882eae09d1f
 "
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)

@@ -876,10 +876,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>முனையிலிருந்து முனை குறியாக்கம்</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>குறியாக்கம் இல்லை: சாதாரண மின்னஞ்சல் தொடர்பு</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>நீண்ட காலத்துக்கு முன் பார்க்கப்பட்டது</translation>
@@ -3562,11 +3558,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>நீங்கள் ஒரு பிராக்ஸியைப் பயன்படுத்துகிறீர்கள். இணைப்பதில் சிக்கல் இருந்தால், வேறொரு பிராக்ஸியை முயற்சிக்கவும்.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>இந்த அரட்டையில் உள்ள செய்திகள் வழக்கமான மின்னஞ்சலைப் பயன்படுத்துகின்றன, அவை முனை-முதல்-முனை குறியாக்கம் செய்யப்பட்டவை அல்ல.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

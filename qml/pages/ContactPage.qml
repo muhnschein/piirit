@@ -77,9 +77,6 @@ Page {
     property string avatarPath: ""
     /// Their status line.
     property string statusLine: ""
-    property bool isKeyContact: true
-    /// Shared in place of a vCard when contact has no key.
-    property string address: ""
     /// Not seen long, or never.
     property bool seenLongAgo: false
 
@@ -203,8 +200,7 @@ Page {
     property int shareChatId: 0
     property string shareChatName: ""
 
-    /// Send this contact to a chat: vCard on its bar, or address in its field for a contact
-    /// without key (as reference clients). Reader sends.
+    /// Send this contact to a chat: vCard on its bar. Reader sends.
     function shareContact() {
         var picker = pageStack.push(Qt.resolvedUrl("ChatPickerPage.qml"), {
             accountId: page.accountId,
@@ -217,13 +213,9 @@ Page {
             return
         }
         picker.chatPicked.connect(function (chatId, chatName) {
-            if (page.isKeyContact) {
-                page.shareChatId = chatId
-                page.shareChatName = chatName
-                card.make(page.contactId)
-            } else {
-                page.openShared(chatId, chatName, "", page.address)
-            }
+            page.shareChatId = chatId
+            page.shareChatName = chatName
+            card.make(page.contactId)
         })
     }
 
@@ -279,8 +271,6 @@ Page {
             Binding { target: page; property: "contactColor"; value: model.color }
             Binding { target: page; property: "avatarPath"; value: model.avatar_path }
             Binding { target: page; property: "statusLine"; value: model.status }
-            Binding { target: page; property: "isKeyContact"; value: model.is_key_contact }
-            Binding { target: page; property: "address"; value: model.address }
             Binding { target: page; property: "seenLongAgo"; value: model.seen_long_ago }
         }
     }
@@ -385,17 +375,14 @@ Page {
                     font.pixelSize: Theme.fontSizeSmall
                     color: encryptionTap.pressed ? Theme.highlightColor
                                                  : Theme.secondaryHighlightColor
-                    // Translated literals pinned: binding reads page to pick one.
                     textFormat: Text.PlainText
-                    text: page.isKeyContact
-                          ? qsTr("End-to-end encrypted")
-                          : qsTr("Not encrypted: a plain email contact")
+                    text: qsTr("End-to-end encrypted")
 
                     MouseArea {
                         id: encryptionTap
                         objectName: "encryptionTap"
                         anchors.fill: parent
-                        enabled: page.isKeyContact && page.contactId > 0
+                        enabled: page.contactId > 0
                         onClicked: page.showEncryption()
                     }
                 }

@@ -880,10 +880,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>എൻഡ്-ടു-എൻഡ് എൻക്രിപ്റ്റ് ചെയ്തത്</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>എൻക്രിപ്റ്റ് ചെയ്തിട്ടില്ല: ഒരു സാധാരണ ഇമെയിൽ കോൺടാക്റ്റ്</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>വളരെ മുമ്പ് കണ്ടതാണ്</translation>
@@ -3566,11 +3562,6 @@ Waiting for the device of %2$s to reply…</source>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
         <translation>നിങ്ങൾ ഒരു പ്രോക്സി ഉപയോഗിക്കുന്നു. കണക്ട് ചെയ്യാൻ ബുദ്ധിമുട്ടുണ്ടെങ്കിൽ, മറ്റൊരു പ്രോക്സി പരീക്ഷിക്കുക.</translation>
-    </message>
-    <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>ഈ ചാറ്റിലെ സന്ദേശങ്ങൾ സാധാരണ ഇമെയിൽ ഉപയോഗിക്കുന്നു, അവ എൻഡ്-ടു-എൻഡ് എൻക്രിപ്റ്റ് ചെയ്തവയല്ല.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

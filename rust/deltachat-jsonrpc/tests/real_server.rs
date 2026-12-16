@@ -683,32 +683,10 @@ async fn offline_round_trip_against_real_core() {
         "unexpected qr shape: {qr:?}"
     );
 
-    // Encryption flags as models read them: address chat unencrypted, group encrypted.
-    assert_eq!(
-        items[&chat_id].get("isEncrypted").and_then(Value::as_bool),
-        Some(false),
-        "plain-email chat should be unencrypted: {:?}",
-        items[&chat_id]
-    );
     let group_chat_id: u32 = client
         .call("create_group_chat", (account_id, "Test Group", false))
         .await
         .expect("create_group_chat");
-    let group_items: std::collections::HashMap<u32, Value> = client
-        .call(
-            "get_chatlist_items_by_entries",
-            (account_id, vec![group_chat_id]),
-        )
-        .await
-        .expect("get_chatlist_items_by_entries for group");
-    assert_eq!(
-        group_items[&group_chat_id]
-            .get("isEncrypted")
-            .and_then(Value::as_bool),
-        Some(true),
-        "fresh group chat should be encrypted: {:?}",
-        group_items[&group_chat_id]
-    );
 
     // Group as ChatInfo reads it. Members are ids; contacts keyed by id.
     let full: Value = client
@@ -744,7 +722,7 @@ async fn offline_round_trip_against_real_core() {
         "an empty description does not clear it"
     );
     // `canSend` and kind decide if a call can be placed (`takes_calls`).
-    for flag in ["isEncrypted", "isSelfTalk", "isDeviceChat", "canSend"] {
+    for flag in ["isSelfTalk", "isDeviceChat", "canSend"] {
         assert!(
             full.get(flag).is_some_and(Value::is_boolean),
             "the full chat carries no {flag}: {full:?}"
@@ -995,14 +973,7 @@ async fn offline_round_trip_against_real_core() {
         Some("note.txt"),
         "unexpected message shape: {reply:?}"
     );
-    for field in [
-        "file",
-        "isInfo",
-        "timestamp",
-        "state",
-        "showPadlock",
-        "text",
-    ] {
+    for field in ["file", "isInfo", "timestamp", "state", "text"] {
         assert!(
             reply.get(field).is_some(),
             "message lost the {field} field: {reply:?}"

@@ -21,7 +21,6 @@ Item {
     property int unreadCount: 0
     // Unix seconds.
     property double lastUpdated: 0
-    property bool isEncrypted: true
     property bool isPinned: false
     property bool isMuted: false
     property bool isContactRequest: false
@@ -46,9 +45,8 @@ Item {
                                                         Theme.fontSizeExtraSmall,
                                                         Theme.secondaryColor)
 
-    // Mail icon: unencryptable. Pin/mute on right: placement, not name.
-    readonly property string mailMark: root.isEncrypted ? "" : "✉ "
-    readonly property string nameText: root.mailMark + root.chatName
+    // Pin/mute on right: placement, not name.
+    readonly property string nameText: root.chatName
     /// Marked StyledText, or "" for plain. Name only: mark stays font's glyph.
     readonly property string markedName: Marks.marked(root.chatName, root.match,
                                                       Theme.highlightColor)
@@ -56,8 +54,7 @@ Item {
     readonly property string drawnName: Emoji.drawn(root.chatName, root.markedName,
                                                     Theme.fontSizeMedium,
                                                     "", Emoji.nameSaturation)
-    readonly property string shownName: root.drawnName.length > 0
-                                        ? root.mailMark + root.drawnName : ""
+    readonly property string shownName: root.drawnName
 
     height: Math.max(avatar.height, previewLabel.y + previewLabel.height)
             + 2 * Theme.paddingMedium

@@ -212,6 +212,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
         record!("seen", get!("seenLabel", "text"));
         record!("seen-shown", get!("seenLabel", "visible"));
         record!("encryption", get!("encryptionLabel", "text"));
+        record!("encryption-tap", get!("encryptionTap", "enabled"));
         record!("timer", get!("disappearingCombo", "currentIndex"));
         record!("texts", call!("texts"));
         for entry in ["deleteChat", "blockContact", "encryptionInfo", "editName"] {
@@ -585,6 +586,11 @@ fn assert_page(steps: &[(&str, String)]) {
         value(steps, "encryption"),
         "End-to-end encrypted",
         "a contact that can be encrypted to is not said to be. {context}"
+    );
+    assert_eq!(
+        value(steps, "encryption-tap"),
+        "true",
+        "the encryption line does not take a tap. {context}"
     );
     assert!(
         !value(steps, "texts").contains('@'),

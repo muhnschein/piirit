@@ -37,7 +37,7 @@ const PROBE_QML: &str = r"
             }
         }
         function count() { return '' + chat.count }
-        function shape() { return chat.can_send + '/' + chat.is_encrypted }
+        function shape() { return '' + chat.can_send }
         // The first message, which is the one edited.
         function rowOf() {
             var index = chat.row_of(1)
@@ -144,9 +144,9 @@ fn assert_outcome(calls: &[(String, Value)], steps: &[(&str, String)]) {
     assert_eq!(value("loaded"), "2", "the chat did not load. {context}");
     assert_eq!(
         value("shape"),
-        "true/true",
-        "the model does not say the chat takes messages and is encrypted, \
-         which is what decides whether Edit is offered. {context}"
+        "true",
+        "the model does not say the chat takes messages, which is what decides whether Edit \
+         is offered. {context}"
     );
     assert_eq!(
         value("before"),

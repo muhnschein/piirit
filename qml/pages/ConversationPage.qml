@@ -594,8 +594,8 @@ Page {
         selfTalk: messages.is_self_talk
         accountId: page.accountId
         // What core takes an edit in: see model.
-        canEdit: messages.can_send && messages.is_encrypted
-        canPin: messages.can_send && messages.is_encrypted
+        canEdit: messages.can_send
+        canPin: messages.can_send
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 

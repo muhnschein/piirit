@@ -51,7 +51,7 @@ const PROBE_QML: &str = r"
         function row(id, viewType, file, quoted, quoteVoice, quoteText) {
             return {
                 message_id: id, text: '', styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000000 + id, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: quoteText, quote_author: 'Grace',

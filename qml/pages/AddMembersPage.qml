@@ -136,11 +136,10 @@ Page {
             delegate: ListItem {
                 objectName: "memberRow" + model.contact_id
                 contentHeight: body.height
-                // Already in, or address contact refused in encrypted group.
-                // `member_count` read so members heard later re-grey: QML can't watch a call.
+                // Already in. `member_count` read so members heard later re-grey: QML can't
+                // watch a call.
                 readonly property bool addable:
-                    model.is_key_contact && page.chat.member_count !== -1
-                    && !page.chat.is_member(model.contact_id)
+                    page.chat.member_count !== -1 && !page.chat.is_member(model.contact_id)
                 enabled: addable
 
                 ContactRow {
@@ -149,7 +148,6 @@ Page {
                     displayName: model.display_name
                     ownColor: model.color
                     picturePath: model.avatar_path
-                    isKeyContact: model.is_key_contact
                     match: contacts.query
                     opacity: addable ? 1.0 : 0.4
                 }

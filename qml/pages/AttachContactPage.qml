@@ -112,7 +112,6 @@ Page {
                     displayName: model.display_name
                     ownColor: model.color
                     picturePath: model.avatar_path
-                    isKeyContact: model.is_key_contact
                     match: contacts.query
                 }
 

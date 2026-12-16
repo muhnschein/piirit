@@ -30,7 +30,6 @@ struct Loaded {
     can_edit_description: bool,
     is_channel: bool,
     is_own_channel: bool,
-    is_encrypted: bool,
     members: Vec<ContactItem>,
 }
 
@@ -87,8 +86,6 @@ pub struct ChatInfo {
     pub is_channel: qt_property!(bool; NOTIFY loaded_changed),
     /// Own channel: page offers its invite, only way subscribers join.
     pub is_own_channel: qt_property!(bool; NOTIFY loaded_changed),
-    /// End-to-end encrypted (core's `isEncrypted`).
-    pub is_encrypted: qt_property!(bool; NOTIFY loaded_changed),
     /// Seconds until messages disappear; 0 = never. Core's `ephemeralTimer`.
     pub ephemeral_timer: qt_property!(u32; NOTIFY loaded_changed),
     /// Muted now. Core's `isMuted`; no end time given, none shown.
@@ -266,7 +263,6 @@ impl ChatInfo {
                         this_mut.can_edit_description = found.can_edit_description;
                         this_mut.is_channel = found.is_channel;
                         this_mut.is_own_channel = found.is_own_channel;
-                        this_mut.is_encrypted = found.is_encrypted;
                         this_mut.preview = found
                             .members
                             .iter()
@@ -705,7 +701,6 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         can_edit_description: matches!(chat_type, "Group" | "OutBroadcast") && self_in_group,
         is_channel: matches!(chat_type, "OutBroadcast" | "InBroadcast"),
         is_own_channel: chat_type == "OutBroadcast",
-        is_encrypted: json::flag(&chat, "isEncrypted"),
         members,
     })
 }
