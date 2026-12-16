@@ -32,7 +32,7 @@ IFS='
 for name in $names; do
     number=${name%.md}
     case $name in *.md) ;; *) fail "$name" "name must be <PR number>.md" ;; esac
-    case $number in '' | 0* | *[!0-9]*) fail "$name" "name must be <PR number>.md" ;; esac
+    case $number in '' | 0* | *[!0-9]*) fail "$name" "name must be <PR number>.md" ;; *) ;; esac
     file="$dir/$name"
     [ -f "$file" ] || fail "$name" "not a file"
     ! grep -q "$cr" "$file" || fail "$name" "has Windows line ends (CR)"

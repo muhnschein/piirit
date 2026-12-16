@@ -55,6 +55,8 @@ refuses() {
     fi
 }
 
+valid=$'other\n- Entry.\n'
+
 mkdir "$work/d"
 printf 'other\n- Ten.\n' >"$work/d/10.md"
 printf 'new\n\n- **Nine:** two\n  lines.\n\n' >"$work/d/9.md"
@@ -98,10 +100,10 @@ fi
 refuses "first line neither new nor other" 3.md $'fixed\n- Entry.\n'
 refuses "no entry after first line" 3.md $'other\n\n'
 refuses "entry not a list item" 3.md $'other\nEntry.\n'
-refuses "name not a PR number" fix-chat.md $'other\n- Entry.\n'
-refuses "name without .md" 3 $'other\n- Entry.\n'
-refuses "name only .md" .md $'other\n- Entry.\n'
-refuses "leading zero: second name for one PR" 03.md $'other\n- Entry.\n'
+refuses "name not a PR number" fix-chat.md "$valid"
+refuses "name without .md" 3 "$valid"
+refuses "name only .md" .md "$valid"
+refuses "leading zero: second name for one PR" 03.md "$valid"
 refuses "later line neither entry nor continuation" 3.md $'other\n- A.\nnew\n- B.\n'
 refuses "blank line between entries" 3.md $'other\n- A.\n\n- B.\n'
 refuses "dash without space" 3.md $'other\n-A.\n'
@@ -109,7 +111,7 @@ refuses "dash and space, no text" 3.md $'other\n- \n'
 refuses "Windows line ends" 3.md $'other\n- Entry.\r\n'
 refuses "continuation indented one space" 3.md $'other\n- Two\n lines.\n'
 refuses "first entry line indented" 3.md $'other\n  - Entry.\n'
-refuses "name with a space" "3 4.md" $'other\n- Entry.\n'
+refuses "name with a space" "3 4.md" "$valid"
 
 cases=$((cases + 1))
 rm -rf "$work/d" && mkdir -p "$work/d/3.md"
