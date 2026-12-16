@@ -167,8 +167,7 @@ fn post_apart(authority: &str, target: &str, body: &str) -> Result<String, Strin
 /// POST declaring `declared` bytes, sending `sent`, then closing its end: page
 /// reloaded or left mid-handover.
 fn post_cut(authority: &str, target: &str, declared: usize, sent: usize) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|err| err.to_string())?;
@@ -196,8 +195,7 @@ fn post_cut(authority: &str, target: &str, declared: usize, sent: usize) -> Resu
 /// POST declaring `declared` bytes, sending `sent`, then resetting the connection once
 /// `partial` is on disk: page's process gone mid-handover.
 fn post_reset(authority: &str, target: &str, partial: &std::path::Path) -> Result<String, String> {
-    let mut stream =
-        std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+    let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
     let mut request = format!(
         "POST {target} HTTP/1.1\r\nHost: {authority}\r\n\
          Content-Type: application/octet-stream\r\nContent-Length: 1000000\r\n\
