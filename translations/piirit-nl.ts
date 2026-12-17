@@ -876,10 +876,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>End-to-end versleuteld</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Niet versleuteld: een gewoon e-mailcontact</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Lang geleden voor het laatst gezien</translation>
@@ -3564,11 +3560,6 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
         <translation>Je maakt gebruik van een proxyserver. Als je verbindingsproblemen hebt, probeer dan een andere proxy.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Berichten in dit gesprek maken gebruik van traditionele e-mailcommunicatie - eind-tot-endversleuteling is daarom niet gegarandeerd.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Uitgaand audiogesprek</translation>
@@ -3617,6 +3608,15 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Bericht losgemaakt door %1$s</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Om de beveiliging verder te verbeteren, ondersteunt Delta Chat het verzenden en ontvangen van onversleutelde berichten niet meer.
+
+Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en blijven ze leesbaar. Gebruik een gewone e-mailapp om in de toekomst onversleutelde e-mail te blijven verzenden en ontvangen.</translation>
     </message>
 </context>
 <context>

@@ -125,6 +125,7 @@ const PROBE_QML: &str = r"
                     if (!pinItem('message 120')) { return }
                     note('bar-at-open', bar())
                     note('offer', offer('message 120'))
+                    note('can-edit', list.canEdit)
                     note('oldest-built-at-open', bubble('message 1') !== null)
                     pinItem('message 120').clicked()
                     phase = 'asked'
@@ -179,7 +180,7 @@ const PROBE_QML: &str = r"
                 } else if (phase === 'gone') {
                     if (strip.shown) { return }
                     note('gone-bar', bar())
-                    // Chat that takes no sends (or unencrypted): no offer.
+                    // Chat that takes no sends: no offer.
                     list.canPin = false
                     note('cannot-offer', offer('message 120'))
                     phase = 'done'
@@ -287,6 +288,11 @@ fn a_message_is_pinned_from_its_menu_and_the_bar_goes_to_it() {
             "offer",
             "true:Pin",
             "a message in a chat one can write to does not offer Pin",
+        ),
+        (
+            "can-edit",
+            "true",
+            "a chat one can write to does not offer Edit",
         ),
         (
             "oldest-built-at-open",

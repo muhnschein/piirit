@@ -89,7 +89,6 @@ Page {
                 displayName: model.display_name
                 ownColor: model.color
                 picturePath: model.avatar_path
-                isKeyContact: model.is_key_contact
             }
 
             onClicked: page.unblock(model.contact_id, model.display_name)

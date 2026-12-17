@@ -18,16 +18,11 @@ Item {
     property bool showAddress: false
     property string ownColor
     property string picturePath
-    /// Address contact: not encryptable.
-    property bool isKeyContact: true
     /// Right space for overlays (badge); text fades first.
     property real trailingSpace: 0
     /// List's search text; occurrences marked.
     property string match
 
-    // Mail icon: not encryptable.
-    readonly property string mailMark: root.isKeyContact ? "" : "✉ "
-    readonly property string nameText: root.mailMark + root.displayName
     /// Marked StyledText, or "" for plain. Name only: mark stays font's glyph.
     readonly property string markedName: Marks.marked(root.displayName, root.match,
                                                       Theme.highlightColor)
@@ -35,8 +30,6 @@ Item {
     readonly property string drawnName: Emoji.drawn(root.displayName, root.markedName,
                                                     Theme.fontSizeMedium,
                                                     "", Emoji.nameSaturation)
-    readonly property string shownName: root.drawnName.length > 0
-                                        ? root.mailMark + root.drawnName : ""
     readonly property string markedAddress: Marks.marked(root.address, root.match,
                                                          Theme.highlightColor)
 
@@ -64,8 +57,8 @@ Item {
                             : avatar.y + (avatar.height - height) / 2
         width: root.width - x - Theme.horizontalPageMargin - root.trailingSpace
         truncationMode: TruncationMode.Fade
-        textFormat: root.shownName.length > 0 ? Text.StyledText : Text.PlainText
-        text: root.shownName.length > 0 ? root.shownName : root.nameText
+        textFormat: root.drawnName.length > 0 ? Text.StyledText : Text.PlainText
+        text: root.drawnName.length > 0 ? root.drawnName : root.displayName
     }
 
     Label {

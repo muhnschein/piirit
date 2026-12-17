@@ -873,10 +873,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>端對端加密</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>未加密：一般電子郵件聯絡人</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>很久以前上線</translation>
@@ -3545,11 +3541,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>你正在使用代理伺服器連接。如果你在連線時遇到問題，請嘗試其他代理伺服器。</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>此聊天中的訊息使用傳統電子郵件，並未進行端對端加密。</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>撥出音訊通話</translation>
@@ -3598,6 +3589,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s 取消釘選了訊息</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>為了進一步提升安全性，Delta Chat 不再支援傳送和接收未加密的訊息。
+
+如果您以前使用過未加密的聊天，它們並未遺失，仍然可以閱讀。如果日後仍要傳送和接收未加密的電子郵件，請使用一般的電子郵件應用程式。</translation>
     </message>
 </context>
 <context>

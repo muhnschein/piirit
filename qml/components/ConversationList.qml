@@ -17,11 +17,17 @@ SilicaListView {
     property string placeholderText
     /// 0 Markdown, else as written; bound from setting.
     property int markdownMode: 1
-    /// Own messages editable: chat writable, encrypted. Row adds core's per-message check.
+    /// Own messages editable: chat writable. Row adds core's per-message check.
     property bool canEdit: false
-    /// Messages pinnable: chat writable, encrypted (as reference clients). Row adds core's
+    /// Messages pinnable: chat writable (as reference clients). Row adds core's
     /// per-message check.
     property bool canPin: false
+    /// Own messages deletable for everyone: chat writable (core refuses unencrypted).
+    property bool canDeleteForEveryone: false
+    /// Chat takes messages: reply, send again offered.
+    property bool canSend: false
+    /// Reactions offered: chat takes messages, or joined channel (core takes readers' five).
+    property bool canReact: false
     /// Webxdc apps on; off draws `.xdc` as file. Bound from setting.
     property bool appsEnabled: false
     /// Location on; off, location rows open no map. Bound from setting.
@@ -522,8 +528,8 @@ SilicaListView {
                 Item {
                     id: reactionPicker
                     objectName: "reactionPicker"
-                    // Not on core notices.
-                    readonly property bool shown: !model.is_info
+                    // Where core takes reactions; not on core notices.
+                    readonly property bool shown: root.canReact && !model.is_info
                     visible: reactionPicker.shown
                     width: parent ? parent.width : 0
                     height: reactionPicker.shown ? Theme.itemSizeSmall : 0
@@ -591,8 +597,8 @@ SilicaListView {
 
                 MenuItem {
                     objectName: "replyItem"
-                    // Not on core notices.
-                    visible: !model.is_info
+                    // Chat takes messages; not on core notices.
+                    visible: root.canSend && !model.is_info
                     text: qsTr("Reply")
                     // Voice: done transcript, as chat list previews it. 3 = `Transcript` done.
                     onClicked: root.replyRequested(
@@ -706,7 +712,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "resendItem"
                     // 24 = DC_STATE_OUT_FAILED, only retryable state.
-                    visible: model.state === 24
+                    visible: root.canSend && model.state === 24
                     text: qsTr("Send again")
                     onClicked: root.resendRequested(model.message_id)
                 }
@@ -722,10 +728,10 @@ SilicaListView {
                     objectName: "deleteItem"
                     text: qsTr("Delete")
                     // Kind asked in dialog: side-by-side items got mis-tapped. Read now; everyone
-                    // only for own encrypted.
+                    // only for own.
                     onClicked: root.deleteChoiceRequested(
                                    model.message_id,
-                                   model.is_outgoing && model.show_padlock
+                                   root.canDeleteForEveryone && model.is_outgoing
                                    && !model.is_info)
                 }
             }
@@ -906,7 +912,6 @@ SilicaListView {
                 isSaved: (model.saved_message_id || 0) > 0
                          || (model.original_message_id || 0) > 0
                 isFound: root.foundMessageId === model.message_id
-                showPadlock: model.show_padlock
                 deliveryState: model.state
                 sentAt: model.timestamp
                 senderName: model.sender_name
@@ -956,7 +961,8 @@ SilicaListView {
                                                     model.call_state,
                                                     model.call_has_video)
                 onDownloadRequested: root.downloadRequested(model.message_id)
-                onReactionRequested: root.reactionRequested(model.message_id, emoji)
+                // Chips stay shown where chat takes nothing; tap sends nothing.
+                onReactionRequested: if (root.canReact) root.reactionRequested(model.message_id, emoji)
                 // Read on tap, not bound: rows without role (tests' `ListModel`) stay quiet.
                 onQuoteRequested: root.quoteRequested(model.quote_message_id || 0)
                 onLocationRequested: root.locationRequested(model.message_id, model.sender_id)

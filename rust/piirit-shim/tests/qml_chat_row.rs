@@ -131,7 +131,6 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
         set!("unreadCount", 120.0);
         set!("isPinned", true);
         set!("isMuted", true);
-        set!("isEncrypted", false);
         // Our own last message, delivered.
         set!("summaryState", 26.0);
         set!("previewSender", QString::from("Ada"));
@@ -222,11 +221,10 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "99+",
         "a large unread count is not capped. {context}"
     );
-    // Pinned/muted say where chat sits and how it behaves: right, with time. Only mail icon (about
-    // the chat itself) stays on name.
+    // Pinned/muted say where chat sits and how it behaves: right, with time, not on name.
     assert_eq!(
         value("marked-name"),
-        "✉ Ada Lovelace",
+        "Ada Lovelace",
         "the name carries marks that belong on the right. {context}"
     );
     assert_eq!(

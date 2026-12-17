@@ -30,7 +30,7 @@ const PROBE_QML: &str = r"
                     message_id: rows.count + 1,
                     text: 'message number ' + rows.count + ', long enough '
                           + 'to take a line of its own in the list',
-                    is_outgoing: false, is_info: false, show_padlock: true,
+                    is_outgoing: false, is_info: false,
                     state: 16, timestamp: 1700000000 + rows.count,
                     day_number: 19675, sender_name: 'Ada',
                     sender_color: '#00875a', quote_text: '', quote_author: '',
@@ -51,7 +51,7 @@ const PROBE_QML: &str = r"
         function appendOwn() {
             rows.append({
                 message_id: rows.count + 1, text: 'mine',
-                is_outgoing: true, is_info: false, show_padlock: true,
+                is_outgoing: true, is_info: false,
                 state: 26, timestamp: 1700000000 + rows.count,
                 day_number: 19675, sender_name: 'Me',
                 sender_color: '#00875a', quote_text: '', quote_author: '',
@@ -68,8 +68,10 @@ const PROBE_QML: &str = r"
             loader.setSource(url, { model: rows, title: 'Ada' })
             if (loader.status !== Loader.Ready) { return 'load-failed' }
             var view = loader.item
-            // As the page binds it.
+            // As the page binds it, in a chat that takes messages.
             view.messageCount = Qt.binding(function() { return rows.count })
+            view.canDeleteForEveryone = true
+            view.canSend = true
             view.replyRequested.connect(function(id, body, author) {
                 raised = 'reply:' + id + ':' + body + ':' + author
             })
@@ -100,7 +102,7 @@ const PROBE_QML: &str = r"
             rows.clear()
             rows.append({
                 message_id: 1, text: 'one', is_outgoing: true,
-                is_info: false, show_padlock: true, state: state,
+                is_info: false, state: state,
                 timestamp: 1700000000, day_number: 19675,
                 sender_name: 'Me', sender_color: '#00875a',
                 quote_text: '', quote_author: '', file_path: '',
@@ -124,6 +126,23 @@ const PROBE_QML: &str = r"
             return item ? '' + item.visible : 'missing'
         }
         function clearRaised() { raised = ''; return 'ok' }
+        function setCanDeleteForEveryone(can) {
+            loader.item.canDeleteForEveryone = can
+            return 'ok'
+        }
+        function setCanSend(can) {
+            loader.item.canSend = can
+            return 'ok'
+        }
+        // Reply and Send again in the row's menu: shown or not.
+        function menuShown() {
+            var row = findIn(loader.item, 'messageRow')
+            if (!row || !row.menu) { return 'no-menu' }
+            var reply = findIn(row.menu, 'replyItem')
+            var resend = findIn(row.menu, 'resendItem')
+            return (reply ? '' + reply.visible : 'missing') + ','
+                   + (resend ? '' + resend.visible : 'missing')
+        }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
             loader.item.confirmDelete(messageId, forEveryone)
@@ -386,6 +405,19 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("clearRaised");
         call!("pickMenu", QString::from("deleteItem"));
         record!("delete-ask-own", call!("raisedSignal"));
+        // Chat takes nothing (old classic email): core refuses for everyone.
+        call!("setCanDeleteForEveryone", false);
+        call!("clearRaised");
+        call!("pickMenu", QString::from("deleteItem"));
+        record!("delete-ask-own-stub", call!("raisedSignal"));
+        call!("setCanDeleteForEveryone", true);
+        record!("menu-writable", call!("menuShown"));
+        call!("setCanSend", false);
+    });
+
+    plan.after(1, move || unsafe {
+        record!("menu-stub", call!("menuShown"));
+        call!("setCanSend", true);
         call!("resetToState", 26);
     });
 
@@ -604,6 +636,18 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "the ask does not offer to delete this account's own encrypted \
          message for everyone, which is exactly what the core takes. \
          {context}"
+    );
+    assert_eq!(
+        (value("menu-writable").as_str(), value("menu-stub").as_str()),
+        ("true,true", "false,false"),
+        "Reply and Send again on a failed message follow the chat: offered where it takes \
+         messages, not where core refuses them. {context}"
+    );
+    assert_eq!(
+        value("delete-ask-own-stub"),
+        "ask:1:false",
+        "the ask offers delete for everyone in a chat that takes no \
+         messages; core refuses it for old unencrypted ones. {context}"
     );
     assert_eq!(
         value("delete"),

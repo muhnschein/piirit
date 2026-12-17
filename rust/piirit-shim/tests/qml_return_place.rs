@@ -44,7 +44,7 @@ const PROBE_QML: &str = r"
                     message_id: rows.count + 1, loaded: true,
                     text: text,
                     is_outgoing: rows.count % 2 === 0, is_info: false,
-                    show_padlock: true, state: 16,
+                    state: 16,
                     timestamp: 1700000000 + rows.count, day_number: 19675,
                     sender_name: 'Ada', sender_color: '#00875a',
                     quote_text: '', quote_author: '',

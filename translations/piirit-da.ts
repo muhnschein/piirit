@@ -876,10 +876,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>End-to-end-krypteret</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Ikke krypteret: en almindelig e-mailkontakt</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Sidst set for lang tid siden</translation>
@@ -3568,11 +3564,6 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
         <translation>Du bruger en proxy. Hvis du har problemer med at forbinde, så prøv en anden proxy.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Beskeder i denne chat bruger klassisk e-mail og er ikke end-to-end-krypterede.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Udgående lydopkald</translation>
@@ -3621,6 +3612,15 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Besked løsnet af %1$s</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>For at forbedre sikkerheden yderligere understøtter Delta Chat ikke længere afsendelse og modtagelse af ukrypterede beskeder.
+
+Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læses. Brug en almindelig e-mail-app for fortsat at sende og modtage ukrypterede e-mails.</translation>
     </message>
 </context>
 <context>

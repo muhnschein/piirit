@@ -25,7 +25,7 @@ const PROBE_QML: &str = r"
         function row(id, extra) {
             var base = {
                 message_id: id, text: 'words ' + id, styled_text: '',
-                is_outgoing: false, is_info: false, show_padlock: true,
+                is_outgoing: false, is_info: false,
                 state: 16, timestamp: 1700000000 + id, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 is_forwarded: false, quote_text: '', quote_author: '',

@@ -883,10 +883,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Pilnībā šifrēts</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nešifrēts: parasts e-pasta kontakts</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Pēdējo reizi redzēts sen</translation>
@@ -3585,11 +3581,6 @@ Gaida %2$s ierīces atbildi…</translation>
         <translation>Jūs izmantojat starpniekserveri. Ja rodas problēmas ar savienojumu, izmēģiniet citu starpniekserveri.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Ziņas šajā sarunā izmanto klasisko e-pastu un nav pilnībā šifrētas.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Izejošs balss zvans</translation>
@@ -3638,6 +3629,15 @@ Gaida %2$s ierīces atbildi…</translation>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s atsprauda ziņu</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Lai vēl vairāk uzlabotu drošību, Delta Chat vairs neatbalsta nešifrētu ziņojumu sūtīšanu un saņemšanu.
+
+Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām ir lasāmas. Lai arī turpmāk sūtītu un saņemtu nešifrētus e-pastus, izmantojiet parastu e-pasta lietotni.</translation>
     </message>
 </context>
 <context>

@@ -147,9 +147,9 @@ fn names_draw_their_emoji_as_twemoji() {
     plan.after(1, move || unsafe {
         let component = |name: &str| common::component_url(name);
 
-        // Unencrypted chat, searched: mark, marks, picture, sender's markup text.
+        // Chat, searched: marks, picture, sender's markup text.
         load!("chat", component("ChatListDelegate.qml"), {
-            "chatName": "Climbers 🧗 <crew>", "isEncrypted": false, "match": "crew"
+            "chatName": "Climbers 🧗 <crew>", "match": "crew"
         });
         label!("chat-name", "nameLabel");
         set!("chatName", QString::from("Plain crew"));
@@ -157,7 +157,7 @@ fn names_draw_their_emoji_as_twemoji() {
         label!("chat-plain", "nameLabel");
 
         load!("contact", component("ContactRow.qml"), {
-            "displayName": "Ada 🚀", "isKeyContact": false
+            "displayName": "Ada 🚀"
         });
         label!("contact-name", "contactName");
 
@@ -241,21 +241,21 @@ fn names_draw_their_emoji_as_twemoji() {
     assert_eq!(
         value("chat-name"),
         format!(
-            "styled:✉ Climbers&nbsp;{}&nbsp;&lt;{}&gt;",
+            "styled:Climbers&nbsp;{}&nbsp;&lt;{}&gt;",
             img("1f9d7", 18.0),
             mark("crew")
         ),
-        "a chat name's emoji is not a picture, its search mark or mail mark got lost, or its \
-         text became markup. {context}"
+        "a chat name's emoji is not a picture, its search mark got lost, or its text became \
+         markup. {context}"
     );
     assert_eq!(
         value("chat-plain"),
-        "plain:✉ Plain crew",
+        "plain:Plain crew",
         "a chat name without emoji is no longer plain text. {context}"
     );
     assert_eq!(
         value("contact-name"),
-        format!("styled:✉ Ada&nbsp;{}", img("1f680", 18.0)),
+        format!("styled:Ada&nbsp;{}", img("1f680", 18.0)),
         "a contact row's emoji is not a picture. {context}"
     );
     assert_eq!(

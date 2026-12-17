@@ -559,7 +559,6 @@ pub(crate) fn row_map(item: &ContactItem) -> QVariantMap {
     row.insert("contact_id".into(), QVariant::from(item.contact_id));
     row.insert("display_name".into(), QVariant::from(&item.display_name));
     row.insert("address".into(), QVariant::from(&item.address));
-    row.insert("is_key_contact".into(), QVariant::from(item.is_key_contact));
     row.insert("is_self".into(), QVariant::from(item.is_self));
     row.insert("color".into(), QVariant::from(&item.color));
     row.insert("avatar_path".into(), QVariant::from(&item.avatar_path));
@@ -580,7 +579,6 @@ pub(crate) fn contact_row(contact: &serde_json::Value) -> ContactItem {
         name: json::text(contact, "name"),
         auth_name: json::text(contact, "authName"),
         address: address.into(),
-        is_key_contact: json::flag(contact, "isKeyContact"),
         is_self: contact_id == SELF_CONTACT_ID,
         status: json::text(contact, "status"),
         // `color` pinned by integration test; picture key isn't (rename -> initial).

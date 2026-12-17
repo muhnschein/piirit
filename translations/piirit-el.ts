@@ -876,10 +876,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Κρυπτογράφηση από άκρο σε άκρο</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Χωρίς κρυπτογράφηση: μια απλή επαφή email</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Τελευταία εμφάνιση πριν από πολύ καιρό</translation>
@@ -3564,11 +3560,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>Χρησιμοποιείτε proxy. Αν αντιμετωπίζετε πρόβλημα σύνδεσης, δοκιμάστε διαφορετικό proxy.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Τα μηνύματα σε αυτή τη συνομιλία χρησιμοποιούν κλασικό email και δεν είναι κρυπτογραφημένα από άκρο σε άκρο.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Εξερχόμενη ηχητική κλήση</translation>
@@ -3617,6 +3608,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Μήνυμα ξεκαρφιτσώθηκε από %1$s</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Για ακόμη μεγαλύτερη ασφάλεια, το Delta Chat δεν υποστηρίζει πλέον την αποστολή και λήψη μη κρυπτογραφημένων μηνυμάτων.
+
+Αν χρησιμοποιούσατε μη κρυπτογραφημένες συνομιλίες στο παρελθόν, δεν έχουν χαθεί και παραμένουν αναγνώσιμες. Για να συνεχίσετε να στέλνετε και να λαμβάνετε μη κρυπτογραφημένα email, χρησιμοποιήστε μια κανονική εφαρμογή email.</translation>
     </message>
 </context>
 <context>

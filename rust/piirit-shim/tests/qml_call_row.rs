@@ -25,7 +25,7 @@ const PROBE_QML: &str = r"
         function row(outgoing, state, video, duration) {
             return {
                 message_id: 7, text: 'Outgoing audio call', is_outgoing: outgoing,
-                is_info: false, show_padlock: true, state: 16,
+                is_info: false, state: 16,
                 timestamp: 1700000000, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
                 quote_text: '', quote_author: '', file_path: '',

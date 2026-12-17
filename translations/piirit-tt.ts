@@ -877,10 +877,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Очтан очка шифрланган</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Шифрланмаган: гади электрон почта контакты</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Күптән күрелгән</translation>
@@ -3551,11 +3547,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>Сез прокси кулланасыз. Тоташуда проблемалар булса, башка прокси сынап карагыз.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Бу чаттагы хәбәрләр гади электрон почта куллана һәм очтан очка шифрланмаган.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Чыгучы тавышлы шалтырату</translation>
@@ -3604,6 +3595,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s хәбәрне беркетүдән алды</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Куркынычсызлыкны тагын да яхшырту өчен, Delta Chat инде шифрланмаган хәбәрләр җибәрүне һәм кабул итүне хупламый.
+
+Элек шифрланмаган чатлар кулланган булсагыз, алар югалмады һәм укырлык булып кала. Киләчәктә дә шифрланмаган электрон хатлар җибәрү һәм алу өчен гади электрон почта кушымтасын кулланыгыз.</translation>
     </message>
 </context>
 <context>

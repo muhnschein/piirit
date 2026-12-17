@@ -880,10 +880,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಎಂಡ್-ಟು-ಎಂಡ್ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿದೆ</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿಲ್ಲ: ಸಾಮಾನ್ಯ ಇಮೇಲ್ ಸಂಪರ್ಕ</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>ಬಹಳ ಹಿಂದೆ ಕಾಣಿಸಿಕೊಂಡಿದ್ದರು</translation>
@@ -3568,11 +3564,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>ನೀವು ಪ್ರಾಕ್ಸಿ ಬಳಸುತ್ತಿದ್ದೀರಿ. ಸಂಪರ್ಕಿಸಲು ತೊಂದರೆಯಾದರೆ, ಬೇರೆ ಪ್ರಾಕ್ಸಿ ಪ್ರಯತ್ನಿಸಿ.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>ಈ ಚಾಟ್‌ನ ಸಂದೇಶಗಳು ಕ್ಲಾಸಿಕ್ ಇಮೇಲ್ ಬಳಸುತ್ತವೆ ಮತ್ತು ಎಂಡ್-ಟು-ಎಂಡ್ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿಲ್ಲ.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>ಹೊರಹೋಗುವ ಆಡಿಯೊ ಕರೆ</translation>
@@ -3621,6 +3612,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s ಅವರು ಸಂದೇಶವನ್ನು ಅನ್‌ಪಿನ್ ಮಾಡಿದ್ದಾರೆ</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>ಭದ್ರತೆಯನ್ನು ಇನ್ನಷ್ಟು ಸುಧಾರಿಸಲು, Delta Chat ಇನ್ನು ಮುಂದೆ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡದ ಸಂದೇಶಗಳನ್ನು ಕಳುಹಿಸುವುದು ಮತ್ತು ಸ್ವೀಕರಿಸುವುದನ್ನು ಬೆಂಬಲಿಸುವುದಿಲ್ಲ.
+
+ನೀವು ಹಿಂದೆ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡದ ಚಾಟ್‌ಗಳನ್ನು ಬಳಸಿದ್ದರೆ, ಅವು ಕಳೆದುಹೋಗಿಲ್ಲ ಮತ್ತು ಓದಲು ಲಭ್ಯವಿವೆ. ಮುಂದೆಯೂ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡದ ಇಮೇಲ್ ಕಳುಹಿಸಲು ಮತ್ತು ಸ್ವೀಕರಿಸಲು, ಸಾಮಾನ್ಯ ಇಮೇಲ್ ಆ್ಯಪ್ ಬಳಸಿ.</translation>
     </message>
 </context>
 <context>

@@ -18,6 +18,13 @@ use serde_json::Value;
 
 mod common;
 
+/// Core 2.71's notice to profiles that had classic email: Delta Chat Android's
+/// `devicemsg_no_more_unencrypted` verbatim.
+const NO_MORE_UNENCRYPTED: &str = "To improve security further, Delta Chat does not support \
+    sending and receiving unencrypted messages anymore.\n\nIf you were using unencrypted chats in \
+    the past, they are not lost and remain readable. To keep sending and receiving unencrypted \
+    email in the future, use a regular email app.";
+
 /// Silica's `pageStack`; see `network_hint.rs`. Navigates nothing.
 #[derive(QObject, Default)]
 struct StackProbe {
@@ -151,6 +158,7 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
     );
     assert_eq!(table["3"], "Draft", "{context}");
     assert_eq!(table["129"], "Member %1$s added by %2$s.", "{context}");
+    assert_eq!(table["250"], NO_MORE_UNENCRYPTED, "{context}");
 
     // Non-tables reached nobody; table did.
     assert_eq!(

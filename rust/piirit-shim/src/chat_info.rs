@@ -24,13 +24,13 @@ struct Loaded {
     can_edit: bool,
     can_send: bool,
     can_call: bool,
+    keyless: bool,
     ephemeral_timer: u32,
     is_muted: bool,
     description: String,
     can_edit_description: bool,
     is_channel: bool,
     is_own_channel: bool,
-    is_encrypted: bool,
     members: Vec<ContactItem>,
 }
 
@@ -75,8 +75,11 @@ pub struct ChatInfo {
     /// Account can write: false for left group, contact request. Gates whole-chat settings
     /// (disappearing messages).
     pub can_send: qt_property!(bool; NOTIFY loaded_changed),
-    /// Call placeable: 1:1, encrypted, takes messages. Same as `ChatMessages::can_call`.
+    /// Call placeable: 1:1 that takes messages. Same as `ChatMessages::can_call`.
     pub can_call: qt_property!(bool; NOTIFY loaded_changed),
+    /// No key to write with, so core sends nothing: old classic-email stub (core 2.71 migration
+    /// 171: 1:1 with address contact, group nobody is in), or 1:1 whose key hasn't come (QR join).
+    pub keyless: qt_property!(bool; NOTIFY loaded_changed),
     /// Group/channel description, line breaks kept; empty if none. From `get_chat_description`
     /// (`get_full_chat_by_id` lacks it).
     pub description: qt_property!(QString; NOTIFY loaded_changed),
@@ -87,8 +90,6 @@ pub struct ChatInfo {
     pub is_channel: qt_property!(bool; NOTIFY loaded_changed),
     /// Own channel: page offers its invite, only way subscribers join.
     pub is_own_channel: qt_property!(bool; NOTIFY loaded_changed),
-    /// End-to-end encrypted (core's `isEncrypted`).
-    pub is_encrypted: qt_property!(bool; NOTIFY loaded_changed),
     /// Seconds until messages disappear; 0 = never. Core's `ephemeralTimer`.
     pub ephemeral_timer: qt_property!(u32; NOTIFY loaded_changed),
     /// Muted now. Core's `isMuted`; no end time given, none shown.
@@ -260,13 +261,13 @@ impl ChatInfo {
                         this_mut.can_edit = found.can_edit;
                         this_mut.can_send = found.can_send;
                         this_mut.can_call = found.can_call;
+                        this_mut.keyless = found.keyless;
                         this_mut.ephemeral_timer = found.ephemeral_timer;
                         this_mut.is_muted = found.is_muted;
                         this_mut.description = found.description.into();
                         this_mut.can_edit_description = found.can_edit_description;
                         this_mut.is_channel = found.is_channel;
                         this_mut.is_own_channel = found.is_own_channel;
-                        this_mut.is_encrypted = found.is_encrypted;
                         this_mut.preview = found
                             .members
                             .iter()
@@ -690,6 +691,20 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         String::new()
     };
     let self_in_group = json::flag(&chat, "selfInGroup");
+    let keyless = match chat_type {
+        // Request: `canSend` false anyway, key only in core's words.
+        "Single" if json::flag(&chat, "isContactRequest") => rpc
+            .call::<_, String>("get_chat_encryption_info", (account_id, chat_id))
+            .await
+            .ok()
+            .and_then(|text| crate::encryption::parse_chat(&text))
+            .is_some_and(|parsed| parsed.keys.is_empty()),
+        // Core's `MissingKey`; device chat takes nothing anyway.
+        "Single" => !can_send && !json::flag(&chat, "isDeviceChat"),
+        // Left group keeps others; stub keeps nobody.
+        "Group" => !self_in_group && ids.is_empty(),
+        _ => false,
+    };
     Ok(Loaded {
         name: json::str_at(&chat, "name").to_string(),
         avatar_path: json::str_at(&chat, "profileImage").to_string(),
@@ -699,13 +714,13 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         can_edit: is_group && self_in_group,
         can_send,
         can_call: crate::chat::takes_calls(&chat, is_group, can_send),
+        keyless,
         ephemeral_timer: json::u32_at(&chat, "ephemeralTimer"),
         is_muted: json::flag(&chat, "isMuted"),
         description,
         can_edit_description: matches!(chat_type, "Group" | "OutBroadcast") && self_in_group,
         is_channel: matches!(chat_type, "OutBroadcast" | "InBroadcast"),
         is_own_channel: chat_type == "OutBroadcast",
-        is_encrypted: json::flag(&chat, "isEncrypted"),
         members,
     })
 }

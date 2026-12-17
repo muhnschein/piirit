@@ -20,8 +20,6 @@ pub struct ChatListItem {
     pub last_updated: i64,
     /// `DC_STATE_*` of last message.
     pub summary_state: u32,
-    /// `isEncrypted`. Unencrypted: mail icon.
-    pub is_encrypted: bool,
     /// Pinned to top.
     pub is_pinned: bool,
     /// Muted; badge too.
@@ -70,8 +68,6 @@ pub struct MessageListItem {
     pub date_group: i32,
     /// Media page: row heads its age group (`chat_media::group_starts`).
     pub starts_group: bool,
-    /// `showPadlock`: encrypted and signed. False: mail icon.
-    pub show_padlock: bool,
     /// `DC_STATE_*`: out 20 pending, 24 failed, 26 delivered, 28 read; in 10 fresh, 13 noticed,
     /// 16 seen.
     pub state: u32,
@@ -233,8 +229,6 @@ pub struct ContactItem {
     pub auth_name: QString,
     /// Email address.
     pub address: QString,
-    /// Encryption-capable (address contacts aren't).
-    pub is_key_contact: bool,
     /// This account's own contact.
     pub is_self: bool,
     /// Status line; empty if none.
@@ -243,7 +237,7 @@ pub struct ContactItem {
     pub color: QString,
     /// Picture path; empty if none.
     pub avatar_path: QString,
-    /// Not seen long or ever (core's "Old"; key contacts).
+    /// Not seen long or ever (core's "Old").
     pub seen_long_ago: bool,
 }
 

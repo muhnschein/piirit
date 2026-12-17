@@ -24,7 +24,7 @@ const PROBE_QML: &str = r"
             return {
                 message_id: id, text: text, styled_text: '',
                 is_edited: false, is_outgoing: outgoing, is_info: info,
-                show_padlock: true, state: 26, timestamp: 1700000000 + id,
+                state: 26, timestamp: 1700000000 + id,
                 day_number: 19675, sender_name: 'Ada',
                 sender_color: '#00875a', is_forwarded: false,
                 quote_text: '', quote_author: '', file_path: '',

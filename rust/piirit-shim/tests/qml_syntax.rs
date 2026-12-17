@@ -588,11 +588,10 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
 #[test]
 fn text_from_the_other_end_is_pinned_to_plain() {
     // Bindings core fills from message, contact or chat: remote input.
-    const REMOTE: [&str; 31] = [
+    const REMOTE: [&str; 30] = [
         "model.",
         "root.messageText",
-        // Composed or search-marked name, preview (Marks.js).
-        "root.nameText",
+        // Search-marked name, preview (Marks.js).
         "root.marked",
         "root.quoteText",
         "root.quoteAuthor",
@@ -740,7 +739,7 @@ fn uncompared(value: &str) -> String {
 #[test]
 fn every_name_draws_its_emoji_as_pictures() {
     // Bindings naming a peer, chat or contact.
-    const NAMES: [&str; 8] = [
+    const NAMES: [&str; 7] = [
         "peer_name",
         "senderName",
         "quoteAuthor",
@@ -748,7 +747,6 @@ fn every_name_draws_its_emoji_as_pictures() {
         "displayName",
         "contactName",
         "vcardName",
-        "nameText",
     ];
     let mut names = 0;
     let mut offenders = Vec::new();

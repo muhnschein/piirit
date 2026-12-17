@@ -149,7 +149,6 @@ Page {
                 displayName: model.display_name
                 ownColor: model.color
                 picturePath: model.avatar_path
-                isKeyContact: model.is_key_contact
                 isSelf: model.is_self
                 match: page.chat.member_filter
                 canRemove: page.chat.can_edit

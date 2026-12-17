@@ -30,7 +30,7 @@ Page {
         onError: page.errorMessage = message
     }
 
-    // Core refuses calls to requests and unencrypted chats.
+    // Core refuses calls to requests and chats that take no messages.
     ChatInfo {
         id: chat
         objectName: "chat"

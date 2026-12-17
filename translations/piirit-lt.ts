@@ -879,10 +879,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Šifruota ištisai</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nešifruota: paprastas el. pašto kontaktas</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Matytas seniai</translation>
@@ -3585,11 +3581,6 @@ Laukiama, kol atsakys naudotojo %2$s įrenginys…</translation>
         <translation>Jūs naudojate įgaliotąjį serverį. Jei kyla problemų su jungiamumu, pamėginkite kitą įgaliotąjį serverį.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Žinutės šiame pokalbyje naudoja klasikinius el. laiškus ir nėra šifruotos ištisinio perdavimo būdu.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Išsiunčiamasis garso skambutis</translation>
@@ -3638,6 +3629,15 @@ Laukiama, kol atsakys naudotojo %2$s įrenginys…</translation>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s atsegė žinutę</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Siekdama dar labiau padidinti saugumą, Delta Chat nebepalaiko nešifruotų žinučių siuntimo ir gavimo.
+
+Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi. Norėdami ir toliau siųsti bei gauti nešifruotus el. laiškus, naudokite įprastą el. pašto programėlę.</translation>
     </message>
 </context>
 <context>

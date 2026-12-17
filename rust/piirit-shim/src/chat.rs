@@ -172,12 +172,10 @@ pub struct ChatMessages {
     pub can_send: qt_property!(bool; NOTIFY can_send_changed),
     /// Emitted once can-send known.
     pub can_send_changed: qt_signal!(),
-    /// End-to-end encrypted. Plain-email chat gets no edit: mail program shows it as another
-    /// mail (reference client likewise).
-    pub is_encrypted: qt_property!(bool; NOTIFY is_encrypted_changed),
-    /// Emitted once encryption known.
-    pub is_encrypted_changed: qt_signal!(),
-    /// Call placeable: one other person, encrypted, writable, not "Saved messages" (reference
+    /// Core said chat takes no messages (left group, keyless, request, channel reader, device
+    /// chat). False till asked and on failed ask: field doesn't blink on open or vanish on error.
+    pub read_only: qt_property!(bool; NOTIFY can_send_changed),
+    /// Call placeable: one other person, writable, not "Saved messages" (reference
     /// clients' rule; core refuses elsewhere).
     pub can_call: qt_property!(bool; NOTIFY can_call_changed),
     /// Emitted once call-ability known.
@@ -338,8 +336,8 @@ pub struct ChatMessages {
     pub row_of: qt_method!(fn(&self, message_id: u32) -> i32),
     /// Delete here and on mail server, where this client keeps it.
     pub delete_message: qt_method!(fn(&mut self, message_id: u32)),
-    /// Delete for everyone (`delete_messages_for_all`). Core takes own encrypted messages only
-    /// (menu checks `is_outgoing`, `show_padlock`); refusal on `error`.
+    /// Delete for everyone (`delete_messages_for_all`). Core takes own encrypted ones only (menu
+    /// checks `is_outgoing`, `can_send`); refusal on `error`.
     pub delete_message_for_all: qt_method!(fn(&mut self, message_id: u32)),
     /// Retry failed message.
     pub resend_message: qt_method!(fn(&mut self, message_id: u32)),
@@ -888,26 +886,45 @@ impl ChatMessages {
         });
     }
 
-    /// Take in chat kind; each fact announced alone (own binding).
+    /// Take in chat kind; each fact announced alone (own binding), only when changed: shape is
+    /// reread on every `ChatModified`.
     fn take_shape(&mut self, shape: ChatShape) {
+        let read_only = shape.known && !shape.can_send;
+        let send_changed = self.can_send != shape.can_send || self.read_only != read_only;
+        let changed = [
+            self.is_group != shape.is_group,
+            send_changed,
+            self.can_call != shape.can_call,
+            self.member_count != shape.member_count,
+            self.is_contact_request != shape.is_contact_request,
+            self.is_channel_reader != shape.is_channel_reader,
+            self.is_channel != shape.is_channel,
+            self.is_self_talk != shape.is_self_talk,
+        ];
         self.is_group = shape.is_group;
         self.can_send = shape.can_send;
-        self.is_encrypted = shape.is_encrypted;
+        self.read_only = read_only;
         self.can_call = shape.can_call;
         self.member_count = shape.member_count;
         self.is_contact_request = shape.is_contact_request;
         self.is_channel_reader = shape.is_channel_reader;
         self.is_channel = shape.is_channel;
         self.is_self_talk = shape.is_self_talk;
-        self.is_group_changed();
-        self.can_send_changed();
-        self.is_encrypted_changed();
-        self.can_call_changed();
-        self.member_count_changed();
-        self.is_contact_request_changed();
-        self.is_channel_reader_changed();
-        self.is_channel_changed();
-        self.is_self_talk_changed();
+        let signals: [fn(&Self); 8] = [
+            Self::is_group_changed,
+            Self::can_send_changed,
+            Self::can_call_changed,
+            Self::member_count_changed,
+            Self::is_contact_request_changed,
+            Self::is_channel_reader_changed,
+            Self::is_channel_changed,
+            Self::is_self_talk_changed,
+        ];
+        for (signal, changed) in signals.iter().zip(changed) {
+            if changed {
+                signal(self);
+            }
+        }
     }
 
     /// Accept contact request; see `accept_chat` property.
@@ -1181,10 +1198,8 @@ impl ChatMessages {
                 self.refresh_name();
                 // Join or leave: other half of header.
                 self.refresh_member_count();
-                // Request accepted on other device: field comes back here too.
-                if self.is_contact_request {
-                    self.refresh_shape();
-                }
+                // Request accepted, group left or rejoined, key arrived (any device): field follows.
+                self.refresh_shape();
             }
             _ => {}
         }
@@ -2569,7 +2584,7 @@ pub(crate) fn is_group_info(info: &serde_json::Value) -> bool {
     !matches!(json::str_at(info, "chatType"), "Single" | "")
 }
 
-/// Chat facts beside messages: sender shown, writable, encrypted, calls, request, channel.
+/// Chat facts beside messages: sender shown, writable, calls, request, channel.
 #[derive(Clone, Copy, Default)]
 // Facts, each bound on its own; see `ChatMessages`.
 #[allow(clippy::struct_excessive_bools)]
@@ -2578,8 +2593,6 @@ pub(crate) struct ChatShape {
     pub is_group: bool,
     /// Account can send (not if left group / unaccepted request).
     pub can_send: bool,
-    /// End-to-end encrypted (all chatmail chats are).
-    pub is_encrypted: bool,
     /// Call placeable; see `ChatMessages::can_call`.
     pub can_call: bool,
     /// Member count incl. reader, for group header; 0 elsewhere (1:1 too).
@@ -2592,6 +2605,8 @@ pub(crate) struct ChatShape {
     pub is_channel: bool,
     /// Saved Messages; see `ChatMessages::is_self_talk`.
     pub is_self_talk: bool,
+    /// Core answered both asks; `can_send` false otherwise means unknown.
+    pub known: bool,
 }
 
 /// What a whole-chat call leaves: same chat, new shape (accepted), or nothing (blocked, deleted).
@@ -2631,15 +2646,15 @@ pub(crate) async fn open_chat(
     }
 }
 
-/// Chat shape: kind, encryption (`get_basic_chat_info`), `can_send` (asked beside), group
-/// member count. Unknown = 1:1 taking nothing, offers least.
+/// Chat shape: kind (`get_basic_chat_info`), `can_send` (asked beside), group member
+/// count. Unknown = 1:1 taking nothing, offers least.
 async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> ChatShape {
     let can_send = {
         let rpc = Arc::clone(rpc);
         tokio::spawn(async move {
             rpc.call::<_, bool>("can_send", (account_id, chat_id))
                 .await
-                .unwrap_or(false)
+                .ok()
         })
     };
     let Some(info) = basic_chat_info(rpc, account_id, chat_id).await else {
@@ -2647,17 +2662,17 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
         return ChatShape::default();
     };
     let is_group = is_group_info(&info);
-    let is_encrypted = json::flag(&info, "isEncrypted");
     let member_count = if is_group {
         member_count(rpc, account_id, chat_id).await
     } else {
         0
     };
-    let can_send = can_send.await.unwrap_or(false);
+    let can_send = can_send.await.ok().flatten();
+    let known = can_send.is_some();
+    let can_send = can_send.unwrap_or(false);
     ChatShape {
         is_group,
         can_send,
-        is_encrypted,
         can_call: takes_calls(&info, is_group, can_send),
         member_count,
         is_contact_request: json::flag(&info, "isContactRequest"),
@@ -2667,17 +2682,14 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
             "OutBroadcast" | "InBroadcast"
         ),
         is_self_talk: json::flag(&info, "isSelfTalk"),
+        known,
     }
 }
 
 /// Call placeable, from core flags (basic and full chat info). `can_send` rules out device
 /// chat and contact request; rest pre-asks core's refusal.
 pub(crate) fn takes_calls(info: &serde_json::Value, is_group: bool, can_send: bool) -> bool {
-    !is_group
-        && can_send
-        && json::flag(info, "isEncrypted")
-        && !json::flag(info, "isSelfTalk")
-        && !json::flag(info, "isDeviceChat")
+    !is_group && can_send && !json::flag(info, "isSelfTalk") && !json::flag(info, "isDeviceChat")
 }
 
 /// Member count, 0 if unlisted (`get_chat_contacts` ids; members are `chat_info.rs`'s).
@@ -2754,7 +2766,6 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         is_outgoing,
         timestamp,
         day_number: local_day_number(timestamp),
-        show_padlock: json::flag(message, "showPadlock"),
         state,
         // Set at build, rebuilt on change; playing GIF keeps its runs, unscrolled-to one still new.
         is_new: !is_outgoing && UNSEEN_STATES.contains(&state),

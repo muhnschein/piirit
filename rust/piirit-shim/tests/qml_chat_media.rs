@@ -76,7 +76,7 @@ impl PageStackProbe {
         let everyone = bool::from_qvariant(
             properties.value(QString::from("canDeleteForEveryone"), QVariant::default()),
         )
-        .map(|gate| format!("everyone={gate}"))
+        .map(|gate| format!("{}everyone={gate}", if kind.is_empty() { "" } else { "," }))
         .unwrap_or_default();
         // Gallery: message it opens at, and in grid order.
         let at =
@@ -1005,11 +1005,11 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
          push:ConversationPage.qml(,chat=2,find=15)|push:ConversationPage.qml(,chat=2,find=15)|\
          push:DeleteMessageDialog.qml(everyone=false)|\
          push:DeleteMessageDialog.qml(everyone=false)|push:WebxdcPage.qml(at=14)|\
-         push:ChatMediaPage.qml(gallery)|push:ChatMediaPage.qml(audio)|\
-         push:ChatMediaPage.qml(files)|\
+         push:ChatMediaPage.qml(gallery,everyone=true)|push:ChatMediaPage.qml(audio,everyone=true)|\
+         push:ChatMediaPage.qml(files,everyone=true)|\
          push:WebxdcPage.qml(at=101,query=?bounds=60.1,24.9,60.2,25,heading=from the list,\
          subheading=Map)|\
-         push:ChatMediaPage.qml(audio)|push:ChatMediaPage.qml(apps)|\
+         push:ChatMediaPage.qml(audio,everyone=true)|push:ChatMediaPage.qml(apps,everyone=true)|\
          push:NoLocationsPage.qml(,heading=from the list,subheading=Map)|",
         "a tap did not open the right page, or Show in chat did not pop \
          back to the conversation, or the map row opened no chat map framing its locations, \

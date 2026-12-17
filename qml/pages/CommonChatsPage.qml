@@ -31,7 +31,6 @@ Page {
                 displayName: model.name
                 ownColor: model.color
                 picturePath: model.avatar_path
-                isKeyContact: model.is_encrypted
             }
 
             onClicked: page.contactPage.openChat(model.chat_id, model.name)

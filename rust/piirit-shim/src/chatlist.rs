@@ -1220,7 +1220,6 @@ pub(crate) async fn chat_items(
                     // Core: ms here, s on message; UI one unit.
                     last_updated: json::i64_at(&item, "lastUpdated") / 1000,
                     summary_state: json::u32_at(&item, "summaryStatus"),
-                    is_encrypted: json::flag(&item, "isEncrypted"),
                     is_pinned: json::flag(&item, "isPinned"),
                     is_muted: json::flag(&item, "isMuted"),
                     is_group: is_group_info(&item),

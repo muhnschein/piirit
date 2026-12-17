@@ -880,10 +880,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Otsast otsani krüpteeritud</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Krüpteerimata: tavaline e-posti kontakt</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Nähtud ammu</translation>
@@ -3568,11 +3564,6 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
         <translation>Sa kasutad proksiserverit. Kui võrguühendus ei toimi korralikult, siis proovi teist proksiserverit.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Sõnumid siin vestluses kasutavad klassikalist e-postiliidestust ja pole läbivalt krüptitud.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Väljuv häälkõne</translation>
@@ -3621,6 +3612,15 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Sõnumi kinnituse eemaldas %1$s</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Turvalisuse edasiseks parandamiseks ei toeta Delta Chat enam krüpteerimata sõnumite saatmist ega vastuvõtmist.
+
+Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loetavaks. Krüpteerimata e-kirjade saatmiseks ja vastuvõtmiseks kasuta tavalist e-posti rakendust.</translation>
     </message>
 </context>
 <context>

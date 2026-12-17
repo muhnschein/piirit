@@ -873,10 +873,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Végpontok között titkosított</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Nem titkosított: egyszerű e-mail-névjegy</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Utoljára régen volt látható</translation>
@@ -3547,11 +3543,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>Ön jelenleg proxyt használ. Ha problémája van a kapcsolódással, próbáljon ki egy másik proxyt.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Az ebben a csevegésben lévő üzenetek hagyományos e-mailt használnak, és nem végpontok között titkosítottak.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Kimenő hanghívás</translation>
@@ -3600,6 +3591,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Az üzenet kitűzését %1$s megszüntette</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>A biztonság további javítása érdekében a Delta Chat már nem támogatja a titkosítatlan üzenetek küldését és fogadását.
+
+Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretnél küldeni és fogadni, használj egy hagyományos e-mail-alkalmazást.</translation>
     </message>
 </context>
 <context>

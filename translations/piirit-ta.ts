@@ -876,10 +876,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>முனையிலிருந்து முனை குறியாக்கம்</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>குறியாக்கம் இல்லை: சாதாரண மின்னஞ்சல் தொடர்பு</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>நீண்ட காலத்துக்கு முன் பார்க்கப்பட்டது</translation>
@@ -3564,11 +3560,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>நீங்கள் ஒரு பிராக்ஸியைப் பயன்படுத்துகிறீர்கள். இணைப்பதில் சிக்கல் இருந்தால், வேறொரு பிராக்ஸியை முயற்சிக்கவும்.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>இந்த அரட்டையில் உள்ள செய்திகள் வழக்கமான மின்னஞ்சலைப் பயன்படுத்துகின்றன, அவை முனை-முதல்-முனை குறியாக்கம் செய்யப்பட்டவை அல்ல.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>வெளிச்செல்லும் குரல் அழைப்பு</translation>
@@ -3617,6 +3608,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>%1$s செய்தியை பின் நீக்கினார்</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>பாதுகாப்பை மேலும் மேம்படுத்த, மறைகுறியாக்கப்படாத செய்திகளை அனுப்புவதையும் பெறுவதையும் Delta Chat இனி ஆதரிக்காது.
+
+நீங்கள் முன்பு மறைகுறியாக்கப்படாத அரட்டைகளைப் பயன்படுத்தியிருந்தால், அவை இழக்கப்படவில்லை, இன்னும் படிக்கலாம். இனியும் மறைகுறியாக்கப்படாத மின்னஞ்சல்களை அனுப்பவும் பெறவும், வழக்கமான மின்னஞ்சல் செயலியைப் பயன்படுத்தவும்.</translation>
     </message>
 </context>
 <context>

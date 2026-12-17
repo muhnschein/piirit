@@ -61,7 +61,7 @@ fn probe_qml() -> String {
         readonly property var rowProps: ({{
             result: {{ title: 'Anna', subtitle: 'no hit here', titleMatch: 'ann',
                       subtitleMatch: 'ann' }},
-            chat: {{ chatName: 'Anna', preview: 'ann', isEncrypted: false, match: 'ann' }},
+            chat: {{ chatName: 'Anna', preview: 'ann', match: 'ann' }},
             contact: {{ displayName: 'Joanna', address: 'jo.ann@example.org',
                        showAddress: true, match: 'ann' }},
             unsearched: {{ displayName: 'Joanna' }}
@@ -332,7 +332,7 @@ fn search_results_mark_what_was_found() {
     // Core matches chat name only; preview is not where it found the chat.
     assert_eq!(
         value("chat-name"),
-        format!("styled:✉ {}a", mark("Ann")),
+        format!("styled:{}a", mark("Ann")),
         "chat name not marked. {context}"
     );
     assert_eq!(

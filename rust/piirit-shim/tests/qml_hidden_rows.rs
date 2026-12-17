@@ -33,7 +33,7 @@ const PROBE_QML: &str = r"
                     text: 'message number ' + rows.count + ', long enough '
                           + 'to take a line or two of its own in the list',
                     is_outgoing: rows.count % 2 === 0, is_info: false,
-                    show_padlock: true, state: 16,
+                    state: 16,
                     timestamp: 1700000000 + rows.count, day_number: 19675,
                     sender_name: 'Ada', sender_color: '#00875a',
                     quote_text: 'earlier', quote_author: 'Grace',

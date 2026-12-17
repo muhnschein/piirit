@@ -4,7 +4,7 @@
 //
 // Text and translations: Delta Chat's (docs/PROJECT.md, "The words on screen").
 // Id-to-string map: Delta Chat Android's (DcHelper.setStockTranslations).
-// 170: plain string (Android's "Tap to learn more" not offered). 174: none.
+// 170: plain string (Android's "Tap to learn more" not offered).
 // 232-235: core's direction (Android's shorter one drops it).
 //
 // No `.pragma library`: qsTr() needs component context (Format.js).
@@ -212,8 +212,6 @@ function all() {
         220: qsTr("Proxy Enabled"),
         //: Written by the core: Delta Chat's "proxy_enabled_hint".
         221: qsTr("You are using a proxy. If you're having trouble connecting, try a different proxy."),
-        //: Written by the core: Delta Chat's "chat_unencrypted_explanation".
-        230: qsTr("Messages in this chat use classic email and are not end-to-end encrypted."),
         //: Written by the core: Delta Chat's "outgoing_audio_call".
         232: qsTr("Outgoing audio call"),
         //: Written by the core: Delta Chat's "outgoing_video_call".
@@ -235,6 +233,9 @@ function all() {
         //: Written by the core: Delta Chat's "message_unpinned_by_you".
         246: qsTr("You unpinned a message"),
         //: Written by the core: Delta Chat's "message_unpinned_by_other".
-        247: qsTr("Message unpinned by %1$s")
+        247: qsTr("Message unpinned by %1$s"),
+        //: Written by the core once, as a device message, for profiles that used
+        //: classic unencrypted email: Delta Chat's "devicemsg_no_more_unencrypted".
+        250: qsTr("To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.\n\nIf you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.")
     }
 }

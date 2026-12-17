@@ -437,8 +437,6 @@ impl State {
             "authName": auth_name,
             "name": name,
             "displayName": display_name,
-            "isKeyContact": true,
-            "e2eeAvail": true,
             "isBlocked": self.blocked.contains(&contact),
             "isBot": false,
             "status": if contact == 10 { "Poet and mathematician" } else { "" },
@@ -526,6 +524,9 @@ impl State {
             message["fromId"] = json!(SELF);
         }
         if std::env::var_os("PIIRIT_FAKE_SELF_SENT").is_some() && self.sent.contains(&id) {
+            message["fromId"] = json!(SELF);
+        }
+        if env_ids("PIIRIT_FAKE_OWN_MESSAGES").contains(&u64::from(id)) {
             message["fromId"] = json!(SELF);
         }
         if let Some(text) = self.edits.get(&id) {
@@ -897,7 +898,6 @@ fn message_object(msg: u64) -> Value {
         },
         "fromId": 10,
         "timestamp": timestamp,
-        "showPadlock": true,
         // Seeded and test-added messages unread: arrivals worth covering.
         "state": if msg == 2 || msg > 100 { 10 } else { 16 },
         // Real chat's first message: core's "end-to-end encrypted" notice, which day heading was
@@ -1633,7 +1633,7 @@ async fn serve() {
             let response = match method.as_str() {
                 "get_system_info" => ok(
                     &id,
-                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.69.0"}),
+                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.71.0"}),
                 ),
                 "get_all_accounts" => {
                     let mut state = state.lock().await;
@@ -2343,7 +2343,14 @@ async fn serve() {
                     let is_group = state.is_group(chat);
                     // Channel subscriber: no writing, as left group.
                     let left = state.left_groups.contains(&chat) || state.is_channel(chat);
-                    let members = state.members(chat);
+                    // Old classic-email chat after core 2.71's migration: nobody in, nothing sent.
+                    let stub = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat));
+                    let device = env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat));
+                    let members = if stub && is_group {
+                        Vec::new()
+                    } else {
+                        state.members(chat)
+                    };
                     // Core's words for a missing chat.
                     if state.deleted_chats.contains(&chat) {
                         err(
@@ -2361,12 +2368,11 @@ async fn serve() {
                                 "color": "#0071c7",
                                 "contactIds": members,
                                 // Both false once left, as core; 1:1 no group to be "in".
-                                "selfInGroup": is_group && !left,
-                                "canSend": !left,
-                                // All chats here chatmail.
-                                "isEncrypted": true,
+                                "selfInGroup": is_group && !left && !stub,
+                                "canSend": !left && !stub && !device && !state.is_request(chat),
+                                "isContactRequest": state.is_request(chat),
                                 "isSelfTalk": false,
-                                "isDeviceChat": false,
+                                "isDeviceChat": device,
                                 "ephemeralTimer": state.timers.get(&chat).copied().unwrap_or(0),
                                 "isMuted": state.muted.contains(&chat),
                             }),
@@ -2594,12 +2600,19 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
+                    // Old classic-email 1:1: core's `encr_none` alone.
+                    let keyless = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
+                        && !state.is_group(chat);
                     let members: Vec<u32> = state
                         .members(chat)
                         .into_iter()
-                        .filter(|member| *member != SELF)
+                        .filter(|member| *member != SELF && !keyless)
                         .collect();
-                    let mut text = String::from("Messages are end-to-end encrypted.\n");
+                    let mut text = String::from(if keyless {
+                        "No encryption.\n"
+                    } else {
+                        "Messages are end-to-end encrypted.\n"
+                    });
                     for (index, member) in members.iter().enumerate() {
                         let Some(object) = state.contact_object(account_id(), *member) else {
                             continue;
@@ -2815,7 +2828,6 @@ async fn serve() {
                             "id": chat,
                             "chatType": state.chat_type(chat),
                             "name": state.chat_name(chat),
-                            "isEncrypted": true,
                             "isMuted": state.muted.contains(&chat),
                             "isContactRequest": state.is_request(chat),
                             "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&u64::from(chat)),
@@ -2855,14 +2867,20 @@ async fn serve() {
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
                     let state = state.lock().await;
-                    ok(
-                        &id,
-                        &json!(
-                            !state.left_groups.contains(&chat)
+                    if env_ids("PIIRIT_FAKE_CAN_SEND_ERRORS").contains(&u64::from(chat)) {
+                        err(&id, "database is locked")
+                    } else {
+                        ok(
+                            &id,
+                            &json!(
+                                !state.left_groups.contains(&chat)
                                 && !state.is_request(chat)
                                 && !state.is_channel(chat)
-                        ),
-                    )
+                                && !env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
+                                && !env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat))
+                            ),
+                        )
+                    }
                 }
                 // Edit own text. Core refuses empty and others' (menu offers neither): only empty
                 // refused, `fail` fails like send. Announced as core: model re-reads row.
@@ -3058,7 +3076,6 @@ async fn serve() {
                                 "lastMessageType": last_type,
                                 "summaryStatus": if draft.is_some() { 19 } else { 0 },
                                 "freshMessageCounter": u32::from(fresh),
-                                "isEncrypted": true,
                                 "isMuted": u32::try_from(chat)
                                     .is_ok_and(|chat| state.muted.contains(&chat)),
                                 // Self and device chats when named; cover omits.
@@ -3271,7 +3288,7 @@ async fn serve() {
                             &json!([
                                 msg,
                                 {"text": text, "fromId": 1, "timestamp": 0,
-                                 "showPadlock": true, "state": 20,
+                                 "state": 20,
                                  "file": file, "fileName": file_name,
                                  "viewType": view_type,
                                  "vcardContact": if view_type == "Vcard" {

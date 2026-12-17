@@ -77,9 +77,6 @@ Page {
     property string avatarPath: ""
     /// Their status line.
     property string statusLine: ""
-    property bool isKeyContact: true
-    /// Shared in place of a vCard when contact has no key.
-    property string address: ""
     /// Not seen long, or never.
     property bool seenLongAgo: false
 
@@ -109,7 +106,8 @@ Page {
             pageStack.push(Qt.resolvedUrl("ChatMediaPage.qml"), {
                 accountId: page.accountId,
                 chatId: page.chatId,
-                kind: kind
+                kind: kind,
+                canDeleteForEveryone: chat.can_send
             })
         }
     }
@@ -195,7 +193,7 @@ Page {
         id: card
         objectName: "card"
         account_id: page.accountId
-        onReady: page.openShared(page.shareChatId, page.shareChatName, path, "")
+        onReady: page.openShared(page.shareChatId, page.shareChatName, path)
         onError: page.errorMessage = message
     }
 
@@ -203,8 +201,7 @@ Page {
     property int shareChatId: 0
     property string shareChatName: ""
 
-    /// Send this contact to a chat: vCard on its bar, or address in its field for a contact
-    /// without key (as reference clients). Reader sends.
+    /// Send this contact to a chat: vCard on its bar. Reader sends.
     function shareContact() {
         var picker = pageStack.push(Qt.resolvedUrl("ChatPickerPage.qml"), {
             accountId: page.accountId,
@@ -217,29 +214,24 @@ Page {
             return
         }
         picker.chatPicked.connect(function (chatId, chatName) {
-            if (page.isKeyContact) {
-                page.shareChatId = chatId
-                page.shareChatName = chatName
-                card.make(page.contactId)
-            } else {
-                page.openShared(chatId, chatName, "", page.address)
-            }
+            page.shareChatId = chatId
+            page.shareChatName = chatName
+            card.make(page.contactId)
         })
     }
 
     // Via the list page: it tracks the open chat for notifications.
-    function openShared(chatId, chatName, file, text) {
+    function openShared(chatId, chatName, file) {
         if (typeof appWindow !== "undefined" && appWindow.chatList !== null
                 && appWindow.chatList.accountId === page.accountId) {
-            appWindow.chatList.openChatAbove(chatId, chatName, file, text)
+            appWindow.chatList.openChatAbove(chatId, chatName, file)
             return
         }
         pageStack.replace(Qt.resolvedUrl("ConversationPage.qml"), {
             accountId: page.accountId,
             chatId: chatId,
             chatName: chatName,
-            sharedFile: file,
-            sharedText: text
+            sharedFile: file
         })
     }
 
@@ -279,8 +271,6 @@ Page {
             Binding { target: page; property: "contactColor"; value: model.color }
             Binding { target: page; property: "avatarPath"; value: model.avatar_path }
             Binding { target: page; property: "statusLine"; value: model.status }
-            Binding { target: page; property: "isKeyContact"; value: model.is_key_contact }
-            Binding { target: page; property: "address"; value: model.address }
             Binding { target: page; property: "seenLongAgo"; value: model.seen_long_ago }
         }
     }
@@ -314,8 +304,8 @@ Page {
             }
             MenuItem {
                 objectName: "shareContact"
-                // Real contacts only: ids up to 9 are self and devices.
-                visible: page.contactId > 9
+                // Real contacts only: ids up to 9 are self and devices. Keyless card: no use.
+                visible: page.contactId > 9 && !chat.keyless
                 //: Pulley on a contact's page: sends this contact to another chat.
                 text: qsTr("Share")
                 onClicked: page.shareContact()
@@ -380,22 +370,21 @@ Page {
                 // Tap: keys to compare.
                 Label {
                     objectName: "encryptionLabel"
+                    // Keyless: pulley's info says so in core's words.
+                    visible: chat.loaded && !chat.keyless
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall
                     color: encryptionTap.pressed ? Theme.highlightColor
                                                  : Theme.secondaryHighlightColor
-                    // Translated literals pinned: binding reads page to pick one.
                     textFormat: Text.PlainText
-                    text: page.isKeyContact
-                          ? qsTr("End-to-end encrypted")
-                          : qsTr("Not encrypted: a plain email contact")
+                    text: qsTr("End-to-end encrypted")
 
                     MouseArea {
                         id: encryptionTap
                         objectName: "encryptionTap"
                         anchors.fill: parent
-                        enabled: page.isKeyContact && page.contactId > 0
+                        enabled: page.contactId > 0
                         onClicked: page.showEncryption()
                     }
                 }

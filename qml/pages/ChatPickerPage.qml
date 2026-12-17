@@ -192,7 +192,6 @@ Page {
                 preview: model.preview
                 previewSender: model.preview_sender
                 lastUpdated: model.last_updated
-                isEncrypted: model.is_encrypted
                 isPinned: model.is_pinned
                 isMuted: model.is_muted
                 chatColor: model.color

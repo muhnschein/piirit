@@ -883,10 +883,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Наскрізне шифрування</translation>
     </message>
     <message>
-        <source>Not encrypted: a plain email contact</source>
-        <translation>Без шифрування: звичайний контакт електронної пошти</translation>
-    </message>
-    <message>
         <source>Seen a long time ago</source>
         <extracomment>Under a contact&apos;s name: the core has not seen them for a long time, or never.</extracomment>
         <translation>Був(-ла) у мережі дуже давно</translation>
@@ -3585,11 +3581,6 @@ Waiting for the device of %2$s to reply…</source>
         <translation>Ви використовуєте проксі-сервер. Якщо у вас проблеми зі зʼєднанням, спробуйте інший проксі.</translation>
     </message>
     <message>
-        <source>Messages in this chat use classic email and are not end-to-end encrypted.</source>
-        <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_unencrypted_explanation&quot;.</extracomment>
-        <translation>Повідомлення в цьому чаті використовують класичну електронну пошту і не мають наскрізного шифрування.</translation>
-    </message>
-    <message>
         <source>Outgoing audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_audio_call&quot;.</extracomment>
         <translation>Вихідний аудіовиклик</translation>
@@ -3638,6 +3629,15 @@ Waiting for the device of %2$s to reply…</source>
         <source>Message unpinned by %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_other&quot;.</extracomment>
         <translation>Повідомлення відкріпив(-ла) %1$s</translation>
+    </message>
+    <message>
+        <source>To improve security further, Delta Chat does not support sending and receiving unencrypted messages anymore.
+
+If you were using unencrypted chats in the past, they are not lost and remain readable. To keep sending and receiving unencrypted email in the future, use a regular email app.</source>
+        <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
+        <translation>Для подальшого підвищення безпеки Delta Chat більше не підтримує надсилання й отримання незашифрованих повідомлень.
+
+Якщо ви раніше користувалися незашифрованими чатами, вони не втрачені й залишаються доступними для читання. Щоб і надалі надсилати й отримувати незашифровані листи, використовуйте звичайний поштовий застосунок.</translation>
     </message>
 </context>
 <context>

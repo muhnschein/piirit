@@ -2,8 +2,8 @@
 //! Share on a contact's page.
 //!
 //! Tray only asks. Picker: tap makes the card, reports its file, leaves. Contact page: chat is
-//! picked first, card made after (backing out of picker leaves no file); a contact without key
-//! goes as its address in the field, as reference clients. Core side: `send_contact.rs`.
+//! picked first, card made after (backing out of picker leaves no file). Core side:
+//! `send_contact.rs`.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -39,8 +39,8 @@ const PROBE_QML: &str = r"
         property QtObject otherList: QtObject {
             property int accountId: 1
             property string log: ''
-            function openChatAbove(chatId, chatName, file, text) {
-                log += 'above:' + chatId + ':' + chatName + ':' + file + ':' + text + '|'
+            function openChatAbove(chatId, chatName, file) {
+                log += 'above:' + chatId + ':' + chatName + ':' + file + '|'
             }
         }
         property string asked: ''
@@ -247,13 +247,6 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     plan.after(2, move || unsafe {
         common::record(&recorded, "share-via-list", call!("listLog"));
         common::record(&recorded, "share-not-stack", call!("stackLog"));
-        // No key: no card, their address as text.
-        call!("set", text!("isKeyContact"), false);
-        call!("pickChat", 7, text!("chat 7"));
-    });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "share-address", call!("listLog"));
         common::record(&recorded, "page-error", call!("own", text!("errorMessage")));
         (*engine_ptr).quit();
     });
@@ -320,7 +313,7 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     );
     assert_eq!(
         shape(value("share-lands"), &captures),
-        r#"replace:ConversationPage.qml:{"accountId":1,"chatId":5,"chatName":"chat 5","sharedFile":"<card>","sharedText":""}|"#,
+        r#"replace:ConversationPage.qml:{"accountId":1,"chatId":5,"chatName":"chat 5","sharedFile":"<card>"}|"#,
         "the picked chat does not open in the picker's place with the card on its bar. {context}"
     );
     assert_eq!(
@@ -328,14 +321,9 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
             shape(value("share-via-list"), &captures).as_str(),
             value("share-not-stack")
         ),
-        ("above:6:chat 6:<card>:|", ""),
+        ("above:6:chat 6:<card>|", ""),
         "with the chat list at hand the chat must open through it (it tracks the open chat for \
          notifications). {context}"
-    );
-    assert_eq!(
-        value("share-address"),
-        "above:7:chat 7::ada@example.org|",
-        "a contact without key is not shared as its address. {context}"
     );
     assert_eq!(
         value("page-error"),
@@ -343,7 +331,7 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
         "sharing reported an error. {context}"
     );
 
-    // One card per share that needs one: picker's, two from the page; none for the address.
+    // One card per share: picker's, two from the page.
     let asked: Vec<Value> = common::calls(&journal)
         .iter()
         .filter(|(name, _)| name == "make_vcard")
