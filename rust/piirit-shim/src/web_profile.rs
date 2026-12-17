@@ -22,7 +22,7 @@ enum Pref {
 }
 
 /// Set with profile, for every web view. Speculative lookups go out before any fetch: CSP never
-/// sees them, `X-DNS-Prefetch-Control` covers only top document, not its iframes (#448).
+/// sees them, `X-DNS-Prefetch-Control` misses `about:srcdoc`/`about:blank` frames (#448).
 const PREFS: &[(&str, Pref)] = &[
     // `<link rel=preconnect>`, parser's preconnects: 0 = no socket, no lookup.
     ("network.http.speculative-parallel-limit", Pref::Int(0)),
@@ -147,7 +147,7 @@ fn set_prefs() {
             Pref::Bool(value) => (false, i32::from(value)),
             Pref::Int(value) => (true, value),
         };
-        // SAFETY: `settings` is live global from `instance()`; slot looked up by name, as QML.
+        // SAFETY: `settings` is live global from `instance()`; method looked up by name, as QML.
         cpp!(unsafe [settings as "QObject*", name as "QString", is_int as "bool", value as "int"] {
             QVariant typed = is_int ? QVariant(value) : QVariant(value != 0);
             if (!QMetaObject::invokeMethod(settings, "setPreference", Qt::DirectConnection,
