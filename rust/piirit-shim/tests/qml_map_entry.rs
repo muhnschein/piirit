@@ -21,7 +21,9 @@ const PROBE_QML: &str = r"
         property QtObject pageStack: QtObject {
             property string log: ''
             function push(page, properties) {
-                log += 'push:' + ('' + page).split('/').pop()
+                // Web view page pushed before engine got its profile: marked (#406).
+                log += (core.web_engine_prepared() ? '' : 'unprepared ')
+                       + 'push:' + ('' + page).split('/').pop()
                        + '(account=' + properties.accountId + ',query=' + properties.query
                        + ',heading=' + properties.heading
                        + ',subheading=' + properties.subheading + ')|'

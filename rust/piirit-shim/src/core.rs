@@ -257,6 +257,12 @@ pub struct DeltaChatCore {
     /// `get_system_info` round trip.
     pub check_health: qt_method!(fn(&mut self)),
 
+    /// Web engine's profile into Piirit's data dir. Before pushing any page that has a web view
+    /// (each push site; `qml_syntax.rs` checks); see `web_profile`.
+    pub prepare_web_engine: qt_method!(fn(&self)),
+    /// `prepare_web_engine` ran (tests' page stacks check at push).
+    pub web_engine_prepared: qt_method!(fn(&self) -> bool),
+
     /// Create unconfigured account.
     pub add_account: qt_method!(fn(&mut self)),
     /// Delete profile and contents from device; no undo. `remove_account`: pinned core lacks
@@ -777,6 +783,16 @@ impl DeltaChatCore {
         }
         let payload = serde_json::to_string(&event.event).unwrap_or_default();
         self.core_event(event.context_id, kind.into(), payload.into());
+    }
+
+    /// See field `prepare_web_engine`.
+    pub fn prepare_web_engine(&self) {
+        crate::web_profile::prepare();
+    }
+
+    /// See field `web_engine_prepared`.
+    pub fn web_engine_prepared(&self) -> bool {
+        crate::web_profile::prepared()
     }
 
     /// `get_system_info` round trip into [`DeltaChatCore::system_info`].

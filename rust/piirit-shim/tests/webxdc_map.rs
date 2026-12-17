@@ -71,8 +71,7 @@ fn view_cookie(authority: &str, url: &str) -> String {
 /// One GET as view (`cookie`: `Cookie:` line or empty), whole answer; `Err` if host unreachable.
 fn get(authority: &str, cookie: &str, path: &str) -> String {
     let answer = (|| -> Result<String, String> {
-        let mut stream =
-            std::net::TcpStream::connect(authority).map_err(|err| format!("connect: {err}"))?;
+        let mut stream = common::http::dial(authority).map_err(|err| format!("connect: {err}"))?;
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .map_err(|err| err.to_string())?;
@@ -145,6 +144,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
     }
 
     piirit_shim::register_qml_types();
