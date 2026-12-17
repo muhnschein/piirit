@@ -4,6 +4,7 @@
 //! profile it is given, so [`prepare`] runs before any QML importing `Sailfish.WebView` or
 //! `Sailfish.WebEngine` compiles. Not at app start: engine init loads Gecko (libxul) at once.
 //! `libsailfishwebengine` opened there too, not linked: linked, libxul maps at start (~19 MB).
+//! Engine-wide `PREFS` set there as well.
 
 // `cpp!` is FFI: `unsafe`. Allowed here only: docs/BUILDING.md.
 #![allow(unsafe_code)]
@@ -13,6 +14,25 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpp::cpp;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pref {
+    Bool(bool),
+    Int(i32),
+}
+
+/// Set with profile, for every web view. Speculative lookups go out before any fetch: CSP never
+/// sees them, `X-DNS-Prefetch-Control` covers only top document, not its iframes (#448).
+const PREFS: &[(&str, Pref)] = &[
+    // `<link rel=preconnect>`, parser's preconnects: 0 = no socket, no lookup.
+    ("network.http.speculative-parallel-limit", Pref::Int(0)),
+    // Predictor brings own limit (6), ignores one above.
+    ("network.predictor.enabled", Pref::Bool(false)),
+    // `dns-prefetch`, links' own prefetch, in every frame.
+    ("network.dns.disablePrefetch", Pref::Bool(true)),
+    // On, preconnect fetches name's HTTPS record before limit applies. Off in 115; pinned.
+    ("network.dns.echconfig.enabled", Pref::Bool(false)),
+];
 
 /// Set once [`prepare`] ran; engine keeps first profile anyway.
 static PREPARED: AtomicBool = AtomicBool::new(false);
@@ -47,11 +67,16 @@ cpp! {{
     #include <cstdio>
     #include <dlfcn.h>
     #include <QtCore/QFile>
+    #include <QtCore/QMetaObject>
+    #include <QtCore/QObject>
     #include <QtCore/QStandardPaths>
     #include <QtCore/QString>
+    #include <QtCore/QVariant>
 
     // `SailfishOS::WebEngine::initialize(const QString &, bool)`, libsailfishwebengine 1.x.
     typedef void (*PiiritWebInit)(const QString &, bool);
+    // `QMozEngineSettings::instance()`, qtmozembed (libsailfishwebengine's NEEDED).
+    typedef QObject *(*PiiritWebSettings)();
 }}
 
 fn initialize() {
@@ -96,6 +121,41 @@ fn initialize() {
         // First call wins: plugins' later calls with `CacheLocation` do nothing.
         reinterpret_cast<PiiritWebInit>(init)(path, true);
     });
+    set_prefs();
+}
+
+/// [`PREFS`] into engine. Before engine runs: settings queue them, apply at its start, before
+/// any view loads.
+fn set_prefs() {
+    // SAFETY: dlopen/dlsym with constant names; library already open (`initialize`), kept open.
+    let settings = cpp!(unsafe [] -> *mut std::ffi::c_void as "QObject*" {
+        void *lib = dlopen("libsailfishwebengine.so.1", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD);
+        void *instance = lib ? dlsym(lib, "_ZN18QMozEngineSettings8instanceEv") : nullptr;
+        if (!instance) {
+            std::fprintf(stderr, "piirit: web prefs: %s, engine keeps its defaults\n",
+                         dlerror());
+            return nullptr;
+        }
+        return reinterpret_cast<PiiritWebSettings>(instance)();
+    });
+    if settings.is_null() {
+        return;
+    }
+    for (name, value) in PREFS {
+        let name = qmetaobject::QString::from(*name);
+        let (is_int, value) = match *value {
+            Pref::Bool(value) => (false, i32::from(value)),
+            Pref::Int(value) => (true, value),
+        };
+        // SAFETY: `settings` is live global from `instance()`; slot looked up by name, as QML.
+        cpp!(unsafe [settings as "QObject*", name as "QString", is_int as "bool", value as "int"] {
+            QVariant typed = is_int ? QVariant(value) : QVariant(value != 0);
+            if (!QMetaObject::invokeMethod(settings, "setPreference", Qt::DirectConnection,
+                                           Q_ARG(QString, name), Q_ARG(QVariant, typed))) {
+                std::fprintf(stderr, "piirit: web prefs: %s not set\n", qPrintable(name));
+            }
+        });
+    }
 }
 
 /// Apps that may hold storage in profile, `<account> <message>` per line. Beside profile, not in
@@ -242,10 +302,25 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn runtime() -> tokio::runtime::Runtime {
-        tokio::runtime::Builder::new_current_thread()
-            .build()
-            .expect("runtime")
+    #[test]
+    fn speculative_lookups_are_off() {
+        let pref = |name: &str| {
+            PREFS
+                .iter()
+                .find(|(of, _)| *of == name)
+                .map(|(_, value)| *value)
+        };
+        // No `network.preconnect` in Gecko 115: limit is what stops preconnect's lookup.
+        assert_eq!(
+            pref("network.http.speculative-parallel-limit"),
+            Some(Pref::Int(0))
+        );
+        assert_eq!(pref("network.predictor.enabled"), Some(Pref::Bool(false)));
+        assert_eq!(pref("network.dns.disablePrefetch"), Some(Pref::Bool(true)));
+        assert_eq!(
+            pref("network.dns.echconfig.enabled"),
+            Some(Pref::Bool(false))
+        );
     }
 
     #[test]

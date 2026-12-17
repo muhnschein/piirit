@@ -1,9 +1,10 @@
 //! Engine profile handed to `libsailfishwebengine` (#406), opened at first web page, not linked.
 //!
-//! Stand-in library built here, exporting `SailfishOS::WebEngine::initialize`; each case in own
-//! process, found by `LD_LIBRARY_PATH` (read at process start). Proves path, once-only, stale
-//! prefs marker, and symbol as declared here. Child has no app name: Qt's `AppDataLocation` is
-//! bare `XDG_DATA_HOME`. Real library's symbol, storage kept there: phone only.
+//! Stand-in libraries built here: `SailfishOS::WebEngine::initialize`, and its NEEDED exporting
+//! `QMozEngineSettings::instance()`; each case in own process, found by `LD_LIBRARY_PATH` (read
+//! at process start). Proves path, once-only, stale prefs marker, prefs tried after profile, and
+//! symbols as declared here. Child has no app name: Qt's `AppDataLocation` is bare
+//! `XDG_DATA_HOME`. Real libraries' symbols, storage kept, prefs taken by Gecko: phone only.
 
 #![allow(clippy::expect_used)]
 
@@ -32,19 +33,66 @@ const STAND_IN: &str = r#"
     } }
 "#;
 
-/// `dir/libsailfishwebengine.so.1`, against Qt shim was built with. Plain `c++`: leak check's
-/// `CXX` adds address sanitizer, its runtime can't come in by `dlopen`.
+/// Plain `QObject`: no `setPreference`, so each pref reported not set.
+const SETTINGS_STAND_IN: &str = r#"
+    #include <QtCore/QObject>
+    #include <cstdio>
+    #include <cstdlib>
+
+    class QMozEngineSettings { public: static QObject *instance(); };
+    QObject *QMozEngineSettings::instance()
+    {
+        FILE *log = std::fopen(std::getenv("PIIRIT_STAND_IN_LOG"), "a");
+        std::fprintf(log, "settings\n");
+        std::fclose(log);
+        static QObject settings;
+        return &settings;
+    }
+"#;
+
+/// Prefs `web_profile.rs` sets, one stderr line each from stand-in.
+const PREFS: &[&str] = &[
+    "network.http.speculative-parallel-limit",
+    "network.predictor.enabled",
+    "network.dns.disablePrefetch",
+    "network.dns.echconfig.enabled",
+];
+
+/// `dir/libsailfishwebengine.so.1`, needing `dir/libqt5embedwidget.so.1`, against Qt shim was
+/// built with. Plain `c++`: leak check's `CXX` adds address sanitizer, its runtime can't come in
+/// by `dlopen`.
 fn build_stand_in(dir: &Path) {
-    let source = dir.join("stand_in.cpp");
-    std::fs::write(&source, STAND_IN).expect("stand-in source");
+    compile(
+        dir,
+        "settings",
+        SETTINGS_STAND_IN,
+        "libqt5embedwidget.so.1",
+        &[],
+    );
+    compile(
+        dir,
+        "engine",
+        STAND_IN,
+        "libsailfishwebengine.so.1",
+        &[
+            format!("-L{}", dir.display()),
+            "-l:libqt5embedwidget.so.1".into(),
+        ],
+    );
+}
+
+fn compile(dir: &Path, name: &str, code: &str, library: &str, link: &[String]) {
+    let source = dir.join(format!("{name}.cpp"));
+    std::fs::write(&source, code).expect("stand-in source");
     let headers = env!("PIIRIT_QT_INCLUDE_PATH");
     let mut compile = Command::new("c++");
     compile
         .args(["-shared", "-fPIC", "-std=c++11", "-o"])
-        .arg(dir.join("libsailfishwebengine.so.1"))
+        .arg(dir.join(library))
         .arg(&source)
         .arg(format!("-I{headers}"))
-        .arg(format!("-I{headers}/QtCore"));
+        .arg(format!("-I{headers}/QtCore"))
+        .args(link);
     let libs = env!("PIIRIT_QT_LIBRARY_PATH");
     if !libs.is_empty() {
         compile.arg(format!("-L{libs}"));
@@ -55,7 +103,7 @@ fn build_stand_in(dir: &Path) {
         .expect("C++ compiler (shim's build needs one)");
     assert!(
         output.status.success(),
-        "stand-in did not build: {}",
+        "stand-in {library} did not build: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }
@@ -142,12 +190,22 @@ fn a_new_profile_is_made_and_handed_over_once_with_the_old_prefs_marker_gone() {
     });
     assert_eq!(
         run.calls,
-        format!("{} 1 marker:0\n", run.profile().display()),
+        format!("{} 1 marker:0\nsettings\n", run.profile().display()),
         "engine was not given the data-dir profile exactly once, started, with the tmpfs \
-         profile's prefs marker removed first. stderr: {}",
+         profile's prefs marker removed first, then its settings. stderr: {}",
         run.stderr
     );
     assert!(run.profile().is_dir(), "profile dir was not made");
+    for pref in PREFS {
+        assert_eq!(
+            run.stderr
+                .matches(&format!("piirit: web prefs: {pref} not set\n"))
+                .count(),
+            1,
+            "{pref} not handed to engine settings exactly once: {}",
+            run.stderr
+        );
+    }
 }
 
 #[test]
@@ -158,7 +216,7 @@ fn a_kept_profile_keeps_its_prefs_marker() {
     });
     assert_eq!(
         run.calls,
-        format!("{} 1 marker:1\n", run.profile().display()),
+        format!("{} 1 marker:1\nsettings\n", run.profile().display()),
         "a profile kept from last run lost its prefs marker, or was not handed over once. \
          stderr: {}",
         run.stderr
@@ -177,6 +235,11 @@ fn without_the_library_nothing_is_made() {
         run.stderr
             .contains("web profile: libsailfishwebengine.so.1"),
         "absent library not said: {}",
+        run.stderr
+    );
+    assert!(
+        !run.stderr.contains("web prefs"),
+        "prefs tried with no engine: {}",
         run.stderr
     );
 }
