@@ -21,6 +21,9 @@ toolchain=${FUZZ_TOOLCHAIN:-nightly-2026-10-12}
 seconds=${FUZZ_SECONDS:-300}
 cases=${PROPTEST_CASES:-1000000}
 seed=${PROPTEST_RNG_SEED:-$(date +%s)}
+# cargo-fuzz builds for the target it was built for itself: CI's prebuilt one is
+# musl, runner's nightly has no musl std ("can't find crate for `std`").
+host=$(rustc "+$toolchain" -vV | sed -n 's/^host: //p')
 
 [ $# -gt 0 ] || set -- markdown links html connectivity
 
@@ -40,8 +43,8 @@ for target in "$@"; do
     # No sanitizer: parsers have no `unsafe`, and it halves inputs per second.
     # Debug assertions: overflow panics here, wraps on phone. -timeout: input
     # stuck 30 s is a finding, not a hung job.
-    if ! cargo "+$toolchain" fuzz run --sanitizer none --debug-assertions "$target" \
-        "fuzz/corpus/$target" "fuzz/seeds/$target" -- \
+    if ! cargo "+$toolchain" fuzz run --target "$host" --sanitizer none \
+        --debug-assertions "$target" "fuzz/corpus/$target" "fuzz/seeds/$target" -- \
         -max_total_time="$seconds" -timeout=30 -print_final_stats=1; then
         # One failing target should not hide another.
         failed="$failed $target"
