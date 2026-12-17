@@ -167,6 +167,11 @@ pub struct ChatList {
     /// Edited/deleted chats awaiting read back. As `pending_announcements`.
     pending_restatements: HashSet<u32>,
 
+    /// Of both, those refresh in flight settles: noted before it asked, so it reads their rows.
+    /// Later ones wait for next (rows it lands may predate them).
+    announcing: HashSet<u32>,
+    restating: HashSet<u32>,
+
     /// Counts refreshes: stale answer must not land on newer (page sets `account_id`,
     /// `archived`, each fetching; search per keystroke).
     generation: u64,
@@ -294,7 +299,8 @@ impl ChatList {
         // Announce real arrivals only: MsgsChanged fires for sends, receipts, pins.
         let announce = if kind == "IncomingMsg" { chat_id } else { None };
         // Edit (MsgsChanged), delete (MsgDeleted) restate notification; any MsgsChanged too.
-        if matches!(kind.as_str(), "MsgsChanged" | "MsgDeleted") {
+        // MsgsNoticed: read here or on another device, nothing unread left to announce.
+        if matches!(kind.as_str(), "MsgsChanged" | "MsgDeleted" | "MsgsNoticed") {
             if let Some(chat_id) = chat_id {
                 self.pending_restatements.insert(chat_id);
             }
@@ -673,7 +679,7 @@ impl ChatList {
     /// Waiting announcements, rows current, unmuted chats; all waiting (`pending_announcements`).
     /// Mute pass spent either way.
     fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
-        let waiting: Vec<u32> = self.pending_announcements.drain().collect();
+        let waiting: Vec<u32> = self.announcing.drain().collect();
         let mut announcements = Vec::new();
         for chat_id in waiting {
             let mentioned = self.mentioned.remove(&chat_id);
@@ -709,7 +715,7 @@ impl ChatList {
     /// notifications stay up.
     fn settled_restatements(&mut self) -> Vec<(u32, QString, QString, QString, u32)> {
         let rows = &self.all_rows;
-        self.pending_restatements
+        self.restating
             .drain()
             .filter_map(|chat_id| rows.iter().find(|row| row.chat_id == chat_id))
             .map(|row| {
@@ -857,6 +863,9 @@ impl ChatList {
             asked.merge(std::mem::take(&mut self.asking));
         }
         self.asking = asked.clone();
+        // Kept across a failed or replaced refresh: this one asks their chats too.
+        self.announcing.extend(self.pending_announcements.drain());
+        self.restating.extend(self.pending_restatements.drain());
         let refetch_all = matches!(asked, Awaiting::Everything);
         let awaiting = match &asked {
             Awaiting::Chats(chats) => chats.clone(),
