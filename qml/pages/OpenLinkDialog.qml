@@ -11,9 +11,29 @@ Dialog {
     /// Address opened, as shown.
     property string url
 
+    /// Host address opens, from what Qt hands over (`openUrlExternally` builds same string):
+    /// host Qt finds decoded, `\` as `%5C`; empty for mail or none. Own line: `user:password@` before it can
+    /// fill screen (#452).
+    readonly property string host: dialog.hostOf("" + Qt.resolvedUrl(dialog.url))
+    readonly property bool mail: dialog.url.indexOf("mailto:") === 0
+
+    // Web address without host Qt can name: opens nothing, or not what is shown.
+    canAccept: dialog.host.length > 0 || dialog.mail
+
     onAccepted: Qt.openUrlExternally(dialog.url)
 
-    // Long address scrolls: host must stay readable.
+    // As browser reads it: extra slashes after scheme skipped.
+    function hostOf(address) {
+        var match = /^https?:\/*([^\/?#]*)/i.exec(address)
+        if (!match) {
+            return ""
+        }
+        var host = match[1].substring(match[1].lastIndexOf("@") + 1)
+        var port = host.charAt(0) === "[" ? host.indexOf("]") + 1 : host.indexOf(":")
+        return (port > 0 ? host.substring(0, port) : host).toLowerCase()
+    }
+
+    // Long address scrolls; host above it stays on first screen.
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
@@ -42,12 +62,24 @@ Dialog {
 
             // Peer's text: plain; long address breaks anywhere.
             Label {
+                objectName: "openLinkHost"
+                visible: dialog.host.length > 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WrapAnywhere
+                textFormat: Text.PlainText
+                font.pixelSize: Theme.fontSizeLarge
+                color: Theme.primaryColor
+                text: dialog.host
+            }
+
+            Label {
                 objectName: "openLinkAddress"
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 wrapMode: Text.WrapAnywhere
                 textFormat: Text.PlainText
-                color: Theme.primaryColor
+                color: dialog.host.length > 0 ? Theme.secondaryColor : Theme.primaryColor
                 text: dialog.url
             }
         }

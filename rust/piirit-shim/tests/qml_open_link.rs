@@ -389,3 +389,117 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
         "a tap did not hand Qt the address as sent, marked when its label is not the address"
     );
 }
+
+const HOST_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    Item {
+        width: 540
+        height: 960
+        Loader { id: loader; width: 540; height: 960 }
+        function load(url, properties) {
+            loader.setSource(url, JSON.parse(properties))
+            return loader.status === Loader.Ready ? 'ok' : 'load-failed'
+        }
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            if (node.contentItem && node.contentItem !== node) {
+                return findIn(node.contentItem, name)
+            }
+            return null
+        }
+        // Host line: text, shown, where it ends against dialog's height.
+        function hostLine() {
+            var host = findIn(loader.item, 'openLinkHost')
+            if (!host) { return 'missing:openLinkHost' }
+            var end = host.mapToItem(loader.item, 0, host.height).y
+            return [host.text, host.visible, Math.round(end) <= loader.item.height].join('|')
+        }
+        // Host line and whether Open is offered, for address given to dialog.
+        function hostFor(address) {
+            loader.item.url = address
+            return loader.item.host + '|' + loader.item.canAccept
+        }
+    }
+";
+
+#[test]
+fn the_host_a_link_opens_is_on_the_dialogs_first_screen() {
+    // SAFETY: single-threaded; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    }
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.load_data(QByteArray::from(HOST_QML));
+    // Userinfo a reader takes for the site (#452).
+    let url = format!("https://bank.example:{}@evil.example/", "a".repeat(3000));
+    let properties = serde_json::json!({ "url": url }).to_string();
+    let dialog = common::page_url("OpenLinkDialog.qml");
+    let loaded = {
+        let args = [
+            QVariant::from(QString::from(dialog)),
+            QVariant::from(QString::from(properties)),
+        ];
+        QString::from_qvariant(engine.invoke_method("load".into(), &args))
+            .map(|v| v.to_string())
+            .unwrap_or_default()
+    };
+    assert_eq!(loaded, "ok");
+    let mut call = |name: &str, arg: &str| {
+        let args = [QVariant::from(QString::from(arg))];
+        let args: &[QVariant] = if arg.is_empty() { &[] } else { &args };
+        QString::from_qvariant(engine.invoke_method(name.into(), args))
+            .map(|v| v.to_string())
+            .unwrap_or_default()
+    };
+    assert_eq!(
+        call("hostLine", ""),
+        "evil.example|true|true",
+        "the host the link opens is not on its own line on the first screen"
+    );
+    // (address, host|Open offered): as Qt hands it to the browser and the browser reads it.
+    let cases = [
+        ("https://evil.example/login", "evil.example|true"),
+        ("HTTP://User:Pass@Evil.Example:8443/x", "evil.example|true"),
+        (
+            "https://bank.example%40x@evil.example/",
+            "evil.example|true",
+        ),
+        // Qt sends `\` as `%5C`: userinfo, not a path.
+        ("https://bank.example\\@evil.example/", "evil.example|true"),
+        // Browser skips extra slashes; Qt finds no host here.
+        ("https:///bank.example:a@evil.example/", "evil.example|true"),
+        ("https:///BANK.example/", "bank.example|true"),
+        ("https://bank.example?@evil.example/", "bank.example|true"),
+        ("https://bank.example#@evil.example/", "bank.example|true"),
+        ("https://[::1]:8080/", "[::1]|true"),
+        // Host as Qt decodes it.
+        ("https://%65vil.example/", "evil.example|true"),
+        (
+            "https://bank.example%2eevil.example/",
+            "bank.example.evil.example|true",
+        ),
+        ("https://2130706433/", "127.0.0.1|true"),
+        // Qt can't parse it: opens nothing, not offered.
+        ("https://a@b@evil.example/", "|false"),
+        ("mailto:ada@example.org", "|true"),
+    ];
+    let got: Vec<(&str, String)> = cases
+        .iter()
+        .map(|(address, _)| (*address, call("hostFor", address)))
+        .collect();
+    let want: Vec<(&str, String)> = cases
+        .iter()
+        .map(|(address, host)| (*address, (*host).to_string()))
+        .collect();
+    assert_eq!(got, want, "the host shown is not the one the link opens");
+}

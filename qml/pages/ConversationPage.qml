@@ -31,30 +31,37 @@ Page {
         pending_file: page.editing ? "" : page.attachmentPath
         onError: {
             page.errorMessage = message
-            // Unsent voice message: discard, else lingers on phone.
-            page.dropVoice()
-            // Send refused (other errors leave it running): file stays on bar, not retried.
+            // Send refused (other errors leave it running): file stays on bar, not retried; voice
+            // message discarded, else lingers on phone.
             if (!messages.sending) {
                 if (page.sendCarries === "bar") {
                     page.sendWhenReady = false
                 }
-                page.sendCarries = ""
+                page.dropVoice()
+                var file = page.sendFile
+                page.endSend()
+                // Taken off bar meanwhile: nothing else knows of it.
+                if (file !== page.attachmentPath) {
+                    captures.discard(file)
+                }
             }
         }
         // Sending means read: go to sent message.
         onSent: {
-            // Only what this send took goes: voice, location leave field and bar.
+            // Only what this send took goes; typed or put on bar meanwhile stays.
             var carries = page.sendCarries
-            page.sendCarries = ""
+            var text = page.sendText
+            var file = page.sendFile
+            page.endSend()
             if (carries === "field") {
-                textField.text = ""
-                // Now: else chat list shows sent message as draft.
-                page.storeDraft()
+                page.dropSentText(text)
             }
             if (carries !== "") {
                 // Core copied capture; library file stays.
-                captures.discard(page.attachmentPath)
-                page.attachmentPath = ""
+                captures.discard(file)
+                if (page.attachmentPath === file) {
+                    page.attachmentPath = ""
+                }
             }
             // Reply goes once model dropped its quote (send took it); begun mid-send on no-quote
             // send: stays.
@@ -74,9 +81,9 @@ Page {
         onEdited: page.finishEdit()
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
-        // handover's clear-and-signal isn't the answer (draft never came back).
+        // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
         onDraft_changed: {
-            if (!page.draftApplied && messages.draft.length > 0
+            if (!page.draftApplied && !page.editing && messages.draft.length > 0
                     && textField.text.length === 0) {
                 textField.text = messages.draft
                 page.draftApplied = true
@@ -114,6 +121,9 @@ Page {
     /// What send under way took from page, for `onSent`: "field" (text, bar file), "bar" (shared
     /// file alone), "" (voice, location: neither).
     property string sendCarries: ""
+    /// Field text and bar file that send took: field, bar stay usable meanwhile.
+    property string sendText: ""
+    property string sendFile: ""
 
     // Noted before call: refusal's error, raised inside it, sees what was tried. No send began
     // (model's checks, video shrink started): nothing noted.
@@ -122,10 +132,51 @@ Page {
             return
         }
         page.sendCarries = carries
+        page.sendText = carries === "field" ? textField.text : ""
+        page.sendFile = carries !== "" ? page.attachmentPath : ""
         send()
         if (!messages.sending) {
-            page.sendCarries = ""
+            page.endSend()
         }
+    }
+
+    function endSend() {
+        page.sendCarries = ""
+        page.sendText = ""
+        page.sendFile = ""
+    }
+
+    // What stays of `now` once `text` went: words typed after it, else all of it ("Ok" sent,
+    // "Okay" typed: kept).
+    function unsent(now, text) {
+        var after = now.substring(text.length)
+        if (now === text) {
+            return ""
+        } else if (text.length > 0 && now.indexOf(text) === 0
+                   && (/\s$/.test(text) || /^\s/.test(after))) {
+            return after.replace(/^\s+/, "")
+        }
+        return now
+    }
+
+    // Draft stored now: else chat list shows sent message as draft.
+    function dropSentText(text) {
+        // Edit begun meanwhile: field is edit's, sent text waits under it.
+        if (page.editing) {
+            page.stashedDraft = page.unsent(page.stashedDraft, text)
+            messages.save_draft(page.stashedDraft)
+            return
+        }
+        // Word being typed, else lost with field change.
+        if (textField.activeFocus) {
+            Qt.inputMethod.commit()
+        }
+        var rest = page.unsent(textField.text, text)
+        if (rest !== textField.text) {
+            textField.text = rest
+            textField.cursorPosition = rest.length
+        }
+        page.storeDraft()
     }
 
     // One event turn after model moved: mid-change it can't take send.
@@ -353,7 +404,7 @@ Page {
     function attach(path) {
         if (path && path.length > 0) {
             // Capture replaced before send goes nowhere.
-            captures.discard(page.attachmentPath)
+            page.discardUnlessSending(page.attachmentPath)
             page.attachmentPath = path
             // Only shared file goes on its own.
             page.sendWhenReady = false
@@ -368,8 +419,15 @@ Page {
 
     // Cancel discards capture, leaves picked file.
     function dropAttachment() {
-        captures.discard(page.attachmentPath)
+        page.discardUnlessSending(page.attachmentPath)
         page.attachmentPath = ""
+    }
+
+    // File a send has out stays till core answered: `onSent`, `onError` remove it.
+    function discardUnlessSending(path) {
+        if (path !== page.sendFile) {
+            captures.discard(path)
+        }
     }
 
     /// Voice message on way to core until answered; not via bar, so kept here.
