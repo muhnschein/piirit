@@ -82,29 +82,15 @@ fn shown(styled: &str, input: &str) -> String {
                         }
                     }
                     _ => {
-                        let href = tag
-                            .strip_prefix("a href=\"")
-                            .and_then(|href| href.strip_suffix('"'))
-                            .unwrap_or_else(|| fail("tag not ours"));
-                        if href.contains(['"', '\'', '<']) {
-                            fail("address can end its own attribute");
-                        }
-                        let address = href.strip_prefix("piirit-ask:").unwrap_or(href);
-                        if !["https://", "http://", "mailto:"]
-                            .iter()
-                            .any(|scheme| address.starts_with(scheme))
-                        {
-                            fail("link neither web nor mail");
+                        if let Err(what) = link_tag(tag) {
+                            fail(what);
                         }
                         open.push("a");
                     }
                 }
             }
             '&' => {
-                let entity = [("amp;", '&'), ("lt;", '<'), ("gt;", '>'), ("quot;", '"')]
-                    .into_iter()
-                    .find_map(|(name, c)| Some((after.strip_prefix(name)?, c)));
-                let Some((after_entity, c)) = entity else {
+                let Some((after_entity, c)) = entity(after) else {
                     fail("ampersand not escaped");
                 };
                 shown.push(c);
@@ -121,6 +107,33 @@ fn shown(styled: &str, input: &str) -> String {
         fail("tag left open");
     }
     shown
+}
+
+/// What is wrong with `tag` as the opening tag of a link `render` writes.
+fn link_tag(tag: &str) -> Result<(), &'static str> {
+    let href = tag
+        .strip_prefix("a href=\"")
+        .and_then(|href| href.strip_suffix('"'))
+        .ok_or("tag not ours")?;
+    if href.contains(['"', '\'', '<']) {
+        return Err("address can end its own attribute");
+    }
+    let address = href.strip_prefix("piirit-ask:").unwrap_or(href);
+    if ["https://", "http://", "mailto:"]
+        .iter()
+        .any(|scheme| address.starts_with(scheme))
+    {
+        Ok(())
+    } else {
+        Err("link neither web nor mail")
+    }
+}
+
+/// Text after one of the four entities `render` writes, and the character it stands for.
+fn entity(after_ampersand: &str) -> Option<(&str, char)> {
+    [("amp;", '&'), ("lt;", '<'), ("gt;", '>'), ("quot;", '"')]
+        .into_iter()
+        .find_map(|(name, c)| Some((after_ampersand.strip_prefix(name)?, c)))
 }
 
 /// `links`: spans are whole links, in order; cleaning only removes; a cleaned link has
