@@ -172,6 +172,9 @@ pub struct ChatMessages {
     pub can_send: qt_property!(bool; NOTIFY can_send_changed),
     /// Emitted once can-send known.
     pub can_send_changed: qt_signal!(),
+    /// Known to take no messages (left group, keyless, request, channel reader); false till
+    /// known, so field doesn't blink on open.
+    pub read_only: qt_property!(bool; NOTIFY can_send_changed),
     /// Call placeable: one other person, writable, not "Saved messages" (reference
     /// clients' rule; core refuses elsewhere).
     pub can_call: qt_property!(bool; NOTIFY can_call_changed),
@@ -887,6 +890,7 @@ impl ChatMessages {
     fn take_shape(&mut self, shape: ChatShape) {
         self.is_group = shape.is_group;
         self.can_send = shape.can_send;
+        self.read_only = !shape.can_send;
         self.can_call = shape.can_call;
         self.member_count = shape.member_count;
         self.is_contact_request = shape.is_contact_request;

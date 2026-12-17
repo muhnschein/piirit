@@ -517,6 +517,15 @@ async fn offline_round_trip_against_real_core() {
             "the keyless address chat's {flag} is not {expected}: {full:?}"
         );
     }
+    // Request chats: `ChatInfo.keyless` reads this, key or not.
+    let info: String = client
+        .call("get_chat_encryption_info", (account_id, chat_id))
+        .await
+        .expect("get_chat_encryption_info");
+    assert_eq!(
+        info, "No encryption.",
+        "core's words for a keyless chat changed"
+    );
 
     client
         .call::<_, ()>(

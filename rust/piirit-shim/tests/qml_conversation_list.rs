@@ -71,6 +71,7 @@ const PROBE_QML: &str = r"
             // As the page binds it, in a chat that takes messages.
             view.messageCount = Qt.binding(function() { return rows.count })
             view.canDeleteForEveryone = true
+            view.canSend = true
             view.replyRequested.connect(function(id, body, author) {
                 raised = 'reply:' + id + ':' + body + ':' + author
             })
@@ -128,6 +129,19 @@ const PROBE_QML: &str = r"
         function setCanDeleteForEveryone(can) {
             loader.item.canDeleteForEveryone = can
             return 'ok'
+        }
+        function setCanSend(can) {
+            loader.item.canSend = can
+            return 'ok'
+        }
+        // Reply and Send again in the row's menu: shown or not.
+        function menuShown() {
+            var row = findIn(loader.item, 'messageRow')
+            if (!row || !row.menu) { return 'no-menu' }
+            var reply = findIn(row.menu, 'replyItem')
+            var resend = findIn(row.menu, 'resendItem')
+            return (reply ? '' + reply.visible : 'missing') + ','
+                   + (resend ? '' + resend.visible : 'missing')
         }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
@@ -397,6 +411,13 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("pickMenu", QString::from("deleteItem"));
         record!("delete-ask-own-stub", call!("raisedSignal"));
         call!("setCanDeleteForEveryone", true);
+        record!("menu-writable", call!("menuShown"));
+        call!("setCanSend", false);
+    });
+
+    plan.after(1, move || unsafe {
+        record!("menu-stub", call!("menuShown"));
+        call!("setCanSend", true);
         call!("resetToState", 26);
     });
 
@@ -615,6 +636,12 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "the ask does not offer to delete this account's own encrypted \
          message for everyone, which is exactly what the core takes. \
          {context}"
+    );
+    assert_eq!(
+        (value("menu-writable").as_str(), value("menu-stub").as_str()),
+        ("true,true", "false,false"),
+        "Reply and Send again on a failed message follow the chat: offered where it takes \
+         messages, not where core refuses them. {context}"
     );
     assert_eq!(
         value("delete-ask-own-stub"),

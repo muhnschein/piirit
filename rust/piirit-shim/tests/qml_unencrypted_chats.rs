@@ -106,12 +106,13 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         // Chat 1 Ada's 1:1, chat 2 the group: both stubs.
-        std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "1,2");
+        std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "1,2,4");
         // File 12, video 15: sent from here.
         std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
         std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "12,15");
-        // Chat 3: 1:1 request, takes nothing either, but has a key.
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "3");
+        // Chat 3: 1:1 request, takes nothing either, but has a key. Chat 4: old classic-email
+        // request, never accepted: keyless.
+        std::env::set_var("PIIRIT_FAKE_REQUESTS", "3,4");
         // Chat 5: device messages, takes nothing, no key needed.
         std::env::set_var("PIIRIT_FAKE_DEVICE_CHATS", "5");
     }
@@ -221,6 +222,16 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
         record!("request-writable", get!("chat", "can_send"));
         record!("request-stub", get!("chat", "keyless"));
         record!("request-label", get!("encryptionLabel", "visible"));
+        opened!();
+    });
+    let url = contact.clone();
+    plan.after(1, move || unsafe {
+        call!("load", QString::from(url.clone()), chat_props(4));
+    });
+    plan.after(2, move || unsafe {
+        record!("old-request-keyless", get!("chat", "keyless"));
+        record!("old-request-label", get!("encryptionLabel", "visible"));
+        record!("old-request-share", get!("shareContact", "visible"));
         opened!();
     });
     let url = contact;
@@ -335,6 +346,21 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
             "request-label",
             "true",
             "a contact request hides that it is end-to-end encrypted",
+        ),
+        (
+            "old-request-keyless",
+            "true",
+            "an old request from a keyless address is taken for keyed",
+        ),
+        (
+            "old-request-label",
+            "false",
+            "an old keyless request says it is end-to-end encrypted",
+        ),
+        (
+            "old-request-share",
+            "false",
+            "an old keyless request offers Share, a card without a key",
         ),
         ("device-writable", "false", "the device chat takes messages"),
         (

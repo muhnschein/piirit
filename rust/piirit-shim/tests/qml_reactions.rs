@@ -95,6 +95,8 @@ const PROBE_QML: &str = r"
             })
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
+            // As the page binds it, in a chat that takes messages.
+            list.item.canSend = true
             list.item.reactionRequested.connect(function(id, emoji) {
                 raised = 'menu:' + id + ':' + emoji
             })
@@ -135,6 +137,18 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
             return more ? '' + more.visible : 'missing'
+        }
+        function setCanSend(on) {
+            list.item.canSend = on
+            return 'ok'
+        }
+        function clearRaised() { raised = ''; return 'ok' }
+        // A chip on the list's row, tapped.
+        function tapListChip() {
+            var row = findIn(list.item, 'messageDelegate')
+            if (!row) { return 'missing' }
+            row.reactionRequested('👍')
+            return 'ok'
         }
         function setChannel(on) {
             list.item.channel = on
@@ -294,6 +308,9 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         record!("more-raised", call!("raisedSignal"));
         record!("more-visible", call!("moreVisible"));
         record!("slots", call!("slots"));
+        call!("clearRaised");
+        call!("tapListChip");
+        record!("list-chip", call!("raisedSignal"));
         call!("setChannel", true);
     });
     plan.after(1, move || unsafe {
@@ -302,6 +319,15 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         record!("channel-slots", call!("slots"));
         record!("channel-pick", call!("pickOption", 4));
         record!("channel-raised", call!("raisedSignal"));
+        // Chat that takes nothing (left group, keyless): no picker, chip tap sends nothing.
+        call!("setChannel", false);
+        call!("setCanSend", false);
+        call!("clearRaised");
+    });
+    plan.after(1, move || unsafe {
+        record!("stub-picker", call!("pickerVisible"));
+        call!("tapListChip");
+        record!("stub-chip", call!("raisedSignal"));
         (*engine_ptr).quit();
     });
 
@@ -405,6 +431,17 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
 
     assert_eq!(value("list"), "ok", "the list did not load. {context}");
+    assert_eq!(
+        value("list-chip"),
+        "menu:7:👍",
+        "a chip tapped on a list row reaches nobody. {context}"
+    );
+    assert_eq!(
+        (value("stub-picker"), value("stub-chip")),
+        ("false".to_string(), String::new()),
+        "a chat that takes no messages offers reactions, or a chip tap sends one, which \
+         core refuses. {context}"
+    );
     assert_eq!(
         value("picker"),
         "true",

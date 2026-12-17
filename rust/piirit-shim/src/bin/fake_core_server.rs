@@ -2600,12 +2600,19 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
+                    // Old classic-email 1:1: core's `encr_none` alone.
+                    let keyless = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
+                        && !state.is_group(chat);
                     let members: Vec<u32> = state
                         .members(chat)
                         .into_iter()
-                        .filter(|member| *member != SELF)
+                        .filter(|member| *member != SELF && !keyless)
                         .collect();
-                    let mut text = String::from("Messages are end-to-end encrypted.\n");
+                    let mut text = String::from(if keyless {
+                        "No encryption.\n"
+                    } else {
+                        "Messages are end-to-end encrypted.\n"
+                    });
                     for (index, member) in members.iter().enumerate() {
                         let Some(object) = state.contact_object(account_id(), *member) else {
                             continue;

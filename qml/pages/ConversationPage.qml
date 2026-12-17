@@ -597,6 +597,7 @@ Page {
         canEdit: messages.can_send
         canPin: messages.can_send
         canDeleteForEveryone: messages.can_send
+        canSend: messages.can_send
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 
@@ -879,9 +880,10 @@ Page {
         }
         spacing: Theme.paddingSmall
 
-        /// Field offered: not request (bar instead), not channel reader (only owner posts).
+        /// Field offered: not request (bar instead), not channel reader (only owner posts), not
+        /// chat core sends nothing to (left group, keyless).
         readonly property bool offered: !messages.is_contact_request
-                                        && !messages.is_channel_reader
+                                        && !messages.is_channel_reader && !messages.read_only
 
         // Field plus lifted buttons: Row ignores child anchors. Hidden: none.
         height: !inputRow.offered ? 0
