@@ -169,6 +169,8 @@ jobs:
       - run: ./ci/changes-selftest.sh
       # changelog.d/: bad entry = lost from release notes.
       - run: ./ci/changelog-selftest.sh
+      # ci/pr-rules.sh (pr.yml): wrong = change released unnamed, or every PR red.
+      - run: ./ci/pr-rules-selftest.sh
       # ci/core-backtraces.sh: wrong = a crashed test leaves no stack.
       - run: ./ci/core-backtraces-selftest.sh
 

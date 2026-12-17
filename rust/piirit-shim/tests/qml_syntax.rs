@@ -1940,7 +1940,7 @@ fn without_comments(text: &str) -> String {
                     }
                     None => break,
                 }
-            } else if let Some(start) = rest.find("/*") {
+            } else if let Some(start) = comment_start(rest) {
                 kept.push_str(&rest[..start]);
                 rest = &rest[start + 2..];
                 in_block = true;
@@ -1954,7 +1954,29 @@ fn without_comments(text: &str) -> String {
         }
         out.push('\n');
     }
+    assert!(!in_block, "a block comment is never closed");
     out
+}
+
+/// Where `/*` opens a comment: not in quotes (`"text/*"`), not after `\` (regex `\/*`).
+fn comment_start(line: &str) -> Option<usize> {
+    let bytes = line.as_bytes();
+    let mut quote = None;
+    for (at, byte) in bytes.iter().enumerate() {
+        if at > 0 && bytes[at - 1] == b'\\' {
+            continue;
+        }
+        if let Some(open) = quote {
+            if *byte == open {
+                quote = None;
+            }
+        } else if *byte == b'"' || *byte == b'\'' {
+            quote = Some(*byte);
+        } else if *byte == b'/' && bytes.get(at + 1) == Some(&b'*') {
+            return Some(at);
+        }
+    }
+    None
 }
 
 /// Whether `line` has `word` as own word.
@@ -2002,6 +2024,254 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
          with another effect's program on Qt 5.6 once its window has been \
          hidden. Make the picture as it is to be seen in src/pictures.rs \
          and draw it with a plain Image instead.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+/// Innermost `{ ... }` around byte `at`, braces left out. Text scan: brace inside a string
+/// miscounts.
+fn element_around(text: &str, at: usize) -> Option<&str> {
+    let mut depth = 0_usize;
+    let mut open = None;
+    for (index, byte) in text.as_bytes()[..at].iter().enumerate().rev() {
+        match byte {
+            b'}' => depth += 1,
+            b'{' if depth == 0 => {
+                open = Some(index);
+                break;
+            }
+            b'{' => depth -= 1,
+            _ => {}
+        }
+    }
+    let inside = open? + 1;
+    let mut depth = 0_usize;
+    for (index, byte) in text.as_bytes()[inside..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return Some(&text[inside..inside + index]),
+            b'}' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Value bound to `name` on the element itself, not on a child.
+fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
+    let mut depth = 0_usize;
+    for statement in element.split(['\n', ';']) {
+        let own = depth == 0;
+        for byte in statement.bytes() {
+            match byte {
+                b'{' => depth += 1,
+                b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        let value = statement
+            .trim()
+            .strip_prefix(name)
+            .and_then(|rest| rest.trim_start().strip_prefix(':'));
+        if let (true, Some(value)) = (own, value) {
+            return Some(value.trim());
+        }
+    }
+    None
+}
+
+/// Byte offsets where `name` is bound to literal `value`, however spaced.
+fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
+    text.match_indices(name)
+        .filter(|(at, _)| {
+            let before = text[..*at].chars().next_back();
+            let after = text[at + name.len()..].trim_start_matches([' ', '\t']);
+            !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
+                && after
+                    .strip_prefix(':')
+                    .and_then(|bound| bound.trim_start_matches([' ', '\t']).strip_prefix(value))
+                    .is_some_and(|rest| {
+                        !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_')
+                    })
+        })
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// Nothing ticks without an end (AGENTS.md "Phone = battery").
+///
+/// Repeating `Timer`, endless animation: own `running` bound to a condition, or timer stops
+/// itself by `id`. Whether the condition covers the app in background stays review's call.
+#[test]
+fn nothing_ticks_without_a_condition_that_stops_it() {
+    let files = qml_files();
+    assert!(!files.is_empty(), "found no .qml files to check");
+
+    let mut offenders = Vec::new();
+    let mut seen = 0;
+    for file in &files {
+        let text = without_comments(&fs::read_to_string(file).expect("read qml"));
+        let timers = bound_to(&text, "repeat", "true");
+        let mut endless = bound_to(&text, "loops", "Animation.Infinite");
+        endless.extend(bound_to(&text, "loops", "-1"));
+        for (at, is_timer) in timers
+            .iter()
+            .map(|at| (*at, true))
+            .chain(endless.iter().map(|at| (*at, false)))
+        {
+            seen += 1;
+            let line = text[..at].matches('\n').count() + 1;
+            let element = element_around(&text, at)
+                .unwrap_or_else(|| panic!("{}:{line}: no element around it", file.display()));
+            let stops = match own_binding(element, "running") {
+                Some(value) => {
+                    !matches!(value.split("//").next().map(str::trim), Some("" | "true"))
+                }
+                None => {
+                    is_timer
+                        && own_binding(element, "id")
+                            .is_some_and(|id| element.contains(&format!("{id}.stop()")))
+                }
+            };
+            if !stops {
+                offenders.push(format!("{}:{line}", file.display()));
+            }
+        }
+    }
+
+    assert!(
+        seen > 0,
+        "found no repeating Timer and no endless animation: the scan no longer \
+         reads how they are written"
+    );
+    assert!(
+        offenders.is_empty(),
+        "a repeating Timer or an endless animation runs with nothing to stop \
+         it, so it wakes the phone for as long as the app lives. Bind its \
+         `running` to what it is for (a page that is active, a recording that \
+         is under way, the app in the foreground), or stop the timer by its \
+         `id` in its own handler once its work is done.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+#[test]
+fn the_tick_rule_reads_an_element_and_not_its_children() {
+    let qml = "Page {\n    Timer {\n        id: tick\n        repeat : true\n        \
+               onTriggered: { if (done) { tick.stop() } }\n    }\n    \
+               Item {\n        running: false\n        NumberAnimation on x {\n            \
+               loops:Animation.Infinite\n            Item { running: busy }\n        }\n    }\n}\n";
+
+    let timers = bound_to(qml, "repeat", "true");
+    assert_eq!(
+        timers.len(),
+        1,
+        "a binding spaced another way is still found"
+    );
+    let timer = element_around(qml, timers[0]).expect("the timer");
+    assert!(timer.contains("id: tick") && !timer.contains("Item"));
+    assert_eq!(own_binding(timer, "running"), None);
+    assert_eq!(own_binding(timer, "id"), Some("tick"));
+
+    let endless = bound_to(qml, "loops", "Animation.Infinite");
+    assert_eq!(endless.len(), 1);
+    let animation = element_around(qml, endless[0]).expect("the animation");
+    assert_eq!(
+        own_binding(animation, "running"),
+        None,
+        "neither the parent's nor the child's `running` is the animation's"
+    );
+
+    let others = "Timer { norepeat: true; x.repeat: true; repeat: trueish }";
+    assert!(bound_to(others, "repeat", "true").is_empty());
+    assert!(bound_to("Timer { interval: 5; repeat: later }", "repeat", "true").is_empty());
+    assert_eq!(
+        own_binding("interval: 5; repeat: true; running: page.active", "running"),
+        Some("page.active")
+    );
+    assert_eq!(
+        bound_to("Timer {\n\trepeat:\ttrue\n}", "repeat", "true").len(),
+        1
+    );
+}
+
+#[test]
+fn a_comment_mark_inside_a_string_or_a_regex_hides_nothing() {
+    let qml = "Item {\n    property var kinds: [\"text/*\", 'a/*']\n    \
+               property var slashes: /^https?:\\/*x/\n    /* gone */ Timer { repeat: true }\n    \
+               /* gone\n       too */\n    Item {}\n}\n";
+    let kept = without_comments(qml);
+    assert!(kept.contains("Timer { repeat: true }") && kept.contains("Item {}"));
+    assert!(kept.contains("\"text/*\"") && kept.contains("'a/*'") && kept.contains("\\/*x/"));
+    assert!(!kept.contains("gone") && !kept.contains("too"));
+    assert_eq!(kept.lines().count(), qml.lines().count());
+}
+
+/// `.qml` and `.js` under `qml/`.
+fn qml_and_scripts() -> Vec<PathBuf> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path
+                .extension()
+                .is_some_and(|ext| ext == "qml" || ext == "js")
+            {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml"),
+        &mut files,
+    );
+    files.sort();
+    files
+}
+
+/// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
+#[test]
+fn qml_writes_nothing_to_the_console() {
+    let files = qml_and_scripts();
+    let scripts = files
+        .iter()
+        .filter(|file| file.extension().is_some_and(|ext| ext == "js"))
+        .count();
+    assert!(
+        scripts > 0 && files.len() > scripts,
+        "found no .qml or no .js files to check"
+    );
+
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = without_comments(&fs::read_to_string(file).expect("read qml"));
+        for (number, line) in text.lines().enumerate() {
+            let prints = line.match_indices("print(").any(|(at, _)| {
+                !line[..at].ends_with(|before: char| {
+                    before.is_alphanumeric() || before == '_' || before == '.'
+                })
+            });
+            if names(line, "console.") || prints {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "QML writes to the console. That is a debugging leftover: take it \
+         out. What a user must learn goes on the screen; what a developer \
+         must learn is asserted in a test.\n  {}",
         offenders.join("\n  ")
     );
 }

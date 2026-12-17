@@ -212,6 +212,7 @@ fn post_reset(authority: &str, target: &str, partial: &std::path::Path) -> Resul
         if std::time::Instant::now() > deadline {
             return Err("the host never started writing the file".into());
         }
+        #[allow(clippy::disallowed_methods)] // Poll's gap; the file ends the wait.
         std::thread::sleep(Duration::from_millis(10));
     }
     let socket = tokio::net::TcpSocket::from_std_stream(stream);

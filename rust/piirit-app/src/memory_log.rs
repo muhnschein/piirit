@@ -16,6 +16,7 @@ pub fn start_from_env() {
     let result = std::thread::Builder::new()
         .name("memory-log".into())
         .spawn(move || loop {
+            #[allow(clippy::disallowed_methods)] // The log's period.
             std::thread::sleep(Duration::from_secs(every));
             eprintln!("{}", report());
         });
