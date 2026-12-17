@@ -96,7 +96,7 @@ const PROBE_QML: &str = r"
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
             // As the page binds it, in a chat that takes messages.
-            list.item.canSend = true
+            list.item.canReact = true
             list.item.reactionRequested.connect(function(id, emoji) {
                 raised = 'menu:' + id + ':' + emoji
             })
@@ -138,8 +138,8 @@ const PROBE_QML: &str = r"
             var more = findIn(row.menu, 'reactionMore')
             return more ? '' + more.visible : 'missing'
         }
-        function setCanSend(on) {
-            list.item.canSend = on
+        function setCanReact(on) {
+            list.item.canReact = on
             return 'ok'
         }
         function clearRaised() { raised = ''; return 'ok' }
@@ -321,7 +321,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         record!("channel-raised", call!("raisedSignal"));
         // Chat that takes nothing (left group, keyless): no picker, chip tap sends nothing.
         call!("setChannel", false);
-        call!("setCanSend", false);
+        call!("setCanReact", false);
         call!("clearRaised");
     });
     plan.after(1, move || unsafe {

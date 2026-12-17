@@ -105,7 +105,7 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Chat 1 Ada's 1:1, chat 2 the group: both stubs.
+        // Stubs: chat 1 Ada's 1:1, chat 2 the group, chat 4 (below).
         std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "1,2,4");
         // File 12, video 15: sent from here.
         std::env::set_var("PIIRIT_FAKE_MEDIA", "1");

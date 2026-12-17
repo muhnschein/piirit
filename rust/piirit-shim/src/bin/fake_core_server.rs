@@ -2867,15 +2867,20 @@ async fn serve() {
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
                     let state = state.lock().await;
-                    ok(
-                        &id,
-                        &json!(
-                            !state.left_groups.contains(&chat)
+                    if env_ids("PIIRIT_FAKE_CAN_SEND_ERRORS").contains(&u64::from(chat)) {
+                        err(&id, "database is locked")
+                    } else {
+                        ok(
+                            &id,
+                            &json!(
+                                !state.left_groups.contains(&chat)
                                 && !state.is_request(chat)
                                 && !state.is_channel(chat)
                                 && !env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
-                        ),
-                    )
+                                && !env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat))
+                            ),
+                        )
+                    }
                 }
                 // Edit own text. Core refuses empty and others' (menu offers neither): only empty
                 // refused, `fail` fails like send. Announced as core: model re-reads row.

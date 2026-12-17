@@ -598,6 +598,7 @@ Page {
         canPin: messages.can_send
         canDeleteForEveryone: messages.can_send
         canSend: messages.can_send
+        canReact: messages.can_send || messages.is_channel_reader
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 

@@ -172,8 +172,8 @@ pub struct ChatMessages {
     pub can_send: qt_property!(bool; NOTIFY can_send_changed),
     /// Emitted once can-send known.
     pub can_send_changed: qt_signal!(),
-    /// Known to take no messages (left group, keyless, request, channel reader); false till
-    /// known, so field doesn't blink on open.
+    /// Core said chat takes no messages (left group, keyless, request, channel reader, device
+    /// chat). False till asked and on failed ask: field doesn't blink on open or vanish on error.
     pub read_only: qt_property!(bool; NOTIFY can_send_changed),
     /// Call placeable: one other person, writable, not "Saved messages" (reference
     /// clients' rule; core refuses elsewhere).
@@ -886,25 +886,45 @@ impl ChatMessages {
         });
     }
 
-    /// Take in chat kind; each fact announced alone (own binding).
+    /// Take in chat kind; each fact announced alone (own binding), only when changed: shape is
+    /// reread on every `ChatModified`.
     fn take_shape(&mut self, shape: ChatShape) {
+        let read_only = shape.known && !shape.can_send;
+        let send_changed = self.can_send != shape.can_send || self.read_only != read_only;
+        let changed = [
+            self.is_group != shape.is_group,
+            send_changed,
+            self.can_call != shape.can_call,
+            self.member_count != shape.member_count,
+            self.is_contact_request != shape.is_contact_request,
+            self.is_channel_reader != shape.is_channel_reader,
+            self.is_channel != shape.is_channel,
+            self.is_self_talk != shape.is_self_talk,
+        ];
         self.is_group = shape.is_group;
         self.can_send = shape.can_send;
-        self.read_only = !shape.can_send;
+        self.read_only = read_only;
         self.can_call = shape.can_call;
         self.member_count = shape.member_count;
         self.is_contact_request = shape.is_contact_request;
         self.is_channel_reader = shape.is_channel_reader;
         self.is_channel = shape.is_channel;
         self.is_self_talk = shape.is_self_talk;
-        self.is_group_changed();
-        self.can_send_changed();
-        self.can_call_changed();
-        self.member_count_changed();
-        self.is_contact_request_changed();
-        self.is_channel_reader_changed();
-        self.is_channel_changed();
-        self.is_self_talk_changed();
+        let signals: [fn(&Self); 8] = [
+            Self::is_group_changed,
+            Self::can_send_changed,
+            Self::can_call_changed,
+            Self::member_count_changed,
+            Self::is_contact_request_changed,
+            Self::is_channel_reader_changed,
+            Self::is_channel_changed,
+            Self::is_self_talk_changed,
+        ];
+        for (signal, changed) in signals.iter().zip(changed) {
+            if changed {
+                signal(self);
+            }
+        }
     }
 
     /// Accept contact request; see `accept_chat` property.
@@ -1178,10 +1198,8 @@ impl ChatMessages {
                 self.refresh_name();
                 // Join or leave: other half of header.
                 self.refresh_member_count();
-                // Request accepted on other device: field comes back here too.
-                if self.is_contact_request {
-                    self.refresh_shape();
-                }
+                // Request accepted, group left or rejoined, key arrived (any device): field follows.
+                self.refresh_shape();
             }
             _ => {}
         }
@@ -2587,6 +2605,8 @@ pub(crate) struct ChatShape {
     pub is_channel: bool,
     /// Saved Messages; see `ChatMessages::is_self_talk`.
     pub is_self_talk: bool,
+    /// Core answered both asks; `can_send` false otherwise means unknown.
+    pub known: bool,
 }
 
 /// What a whole-chat call leaves: same chat, new shape (accepted), or nothing (blocked, deleted).
@@ -2634,7 +2654,7 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
         tokio::spawn(async move {
             rpc.call::<_, bool>("can_send", (account_id, chat_id))
                 .await
-                .unwrap_or(false)
+                .ok()
         })
     };
     let Some(info) = basic_chat_info(rpc, account_id, chat_id).await else {
@@ -2647,7 +2667,9 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
     } else {
         0
     };
-    let can_send = can_send.await.unwrap_or(false);
+    let can_send = can_send.await.ok().flatten();
+    let known = can_send.is_some();
+    let can_send = can_send.unwrap_or(false);
     ChatShape {
         is_group,
         can_send,
@@ -2660,6 +2682,7 @@ async fn chat_shape(rpc: &Arc<RpcClient>, account_id: u32, chat_id: u32) -> Chat
             "OutBroadcast" | "InBroadcast"
         ),
         is_self_talk: json::flag(&info, "isSelfTalk"),
+        known,
     }
 }
 

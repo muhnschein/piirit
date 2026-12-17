@@ -2,6 +2,7 @@
 //!
 //! Count arrives with chat shape: group opens with count set, no flicker. Follows join/leave
 //! (this or other device) on same events as name. One-to-one has no count: "2" would be wrong.
+//! Field follows too: group left while open turns read-only; failed `can_send` ask doesn't.
 
 // Qt harness allows: unsafe `env::set_var` pre-Qt, borrow_as_ptr.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -43,6 +44,8 @@ const PROBE_QML: &str = r"
         function oneToOneCount() { return '' + alone.member_count }
         function announced() { return '' + announcements }
         function add(contact) { info.add_members([contact]); return 'ok' }
+        function leave() { info.leave(); return 'ok' }
+        function readOnly() { return messages.read_only + ',' + alone.read_only }
     }
 ";
 
@@ -57,6 +60,8 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        // 1:1's `can_send` ask fails: unknown, not read-only.
+        std::env::set_var("PIIRIT_FAKE_CAN_SEND_ERRORS", "1");
     }
 
     piirit_shim::register_qml_types();
@@ -108,6 +113,12 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
     plan.after(3, move || unsafe {
         record!("after-joining", call!("count"));
         record!("announced", call!("announced"));
+        record!("writable", call!("readOnly"));
+        record!("leave", call!("leave"));
+    });
+
+    plan.after(3, move || unsafe {
+        record!("left", call!("readOnly"));
         (*engine_ptr).quit();
     });
 
@@ -137,8 +148,7 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
     assert_eq!(
         value("one-to-one"),
         "0",
-        "a one-to-one chat was counted, so its header would carry a \
-         number about a conversation with one other person. {context}"
+        "a one-to-one chat was counted: its header would show a number. {context}"
     );
     assert_eq!(value("add"), "ok", "nobody was added. {context}");
     assert_eq!(
@@ -151,5 +161,11 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
         value("announced"),
         "2",
         "the count was announced other than once per change. {context}"
+    );
+    assert_eq!(
+        (value("writable").as_str(), value("left").as_str()),
+        ("false,false", "true,false"),
+        "the group's field did not go once it was left with the chat open, or a failed \
+         ask took the 1:1's field. {context}"
     );
 }

@@ -24,8 +24,10 @@ SilicaListView {
     property bool canPin: false
     /// Own messages deletable for everyone: chat writable (core refuses unencrypted).
     property bool canDeleteForEveryone: false
-    /// Chat takes messages: react, reply, send again offered.
+    /// Chat takes messages: reply, send again offered.
     property bool canSend: false
+    /// Reactions offered: chat takes messages, or joined channel (core takes readers' five).
+    property bool canReact: false
     /// Webxdc apps on; off draws `.xdc` as file. Bound from setting.
     property bool appsEnabled: false
     /// Location on; off, location rows open no map. Bound from setting.
@@ -526,8 +528,8 @@ SilicaListView {
                 Item {
                     id: reactionPicker
                     objectName: "reactionPicker"
-                    // Not on core notices.
-                    readonly property bool shown: root.canSend && !model.is_info
+                    // Where core takes reactions; not on core notices.
+                    readonly property bool shown: root.canReact && !model.is_info
                     visible: reactionPicker.shown
                     width: parent ? parent.width : 0
                     height: reactionPicker.shown ? Theme.itemSizeSmall : 0
@@ -595,7 +597,7 @@ SilicaListView {
 
                 MenuItem {
                     objectName: "replyItem"
-                    // Not on core notices.
+                    // Chat takes messages; not on core notices.
                     visible: root.canSend && !model.is_info
                     text: qsTr("Reply")
                     // Voice: done transcript, as chat list previews it. 3 = `Transcript` done.
@@ -960,7 +962,7 @@ SilicaListView {
                                                     model.call_has_video)
                 onDownloadRequested: root.downloadRequested(model.message_id)
                 // Chips stay shown where chat takes nothing; tap sends nothing.
-                onReactionRequested: if (root.canSend) root.reactionRequested(model.message_id, emoji)
+                onReactionRequested: if (root.canReact) root.reactionRequested(model.message_id, emoji)
                 // Read on tap, not bound: rows without role (tests' `ListModel`) stay quiet.
                 onQuoteRequested: root.quoteRequested(model.quote_message_id || 0)
                 onLocationRequested: root.locationRequested(model.message_id, model.sender_id)

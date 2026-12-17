@@ -16,10 +16,11 @@ mod common;
 const PATIENCE: u32 = 59;
 
 /// Readings probe takes, by label.
-const READINGS: [&str; 7] = [
+const READINGS: [&str; 8] = [
     "channel-field",
     "channel-field-height",
     "channel-list",
+    "channel-react",
     "chat-field",
     "chat-field-height",
     "chat-list",
@@ -72,6 +73,7 @@ const PROBE_QML: &str = r"
             probe.readings[prefix + '-field-height'] = row ? '' + row.height : 'missing'
             var list = findIn(loader.item, 'messageList')
             probe.readings[prefix + '-list'] = list ? '' + list.channel : 'missing'
+            probe.readings[prefix + '-react'] = list ? '' + list.canReact : 'missing'
         }
         Timer {
             id: poll
@@ -174,9 +176,12 @@ fn a_joined_channel_opens_without_a_message_field() {
     plan.run();
     engine.exec();
 
-    let steps = steps.borrow().clone();
+    assert_readings(&steps.borrow());
+}
+
+fn assert_readings(steps: &[(String, String)]) {
     let context = format!("steps: {steps:?}");
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(steps, label).to_string();
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
     assert_eq!(
         value("channel-field"),
@@ -203,6 +208,12 @@ fn a_joined_channel_opens_without_a_message_field() {
         "true",
         "a joined channel's list is not told it is one: it offers reactions the core \
          refuses. {context}"
+    );
+    assert_eq!(
+        value("channel-react"),
+        "true",
+        "a joined channel's reader cannot react, though core takes the five reactions from \
+         readers. {context}"
     );
     assert_eq!(
         value("own-list"),
