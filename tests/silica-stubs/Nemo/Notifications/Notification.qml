@@ -24,10 +24,15 @@ QtObject {
     property bool isPublished: false
     property int publishCount: 0
     property int closeCount: 0
+    // Publishes that pop up over the screen: platform shows banner when preview text set.
+    property int bannerCount: 0
 
     function publish() {
         isPublished = true
         publishCount += 1
+        if (previewSummary !== "" || previewBody !== "") {
+            bannerCount += 1
+        }
         // Real one allocates id on first publish, reuses it.
         if (replacesId === 0) {
             replacesId = publishCount
