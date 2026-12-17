@@ -302,6 +302,12 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
 mod tests {
     use super::*;
 
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime")
+    }
+
     #[test]
     fn speculative_lookups_are_off() {
         let pref = |name: &str| {

@@ -76,6 +76,8 @@ fn build_stand_in(dir: &Path) {
         "libsailfishwebengine.so.1",
         &[
             format!("-L{}", dir.display()),
+            // Kept unused, as real library's (it subclasses `QMozEngineSettings`).
+            "-Wl,--no-as-needed".into(),
             "-l:libqt5embedwidget.so.1".into(),
         ],
     );
