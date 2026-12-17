@@ -13,3 +13,9 @@ leak:QGuiApplicationPrivate::createPlatformIntegration
 # it). Live in leaked list.
 leak:QQuickScreenInfo::setWrappedScreen
 leak:QQuickWindowPrivate::init
+
+# fontconfig 2.17 (Ubuntu 26.04): first QFont loads config, Qt's later FcInit()
+# adds ref Qt never drops, config outlives exit. LSan can't follow FcPattern's
+# offset pointers. Not lost, none ours. Only named fontconfig frame, #24 of 30
+# kept (malloc_context_size): one more conf include level pushes it out.
+leak:FcConfigSetDefaultSubstitute
