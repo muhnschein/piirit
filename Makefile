@@ -15,7 +15,7 @@
 # test server).
 
 .PHONY: check test lint fmt qml-lint packaging-lint lockfile-lint doc-lint \
-        msrv deny workflow-lint leak-check integration harbour vendor-check fetch-server \
+        msrv deny workflow-lint leak-check fuzz fuzz-check integration harbour vendor-check fetch-server \
         sonar-report-test apt-install-test changes-test changelog-test core-backtraces-test sonar-reports translations \
         cover-icons clean
 
@@ -25,7 +25,7 @@ export QT_QPA_PLATFORM = offscreen
 
 ## CI's steps, same order; keep in step with ci.yml. `msrv` fetches toolchain
 ## first time, `deny` needs advisory DB.
-check: fmt lint test integration doc-lint msrv qml-lint lockfile-lint packaging-lint \
+check: fmt lint test fuzz-check integration doc-lint msrv qml-lint lockfile-lint packaging-lint \
        harbour sonar-report-test apt-install-test changes-test changelog-test core-backtraces-test vendor-check \
        deny workflow-lint
 
@@ -115,6 +115,16 @@ workflow-lint:
 ## `check` (weekly in scheduled.yml). Needs/limits: ci/leak-check.sh.
 leak-check:
 	./ci/leak-check.sh
+
+## libFuzzer on message parsers, 5 min each; not in `check` (weekly in
+## scheduled.yml). Needs nightly, cargo-fuzz: ci/fuzz.sh.
+fuzz:
+	./ci/fuzz.sh
+
+## rust/fuzz still compiles: it builds five shim files by path, outside the
+## workspace, so nothing else notices one of them needing the rest of the shim.
+fuzz-check:
+	cd rust/fuzz && $(CARGO) check --locked --all-targets
 
 ## Fetch the pinned upstream deltachat-rpc-server binaries (network).
 fetch-server:
