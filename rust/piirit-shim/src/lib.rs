@@ -41,6 +41,7 @@ mod contact_card;
 mod contacts;
 mod core;
 mod encryption;
+mod entities;
 mod full_text;
 mod html;
 mod json;

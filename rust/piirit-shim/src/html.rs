@@ -5,19 +5,21 @@
 //! Words kept, markup dropped (like parla). Not a parser: four substitutions;
 //! unstripped `<` shows as text.
 
-/// Message HTML part, tags removed. Block ends become line breaks; `head`, `script`, `style`
-/// go whole. No tags: newlines kept; else markup newlines are whitespace (`replace_tags`).
+use crate::entities::decode;
+
+/// Message HTML part, tags removed. Blocks are lines of their own; `head`, `script`, `style`,
+/// comments go whole. No tags: newlines kept; else markup newlines are whitespace
+/// (`replace_tags`).
 pub(crate) fn to_text(html: &str) -> String {
     if !html.contains('<') {
-        return collapse_blank_lines(decode_entities(html).trim());
+        return collapse_blank_lines(decode(html).trim());
     }
     let text = drop_hidden(html);
     let text = replace_tags(&text);
-    let text = decode_entities(&text);
     collapse_blank_lines(text.trim())
 }
 
-/// `<head>`, `<script>`, `<style>` with contents.
+/// `<head>`, `<script>`, `<style>` with contents, comments.
 ///
 /// Scan, not regex: crate has no regex engine.
 fn drop_hidden(html: &str) -> String {
@@ -30,6 +32,10 @@ fn drop_hidden(html: &str) -> String {
             break;
         };
         out.push_str(before);
+        if let Some(inside) = after_bracket.strip_prefix("!--") {
+            rest = after_comment(inside);
+            continue;
+        }
         for name in HIDDEN {
             if opens(after_bracket, name) {
                 // To matching close; none: rest of doc dropped (safer reading).
@@ -48,6 +54,16 @@ fn drop_hidden(html: &str) -> String {
     out
 }
 
+/// Text after comment opened by `<!--`. Ends at `-->`, not first `>`: Outlook's
+/// `<!--[if mso]>...<![endif]-->` hides what is between. `<!-->`, `<!--->`: empty comment.
+/// Never closed: rest is comment (as browsers).
+fn after_comment(inside: &str) -> &str {
+    let empty = inside
+        .strip_prefix('>')
+        .or_else(|| inside.strip_prefix("->"));
+    empty.unwrap_or_else(|| inside.split_once("-->").map_or("", |(_, after)| after))
+}
+
 /// Whether text after `<` opens tag `name`.
 fn opens(after_bracket: &str, name: &str) -> bool {
     let Some(after) = strip_prefix_ignoring_case(after_bracket, name) else {
@@ -57,17 +73,32 @@ fn opens(after_bracket: &str, name: &str) -> bool {
     after.starts_with('>') || after.starts_with(|c: char| c.is_ascii_whitespace())
 }
 
-/// Tags out; line-ending tags leave one line break each (`</p>` too; two stay two).
+/// Tags out, character references decoded. `br`, `hr`, block close leave one line break each
+/// (two stay two); block open only after words (`intro<p>`, Gmail's `<div>` in `<div>`); cell
+/// end a space.
 ///
 /// Markup newlines are whitespace, the tag is the break: core writes `<br/>` then newline,
 /// counting both double-spaced cut messages. Whitespace collapsed as browser: one space
-/// mid-line, none at line ends.
+/// mid-line, none at line ends; references' too (`&#10;`, `&nbsp;` spacer cells).
 fn replace_tags(html: &str) -> String {
-    // `br` breaks; blocks break at close tag.
     const BREAKS: [&str; 2] = ["br", "hr"];
-    const BLOCKS: [&str; 12] = [
-        "p", "div", "section", "article", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6",
+    const BLOCKS: [&str; 13] = [
+        "p",
+        "div",
+        "section",
+        "article",
+        "blockquote",
+        "li",
+        "tr",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
     ];
+    // Next cell's words stay on the row, a space apart.
+    const CELLS: [&str; 2] = ["td", "th"];
     let mut out = String::with_capacity(html.len());
     // Pending whitespace: one space once text follows. Lost at break.
     let mut space = false;
@@ -97,23 +128,33 @@ fn replace_tags(html: &str) -> String {
             .split(|c: char| c.is_ascii_whitespace() || c == '/')
             .next()
             .unwrap_or("");
-        let ends_line = BREAKS.iter().any(|kind| name.eq_ignore_ascii_case(kind))
-            || (tag.starts_with('/') && BLOCKS.iter().any(|kind| name.eq_ignore_ascii_case(kind)));
-        if ends_line {
+        let closing = tag.starts_with('/');
+        let is = |kinds: &[&str]| kinds.iter().any(|kind| name.eq_ignore_ascii_case(kind));
+        let block = is(&BLOCKS);
+        if is(&BREAKS) || (block && (closing || !fresh)) {
             // Whitespace before break is layout: drop.
             space = false;
             fresh = true;
             out.push('\n');
+        } else if closing && is(&CELLS) {
+            space = true;
         }
         rest = after_tag;
     }
     out
 }
 
-/// Write words, whitespace collapsed.
+/// Write words, references decoded, whitespace collapsed.
 ///
 /// `space`: pending. `fresh`: line empty, no leading space.
 fn push_words(text: &str, out: &mut String, space: &mut bool, fresh: &mut bool) {
+    let decoded;
+    let text = if text.contains('&') {
+        decoded = decode(text);
+        &decoded
+    } else {
+        text
+    };
     for character in text.chars() {
         if character.is_whitespace() {
             *space = true;
@@ -128,17 +169,6 @@ fn push_words(text: &str, out: &mut String, space: &mut bool, fresh: &mut bool) 
         out.push(character);
         *fresh = false;
     }
-}
-
-/// Mail entities. `&amp;` last: `&amp;lt;` stays `&lt;`.
-fn decode_entities(text: &str) -> String {
-    text.replace("&nbsp;", " ")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
 }
 
 /// Max one blank line: more is markup showing through.
@@ -243,6 +273,16 @@ mod tests {
     }
 
     #[test]
+    fn the_apostrophes_of_a_long_message_are_apostrophes() {
+        // Core escapes `'` as `&#x27;`.
+        assert_eq!(
+            to_text("<body>\nI don&#x27;t know<br/>\n</body>"),
+            "I don't know"
+        );
+        assert_eq!(to_text("it&rsquo;s caf&eacute;"), "it\u{2019}s café");
+    }
+
+    #[test]
     fn an_escaped_entity_is_not_decoded_twice() {
         assert_eq!(to_text("<p>&amp;lt;</p>"), "&lt;");
     }
@@ -257,6 +297,58 @@ mod tests {
     #[test]
     fn a_comment_is_not_the_readers_words() {
         assert_eq!(to_text("<p>kept<!-- hidden --></p>"), "kept");
+    }
+
+    #[test]
+    fn a_comment_ends_where_it_says_not_at_the_first_angle_bracket() {
+        // Outlook: what is between is for Word only.
+        assert_eq!(
+            to_text("<!--[if mso]><p>for Word</p><![endif]--><p>for all</p>"),
+            "for all"
+        );
+        assert_eq!(
+            to_text("<!--[if !mso]><!--><p>not Word</p><!--<![endif]-->"),
+            "not Word"
+        );
+        assert_eq!(to_text("a<!-->b<!--->c<!---->d"), "abcd");
+        assert_eq!(to_text("kept<!-- never closed <p>gone</p>"), "kept");
+    }
+
+    #[test]
+    fn a_block_starts_a_line_of_its_own() {
+        assert_eq!(to_text("intro<p>para</p>after"), "intro\npara\nafter");
+        assert_eq!(
+            to_text("<div>line1<div>line2</div><div>line3</div></div>"),
+            "line1\nline2\nline3"
+        );
+        assert_eq!(to_text("list:<ul><li>one</li></ul>"), "list:\none");
+        assert_eq!(
+            to_text("reply <BLOCKQUOTE>quoted</BLOCKQUOTE>"),
+            "reply\nquoted"
+        );
+        // No words before it: no line to end.
+        assert_eq!(to_text("<div><div><p>one</p></div></div>"), "one");
+    }
+
+    #[test]
+    fn the_cells_of_a_row_stay_on_it_a_space_apart() {
+        assert_eq!(
+            to_text(
+                "<table><tr><th>Name</th><th>Price</th></tr>\
+                 <tr><td>Tea</td><td></td><td>2 &euro;</td></tr></table>"
+            ),
+            "Name Price\nTea 2 €"
+        );
+        // Spacer cell: no words, no indent.
+        assert_eq!(to_text("<tr><td>&nbsp;</td><td>Sum</td></tr>"), "Sum");
+    }
+
+    #[test]
+    fn a_reference_to_whitespace_is_whitespace_of_the_markup() {
+        assert_eq!(to_text("<p>a&#10;b&#9;&#32;c&nbsp;&nbsp;d</p>"), "a b c d");
+        assert_eq!(to_text("<p>a</p>&nbsp;\n<p>b</p>"), "a\nb");
+        // No markup: text as written.
+        assert_eq!(to_text("a&#10;b &amp; c"), "a\nb & c");
     }
 
     #[test]

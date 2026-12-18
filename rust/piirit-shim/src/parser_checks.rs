@@ -1,9 +1,9 @@
 //! What message parsers must hold for any input.
 //!
 //! proptest (below) runs it on the same random cases in every PR, on new ones weekly;
-//! libFuzzer (`rust/fuzz`, weekly) on inputs it grows. `rust/fuzz` compiles this file and the
-//! four parsers by path, without Qt: all five use nothing else of this crate, no crate but
-//! `std` (proptest in tests).
+//! libFuzzer (`rust/fuzz`, weekly) on inputs it grows. `rust/fuzz` compiles this file, the
+//! four parsers and `entities.rs` by path, without Qt: they use nothing else of this crate, no
+//! crate but `std` (proptest in tests).
 //!
 //! Failing input: add as unit test beside the parser, then fix.
 
@@ -15,8 +15,9 @@ use crate::markdown::render;
 /// Characters Markdown may take out of the shown text.
 const MARKERS: &str = "\\`*_~#";
 
-/// `markdown::render`: only our tags (`shown`); nothing drawn that was not written; without
-/// labelled links and code fences nothing but markers lost; plain text asks for no styling.
+/// `markdown::render`: only our tags (`shown`); nothing drawn that was not written; nothing
+/// lost but markers, fence lines and (not checked) a labelled link's address; plain text asks
+/// for no styling.
 pub(crate) fn markdown(input: &str) {
     let styled = render(input);
     let plain = !input.contains("http")
@@ -33,14 +34,32 @@ pub(crate) fn markdown(input: &str) {
         is_subsequence(&shown, input),
         "text invented: {input:?} -> {styled:?}"
     );
-    // `[label](address)` hides its address, a fence line its language word.
-    if !["](", "```", "~~~"].iter().any(|mark| input.contains(mark)) {
-        assert_eq!(
-            unmarked(&shown),
-            unmarked(input),
+    // `[label](address)` hides its address.
+    if !input.contains("](") {
+        let kept: Vec<&str> = input
+            .split('\n')
+            .filter(|line| !is_fence_line(line))
+            .collect();
+        assert!(
+            is_subsequence(&unmarked(&kept.join("\n")), &unmarked(&shown)),
             "text lost: {input:?} -> {styled:?}"
         );
     }
+}
+
+/// Only line `render` may hide: fence marks, at most a language word after. Other words
+/// after the marks are shown.
+fn is_fence_line(line: &str) -> bool {
+    let line = line.trim();
+    ["```", "~~~"].iter().any(|marks| {
+        line.strip_prefix(marks).is_some_and(|after| {
+            after
+                .trim_start_matches(&marks[..1])
+                .trim()
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-#._".contains(c))
+        })
+    })
 }
 
 /// Text a `Text.StyledText` label draws for `styled`. Panics on a tag, entity or bare markup
@@ -306,7 +325,7 @@ mod tests {
     use proptest::sample::{select, Index};
     use proptest::test_runner::RngSeed;
 
-    use super::{unspaced, MARKERS};
+    use super::MARKERS;
     use crate::connectivity::{quota_from_report, transport_reports, Quota, TransportReport};
     use crate::html::to_text;
     use crate::links::{clean_text, clean_url, url_spans};
@@ -414,10 +433,50 @@ mod tests {
     ];
 
     const HTML: &[&str] = &[
-        "<", ">", "</", "/>", "<br>", "<br/>", "<p>", "</p>", "<head", "</head>", "<script",
-        "</script", "<STYLE>", "</style>", "<!--", "-->", "<ab", "&", "&amp;", "&lt;", "&gt;",
-        "&nbsp;", "&quot;", "&#39;", ";", "\n", " ", "a",
+        "<",
+        ">",
+        "</",
+        "/>",
+        "<br>",
+        "<br/>",
+        "<p>",
+        "</p>",
+        "<head",
+        "</head>",
+        "<script",
+        "</script",
+        "<STYLE>",
+        "</style>",
+        "<!--",
+        "-->",
+        "<ab",
+        "&",
+        "&amp;",
+        "&lt;",
+        "&gt;",
+        "&nbsp;",
+        "&quot;",
+        "&#39;",
+        ";",
+        "\n",
+        " ",
+        "a",
+        "&#",
+        "&#x",
+        "27;",
+        "&#10;",
+        "&#x85;",
+        "&rsquo;",
+        "<td>",
+        "</td>",
+        "<div>",
+        "<blockquote",
+        "<!-->",
+        "<![endif]",
     ];
+
+    /// What ends a line, and little else: blank lines pile up.
+    const LINES: &[&str] = &["<br>", "<br/>", "<p>", "</p>", "</div>", "\n", " ", "a"];
 
     const REPORT: &[&str] = &[
         "<li class=\"transport\">",
@@ -451,6 +510,8 @@ mod tests {
         "&",
         "&amp;",
         "&nbsp;",
+        "&#x27;",
+        "&#",
         "<",
         ">",
         " ",
@@ -535,6 +596,7 @@ mod tests {
                 ("a_b_", "a_b_"),
                 ("2 * 3 * 4", "2 * 3 * 4"),
                 ("a ** b", "a ** b"),
+                ("~~", "~~"),
                 ("[x](javascript:alert(1))", "[x](javascript:alert(1))"),
                 ("[x](file:///etc/passwd)", "[x](file:///etc/passwd)"),
             ])
@@ -545,6 +607,13 @@ mod tests {
             1 => wrapped("*", "i"),
             1 => wrapped("_", "i"),
             1 => wrapped("`", "tt"),
+            // Code between fence marks on one line, also first on it.
+            1 => wrapped("```", "tt"),
+            1 => (word(), word()).prop_map(|(command, option)| (
+                format!("``` {command} -{option}```"),
+                format!("<tt>{command} -{option}</tt>"),
+                true,
+            )),
             1 => (word(), word()).prop_map(|(bold, italic)| (
                 format!("**{bold} _{italic}_**"),
                 format!("<b>{bold} <i>{italic}</i></b>"),
@@ -595,8 +664,12 @@ mod tests {
         })
     }
 
-    /// Code block without its closing fence: source, rendered. Shown as typed.
-    fn markdown_code() -> impl Strategy<Value = (String, String)> {
+    /// Words no language word: fence marks before them still open or close a block.
+    const WORDS: &str = "[a-z0-9]{1,6} [a-z0-9;=]{1,6}";
+
+    /// Code block without its closing fence: source, rendered, words to put after the closing
+    /// marks. Shown as typed, words after the opening marks first.
+    fn markdown_code() -> impl Strategy<Value = (String, String, Option<String>)> {
         let code = select(vec![
             ("**x** _y_", "**x** _y_"),
             ("<b> & \"", "&lt;b&gt; &amp; &quot;"),
@@ -604,43 +677,74 @@ mod tests {
             ("let é = 😀;", "let é = 😀;"),
             ("", ""),
         ]);
-        (
-            select(vec!["```", "~~~", "```rust", "  ```"]),
-            vec(code, 1..4),
-        )
-            .prop_map(|(mark, lines)| {
+        let opener = prop_oneof![
+            select(vec![
+                "```",
+                "~~~",
+                "```rust",
+                "  ```",
+                "```c++ ",
+                "~~~objective-c",
+                "```` .env_1#",
+            ])
+            .prop_map(|marks| (marks.to_string(), None)),
+            (select(vec!["```", "~~~ ", "````"]), WORDS)
+                .prop_map(|(marks, words)| (format!("{marks}{words}"), Some(words))),
+        ];
+        (opener, vec(code, 1..4), proptest::option::of(WORDS)).prop_map(
+            |((opener, first), lines, after)| {
                 let (typed, drawn): (Vec<&str>, Vec<&str>) = lines.into_iter().unzip();
+                let drawn: Vec<&str> = first.iter().map(String::as_str).chain(drawn).collect();
                 (
-                    format!("{mark}\n{}", typed.join("\n")),
+                    format!("{opener}\n{}", typed.join("\n")),
                     format!("<pre>{}</pre>", drawn.join("\n")),
+                    after,
                 )
-            })
+            },
+        )
     }
 
     /// Markdown written by the rules, and the `StyledText` it should become (empty: nothing
     /// to style). Last code block in a message may stay open.
     fn markdown_text() -> impl Strategy<Value = (String, String)> {
+        // No fences, all of the line shown: two marks, code closed on its line.
+        let no_fence = prop_oneof![
+            select(vec!["``", "~~", "~~ ~~"]).prop_map(|marks| (marks.to_string(), None)),
+            "[a-z0-9]{1,6}"
+                .prop_map(|code| (format!("```{code}```"), Some(format!("<tt>{code}</tt>")))),
+        ]
+        .prop_map(|(source, code)| {
+            let styled = code.is_some();
+            (source.clone(), code.unwrap_or(source), styled, None)
+        });
         let block = prop_oneof![
-            3 => markdown_line().prop_map(|(source, rendered, styled)| (source, rendered, styled, false)),
-            1 => markdown_code().prop_map(|(source, rendered)| (source, rendered, true, true)),
+            6 => markdown_line().prop_map(|(source, rendered, styled)| (source, rendered, styled, None)),
+            2 => no_fence,
+            2 => markdown_code().prop_map(|(source, rendered, after)| (source, rendered, true, Some(after))),
         ];
         (vec(block, 1..5), any::<bool>()).prop_map(|(blocks, closed)| {
             let (mut source, mut rendered) = (String::new(), String::new());
             let mut after_code = false;
-            for (index, (block, drawn, _, is_code)) in blocks.iter().enumerate() {
+            for (index, (block, drawn, _, code)) in blocks.iter().enumerate() {
                 if index > 0 {
                     source.push('\n');
                     // `<pre>` breaks the line itself.
-                    if !after_code && !is_code {
+                    if !after_code && code.is_none() {
                         rendered.push_str("<br>");
                     }
                 }
                 source.push_str(block);
                 rendered.push_str(drawn);
-                if *is_code && (closed || index + 1 < blocks.len()) {
+                after_code = code.is_some();
+                if let Some(after) = code.as_ref().filter(|_| closed || index + 1 < blocks.len()) {
                     source.push_str("\n```");
+                    // Words after the closing marks: text again.
+                    if let Some(after) = after {
+                        source.push_str(after);
+                        rendered.push_str(after);
+                        after_code = false;
+                    }
                 }
-                after_code = *is_code;
             }
             if blocks.iter().any(|block| block.2) {
                 (source, rendered)
@@ -793,12 +897,80 @@ mod tests {
     /// Where a tag breaks the line in what [`mail`] expects.
     const BREAK: char = '\u{1}';
 
-    /// Lines with words on them, spaces dropped.
+    /// Lines with words on them, word by word. ASCII gaps only: no-break space left in text
+    /// shows.
     fn worded<'text>(lines: impl Iterator<Item = &'text str>) -> Vec<String> {
         lines
-            .map(unspaced)
+            .map(|line| line.split_ascii_whitespace().collect::<Vec<_>>().join(" "))
             .filter(|line| !line.is_empty())
             .collect()
+    }
+
+    /// Character reference in mail, and what a reader sees of it.
+    fn mail_entity() -> impl Strategy<Value = (String, String)> {
+        select(vec![
+            ("&amp;", "&"),
+            ("&lt;", "<"),
+            ("&gt;", ">"),
+            ("&quot;", "\""),
+            ("&#39;", "'"),
+            ("&apos;", "'"),
+            ("&nbsp;", " "),
+            ("&#10;", "\n"),
+            // Core's apostrophe, Word's, mail's.
+            ("&#x27;", "'"),
+            ("&#146;", "\u{2019}"),
+            ("&#8217;", "\u{2019}"),
+            ("&rsquo;", "\u{2019}"),
+            ("&Eacute;", "É"),
+            ("&#x1F600;", "😀"),
+            ("&#xD800;", "\u{fffd}"),
+            // Escaped entity: decoded once.
+            ("&amp;lt;", "&lt;"),
+            ("&amp;amp;", "&amp;"),
+            ("&amp;#39;", "&#39;"),
+            ("&bogus;", "&bogus;"),
+            ("&#+39;", "&#+39;"),
+        ])
+        .prop_map(|(entity, c)| (entity.to_string(), c.to_string()))
+    }
+
+    /// What may stand in a tag after its name.
+    fn mail_attributes() -> impl Strategy<Value = &'static str> {
+        select(vec![
+            "",
+            " class=\"x\"",
+            " href=\"https://e.org/?a=1&amp;b=2\"",
+            " /",
+            "\n",
+        ])
+    }
+
+    /// Part of a mail no reader sees: `head`, `script`, `style`, comment.
+    fn mail_unseen() -> impl Strategy<Value = (String, String)> {
+        let hidden = (
+            select(vec![
+                ("head", "HEAD"),
+                ("script", "script"),
+                ("STYLE", "style"),
+            ]),
+            mail_attributes(),
+            "[θ{};=< ]{0,10}",
+        )
+            .prop_map(|((open, close), attributes, unseen)| {
+                (
+                    format!("<{open}{attributes}>{unseen}</{close}>"),
+                    String::new(),
+                )
+            });
+        // `>` ends no comment: Outlook's `<!--[if mso]>...<![endif]-->`.
+        let comment = prop_oneof![
+            "[θ a-z-]{0,10}".prop_map(|unseen| format!("<!--{unseen}-->")),
+            "[θ a-z]{1,3}[θ a-z<>!\\[\\]]{0,10}".prop_map(|unseen| format!("<!--{unseen}-->")),
+            select(vec!["<!-->", "<!--->"]).prop_map(str::to_string),
+        ]
+        .prop_map(|comment| (comment, String::new()));
+        prop_oneof![hidden, comment]
     }
 
     /// Mail HTML and the lines of words a reader should see of it.
@@ -811,37 +983,30 @@ mod tests {
             ("\n", "\n"),
             ("\t", "\t"),
             ("\r\n", "\r\n"),
-            ("< ", "<"),
+            ("< ", "< "),
         ])
         .prop_map(|(space, seen)| (space.to_string(), seen.to_string()));
-        let entity = select(vec![
-            ("&amp;", "&"),
-            ("&lt;", "<"),
-            ("&gt;", ">"),
-            ("&quot;", "\""),
-            ("&#39;", "'"),
-            ("&apos;", "'"),
-            ("&nbsp;", ""),
-            // Escaped entity: decoded once.
-            ("&amp;lt;", "&lt;"),
-            ("&amp;amp;", "&amp;"),
-        ])
-        .prop_map(|(entity, c)| (entity.to_string(), c.to_string()));
-        let attributes = || {
-            select(vec![
-                "",
-                " class=\"x\"",
-                " href=\"https://e.org/?a=1&amp;b=2\"",
-                " /",
-                "\n",
-            ])
-        };
+        let entity = mail_entity();
         let tag = (
             // `header` is not `head`.
             select(vec![
-                "b", "I", "span", "a", "p", "DIV", "br", "hr", "li", "h1", "header", "td",
+                "b",
+                "I",
+                "span",
+                "a",
+                "p",
+                "DIV",
+                "br",
+                "hr",
+                "li",
+                "h1",
+                "header",
+                "td",
+                "TH",
+                "blockquote",
+                "table",
             ]),
-            attributes(),
+            mail_attributes(),
             any::<bool>(),
         )
             .prop_map(|(name, attributes, closing)| {
@@ -850,44 +1015,36 @@ mod tests {
                 } else {
                     format!("<{name}{attributes}>")
                 };
-                // Break tags either way, blocks where they close.
-                let breaks = matches!(name, "br" | "hr")
-                    || (closing && matches!(name, "p" | "DIV" | "li" | "h1"));
-                (tag, String::from_iter(breaks.then_some(BREAK)))
+                // Break tags and blocks either way; a cell's end parts words.
+                let seen = match name {
+                    "br" | "hr" | "p" | "DIV" | "li" | "h1" | "blockquote" => BREAK,
+                    "td" | "TH" if closing => ' ',
+                    _ => return (tag, String::new()),
+                };
+                (tag, seen.to_string())
             });
-        let hidden = (
-            select(vec![
-                ("head", "HEAD"),
-                ("script", "script"),
-                ("STYLE", "style"),
-            ]),
-            attributes(),
-            "[θ{};=< ]{0,10}",
-        )
-            .prop_map(|((open, close), attributes, unseen)| {
-                (
-                    format!("<{open}{attributes}>{unseen}</{close}>"),
-                    String::new(),
-                )
-            });
-        let comment =
-            "[θ a-z-]{0,10}".prop_map(|unseen| (format!("<!--{unseen}-->"), String::new()));
         let pieces = vec(
             prop_oneof![
                 4 => word,
                 3 => space,
                 3 => tag,
                 1 => entity,
-                1 => hidden,
-                1 => comment,
+                2 => mail_unseen(),
             ],
             0..24,
         );
-        // Tag cut off by the end of the mail: text.
-        let cut = select(vec!["", "", "<b", "</p", "<a href=\"x"]);
-        (pieces, cut).prop_map(|(pieces, cut)| {
+        // Tag cut off by the end of the mail: text. Comment cut off: comment.
+        let cut = select(vec![
+            ("", ""),
+            ("", ""),
+            ("<b", "<b"),
+            ("</p", "</p"),
+            ("<a href=\"x", "<a href=\"x"),
+            ("<!-- θ<p>θ</p>", ""),
+        ]);
+        (pieces, cut).prop_map(|(pieces, (cut, cut_seen))| {
             let (source, seen): (Vec<String>, Vec<String>) = pieces.into_iter().unzip();
-            let (source, seen) = (source.concat() + cut, seen.concat() + cut);
+            let (source, seen) = (source.concat() + cut, seen.concat() + cut_seen);
             // Markup: tags break lines, its newlines are spaces. None: newlines as typed.
             let lines = if source.contains('<') {
                 worded(seen.split(BREAK))
@@ -895,6 +1052,35 @@ mod tests {
                 worded(seen.lines())
             };
             (source, lines)
+        })
+    }
+
+    /// `text` as core's escaper writes it into HTML.
+    fn escaped(text: &str) -> String {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;")
+            .replace('\'', "&#x27;")
+    }
+
+    /// Lines of a message, and the HTML part core keeps of it once it cuts the text.
+    fn long_message() -> impl Strategy<Value = (Vec<String>, String)> {
+        let word = "[a-zA-Z0-9.,;#'\"&<>äß中😀-]{1,8}";
+        vec(vec(word, 0..5), 1..8).prop_map(|lines| {
+            let lines: Vec<String> = lines.iter().map(|words| words.join(" ")).collect();
+            let mut body = String::new();
+            for line in &lines {
+                body.push_str(&escaped(line));
+                body.push_str("<br/>\n");
+            }
+            let html = format!(
+                "<!DOCTYPE html>\n<html><head>\n\
+                 <meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n\
+                 </head><body dir=\"auto\" style=\"unicode-bidi: plaintext\">\n\
+                 {body}</body></html>\n"
+            );
+            (lines, html)
         })
     }
 
@@ -932,10 +1118,10 @@ mod tests {
                     percent.min(100),
                 )
             });
+            let words = escaped(&self.words.join(" "));
             format!(
-                "<li class=\"transport\">{dot}<b>{pad}{}{pad}:</b> {}<br />{bar}</li>",
+                "<li class=\"transport\">{dot}<b>{pad}{}{pad}:</b> {words}<br />{bar}</li>",
                 self.name,
-                self.words.join(" "),
             )
         }
 
@@ -990,7 +1176,7 @@ mod tests {
                 select(vec!["green", "yellow", "red", "grey"]),
                 any::<bool>(),
             )),
-            vec("[a-zA-Z0-9.:äß😀]{1,8}", 1..4),
+            vec("[a-zA-Z0-9.:äß😀'&<>\"]{1,8}", 1..4),
             proptest::option::of((0..200_u32, [amount(), amount()])),
             any::<bool>(),
         );
@@ -1055,6 +1241,7 @@ mod tests {
         fn any_html_comes_back_as_tidy_text(
             html in prop_oneof![
                 soup(HTML),
+                soup(LINES),
                 mangled(mail().prop_map(|(source, _)| source)),
                 swapped(mail().prop_map(|(source, _)| source)),
             ],
@@ -1069,6 +1256,19 @@ mod tests {
             let text = to_text(&source);
             prop_assert!(!text.contains(UNSEEN), "{text:?}");
             prop_assert_eq!(worded(text.lines()), lines);
+        }
+
+        #[test]
+        fn a_long_message_comes_back_as_typed((lines, html) in long_message()) {
+            let typed = worded(lines.iter().map(String::as_str));
+            prop_assert_eq!(worded(to_text(&html).lines()), typed);
+            // Without tags too: one line, escaped, gaps as mail writes them.
+            for line in &lines {
+                prop_assert_eq!(
+                    worded(to_text(&escaped(line).replace(' ', "&nbsp;")).lines()),
+                    worded([line.as_str()].into_iter())
+                );
+            }
         }
 
         #[test]

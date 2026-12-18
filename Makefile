@@ -121,7 +121,7 @@ leak-check:
 fuzz:
 	./ci/fuzz.sh
 
-## rust/fuzz still compiles: it builds five shim files by path, outside the
+## rust/fuzz still compiles: it builds six shim files by path, outside the
 ## workspace, so nothing else notices one of them needing the rest of the shim.
 fuzz-check:
 	cd rust/fuzz && $(CARGO) check --locked --all-targets
