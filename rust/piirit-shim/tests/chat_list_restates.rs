@@ -1,6 +1,8 @@
-//! Edited or deleted message restated once list reads chat's row: notification text, unread count.
+//! Edited, deleted or read message restated once list reads chat's row: notification text,
+//! unread count.
 //!
-//! Edit = `MsgsChanged`, delete = `MsgDeleted`; neither is arrival, so neither announced.
+//! Edit = `MsgsChanged`, delete = `MsgDeleted`, read (here or other device) = `MsgsNoticed`; none
+//! is arrival, so none announced. Read not restated left notification up (#473).
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -38,7 +40,8 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-fn an_edit_or_a_deletion_is_restated_and_nothing_else_is() {
+#[allow(clippy::too_many_lines)]
+fn an_edit_a_deletion_or_a_read_is_restated_and_nothing_else_is() {
     let temp = std::env::temp_dir().join(format!("piirit-list-restates-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
@@ -88,11 +91,15 @@ fn an_edit_or_a_deletion_is_restated_and_nothing_else_is() {
             "other",
             call!("feed", "ChatlistItemChanged", r#"{"chatId":2}"#),
         ));
-        (*steps_ptr).push(("noticed", call!("feed", "MsgsNoticed", r#"{"chatId":2}"#)));
     });
 
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("quiet", call!("heard")));
+        (*steps_ptr).push(("noticed", call!("feed", "MsgsNoticed", r#"{"chatId":2}"#)));
+    });
+
+    plan.after(1, move || unsafe {
+        (*steps_ptr).push(("read", call!("heard")));
         (*steps_ptr).push((
             "edit",
             call!("feed", "MsgsChanged", r#"{"chatId":2,"msgId":9}"#),
@@ -128,8 +135,13 @@ fn an_edit_or_a_deletion_is_restated_and_nothing_else_is() {
     assert_eq!(
         value("quiet"),
         "#",
-        "list traffic that is neither an edit nor a deletion was restated \
-         or announced. {context}"
+        "list traffic that is no edit, deletion or read was restated or announced. {context}"
+    );
+    assert_eq!(
+        value("read"),
+        "#2:chat 2::last in 2:0|",
+        "a chat read here or on another device was not restated with its unread count, so \
+         its notification stays up. {context}"
     );
     let heard = value("heard");
     let (announced, restated) = heard.split_once('#').unwrap_or_default();
@@ -145,8 +157,12 @@ fn an_edit_or_a_deletion_is_restated_and_nothing_else_is() {
     restated.sort_unstable();
     assert_eq!(
         restated,
-        vec!["1:chat 1::last in 1:0", "2:chat 2::last in 2:0"],
-        "the edited and the deleted chat were not each restated once, \
-         from their rows. {context}"
+        vec![
+            "1:chat 1::last in 1:0",
+            "2:chat 2::last in 2:0",
+            "2:chat 2::last in 2:0"
+        ],
+        "the read, the edited and the deleted chat were not each restated once, from their \
+         rows. {context}"
     );
 }

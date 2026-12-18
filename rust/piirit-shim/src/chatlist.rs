@@ -118,8 +118,8 @@ pub struct ChatList {
         picture: QString
     ),
 
-    /// Messages changed without arrival (edit, delete), row read back; listener knows if a
-    /// notification is up.
+    /// Messages changed without arrival (edit, delete, read), row read back; listener knows if
+    /// a notification is up.
     pub message_restated: qt_signal!(
         chat_id: u32,
         chat_name: QString,
@@ -157,19 +157,21 @@ pub struct ChatList {
     /// Delete chat and messages on device.
     pub delete_chat: qt_method!(fn(&mut self, chat_id: u32)),
 
-    /// Arrivals unannounced. Apart from own refresh, rarely landing: core follows `IncomingMsg`
-    /// with `ChatlistItemChanged`, `ChatlistChanged` same ms, staling it (`generation`).
+    /// Arrivals no refresh has asked for yet. Apart from own refresh, rarely landing: core
+    /// follows `IncomingMsg` with `ChatlistItemChanged`, `ChatlistChanged` same ms, staling it
+    /// (`generation`).
     pending_announcements: HashSet<u32>,
 
     /// Muted chats with reader's mention, unannounced. See `check_mention`.
     mentioned: HashSet<u32>,
 
-    /// Edited/deleted chats awaiting read back. As `pending_announcements`.
+    /// Edited, deleted, read chats awaiting read back. As `pending_announcements`.
     pending_restatements: HashSet<u32>,
 
-    /// Of both, those refresh in flight settles: noted before it asked, so it reads their rows.
-    /// Later ones wait for next (rows it lands may predate them).
+    /// Arrivals refresh in flight settles: noted before it asked, so it reads their rows. Later
+    /// ones wait for next (rows it lands may predate them).
     announcing: HashSet<u32>,
+    /// As `announcing`, of `pending_restatements`.
     restating: HashSet<u32>,
 
     /// Counts refreshes: stale answer must not land on newer (page sets `account_id`,
@@ -676,7 +678,7 @@ impl ChatList {
         })
     }
 
-    /// Waiting announcements, rows current, unmuted chats; all waiting (`pending_announcements`).
+    /// Announcements landed refresh asked for (`announcing`), rows current, unmuted chats.
     /// Mute pass spent either way.
     fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
         let waiting: Vec<u32> = self.announcing.drain().collect();
