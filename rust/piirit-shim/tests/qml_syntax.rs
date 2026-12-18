@@ -1924,17 +1924,29 @@ fn qml_reads_no_name_that_is_not_there() {
     );
 }
 
-/// QML, JS minus comments, so a comment saying why unused is not a use. Left to right:
-/// `//`, `/*` open nothing in quotes (`"text/*"`) or after `\` (regex `\/*`). Quote ends
-/// with its line, template string where it closes. Regex holding a quote: rest of line misread.
+/// QML, JS minus comments, so a comment saying why unused is not a use.
 fn without_comments(text: &str) -> String {
+    scanned(text, true)
+}
+
+/// Comments gone, quotes emptied: what runs.
+fn without_comments_or_strings(text: &str) -> String {
+    scanned(text, false)
+}
+
+/// Left to right: `//`, `/*` open nothing in quotes (`"text/*"`) or after `\` (regex `\/*`).
+/// Quote ends with its line, template string where it closes. Lines stay in place.
+/// Quote never closed (regex `/"/`) empties nothing; comment after it on that line stays.
+fn scanned(text: &str, keep_strings: bool) -> String {
     let mut out = String::new();
     let mut in_block = false;
     let mut quote = None;
+    let mut held = String::new();
     for line in text.lines() {
         if quote != Some('`') {
             quote = None;
         }
+        held.clear();
         let mut chars = line.chars().peekable();
         while let Some(c) = chars.next() {
             if in_block {
@@ -1942,13 +1954,24 @@ fn without_comments(text: &str) -> String {
                     in_block = false;
                 }
             } else if c == '\\' {
-                out.push(c);
-                out.extend(chars.next());
+                let into = if keep_strings || quote.is_none() {
+                    &mut out
+                } else {
+                    &mut held
+                };
+                into.push(c);
+                into.extend(chars.next());
             } else if let Some(open) = quote {
                 if c == open {
                     quote = None;
+                    held.clear();
                 }
-                out.push(c);
+                let into = if keep_strings || c == open {
+                    &mut out
+                } else {
+                    &mut held
+                };
+                into.push(c);
             } else if c == '/' && chars.peek() == Some(&'/') {
                 break;
             } else if c == '/' && chars.next_if_eq(&'*').is_some() {
@@ -1959,6 +1982,9 @@ fn without_comments(text: &str) -> String {
                 }
                 out.push(c);
             }
+        }
+        if quote != Some('`') {
+            out.push_str(&held);
         }
         out.push('\n');
     }
@@ -2044,10 +2070,11 @@ fn element_around(text: &str, at: usize) -> Option<&str> {
     None
 }
 
-/// Value bound to `name` on the element itself, not on a child.
+/// Value bound to `name` on the element itself, not on a child. May sit on the next line.
 fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
     let mut depth = 0_usize;
-    for statement in element.split(['\n', ';']) {
+    let mut statements = element.split(['\n', ';']);
+    while let Some(statement) = statements.next() {
         let own = depth == 0;
         for byte in statement.bytes() {
             match byte {
@@ -2061,13 +2088,23 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
             .strip_prefix(name)
             .and_then(|rest| rest.trim_start().strip_prefix(':'));
         if let (true, Some(value)) = (own, value) {
-            return Some(value.trim());
+            let binds = |next: &str| {
+                next.split_once(':').is_some_and(|(name, _)| {
+                    name.chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                })
+            };
+            let mut wrapped = statements.map(str::trim).filter(|next| !next.is_empty());
+            return Some(value.trim())
+                .filter(|value| !value.is_empty())
+                .or_else(|| wrapped.next().filter(|next| !binds(next)))
+                .or(Some(""));
         }
     }
     None
 }
 
-/// Byte offsets where `name` is bound to literal `value`, however spaced.
+/// Byte offsets where `name` is bound to literal `value`, on its line or the next.
 fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
     text.match_indices(name)
         .filter(|(at, _)| {
@@ -2076,7 +2113,7 @@ fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
             !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
                 && after
                     .strip_prefix(':')
-                    .and_then(|bound| bound.trim_start_matches([' ', '\t']).strip_prefix(value))
+                    .and_then(|bound| bound.trim_start().strip_prefix(value))
                     .is_some_and(|rest| {
                         !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_')
                     })
@@ -2087,7 +2124,7 @@ fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
 
 /// Whether code in `element` calls `{id}.stop()`: that very name, not inside a string.
 fn stops_itself(element: &str, id: &str) -> bool {
-    let code = code_only(element);
+    let code = without_comments_or_strings(element);
     code.match_indices(&format!("{id}.stop()")).any(|(at, _)| {
         !code[..at]
             .ends_with(|before: char| before.is_alphanumeric() || before == '_' || before == '.')
@@ -2109,8 +2146,8 @@ fn tickers(qml: &str) -> (usize, Vec<usize>) {
         let line = text[..at].matches('\n').count() + 1;
         let stops = element_around(&text, at).is_some_and(|element| {
             match own_binding(element, "running") {
-                Some(value) => !matches!(value, "" | "true"),
-                None => {
+                Some(value) if value != "false" => !matches!(value, "" | "true"),
+                _ => {
                     is_timer
                         && own_binding(element, "id").is_some_and(|id| stops_itself(element, id))
                 }
@@ -2235,6 +2272,49 @@ fn a_line_comment_hides_no_live_qml() {
     ] {
         assert_eq!(without_comments(text), format!("{kept}\n"), "{text}");
     }
+    for (text, code) in [
+        (
+            "a(\"x // y\", 'it\\'s /* z', `t ${u}`) // d",
+            "a(\"\", '', ``) ",
+        ),
+        (
+            "a.replace(/\\/*x/g, \"y\") // d",
+            "a.replace(/\\/*x/g, \"\") ",
+        ),
+        ("if (/\"/.test(s)) b(s)", "if (/\"/.test(s)) b(s)"),
+        ("a(\"x\") + /'/.test(s)\nb", "a(\"\") + /'/.test(s)\nb"),
+        ("var t = `a\nb` + c('d')", "var t = `\n` + c('')"),
+    ] {
+        assert_eq!(
+            without_comments_or_strings(text),
+            format!("{code}\n"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_console_call_is_found_however_it_is_written() {
+    assert_eq!(
+        console_writes("function f(x) {\n    print (x)\n    console\n        .log(x) // why\n}\n"),
+        [(2, "print (x)"), (3, "console")]
+    );
+    assert_eq!(
+        console_writes("/* a\n   b */ window.console.warn(x); print(x)\n"),
+        [(2, "b */ window.console.warn(x); print(x)")]
+    );
+    assert_eq!(
+        console_writes("if (/\"/.test(s)) console.log(s)\n").len(),
+        1,
+        "a quote in a regex hides no call after it"
+    );
+    for quiet in [
+        "function g() { return \"Use the console.log method\" }",
+        "// console.log(x)\nvar a = 1 /* print(x) */",
+        "printer.print(x); sprint(x); a.\n    print(x); consoleFont.x; my_console.log(x)",
+    ] {
+        assert_eq!(console_writes(quiet), [], "{quiet}");
+    }
 }
 
 #[test]
@@ -2258,6 +2338,11 @@ fn only_a_real_call_to_its_own_stop_ends_a_timer() {
 
     assert_eq!(timer("if (done) tick.stop()"), (1, vec![]));
     assert_eq!(timer("{ slowtick.stop(); tick.stop() }"), (1, vec![]));
+    assert_eq!(
+        timer("{ if (/'/.test(s)) note()\n            tick.stop() }"),
+        (1, vec![]),
+        "a quote in a regex hides no stop after it"
+    );
     for handler in [
         "refresh() // TODO call tick.stop() when done",
         "{ /* tick.stop() */ refresh() }",
@@ -2281,6 +2366,8 @@ fn only_a_real_call_to_its_own_stop_ends_a_timer() {
         "id: spin; loops: -1",
         "repeat: true; running: true // page.active",
         "repeat: true; running: // page.active",
+        "repeat: true; running: // TODO\n        onTriggered: refresh()",
+        "id: tick; repeat: true; running: false",
     ] {
         assert_eq!(unstopped(body).0, 1, "{body}");
         assert_eq!(unstopped(body).1.len(), 1, "{body}");
@@ -2289,7 +2376,37 @@ fn only_a_real_call_to_its_own_stop_ends_a_timer() {
         unstopped("repeat: true; running: page.active // why"),
         (1, vec![])
     );
+    assert_eq!(
+        unstopped("id: tick; repeat: true; running: false\n        onTriggered: tick.stop()"),
+        (1, vec![])
+    );
     assert_eq!(tickers("repeat: true\n"), (1, vec![1]));
+}
+
+#[test]
+fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
+    let wrapped =
+        "Item {\n    Timer {\n        interval: 1000\n        repeat:\n            true\n        \
+                   running: true\n    }\n    NumberAnimation on x {\n        loops:\n            \
+                   Animation.Infinite\n        running:\n\n            true\n    }\n}\n";
+    assert_eq!(tickers(wrapped), (2, vec![4, 9]));
+    assert_eq!(
+        tickers(&wrapped.replace("true\n    }", "page.active\n    }")),
+        (2, vec![])
+    );
+    assert_eq!(
+        tickers(
+            "Item {\n    Timer {\n        id:\n            tick\n        repeat: true\n        \
+                 onTriggered: tick.stop()\n    }\n}\n"
+        ),
+        (1, vec![])
+    );
+    assert_eq!(
+        own_binding("running:\n    page.active ? a : b", "running"),
+        Some("page.active ? a : b")
+    );
+    assert!(bound_to("x: on ? repeat\n    : true", "repeat", "true").is_empty());
+    assert_eq!(own_binding("repeat: true\nrunning:\n", "running"), Some(""));
 }
 
 /// `.qml` and `.js` under `qml/`.
@@ -2319,6 +2436,34 @@ fn qml_and_scripts() -> Vec<PathBuf> {
     files
 }
 
+/// Lines of `source` naming `console.` or calling bare `print(`, however spaced or wrapped.
+fn console_writes(source: &str) -> Vec<(usize, &str)> {
+    let code = without_comments_or_strings(source);
+    let own =
+        |at: usize| !code[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_');
+    let then =
+        |at: usize, word: &str, next: char| code[at + word.len()..].trim_start().starts_with(next);
+    let mut lines: Vec<usize> = code
+        .match_indices("console")
+        .filter(|(at, word)| own(*at) && then(*at, word, '.'))
+        .chain(code.match_indices("print").filter(|(at, word)| {
+            own(*at) && then(*at, word, '(') && !code[..*at].trim_end().ends_with('.')
+        }))
+        .map(|(at, _)| code[..at].matches('\n').count())
+        .collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+        .iter()
+        .map(|line| {
+            (
+                line + 1,
+                source.lines().nth(*line).unwrap_or_default().trim(),
+            )
+        })
+        .collect()
+}
+
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
 #[test]
 fn qml_writes_nothing_to_the_console() {
@@ -2334,21 +2479,9 @@ fn qml_writes_nothing_to_the_console() {
 
     let mut offenders = Vec::new();
     for file in &files {
-        let text = without_comments(&fs::read_to_string(file).expect("read qml"));
-        for (number, line) in text.lines().enumerate() {
-            let prints = line.match_indices("print(").any(|(at, _)| {
-                !line[..at].ends_with(|before: char| {
-                    before.is_alphanumeric() || before == '_' || before == '.'
-                })
-            });
-            if names(line, "console.") || prints {
-                offenders.push(format!(
-                    "{}:{}: {}",
-                    file.display(),
-                    number + 1,
-                    line.trim()
-                ));
-            }
+        let text = fs::read_to_string(file).expect("read qml");
+        for (line, written) in console_writes(&text) {
+            offenders.push(format!("{}:{line}: {written}", file.display()));
         }
     }
 
