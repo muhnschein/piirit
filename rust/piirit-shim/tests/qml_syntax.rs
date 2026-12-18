@@ -2162,52 +2162,132 @@ fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Element's own handler `name` (`onTriggered`): its `{ ... }` block, else rest of its line.
-fn own_handler<'a>(element: &'a str, name: &str) -> Option<&'a str> {
+/// Element's own handler `name` (`onTriggered`) in `code` (comments, strings out): one statement.
+fn own_handler<'a>(code: &'a str, name: &str) -> Option<&'a str> {
     let depth = |text: &str| {
         text.matches('{')
             .count()
             .saturating_sub(text.matches('}').count())
     };
-    let (at, _) = element.match_indices(name).find(|(at, _)| {
-        let before = element[..*at].trim_end_matches([' ', '\t']);
+    let (at, _) = code.match_indices(name).find(|(at, _)| {
+        let before = code[..*at].trim_end_matches([' ', '\t']);
         depth(before) == 0
             && (before.is_empty() || before.ends_with(['\n', ';']))
-            && element[at + name.len()..].trim_start().starts_with(':')
+            && code[at + name.len()..].trim_start().starts_with(':')
     })?;
-    let value = element[at + name.len()..].trim_start()[1..].trim_start();
-    let start = element.len() - value.len();
-    let end = if value.starts_with('{') {
-        let mut open = 0_usize;
-        value.find(|c: char| {
-            match c {
-                '{' => open += 1,
-                '}' => open = open.saturating_sub(1),
-                _ => {}
-            }
-            open == 0
-        })? + 1
-    } else {
-        value.find('\n').unwrap_or(value.len())
-    };
-    Some(&element[start..start + end])
+    let value = code[at + name.len()..].trim_start()[1..].trim_start();
+    Some(&value[..statement_len(value)])
 }
 
-/// Whether timer's own `onTriggered` calls `{id}.stop()`: that very name, not in a string.
+/// Length of the JS statement `code` starts with: `if`, `with`, `switch`, loops with head,
+/// body, `else`; `try` with `catch`, `finally`; else, outside brackets, up to `;`, word after
+/// closing bracket, or line end no operator carries on.
+fn statement_len(code: &str) -> usize {
+    let rest = code.trim_start();
+    let lead = code.len() - rest.len();
+    let after = |end: usize, word: &str| {
+        let tail = rest[end..].trim_start().strip_prefix(word)?;
+        (!tail.starts_with(is_word)).then_some(rest.len() - tail.len())
+    };
+    for keyword in ["if", "while", "for", "with", "switch"] {
+        let Some(mut end) = after(0, keyword) else {
+            continue;
+        };
+        end = rest.len() - rest[end..].trim_start().len();
+        if !rest[end..].starts_with('(') {
+            continue;
+        }
+        end += group_len(&rest[end..]);
+        end += statement_len(&rest[end..]);
+        if let Some(other) = after(end, "else") {
+            end = other + statement_len(&rest[other..]);
+        }
+        return lead + end;
+    }
+    if let Some(mut end) = after(0, "try") {
+        end += statement_len(&rest[end..]);
+        if let Some(caught) = after(end, "catch") {
+            end = caught + statement_len(&rest[caught..]);
+        }
+        if let Some(last) = after(end, "finally") {
+            end = last + statement_len(&rest[last..]);
+        }
+        return lead + end;
+    }
+    let mut depth = 0_usize;
+    for (at, c) in rest.char_indices() {
+        match c {
+            '\n' if depth == 0 && !carries_on(&rest[..at], &rest[at..]) => return lead + at,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => return lead + at,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 && starts_statement(&rest[at + 1..]) {
+                    return lead + at + 1;
+                }
+            }
+            ';' if depth == 0 => return lead + at + 1,
+            _ => {}
+        }
+    }
+    code.len()
+}
+
+/// Whether `code` after closing bracket opens new statement on same line (`do {} while`,
+/// `x() in y` go on).
+fn starts_statement(code: &str) -> bool {
+    let code = code.trim_start_matches([' ', '\t']);
+    let word = &code[..code.find(|c| !is_word(c)).unwrap_or(code.len())];
+    !matches!(word, "" | "while" | "in" | "instanceof")
+}
+
+/// Whether expression goes on past line break: line ends or next starts with operator.
+/// Postfix `++`/`--`, regex end (`/`) end it.
+fn carries_on(before: &str, after: &str) -> bool {
+    let before = before.trim_end();
+    let after = after.trim_start();
+    (before.ends_with(|c| "+-*%&|^!~=<>?:,.".contains(c))
+        && !before.ends_with("++")
+        && !before.ends_with("--"))
+        || after.starts_with(|c| "+-*/%&|^!=<>?:,.([".contains(c))
+}
+
+/// Length of the bracket group `code` starts with (opening bracket), closing bracket included.
+fn group_len(code: &str) -> usize {
+    let mut depth = 0_usize;
+    for (at, c) in code.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return at + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    code.len()
+}
+
+/// Whether timer's own `onTriggered` calls `{id}.stop()`: that very name. `element` has
+/// comments, strings out.
 fn stops_itself(element: &str, id: &str) -> bool {
     let Some(handler) = own_handler(element, "onTriggered") else {
         return false;
     };
-    let code = without_comments_or_strings(handler);
-    code.match_indices(&format!("{id}.stop()")).any(|(at, _)| {
-        !code[..at]
-            .ends_with(|before: char| before.is_alphanumeric() || before == '_' || before == '.')
-    })
+    handler
+        .match_indices(&format!("{id}.stop()"))
+        .any(|(at, _)| {
+            !handler[..at].ends_with(|before: char| {
+                before.is_alphanumeric() || before == '_' || before == '.'
+            })
+        })
 }
 
 /// Repeating timers and endless animations in `qml`: how many, lines of those nothing stops.
 fn tickers(qml: &str) -> (usize, Vec<usize>) {
-    let text = without_comments(qml);
+    let text = without_comments_or_strings(qml);
     let mut found = bound_to(&text, "repeat", "true");
     found.extend(bound_to(&text, "loops", "Animation.Infinite"));
     found.extend(bound_to(&text, "loops", "-1"));
@@ -2635,6 +2715,161 @@ fn only_a_real_call_to_its_own_stop_ends_a_timer() {
         "a countdown started by its own binding stops itself"
     );
     assert_eq!(tickers("repeat: true\n"), (1, vec![1]));
+}
+
+/// Whether timer, its `onTriggered` value `handler`, passes tick rule.
+fn handler_stops(handler: &str) -> bool {
+    tickers(&format!(
+        "Item {{\n    Timer {{\n        id: tick; repeat: true; running: true\n        \
+         onTriggered: {handler}\n    }}\n}}\n"
+    ))
+    .1
+    .is_empty()
+}
+
+#[test]
+fn a_handler_is_read_to_the_end_of_its_statement() {
+    for (handler, stops) in [
+        ("refresh(); Component.onDestruction: tick.stop()", false),
+        (
+            "if (a) refresh()\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "refresh(tick); onRunningChanged: if (!running) tick.stop()",
+            false,
+        ),
+        ("if (--remaining <= 0)\n            tick.stop()", true),
+        ("if (f(a) && g[b])\n            tick.stop()", true),
+        (
+            "if (g[b]) refresh()\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) refresh(); else tick.stop()", true),
+        (
+            "if (a)\n            refresh()\n        else\n            tick.stop()",
+            true,
+        ),
+        (
+            "if (a) {\n            refresh()\n        } else\n            tick.stop()",
+            true,
+        ),
+        ("if (a) refresh(); else if (b) tick.stop()", true),
+        ("if (a) { refresh() } else if (b) tick.stop()", true),
+        ("if (a) elsewhere()\n        else_: tick.stop()", false),
+        ("{ refresh() } Component.onDestruction: tick.stop()", false),
+        (
+            "{ refresh() }\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) { refresh() } onRunningChanged: tick.stop()", false),
+        (
+            "if (a) while (busy()) { wait() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) while (busy())\n            tick.stop()", true),
+        (
+            "if (a) for (var i = 0; i < n; ++i)\n            tick.stop()",
+            true,
+        ),
+        (
+            "if (a) do { refresh() } while (busy()) Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) do { refresh() } while (!tick.stop())", true),
+        (
+            "if (a) lbl: { refresh() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("with (o)\n            tick.stop()", true),
+        (
+            "switch (n) { case 1: refresh() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "switch (n)\n        {\n        case 0: tick.stop()\n        }",
+            true,
+        ),
+        (
+            "try { refresh() } catch (e) { } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("try { refresh() }\n        catch (e) { tick.stop() }", true),
+        ("try { refresh() } finally { tick.stop() }", true),
+        (
+            "if (a) try { refresh() } catch (e) { } else tick.stop()",
+            true,
+        ),
+        ("Qt.callLater(function () { refresh(); tick.stop() })", true),
+        ("f([a]); Component.onDestruction: tick.stop()", false),
+        ("f({}); Component.onDestruction: tick.stop()", false),
+        ("if (a) wait(\"}\"); else tick.stop()", true),
+        ("ok = (a) instanceof Item && tick.stop()", true),
+        ("ok = (key) in map && tick.stop()", true),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+    assert_eq!(
+        tickers(
+            "Item {\n    Timer { id: tick; repeat: true; onTriggered: if (a) tick.stop() }\n}\n"
+        ),
+        (1, vec![])
+    );
+    assert_eq!(
+        tickers(
+            "BusyIndicator {\n    running: page.busy\n    Timer {\n        id: tick; repeat: true\n        \
+             onTriggered: label.text = \"{\"\n    }\n}\n"
+        ),
+        (1, vec![4]),
+        "a brace in a string lends the timer no parent's `running`"
+    );
+    assert_eq!(statement_len("refresh() }"), "refresh() ".len());
+    assert_eq!(statement_len("if x; y"), "if x;".len());
+    assert_eq!(statement_len("try {} catch ) x"), "try {} catch ".len());
+}
+
+#[test]
+fn a_handler_goes_on_past_a_line_an_operator_carries_on() {
+    for (handler, stops) in [
+        ("f(function () {\n            tick.stop()\n        })", true),
+        ("[a,\n            tick.stop()]", true),
+        ("x = {\n            a: tick.stop() }", true),
+        (
+            "remaining > 0\n            ? refresh()\n            : tick.stop()",
+            true,
+        ),
+        ("done && // why\n            tick.stop()", true),
+        (
+            "format(x)\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "remaining--\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "count++\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "x = /a/\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+    for op in "+-*%&|^!~=<>?:,.".chars() {
+        assert!(
+            handler_stops(&format!("x = a {op}\n            tick.stop()")),
+            "{op}"
+        );
+    }
+    for op in "+-*/%&|^!=<>?:,.([".chars() {
+        assert!(
+            handler_stops(&format!("a\n            {op} tick.stop()")),
+            "{op}"
+        );
+    }
 }
 
 #[test]
