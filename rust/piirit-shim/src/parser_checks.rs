@@ -180,14 +180,20 @@ pub(crate) fn links(input: &str) {
         }
         from = end;
     }
-    let cleaned = clean_text(input);
-    assert!(
-        is_subsequence(&cleaned, input),
-        "cleaning added text: {input:?} -> {cleaned:?}"
-    );
-    if spans.is_empty() {
-        assert_eq!(cleaned, input, "text without links changed");
+    // Text between links as written: a lost period or bracket is no tracker.
+    let mut expected = String::with_capacity(input.len());
+    let mut at = 0;
+    for &(start, end) in &spans {
+        expected.push_str(&input[at..start]);
+        expected.push_str(&clean_url(&input[start..end]));
+        at = end;
     }
+    expected.push_str(&input[at..]);
+    assert_eq!(
+        clean_text(input),
+        expected,
+        "text around links changed: {input:?}"
+    );
 }
 
 /// `html::to_text`: trimmed, never two blank lines; text without markup keeps every word.
@@ -743,14 +749,15 @@ mod tests {
                 Some((before.len(), before.len() + url.len())),
             )
         });
-        vec(
+        let tokens = vec(
             (
                 prop_oneof![2 => word, 1 => linked],
                 select(vec![" ", "\n", "\t"]),
             ),
             0..8,
-        )
-        .prop_map(|tokens| {
+        );
+        // Message may end right after a link and its punctuation.
+        (tokens, any::<bool>()).prop_map(|(tokens, bare_end)| {
             let (mut text, mut cleaned, mut spans) = (String::new(), String::new(), Vec::new());
             for ((source, clean, span), gap) in tokens {
                 if let Some((start, end)) = span {
@@ -760,6 +767,10 @@ mod tests {
                 text.push_str(gap);
                 cleaned.push_str(&clean);
                 cleaned.push_str(gap);
+            }
+            if bare_end {
+                text.pop();
+                cleaned.pop();
             }
             (text, cleaned, spans)
         })
