@@ -171,6 +171,13 @@ pub(crate) fn links(input: &str) {
             cleaned.starts_with(address) || link.contains("/ref="),
             "address cut: {link:?} -> {cleaned:?}"
         );
+        // Fragment is the page's own, trackers in it too: kept byte for byte.
+        let fragment = |url: &str| url.find('#').map(|at| url[at..].to_string());
+        assert_eq!(
+            fragment(&cleaned),
+            fragment(link),
+            "fragment changed: {link:?} -> {cleaned:?}"
+        );
         if cleaned.starts_with("http://") || cleaned.starts_with("https://") {
             assert_eq!(
                 clean_url(&cleaned),
@@ -692,8 +699,12 @@ mod tests {
             // Amazon's click source, a path segment.
             proptest::option::of("/ref=[a-z0-9_]{1,5}"),
             vec(param, 0..6),
-            // `?` and trackers after `#` are the fragment's own.
-            prop_oneof![Just(String::new()), "#[a-z0-9=&?_]{0,7}z"],
+            // `?` and trackers after `#` are the fragment's own: app routes too.
+            prop_oneof![
+                Just(String::new()),
+                "#[a-z0-9=&?_]{0,7}z",
+                "#(/[a-z0-9_-]{1,5}){1,2}\\?(utm_source|fbclid|si|ref)=[a-z0-9]{0,4}(&(gclid|tag)=[a-z0-9]{0,3})?z",
+            ],
         )
             .prop_map(|(scheme, (host, tracked), path, click, params, fragment)| {
                 let query = |cleaned: bool| {
