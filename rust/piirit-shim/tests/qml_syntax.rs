@@ -2205,7 +2205,7 @@ fn own_handler<'a>(code: &'a str, name: &str) -> Option<&'a str> {
     Some(&value[..statement_len(value)])
 }
 
-/// Length of the JS statement `code` starts with: `if`, `with`, `switch`, loops with head,
+/// Length of the JS statement `code` starts with: `if`, `switch`, loops with head,
 /// body, `else`; `try` with `catch`, `finally`; else, outside brackets, up to `;`, word after
 /// closing bracket, or line end no operator carries on.
 fn statement_len(code: &str) -> usize {
@@ -2215,7 +2215,7 @@ fn statement_len(code: &str) -> usize {
         let tail = rest[end..].trim_start().strip_prefix(word)?;
         (!tail.starts_with(is_word)).then_some(rest.len() - tail.len())
     };
-    for keyword in ["if", "while", "for", "with", "switch"] {
+    for keyword in ["if", "while", "for", "switch"] {
         let Some(mut end) = after(0, keyword) else {
             continue;
         };
@@ -2296,18 +2296,32 @@ fn group_len(code: &str) -> usize {
     code.len()
 }
 
-/// Whether timer's own `onTriggered` calls `{id}.stop()`: that very name. `element` has
-/// comments, strings out.
+/// Whether timer's own `onTriggered` calls `{id}.stop()`: that very name, no member of another
+/// object. Any bare use of id (`var tick`, parameter, `f(tick)`), `with`, or a handler that only
+/// makes a `function` (Qt 5.6 never calls it) fails. `element` has comments, strings out.
 fn stops_itself(element: &str, id: &str) -> bool {
     let Some(handler) = own_handler(element, "onTriggered") else {
         return false;
     };
-    handler
-        .match_indices(&format!("{id}.stop()"))
-        .any(|(at, _)| {
-            !handler[..at].ends_with(|before: char| {
-                before.is_alphanumeric() || before == '_' || before == '.'
-            })
+    let uses: Vec<&str> = uses_of(handler, id)
+        .map(|at| &handler[at + id.len()..])
+        .collect();
+    uses_of(handler, "with").next().is_none()
+        && uses_of(handler, "function").next() != Some(0)
+        && uses.iter().all(|rest| rest.trim_start().starts_with('.'))
+        && uses.iter().any(|rest| rest.starts_with(".stop()"))
+}
+
+/// Where `code` names `name` itself: own word, no member (`a.name`, `a.\n name`; `...name` is).
+fn uses_of<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
+    code.match_indices(name)
+        .map(|(at, _)| at)
+        .filter(move |at| {
+            let gap = code[..*at].trim_end();
+            let member = gap.ends_with('.') && !gap.ends_with("..");
+            !code[..*at].ends_with(is_word)
+                && !member
+                && !code[at + name.len()..].starts_with(is_word)
         })
 }
 
@@ -2719,7 +2733,6 @@ fn a_handler_is_read_to_the_end_of_its_statement() {
             "if (a) lbl: { refresh() } Component.onDestruction: tick.stop()",
             false,
         ),
-        ("with (o)\n            tick.stop()", true),
         (
             "switch (n) { case 1: refresh() } Component.onDestruction: tick.stop()",
             false,
@@ -2767,6 +2780,33 @@ fn a_handler_is_read_to_the_end_of_its_statement() {
 }
 
 #[test]
+fn a_stop_on_another_object_or_a_name_shadowing_the_id_is_not_own() {
+    for (handler, stops) in [
+        ("if (tick.interval > 9) tick.stop(); tickle()", true),
+        ("other.\n            tick.stop()", false),
+        ("other\n            .tick.stop()", false),
+        ("var tick = other.tick; tick.stop()", false),
+        ("f(function (tick) { tick.stop() })", false),
+        ("{ with (other) tick.stop() }", false),
+        (
+            "{ if (withdrawn > 9) tick.stop(); o.with(); without() }",
+            true,
+        ),
+        ("{ tickle(); tick$.restart(); tick.stop() }", true),
+        ("{ tick\n            .restart(); tick.stop() }", true),
+        ("$tick.stop()", false),
+        ("tick.stopAll()", false),
+        ("tick\n            .stop()", false),
+        ("f(function (...tick) { tick.stop() })", false),
+        ("{ note(tick); tick.stop() }", false),
+        ("function () { tick.stop() }", false),
+        ("Qt.callLater(function () { tick.stop() })", true),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+}
+
+#[test]
 fn a_handler_goes_on_past_a_line_an_operator_carries_on() {
     for (handler, stops) in [
         ("f(function () {\n            tick.stop()\n        })", true),
@@ -2798,13 +2838,13 @@ fn a_handler_goes_on_past_a_line_an_operator_carries_on() {
     }
     for op in "+-*%&|^!~=<>?:,.".chars() {
         assert!(
-            handler_stops(&format!("x = a {op}\n            tick.stop()")),
+            handler_stops(&format!("x = a {op}\n            f(tick.stop())")),
             "{op}"
         );
     }
     for op in "+-*/%&|^!=<>?:,.([".chars() {
         assert!(
-            handler_stops(&format!("a\n            {op} tick.stop()")),
+            handler_stops(&format!("a\n            {op} f(tick.stop())")),
             "{op}"
         );
     }
