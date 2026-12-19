@@ -1,6 +1,6 @@
 //! Arrival landing while list's refresh is out is announced from rows read after it, not from
-//! that refresh's: notification said chat's previous message, or nothing for a new chat. One
-//! read before its rows are, nothing unread left: no banner, older notification withdrawn.
+//! that refresh's: notification said chat's previous message, or nothing for a new chat. Chat
+//! read before list reads its row (nothing unread left): no banner, older notification goes.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -55,12 +55,12 @@ const PROBE_QML: &str = r"
     }
 ";
 
-/// Each batch of script lines, ending `mark N` (N counting from 1), handed over once the one
-/// before reached the list; `look` runs once its marker is in.
+/// Hand fake each batch of script lines (last `mark N`, N from 1) once list has the one before;
+/// `look` runs after each.
 fn play(
     name: &str,
     batches: &[&'static str],
-    look: impl Fn(usize, &dyn Fn(&str, &[QVariant]) -> String) + 'static,
+    look: impl Fn(&dyn Fn(&str, &[QVariant]) -> String) + 'static,
 ) {
     let temp = common::temp_tree(name);
     let script = temp.join("script");
@@ -116,7 +116,7 @@ fn play(
         let mark = (index + 1).to_string();
         plan.until(1, 30, move |_| call("got", &[]) == mark);
         let look = std::rc::Rc::clone(&look);
-        plan.after(0, move || look(index, &call));
+        plan.after(0, move || look(&call));
     }
     plan.after(0, move || unsafe { (*engine_ptr).quit() });
     plan.run();
@@ -131,7 +131,7 @@ fn arrivals_in_one_burst_are_each_announced_with_their_own_newest_message() {
     play(
         "list-announces-burst",
         &["arrive 5\narrive 2\nmark 1\n"],
-        move |_, call| *keep.borrow_mut() = call("heard", &[]),
+        move |call| *keep.borrow_mut() = call("heard", &[]),
     );
 
     let heard = heard.borrow();
@@ -154,10 +154,10 @@ fn a_chat_read_before_its_rows_are_raises_no_banner_and_its_notification_goes() 
     play(
         "list-announces-read",
         &["arrive 4\nmark 1\n", "arrive 5\narrive 4\nread 4\nmark 2\n"],
-        move |_, call| {
+        move |call| {
             keep.borrow_mut().push((
-                call("note", &[4.into()]),
-                call("note", &[5.into()]),
+                call("note", &[QVariant::from(4)]),
+                call("note", &[QVariant::from(5)]),
                 call("heard", &[]),
             ));
         },

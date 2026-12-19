@@ -108,8 +108,8 @@ pub struct ChatList {
     pub rows_changed: qt_signal!(),
 
     /// Message arrived. `IncomingMsg` only, once refetch landed (event's preview is older).
-    /// Muted: not announced. `sender`: name in group, empty in 1:1. `picture`: round copy of
-    /// chat's picture (PNG in cache), empty for none.
+    /// Muted, or nothing unread left (read meanwhile): not announced. `sender`: name in group,
+    /// empty in 1:1. `picture`: round copy of chat's picture (PNG in cache), empty for none.
     pub message_arrived: qt_signal!(
         chat_id: u32,
         chat_name: QString,

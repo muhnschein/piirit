@@ -140,7 +140,8 @@ struct State {
     blocked: std::collections::BTreeSet<u32>,
     /// Messages whose remainder was requested; see `downloadState`.
     downloaded: std::collections::BTreeSet<u32>,
-    /// Chats marked unread from list, per account; cleared when noticed. Flag only, no count.
+    /// Chats with something unread, per account: arrival (own sends too: echoed as arrivals) or
+    /// `markfresh_chat` sets, read clears. Flag only, no count.
     fresh: std::collections::BTreeSet<(u32, u32)>,
     /// Reactions by message, then contact (one list each); own send replaces own list.
     reactions: std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<String>>>,
@@ -2171,6 +2172,12 @@ async fn serve() {
                     let mut state = state.lock().await;
                     if state.scripted {
                         state.see_messages(&ids);
+                    } else {
+                        let account = account_id();
+                        for msg in ids {
+                            let chat = state.chat_of(msg);
+                            state.fresh.remove(&(account, chat));
+                        }
                     }
                     ok(&id, &Value::Null)
                 }

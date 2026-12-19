@@ -26,9 +26,10 @@ const PROBE_QML: &str = r"
             onMessage_arrived: announced += chat_id + ':' + preview + '|'
         }
         // Chat 2 is the fake's group; chat 1 is one-to-one.
-        ChatMessages { id: group; account_id: 1; chat_id: 2
+        // Not on screen: arrivals stay unread.
+        ChatMessages { id: group; account_id: 1; chat_id: 2; reading_history: true
                        onSent: lastSent = message_id }
-        ChatMessages { id: single; account_id: 1; chat_id: 1
+        ChatMessages { id: single; account_id: 1; chat_id: 1; reading_history: true
                        onSent: lastSent = message_id }
         Connections {
             target: core
