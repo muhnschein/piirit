@@ -8,6 +8,8 @@ disallowed-methods = [
     # Fixed times from start flaked on loaded runners. Tests: steps via `common::Plan`
     # (docs/BUILDING.md "Testing").
     { path = "qmetaobject::single_shot", reason = "in tests use common::Plan" },
+
+    { path = "std::thread::sleep", reason = "wait on a condition, not the clock; a poll's gap gets an allow saying so" },
 ]
 
 allow-unwrap-in-tests = true
