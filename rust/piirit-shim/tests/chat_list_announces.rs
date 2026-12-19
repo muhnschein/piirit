@@ -35,6 +35,8 @@ const PROBE_QML: &str = r"
             id: messages
             account_id: 1
             chat_id: 2
+            // Not on screen: arrival stays unread.
+            reading_history: true
         }
         Connections {
             target: core
