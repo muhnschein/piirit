@@ -2110,11 +2110,11 @@ fn element_around(text: &str, at: usize) -> Option<&str> {
     None
 }
 
-/// Value bound to `name` on the element itself, not on a child. May sit on the next line.
+/// Value bound to `name` on the element itself, not on a child. May sit on the next line, or
+/// span lines inside brackets.
 fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
     let mut depth = 0_usize;
-    let mut statements = element.split(['\n', ';']);
-    while let Some(statement) = statements.next() {
+    for statement in element.split(['\n', ';']) {
         let own = depth == 0;
         for byte in statement.bytes() {
             match byte {
@@ -2128,24 +2128,20 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
             .strip_prefix(name)
             .and_then(|rest| rest.trim_start().strip_prefix(':'));
         if let (true, Some(value)) = (own, value) {
-            let binds = |next: &str| {
-                next.split_once(':').is_some_and(|(name, _)| {
-                    name.chars()
-                        .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
-                })
-            };
-            let mut wrapped = statements.map(str::trim).filter(|next| !next.is_empty());
-            return Some(value.trim())
-                .filter(|value| !value.is_empty())
-                .or_else(|| wrapped.next().filter(|next| !binds(next)))
-                .or(Some(""));
+            let start = value.as_ptr() as usize - element.as_ptr() as usize;
+            let value = binding_value(&element[start..]).trim();
+            let binds = value.split_once(':').is_some_and(|(name, _)| {
+                name.chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+            });
+            return Some(if binds { "" } else { value });
         }
     }
     None
 }
 
-/// Byte offsets where `name` is bound to literal `value`, on its line or the next.
-fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
+/// Byte offsets where `name` is bound to a value `counts` takes, spaces and outer parentheses off.
+fn bound_to(text: &str, name: &str, counts: impl Fn(&str) -> bool) -> Vec<usize> {
     text.match_indices(name)
         .filter(|(at, _)| {
             let before = text[..*at].chars().next_back();
@@ -2153,13 +2149,46 @@ fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
             !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
                 && after
                     .strip_prefix(':')
-                    .and_then(|bound| bound.trim_start().strip_prefix(value))
-                    .is_some_and(|rest| {
-                        !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_')
-                    })
+                    .is_some_and(|bound| counts(ungrouped(binding_value(bound))))
         })
         .map(|(at, _)| at)
         .collect()
+}
+
+/// Binding value `bound` starts with: up to `;`, `,` (property map), `}` or line end no
+/// operator carries on, outside brackets.
+fn binding_value(bound: &str) -> &str {
+    let bound = bound.trim_start();
+    let mut depth = 0_usize;
+    for (at, c) in bound.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            '\n' if depth == 0 && carries_on(&bound[..at], &bound[at..]) => {}
+            ';' | ',' | '}' | '\n' if depth == 0 => return &bound[..at],
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    bound
+}
+
+/// `value` without spaces and outer parentheses: `( (true) )` is `true`. Good for spotting a
+/// literal only: `(a) || (b)` loses its ends too.
+fn ungrouped(value: &str) -> &str {
+    let mut value = value.trim();
+    while let Some(inner) = value.strip_prefix('(').and_then(|v| v.strip_suffix(')')) {
+        value = inner.trim();
+    }
+    value
+}
+
+/// Whether binding `value` names something (`page.active`), not only literals (`(true)`, `!0`).
+fn names_something(value: &str) -> bool {
+    value.split(|c| !is_word(c)).any(|word| {
+        !word.is_empty()
+            && !word.starts_with(|c: char| c.is_ascii_digit())
+            && !matches!(word, "true" | "false" | "null" | "undefined")
+    })
 }
 
 /// Element's own handler `name` (`onTriggered`) in `code` (comments, strings out): one statement.
@@ -2299,18 +2328,19 @@ fn uses_of<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a
         })
 }
 
-/// Repeating timers and endless animations in `qml`: how many, lines of those nothing stops.
+/// Timers that may repeat, animations that may loop forever (`loops` not a plain count) in
+/// `qml`: how many, lines of those nothing stops.
 fn tickers(qml: &str) -> (usize, Vec<usize>) {
     let text = without_comments_or_strings(qml);
-    let mut found = bound_to(&text, "repeat", "true");
-    found.extend(bound_to(&text, "loops", "Animation.Infinite"));
-    found.extend(bound_to(&text, "loops", "-1"));
+    let mut found = bound_to(&text, "repeat", |value| !matches!(value, "false" | "0"));
+    found.extend(bound_to(&text, "loops", |value| {
+        value.parse::<u32>().is_err()
+    }));
     let mut unstopped = Vec::new();
     for at in &found {
         let line = text[..*at].matches('\n').count() + 1;
         let stops = element_around(&text, *at).is_some_and(|element| {
-            let bound = own_binding(element, "running")
-                .is_some_and(|value| !matches!(value, "" | "true" | "false"));
+            let bound = own_binding(element, "running").is_some_and(names_something);
             bound || own_binding(element, "id").is_some_and(|id| stops_itself(element, id))
         });
         if !stops {
@@ -2323,9 +2353,9 @@ fn tickers(qml: &str) -> (usize, Vec<usize>) {
 
 /// Nothing ticks without an end (AGENTS.md "Phone = battery").
 ///
-/// Repeating `Timer`, endless animation: own `running` bound to a condition, or timer stops
-/// itself by `id` in own `onTriggered`. Whether condition or stop covers app in background,
-/// whether stop is reached: review's call.
+/// `Timer` with `repeat` not plainly `false`, animation with `loops` not a plain count: own
+/// `running` bound to a condition, or timer stops itself by `id` in own `onTriggered`. Whether
+/// condition or stop covers app in background, whether stop is reached: review's call.
 #[test]
 fn nothing_ticks_without_a_condition_that_stops_it() {
     let files = qml_files();
@@ -2366,7 +2396,7 @@ fn the_tick_rule_reads_an_element_and_not_its_children() {
                Item {\n        running: false\n        NumberAnimation on x {\n            \
                loops:Animation.Infinite\n            Item { running: busy }\n        }\n    }\n}\n";
 
-    let timers = bound_to(qml, "repeat", "true");
+    let timers = bound_to(qml, "repeat", |value| value == "true");
     assert_eq!(
         timers.len(),
         1,
@@ -2377,7 +2407,7 @@ fn the_tick_rule_reads_an_element_and_not_its_children() {
     assert_eq!(own_binding(timer, "running"), None);
     assert_eq!(own_binding(timer, "id"), Some("tick"));
 
-    let endless = bound_to(qml, "loops", "Animation.Infinite");
+    let endless = bound_to(qml, "loops", |value| value == "Animation.Infinite");
     assert_eq!(endless.len(), 1);
     let animation = element_around(qml, endless[0]).expect("the animation");
     assert_eq!(
@@ -2387,14 +2417,21 @@ fn the_tick_rule_reads_an_element_and_not_its_children() {
     );
 
     let others = "Timer { norepeat: true; x.repeat: true; repeat: trueish }";
-    assert!(bound_to(others, "repeat", "true").is_empty());
-    assert!(bound_to("Timer { interval: 5; repeat: later }", "repeat", "true").is_empty());
+    assert!(bound_to(others, "repeat", |value| value == "true").is_empty());
+    assert!(bound_to(
+        "Timer { interval: 5; repeat: later }",
+        "repeat",
+        |value| value == "true"
+    )
+    .is_empty());
     assert_eq!(
         own_binding("interval: 5; repeat: true; running: page.active", "running"),
         Some("page.active")
     );
     assert_eq!(
-        bound_to("Timer {\n\trepeat:\ttrue\n}", "repeat", "true").len(),
+        bound_to("Timer {\n\trepeat:\ttrue\n}", "repeat", |value| value
+            == "true")
+        .len(),
         1
     );
 }
@@ -2913,6 +2950,62 @@ fn a_handler_goes_on_past_a_line_an_operator_carries_on() {
 }
 
 #[test]
+fn what_may_tick_is_read_however_it_is_spelled() {
+    let grouped = "Item {\n    Timer { repeat: true; running: visible }\n    \
+                   Timer { repeat: true; running: (true) }\n    \
+                   Timer { repeat: (true); running: true }\n    \
+                   NumberAnimation on x { loops: (Animation.Infinite); running: true }\n}\n";
+    assert_eq!(tickers(grouped), (4, vec![3, 4, 5]));
+    assert_eq!(own_binding("id: tick ; repeat: true", "id"), Some("tick"));
+    assert_eq!(
+        tickers("Item {\n    function f() { return c.createObject(p, {\n        repeat: true,\n        running: false,\n        interval: 9 }) }\n}\n"),
+        (1, vec![3]),
+        "a property map is read too"
+    );
+    for (body, found, unstopped) in [
+        ("repeat: true; running: (visible && active)", 1, false),
+        ("repeat: true; running: (a) && (b)", 1, false),
+        ("repeat: ( (true) ); running: page.active", 1, false),
+        ("repeat: (\n            true\n        )", 1, true),
+        (
+            "repeat: true\n        running: (\n            page.active\n        )",
+            1,
+            false,
+        ),
+        (
+            "repeat: true\n        running: (\n            true\n        )",
+            1,
+            true,
+        ),
+        ("loops: (-1)", 1, true),
+        ("repeat: true; running: !false", 1, true),
+        ("repeat: true; running: 1", 1, true),
+        ("repeat: true; running: null", 1, true),
+        ("repeat: true; running: undefined", 1, true),
+        ("repeat: (true) && visible", 1, true),
+        ("repeat: true\n        running: {\n            if (page.active)\n                return true\n            return false\n        }", 1, false),
+        ("repeat: true\n        running: [\n            page.active\n        ][0]", 1, false),
+        ("repeat: (true)(); running: true", 1, true),
+        ("repeat: page.fast; running: true", 1, true),
+        ("repeat: page.fast; running: page.active", 1, false),
+        ("repeat: !false", 1, true),
+        ("repeat: 1", 1, true),
+        ("repeat: (false)", 0, false),
+        ("repeat: ( false )", 0, false),
+        ("repeat: 0", 0, false),
+        ("loops: -2", 1, true),
+        ("loops: Animation.Infinite; running: page.active", 1, false),
+        ("loops: 3", 0, false),
+        ("repeat: true\n        running: true\n            && page.active", 1, false),
+    ] {
+        let (seen, lines) = tickers(&format!(
+            "Item {{\n    Timer {{\n        {body}\n    }}\n}}\n"
+        ));
+        assert_eq!((seen, !lines.is_empty()), (found, unstopped), "{body}");
+    }
+}
+
+#[test]
 fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
     let wrapped =
         "Item {\n    Timer {\n        interval: 1000\n        repeat:\n            true\n        \
@@ -2934,7 +3027,11 @@ fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
         own_binding("running:\n    page.active ? a : b", "running"),
         Some("page.active ? a : b")
     );
-    assert!(bound_to("x: on ? repeat\n    : true", "repeat", "true").is_empty());
+    assert!(
+        bound_to("x: on ? repeat\n    : true", "repeat", |value| value
+            == "true")
+        .is_empty()
+    );
     assert_eq!(own_binding("repeat: true\nrunning:\n", "running"), Some(""));
 }
 
