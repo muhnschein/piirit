@@ -1,0 +1,3 @@
+see https://example.org/a?utm_medium=mail&id=7#frag, and (https://www.amazon.co.uk/dp/B0ABCDEF/ref=sr_1_3?tag=aff-21&th=1).
+https://m.facebook.com/story?ref=home&story=1&__tn__=x "https://youtu.be/abc?si=xyz#t=1" <http://user@bücher.example:8080/?fbclid=1&&q=é>
+https://en.wikipedia.org/wiki/Foo_(bar)?utm_x=1 httpx and http:/x

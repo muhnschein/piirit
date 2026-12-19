@@ -1,0 +1,48 @@
+# libFuzzer targets for message parsers (ci/fuzz.sh). Own workspace, lockfile: never shipped,
+# so outside rust/Cargo.toml's 1.75 floor and cargo-deny.
+[package]
+name = "piirit-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+# parser_checks.rs' own tests, run here without Qt. Shim's version: one API.
+[dev-dependencies]
+proptest = { version = "=1.8.0", default-features = false, features = ["std"] }
+
+[workspace]
+
+[[bin]]
+name = "markdown"
+path = "fuzz_targets/markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "links"
+path = "fuzz_targets/links.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html"
+path = "fuzz_targets/html.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "connectivity"
+path = "fuzz_targets/connectivity.rs"
+test = false
+doc = false
+bench = false
