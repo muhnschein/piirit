@@ -173,6 +173,8 @@ pub struct ChatList {
     announcing: HashSet<u32>,
     /// As `announcing`, of `pending_restatements`.
     restating: HashSet<u32>,
+    /// Chats read (`MsgsNoticed`) since last refresh asked: arrival that refresh settles waits.
+    read_since_ask: HashSet<u32>,
 
     /// Counts refreshes: stale answer must not land on newer (page sets `account_id`,
     /// `archived`, each fetching; search per keystroke).
@@ -305,6 +307,9 @@ impl ChatList {
         if matches!(kind.as_str(), "MsgsChanged" | "MsgDeleted" | "MsgsNoticed") {
             if let Some(chat_id) = chat_id {
                 self.pending_restatements.insert(chat_id);
+                if kind == "MsgsNoticed" {
+                    self.read_since_ask.insert(chat_id);
+                }
             }
         }
         // Muted: announce only if for reader (core query).
@@ -680,11 +685,16 @@ impl ChatList {
 
     /// Announcements landed refresh asked for (`announcing`), rows current, unmuted chats with
     /// something unread (core says `IncomingMsg` for fresh only: none left = read meanwhile).
-    /// Mute pass spent either way.
+    /// Read since refresh asked: row may predate read, next refresh (asked for it) settles.
+    /// Mute pass spent once settled.
     fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
         let waiting: Vec<u32> = self.announcing.drain().collect();
         let mut announcements = Vec::new();
         for chat_id in waiting {
+            if self.read_since_ask.contains(&chat_id) {
+                self.pending_announcements.insert(chat_id);
+                continue;
+            }
             let mentioned = self.mentioned.remove(&chat_id);
             let row = self
                 .all_rows
@@ -870,6 +880,7 @@ impl ChatList {
         // Kept across a failed or replaced refresh: this one asks their chats too.
         self.announcing.extend(self.pending_announcements.drain());
         self.restating.extend(self.pending_restatements.drain());
+        self.read_since_ask.clear();
         let refetch_all = matches!(asked, Awaiting::Everything);
         let awaiting = match &asked {
             Awaiting::Chats(chats) => chats.clone(),

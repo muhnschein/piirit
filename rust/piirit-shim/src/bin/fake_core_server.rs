@@ -3901,6 +3901,15 @@ async fn serve() {
             if method == "get_messages" && !overtaken.is_zero() {
                 tokio::time::sleep(overtaken).await;
             }
+            // List rows read, then held while `PIIRIT_FAKE_ITEMS_GATE` file there; `.held` beside
+            // it says so. Test acts between read and answer.
+            if let Some(gate) = std::env::var_os("PIIRIT_FAKE_ITEMS_GATE")
+                .map(std::path::PathBuf::from)
+                .filter(|gate| method == "get_chatlist_items_by_entries" && gate.exists())
+            {
+                let _ = tokio::fs::write(gate.with_extension("held"), b"").await;
+                file_present(&gate, false).await;
+            }
             let mut out = stdout.lock().await;
             let _ = out.write_all(response.to_string().as_bytes()).await;
             let _ = out.write_all(b"\n").await;

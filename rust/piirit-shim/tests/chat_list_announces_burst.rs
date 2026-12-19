@@ -55,15 +55,24 @@ const PROBE_QML: &str = r"
     }
 ";
 
-/// Hand fake each batch of script lines (last `mark N`, N from 1) once list has the one before;
-/// `look` runs after each.
-fn play(
-    name: &str,
-    batches: &[&'static str],
-    look: impl Fn(&dyn Fn(&str, &[QVariant]) -> String) + 'static,
-) {
+/// What a test does, in order.
+#[derive(Clone, Copy)]
+enum Do {
+    /// Script lines for fake, last `mark N` (N from 1, one per `Script`); waits for marker.
+    Script(&'static str),
+    /// List's next row read is answered only once released.
+    Hold,
+    /// Waits till that read is in, answer held.
+    Held,
+    Release,
+    /// `look` once all is quiet.
+    Look,
+}
+
+fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> String) + 'static) {
     let temp = common::temp_tree(name);
     let script = temp.join("script");
+    let gate = temp.join("gate");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
@@ -71,6 +80,7 @@ fn play(
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+        std::env::set_var("PIIRIT_FAKE_ITEMS_GATE", &gate);
     }
 
     piirit_shim::register_qml_types();
@@ -106,17 +116,37 @@ fn play(
             "Notifier.qml did not load."
         );
     });
-    for (index, &batch) in batches.iter().enumerate() {
-        let at = script.clone();
-        plan.after(0, move || {
-            let beside = at.with_extension("next");
-            std::fs::write(&beside, batch).expect("write the script");
-            std::fs::rename(&beside, &at).expect("hand the script over");
-        });
-        let mark = (index + 1).to_string();
-        plan.until(1, 30, move |_| call("got", &[]) == mark);
-        let look = std::rc::Rc::clone(&look);
-        plan.after(0, move || look(&call));
+    let mut marks = 0;
+    for &step in steps {
+        match step {
+            Do::Script(lines) => {
+                marks += 1;
+                let at = script.clone();
+                plan.after_busy(0, move || {
+                    let beside = at.with_extension("next");
+                    std::fs::write(&beside, lines).expect("write the script");
+                    std::fs::rename(&beside, &at).expect("hand the script over");
+                });
+                let mark = marks.to_string();
+                plan.until(1, 30, move |_| call("got", &[]) == mark);
+            }
+            Do::Hold => {
+                let at = gate.clone();
+                plan.after(0, move || std::fs::write(&at, b"").expect("close the gate"));
+            }
+            Do::Held => {
+                let held = gate.with_extension("held");
+                plan.until(1, 30, move |_| held.exists());
+            }
+            Do::Release => {
+                let at = gate.clone();
+                plan.after_busy(0, move || std::fs::remove_file(&at).expect("open the gate"));
+            }
+            Do::Look => {
+                let look = std::rc::Rc::clone(&look);
+                plan.after(0, move || look(&call));
+            }
+        }
     }
     plan.after(0, move || unsafe { (*engine_ptr).quit() });
     plan.run();
@@ -130,7 +160,7 @@ fn arrivals_in_one_burst_are_each_announced_with_their_own_newest_message() {
     // One batch: chat 5 (new) starts refresh; chat 2's arrival lands while it is out.
     play(
         "list-announces-burst",
-        &["arrive 5\narrive 2\nmark 1\n"],
+        &[Do::Script("arrive 5\narrive 2\nmark 1\n"), Do::Look],
         move |call| *keep.borrow_mut() = call("heard", &[]),
     );
 
@@ -153,7 +183,12 @@ fn a_chat_read_before_its_rows_are_raises_no_banner_and_its_notification_goes() 
     // read on another device: refresh after reads it with nothing unread.
     play(
         "list-announces-read",
-        &["arrive 4\nmark 1\n", "arrive 5\narrive 4\nread 4\nmark 2\n"],
+        &[
+            Do::Script("arrive 4\nmark 1\n"),
+            Do::Look,
+            Do::Script("arrive 5\narrive 4\nread 4\nmark 2\n"),
+            Do::Look,
+        ],
         move |call| {
             keep.borrow_mut().push((
                 call("note", &[QVariant::from(4)]),
@@ -176,5 +211,41 @@ fn a_chat_read_before_its_rows_are_raises_no_banner_and_its_notification_goes() 
         Some(("false/1", "true/1")),
         "chat 4, read before the list read its row, popped a banner or kept its notification \
          (or chat 5 got none). {context}"
+    );
+}
+
+#[test]
+fn a_chat_read_while_its_row_is_on_the_way_raises_no_banner_but_its_next_message_does() {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let keep = std::rc::Rc::clone(&seen);
+    // Chat 4's row read with its message unread; read on another device before that answer
+    // lands. Then a new message: that one is announced.
+    play(
+        "list-announces-held",
+        &[
+            Do::Hold,
+            Do::Script("arrive 4\nmark 1\n"),
+            Do::Held,
+            Do::Script("read 4\nmark 2\n"),
+            Do::Release,
+            Do::Look,
+            Do::Script("arrive 4\nmark 3\n"),
+            Do::Look,
+        ],
+        move |call| keep.borrow_mut().push(call("note", &[QVariant::from(4)])),
+    );
+
+    let seen = seen.borrow();
+    assert_eq!(
+        seen.first().map(String::as_str),
+        Some("none"),
+        "chat 4, read while the list's answer with its unread message was on the way, raised a \
+         notification. After each look: {seen:?}"
+    );
+    assert_eq!(
+        seen.get(1).map(String::as_str),
+        Some("true/1"),
+        "chat 4's next message, after the read, raised no notification. After each look: \
+         {seen:?}"
     );
 }
