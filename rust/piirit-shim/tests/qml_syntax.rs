@@ -1924,37 +1924,138 @@ fn qml_reads_no_name_that_is_not_there() {
     );
 }
 
-/// QML text minus comments, so a comment saying why unused is not a use.
+/// QML, JS minus comments, so a comment saying why unused is not a use.
 fn without_comments(text: &str) -> String {
+    scanned(text, true)
+}
+
+/// Comments gone, quotes emptied: what runs.
+fn without_comments_or_strings(text: &str) -> String {
+    scanned(text, false)
+}
+
+/// Left to right: `//`, `/*` open nothing in quotes (`"text/*"`) or regex (`/[/*]/`, `\/*`).
+/// Regex where an operand may start, else division. Quote ends with its line, template string
+/// where it closes. Lines stay in place. Quote, regex never closed on its line empty nothing.
+fn scanned(text: &str, keep_strings: bool) -> String {
     let mut out = String::new();
     let mut in_block = false;
+    let mut quote = None;
+    let mut held = String::new();
+    let mut last = (' ', ' ');
+    let mut word = String::new();
+    let mut gap;
     for line in text.lines() {
-        let mut rest = line;
-        let mut kept = String::new();
-        loop {
+        gap = true;
+        if quote != Some('`') {
+            quote = None;
+        }
+        held.clear();
+        let mut chars = line.chars().peekable();
+        while let Some(c) = chars.next() {
             if in_block {
-                match rest.find("*/") {
-                    Some(end) => {
-                        rest = &rest[end + 2..];
-                        in_block = false;
-                    }
-                    None => break,
+                if c == '*' && chars.next_if_eq(&'/').is_some() {
+                    in_block = false;
                 }
-            } else if let Some(start) = rest.find("/*") {
-                kept.push_str(&rest[..start]);
-                rest = &rest[start + 2..];
-                in_block = true;
-            } else {
-                kept.push_str(rest);
+            } else if c == '\\' {
+                let into = if keep_strings || quote.is_none() {
+                    &mut out
+                } else {
+                    &mut held
+                };
+                into.push(c);
+                into.extend(chars.next());
+            } else if let Some(open) = quote {
+                if c == open {
+                    quote = None;
+                    held.clear();
+                }
+                let into = if keep_strings || c == open {
+                    &mut out
+                } else {
+                    &mut held
+                };
+                into.push(c);
+            } else if c == '/' && chars.peek() == Some(&'/') {
                 break;
+            } else if c == '/' && chars.next_if_eq(&'*').is_some() {
+                in_block = true;
+            } else if c == '/' && regex_may_start(last, &word) {
+                let (body, closed) = regex_body(&mut chars);
+                out.push(c);
+                out.push_str(if keep_strings || !closed { &body } else { "/" });
+                last = ('/', last.0);
+                word.clear();
+            } else {
+                if matches!(c, '"' | '\'' | '`') {
+                    quote = Some(c);
+                }
+                out.push(c);
+                if c.is_whitespace() {
+                    gap = true;
+                } else {
+                    if !is_word(c) || !is_word(last.0) || gap {
+                        word.clear();
+                        if is_word(c) && last.0 == '.' {
+                            word.push('.');
+                        }
+                    }
+                    word.push(c);
+                    last = (c, last.0);
+                    gap = false;
+                }
             }
         }
-        if !kept.trim_start().starts_with("//") {
-            out.push_str(&kept);
+        if quote != Some('`') {
+            out.push_str(&held);
         }
         out.push('\n');
     }
+    assert!(!in_block, "a block comment is never closed");
     out
+}
+
+/// Part of a JS name or number.
+fn is_word(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// Whether `/` opens a regex, not a division, after code ending in chars `last` (last first),
+/// `word` the name just before (`.` leading: property). Regex statement after `)`, `}`: missed.
+fn regex_may_start(last: (char, char), word: &str) -> bool {
+    let operand = is_word(last.0)
+        || matches!(last.0, ')' | ']' | '}' | '"' | '\'' | '`' | '/')
+        || (matches!(last.0, '+' | '-') && last.0 == last.1);
+    let keyword = [
+        "return",
+        "typeof",
+        "instanceof",
+        "case",
+        "in",
+        "delete",
+        "void",
+        "throw",
+        "else",
+        "do",
+    ];
+    !operand || keyword.contains(&word)
+}
+
+/// Rest of a regex literal after its `/`, closing `/` included; whether it closed.
+fn regex_body(chars: &mut std::iter::Peekable<std::str::Chars>) -> (String, bool) {
+    let mut body = String::new();
+    let mut class = false;
+    while let Some(c) = chars.next() {
+        body.push(c);
+        match c {
+            '\\' => body.extend(chars.next()),
+            '[' => class = true,
+            ']' => class = false,
+            '/' if !class => return (body, true),
+            _ => {}
+        }
+    }
+    (body, false)
 }
 
 /// Whether `line` has `word` as own word.
@@ -2002,6 +2103,860 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
          with another effect's program on Qt 5.6 once its window has been \
          hidden. Make the picture as it is to be seen in src/pictures.rs \
          and draw it with a plain Image instead.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+/// Innermost `{ ... }` around byte `at`, braces left out. Text scan: brace inside a string
+/// miscounts.
+fn element_around(text: &str, at: usize) -> Option<&str> {
+    let mut depth = 0_usize;
+    let mut open = None;
+    for (index, byte) in text.as_bytes()[..at].iter().enumerate().rev() {
+        match byte {
+            b'}' => depth += 1,
+            b'{' if depth == 0 => {
+                open = Some(index);
+                break;
+            }
+            b'{' => depth -= 1,
+            _ => {}
+        }
+    }
+    let inside = open? + 1;
+    let mut depth = 0_usize;
+    for (index, byte) in text.as_bytes()[inside..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return Some(&text[inside..inside + index]),
+            b'}' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Value bound to `name` on the element itself, not on a child. May sit on the next line.
+fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
+    let mut depth = 0_usize;
+    let mut statements = element.split(['\n', ';']);
+    while let Some(statement) = statements.next() {
+        let own = depth == 0;
+        for byte in statement.bytes() {
+            match byte {
+                b'{' => depth += 1,
+                b'}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        let value = statement
+            .trim()
+            .strip_prefix(name)
+            .and_then(|rest| rest.trim_start().strip_prefix(':'));
+        if let (true, Some(value)) = (own, value) {
+            let binds = |next: &str| {
+                next.split_once(':').is_some_and(|(name, _)| {
+                    name.chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                })
+            };
+            let mut wrapped = statements.map(str::trim).filter(|next| !next.is_empty());
+            return Some(value.trim())
+                .filter(|value| !value.is_empty())
+                .or_else(|| wrapped.next().filter(|next| !binds(next)))
+                .or(Some(""));
+        }
+    }
+    None
+}
+
+/// Byte offsets where `name` is bound to literal `value`, on its line or the next.
+fn bound_to(text: &str, name: &str, value: &str) -> Vec<usize> {
+    text.match_indices(name)
+        .filter(|(at, _)| {
+            let before = text[..*at].chars().next_back();
+            let after = text[at + name.len()..].trim_start_matches([' ', '\t']);
+            !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
+                && after
+                    .strip_prefix(':')
+                    .and_then(|bound| bound.trim_start().strip_prefix(value))
+                    .is_some_and(|rest| {
+                        !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_')
+                    })
+        })
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// Element's own handler `name` (`onTriggered`) in `code` (comments, strings out): one statement.
+fn own_handler<'a>(code: &'a str, name: &str) -> Option<&'a str> {
+    let depth = |text: &str| {
+        text.matches('{')
+            .count()
+            .saturating_sub(text.matches('}').count())
+    };
+    let (at, _) = code.match_indices(name).find(|(at, _)| {
+        let before = code[..*at].trim_end_matches([' ', '\t']);
+        depth(before) == 0
+            && (before.is_empty() || before.ends_with(['\n', ';']))
+            && code[at + name.len()..].trim_start().starts_with(':')
+    })?;
+    let value = code[at + name.len()..].trim_start()[1..].trim_start();
+    Some(&value[..statement_len(value)])
+}
+
+/// Length of the JS statement `code` starts with: `if`, `switch`, loops with head,
+/// body, `else`; `try` with `catch`, `finally`; else, outside brackets, up to `;`, word after
+/// closing bracket, or line end no operator carries on.
+fn statement_len(code: &str) -> usize {
+    let rest = code.trim_start();
+    let lead = code.len() - rest.len();
+    let after = |end: usize, word: &str| {
+        let tail = rest[end..].trim_start().strip_prefix(word)?;
+        (!tail.starts_with(is_word)).then_some(rest.len() - tail.len())
+    };
+    for keyword in ["if", "while", "for", "switch"] {
+        let Some(mut end) = after(0, keyword) else {
+            continue;
+        };
+        end = rest.len() - rest[end..].trim_start().len();
+        if !rest[end..].starts_with('(') {
+            continue;
+        }
+        end += group_len(&rest[end..]);
+        end += statement_len(&rest[end..]);
+        if let Some(other) = after(end, "else") {
+            end = other + statement_len(&rest[other..]);
+        }
+        return lead + end;
+    }
+    if let Some(mut end) = after(0, "try") {
+        end += statement_len(&rest[end..]);
+        if let Some(caught) = after(end, "catch") {
+            end = caught + statement_len(&rest[caught..]);
+        }
+        if let Some(last) = after(end, "finally") {
+            end = last + statement_len(&rest[last..]);
+        }
+        return lead + end;
+    }
+    let mut depth = 0_usize;
+    for (at, c) in rest.char_indices() {
+        match c {
+            '\n' if depth == 0 && !carries_on(&rest[..at], &rest[at..]) => return lead + at,
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' if depth == 0 => return lead + at,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 && starts_statement(&rest[at + 1..]) {
+                    return lead + at + 1;
+                }
+            }
+            ';' if depth == 0 => return lead + at + 1,
+            _ => {}
+        }
+    }
+    code.len()
+}
+
+/// Whether `code` after closing bracket opens new statement on same line (`do {} while`,
+/// `x() in y` go on).
+fn starts_statement(code: &str) -> bool {
+    let code = code.trim_start_matches([' ', '\t']);
+    let word = &code[..code.find(|c| !is_word(c)).unwrap_or(code.len())];
+    !matches!(word, "" | "while" | "in" | "instanceof")
+}
+
+/// Whether expression goes on past line break: line ends or next starts with operator.
+/// Postfix `++`/`--`, regex end (`/`) end it.
+fn carries_on(before: &str, after: &str) -> bool {
+    let before = before.trim_end();
+    let after = after.trim_start();
+    (before.ends_with(|c| "+-*%&|^!~=<>?:,.".contains(c))
+        && !before.ends_with("++")
+        && !before.ends_with("--"))
+        || after.starts_with(|c| "+-*/%&|^!=<>?:,.([".contains(c))
+}
+
+/// Length of the bracket group `code` starts with (opening bracket), closing bracket included.
+fn group_len(code: &str) -> usize {
+    let mut depth = 0_usize;
+    for (at, c) in code.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return at + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    code.len()
+}
+
+/// Whether timer's own `onTriggered` calls `{id}.stop()`: that very name, no member of another
+/// object. Any bare use of id (`var tick`, parameter, `f(tick)`), `with`, or a handler that only
+/// makes a `function` (Qt 5.6 never calls it) fails. `element` has comments, strings out.
+fn stops_itself(element: &str, id: &str) -> bool {
+    let Some(handler) = own_handler(element, "onTriggered") else {
+        return false;
+    };
+    let uses: Vec<&str> = uses_of(handler, id)
+        .map(|at| &handler[at + id.len()..])
+        .collect();
+    uses_of(handler, "with").next().is_none()
+        && uses_of(handler, "function").next() != Some(0)
+        && uses.iter().all(|rest| rest.trim_start().starts_with('.'))
+        && uses.iter().any(|rest| rest.starts_with(".stop()"))
+}
+
+/// Where `code` names `name` itself: own word, no member (`a.name`, `a.\n name`; `...name` is).
+fn uses_of<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a {
+    code.match_indices(name)
+        .map(|(at, _)| at)
+        .filter(move |at| {
+            let gap = code[..*at].trim_end();
+            let member = gap.ends_with('.') && !gap.ends_with("..");
+            !code[..*at].ends_with(is_word)
+                && !member
+                && !code[at + name.len()..].starts_with(is_word)
+        })
+}
+
+/// Repeating timers and endless animations in `qml`: how many, lines of those nothing stops.
+fn tickers(qml: &str) -> (usize, Vec<usize>) {
+    let text = without_comments_or_strings(qml);
+    let mut found = bound_to(&text, "repeat", "true");
+    found.extend(bound_to(&text, "loops", "Animation.Infinite"));
+    found.extend(bound_to(&text, "loops", "-1"));
+    let mut unstopped = Vec::new();
+    for at in &found {
+        let line = text[..*at].matches('\n').count() + 1;
+        let stops = element_around(&text, *at).is_some_and(|element| {
+            let bound = own_binding(element, "running")
+                .is_some_and(|value| !matches!(value, "" | "true" | "false"));
+            bound || own_binding(element, "id").is_some_and(|id| stops_itself(element, id))
+        });
+        if !stops {
+            unstopped.push(line);
+        }
+    }
+    unstopped.sort_unstable();
+    (found.len(), unstopped)
+}
+
+/// Nothing ticks without an end (AGENTS.md "Phone = battery").
+///
+/// Repeating `Timer`, endless animation: own `running` bound to a condition, or timer stops
+/// itself by `id` in own `onTriggered`. Whether condition or stop covers app in background,
+/// whether stop is reached: review's call.
+#[test]
+fn nothing_ticks_without_a_condition_that_stops_it() {
+    let files = qml_files();
+    assert!(!files.is_empty(), "found no .qml files to check");
+
+    let mut offenders = Vec::new();
+    let mut seen = 0;
+    for file in &files {
+        let (found, unstopped) = tickers(&fs::read_to_string(file).expect("read qml"));
+        seen += found;
+        offenders.extend(
+            unstopped
+                .iter()
+                .map(|line| format!("{}:{line}", file.display())),
+        );
+    }
+
+    assert!(
+        seen > 0,
+        "found no repeating Timer and no endless animation: the scan no longer \
+         reads how they are written"
+    );
+    assert!(
+        offenders.is_empty(),
+        "a repeating Timer or an endless animation runs with nothing to stop \
+         it, so it wakes the phone for as long as the app lives. Bind its \
+         `running` to what it is for (a page that is active, a recording that \
+         is under way, the app in the foreground), or stop the timer by its \
+         `id` in its own handler once its work is done.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+#[test]
+fn the_tick_rule_reads_an_element_and_not_its_children() {
+    let qml = "Page {\n    Timer {\n        id: tick\n        repeat : true\n        \
+               onTriggered: { if (done) { tick.stop() } }\n    }\n    \
+               Item {\n        running: false\n        NumberAnimation on x {\n            \
+               loops:Animation.Infinite\n            Item { running: busy }\n        }\n    }\n}\n";
+
+    let timers = bound_to(qml, "repeat", "true");
+    assert_eq!(
+        timers.len(),
+        1,
+        "a binding spaced another way is still found"
+    );
+    let timer = element_around(qml, timers[0]).expect("the timer");
+    assert!(timer.contains("id: tick") && !timer.contains("Item"));
+    assert_eq!(own_binding(timer, "running"), None);
+    assert_eq!(own_binding(timer, "id"), Some("tick"));
+
+    let endless = bound_to(qml, "loops", "Animation.Infinite");
+    assert_eq!(endless.len(), 1);
+    let animation = element_around(qml, endless[0]).expect("the animation");
+    assert_eq!(
+        own_binding(animation, "running"),
+        None,
+        "neither the parent's nor the child's `running` is the animation's"
+    );
+
+    let others = "Timer { norepeat: true; x.repeat: true; repeat: trueish }";
+    assert!(bound_to(others, "repeat", "true").is_empty());
+    assert!(bound_to("Timer { interval: 5; repeat: later }", "repeat", "true").is_empty());
+    assert_eq!(
+        own_binding("interval: 5; repeat: true; running: page.active", "running"),
+        Some("page.active")
+    );
+    assert_eq!(
+        bound_to("Timer {\n\trepeat:\ttrue\n}", "repeat", "true").len(),
+        1
+    );
+}
+
+#[test]
+fn a_comment_mark_inside_a_string_or_a_regex_hides_nothing() {
+    let qml = "Item {\n    property var kinds: [\"text/*\", 'a/*']\n    \
+               property var slashes: /^https?:\\/*x/\n    /* gone */ Timer { repeat: true }\n    \
+               /* gone\n       too */\n    Item {}\n}\n";
+    let kept = without_comments(qml);
+    assert!(kept.contains("Timer { repeat: true }") && kept.contains("Item {}"));
+    assert!(kept.contains("\"text/*\"") && kept.contains("'a/*'") && kept.contains("\\/*x/"));
+    assert!(!kept.contains("gone") && !kept.contains("too"));
+    assert_eq!(kept.lines().count(), qml.lines().count());
+}
+
+#[test]
+fn a_line_comment_hides_no_live_qml() {
+    let qml = "// See qml/*.qml\nTimer { interval: 1000; repeat: true; running: true }\n\
+               /* Next section */\n";
+    assert_eq!(tickers(qml), (1, vec![2]));
+    for function in [
+        "function hasWildcardOrSlash(name) { return /[/*]/.test(name) }",
+        "function f(n) { if (a) x(); else return /[/*]/.test(n) }",
+        "function f(s) {\n        var n = s\n        return /[/*]/.test(n)\n    }",
+    ] {
+        let qml = format!(
+            "import QtQuick 2.6\nItem {{\n    {function}\n    \
+             Timer {{ interval: 1000; repeat: true; running: true }}\n    /* Next section */\n    \
+             Timer {{ repeat: true; running: visible }}\n}}\n"
+        );
+        let line = 4 + function.matches('\n').count();
+        assert_eq!(
+            tickers(&qml),
+            (2, vec![line]),
+            "a regex holding /* opens no comment"
+        );
+    }
+
+    for (text, kept) in [
+        ("a /* b */ c // d", "a  c "),
+        ("x /*/ y */ z", "x  z"),
+        ("/* a/b, don't \\*/ c", " c"),
+        ("var a = 'x\nb // c", "var a = 'x\nb "),
+        (
+            "u(\"it's // x\", 'a\\'b /* c') // d",
+            "u(\"it's // x\", 'a\\'b /* c') ",
+        ),
+        ("f(`https://${h}/x`); g() // d", "f(`https://${h}/x`); g() "),
+        (
+            "var t = `a\n// b /* c` + 1 // d",
+            "var t = `a\n// b /* c` + 1 ",
+        ),
+        (
+            "return /[/*]/.test(n) && \"/*\" // d",
+            "return /[/*]/.test(n) && \"/*\" ",
+        ),
+    ] {
+        assert_eq!(without_comments(text), format!("{kept}\n"), "{text}");
+    }
+    for (text, code) in [
+        (
+            "a(\"x // y\", 'it\\'s /* z', `t ${u}`) // d",
+            "a(\"\", '', ``) ",
+        ),
+        ("a.replace(/\\/*x/g, \"y\") // d", "a.replace(//g, \"\") "),
+        ("if (/\"/.test(s)) b(\"q\")", "if (//.test(s)) b(\"\")"),
+        ("a(\"x\") + /'/.test(s)\nb", "a(\"\") + //.test(s)\nb"),
+        ("return /[/*]/.test(n) // d", "return //.test(n) "),
+        (
+            "var a = b / c / 2 // d\n    / e /* f */",
+            "var a = b / c / 2 \n    / e ",
+        ),
+        ("x = f(a) / \"b\" + [1] / '2'", "x = f(a) / \"\" + [1] / ''"),
+        (
+            "s.split(/a\\/[/]b/) + typeof /\"/",
+            "s.split(//) + typeof //",
+        ),
+        ("var r = /x", "var r = /x"),
+        (
+            "x = i++ / 2; f(\"a\") / --j / 3",
+            "x = i++ / 2; f(\"\") / --j / 3",
+        ),
+        ("a.in / 2; b.return / f('c')", "a.in / 2; b.return / f('')"),
+        ("y = j-- / 2; f(\"a\")", "y = j-- / 2; f(\"\")"),
+        (
+            "if (a) x(); else /\"/.test(s) + f(\"q\")",
+            "if (a) x(); else //.test(s) + f(\"\")",
+        ),
+        (
+            "var n = s\nreturn /\"/.test(n)",
+            "var n = s\nreturn //.test(n)",
+        ),
+        (
+            "x(); else return /[/*]/.test(n)",
+            "x(); else return //.test(n)",
+        ),
+        ("return /a/ / 2 + f(\"q\")", "return // / 2 + f(\"\")"),
+        ("t = \"a\" / b / 'c' / d", "t = \"\" / b / '' / d"),
+        ("r = /a/ / b / c", "r = // / b / c"),
+        ("var s = \"a \\\nb\"; c", "var s = \"a \\\nb\"; c"),
+        ("a\\u0062 = 1", "a\\u0062 = 1"),
+        ("var t = `a\nb` + c('d')", "var t = `\n` + c('')"),
+    ] {
+        assert_eq!(
+            without_comments_or_strings(text),
+            format!("{code}\n"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_console_call_is_found_however_it_is_written() {
+    assert_eq!(
+        console_writes("function f(x) {\n    print (x)\n    console\n        .log(x) // why\n}\n"),
+        [(2, "print (x)"), (3, "console")]
+    );
+    assert_eq!(
+        console_writes("/* a\n   b */ window.console.warn(x); print(x)\n"),
+        [(2, "b */ window.console.warn(x); print(x)")]
+    );
+    assert_eq!(
+        console_writes("if (/\"/.test(s)) console.log(\"quote\")\n").len(),
+        1,
+        "a quote in a regex hides no call after it"
+    );
+    for js in [
+        "x = i++ / 2; console.log(\"half\")",
+        "a.in / 2; console.log(1)",
+        "if (a) x(); else return /\"/.test(n) ? console.log(\"q\") : 0",
+    ] {
+        assert_eq!(console_writes(js).len(), 1, "{js}");
+    }
+    for quiet in [
+        "function g() { return \"Use the console.log method\" }",
+        "// console.log(x)\nvar a = 1 /* print(x) */",
+        "var r = /console.log|print(x)/",
+        "printer.print(x); sprint(x); a.\n    print(x); consoleFont.x; my_console.log(x)",
+    ] {
+        assert_eq!(console_writes(quiet), [], "{quiet}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "never closed")]
+fn a_comment_left_open_fails_the_scan() {
+    without_comments("Item {\n    /* no end\n}\n");
+}
+
+#[test]
+fn only_a_real_call_to_its_own_stop_ends_a_timer() {
+    let unstopped = |body: &str| {
+        tickers(&format!(
+            "Item {{\n    Timer {{\n        {body}\n    }}\n}}\n"
+        ))
+    };
+    let timer = |handler: &str| {
+        unstopped(&format!(
+            "id: tick; repeat: true\n        onTriggered: {handler}"
+        ))
+    };
+
+    assert_eq!(timer("if (done) tick.stop()"), (1, vec![]));
+    assert_eq!(timer("{ slowtick.stop(); tick.stop() }"), (1, vec![]));
+    assert_eq!(
+        timer("{ if (busy) { wait() }\n            tick.stop() }"),
+        (1, vec![])
+    );
+    assert_eq!(
+        timer("{ if (/'/.test(s)) note()\n            tick.stop() }"),
+        (1, vec![]),
+        "a quote in a regex hides no stop after it"
+    );
+    for handler in [
+        "refresh() // TODO call tick.stop() when done",
+        "{ /* tick.stop() */ refresh() }",
+        "slowtick.stop()",
+        "slow_tick.stop()",
+        "other.tick.stop()",
+        "note(\"tick.stop()\")",
+    ] {
+        assert_eq!(timer(handler), (1, vec![3]), "{handler}");
+    }
+    assert_eq!(
+        tickers(
+            "Item {\n    Timer { id: tick; repeat: true }\n    function f() { tick.stop() }\n}\n"
+        ),
+        (1, vec![2]),
+        "a stop outside the timer is not its own"
+    );
+    for elsewhere in [
+        "Component.onDestruction: tick.stop()",
+        "function unused() { tick.stop() }",
+        "property var o: QtObject { function f() { tick.stop() } }",
+    ] {
+        assert_eq!(
+            unstopped(&format!(
+                "id: tick; repeat: true; running: true\n        \
+                 onTriggered: refresh()\n        {elsewhere}"
+            )),
+            (1, vec![3]),
+            "a stop outside its own onTriggered: {elsewhere}"
+        );
+    }
+    for inner in [
+        "Timer {\n            onTriggered: tick.stop()\n        }",
+        "property var noonTriggered: tick.stop()",
+    ] {
+        assert_eq!(
+            unstopped(&format!(
+                "id: tick; repeat: true; running: true\n        {inner}"
+            )),
+            (1, vec![3]),
+            "not the timer's own onTriggered: {inner}"
+        );
+    }
+
+    for body in [
+        "id: spin; loops: Animation.Infinite\n        onStopped: spin.stop()",
+        "id: spin; loops: -1",
+        "repeat: true; running: true // page.active",
+        "repeat: true; running: // page.active",
+        "repeat: true; running: // TODO\n        onTriggered: refresh()",
+        "id: tick; repeat: true; running: false",
+    ] {
+        assert_eq!(unstopped(body).0, 1, "{body}");
+        assert_eq!(unstopped(body).1.len(), 1, "{body}");
+    }
+    assert_eq!(
+        unstopped("repeat: true; running: page.active // why"),
+        (1, vec![])
+    );
+    assert_eq!(
+        unstopped("id: tick; repeat: true; running: false\n        onTriggered: tick.stop()"),
+        (1, vec![])
+    );
+    assert_eq!(
+        unstopped(
+            "id: tick; repeat: true; running: true\n        \
+             onTriggered: if (--remaining <= 0) tick.stop()"
+        ),
+        (1, vec![]),
+        "a countdown started by its own binding stops itself"
+    );
+    assert_eq!(tickers("repeat: true\n"), (1, vec![1]));
+}
+
+/// Whether timer, its `onTriggered` value `handler`, passes tick rule.
+fn handler_stops(handler: &str) -> bool {
+    tickers(&format!(
+        "Item {{\n    Timer {{\n        id: tick; repeat: true; running: true\n        \
+         onTriggered: {handler}\n    }}\n}}\n"
+    ))
+    .1
+    .is_empty()
+}
+
+#[test]
+fn a_handler_is_read_to_the_end_of_its_statement() {
+    for (handler, stops) in [
+        ("refresh(); Component.onDestruction: tick.stop()", false),
+        (
+            "if (a) refresh()\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "refresh(tick); onRunningChanged: if (!running) tick.stop()",
+            false,
+        ),
+        ("if (--remaining <= 0)\n            tick.stop()", true),
+        ("if (f(a) && g[b])\n            tick.stop()", true),
+        (
+            "if (g[b]) refresh()\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) refresh(); else tick.stop()", true),
+        (
+            "if (a)\n            refresh()\n        else\n            tick.stop()",
+            true,
+        ),
+        (
+            "if (a) {\n            refresh()\n        } else\n            tick.stop()",
+            true,
+        ),
+        ("if (a) refresh(); else if (b) tick.stop()", true),
+        ("if (a) { refresh() } else if (b) tick.stop()", true),
+        ("if (a) elsewhere()\n        else_: tick.stop()", false),
+        ("{ refresh() } Component.onDestruction: tick.stop()", false),
+        (
+            "{ refresh() }\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) { refresh() } onRunningChanged: tick.stop()", false),
+        (
+            "if (a) while (busy()) { wait() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) while (busy())\n            tick.stop()", true),
+        (
+            "if (a) for (var i = 0; i < n; ++i)\n            tick.stop()",
+            true,
+        ),
+        (
+            "if (a) do { refresh() } while (busy()) Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("if (a) do { refresh() } while (!tick.stop())", true),
+        (
+            "if (a) lbl: { refresh() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "switch (n) { case 1: refresh() } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "switch (n)\n        {\n        case 0: tick.stop()\n        }",
+            true,
+        ),
+        (
+            "try { refresh() } catch (e) { } Component.onDestruction: tick.stop()",
+            false,
+        ),
+        ("try { refresh() }\n        catch (e) { tick.stop() }", true),
+        ("try { refresh() } finally { tick.stop() }", true),
+        (
+            "if (a) try { refresh() } catch (e) { } else tick.stop()",
+            true,
+        ),
+        ("Qt.callLater(function () { refresh(); tick.stop() })", true),
+        ("f([a]); Component.onDestruction: tick.stop()", false),
+        ("f({}); Component.onDestruction: tick.stop()", false),
+        ("if (a) wait(\"}\"); else tick.stop()", true),
+        ("ok = (a) instanceof Item && tick.stop()", true),
+        ("ok = (key) in map && tick.stop()", true),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+    assert_eq!(
+        tickers(
+            "Item {\n    Timer { id: tick; repeat: true; onTriggered: if (a) tick.stop() }\n}\n"
+        ),
+        (1, vec![])
+    );
+    assert_eq!(
+        tickers(
+            "BusyIndicator {\n    running: page.busy\n    Timer {\n        id: tick; repeat: true\n        \
+             onTriggered: label.text = \"{\"\n    }\n}\n"
+        ),
+        (1, vec![4]),
+        "a brace in a string lends the timer no parent's `running`"
+    );
+    assert_eq!(statement_len("refresh() }"), "refresh() ".len());
+    assert_eq!(statement_len("if x; y"), "if x;".len());
+    assert_eq!(statement_len("try {} catch ) x"), "try {} catch ".len());
+}
+
+#[test]
+fn a_stop_on_another_object_or_a_name_shadowing_the_id_is_not_own() {
+    for (handler, stops) in [
+        ("if (tick.interval > 9) tick.stop(); tickle()", true),
+        ("other.\n            tick.stop()", false),
+        ("other\n            .tick.stop()", false),
+        ("var tick = other.tick; tick.stop()", false),
+        ("f(function (tick) { tick.stop() })", false),
+        ("{ with (other) tick.stop() }", false),
+        (
+            "{ if (withdrawn > 9) tick.stop(); o.with(); without() }",
+            true,
+        ),
+        ("{ tickle(); tick$.restart(); tick.stop() }", true),
+        ("{ tick\n            .restart(); tick.stop() }", true),
+        ("$tick.stop()", false),
+        ("tick.stopAll()", false),
+        ("tick\n            .stop()", false),
+        ("f(function (...tick) { tick.stop() })", false),
+        ("{ note(tick); tick.stop() }", false),
+        ("function () { tick.stop() }", false),
+        ("Qt.callLater(function () { tick.stop() })", true),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+}
+
+#[test]
+fn a_handler_goes_on_past_a_line_an_operator_carries_on() {
+    for (handler, stops) in [
+        ("f(function () {\n            tick.stop()\n        })", true),
+        ("[a,\n            tick.stop()]", true),
+        ("x = {\n            a: tick.stop() }", true),
+        (
+            "remaining > 0\n            ? refresh()\n            : tick.stop()",
+            true,
+        ),
+        ("done && // why\n            tick.stop()", true),
+        (
+            "format(x)\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "remaining--\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "count++\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+        (
+            "x = /a/\n        Component.onDestruction: tick.stop()",
+            false,
+        ),
+    ] {
+        assert_eq!(handler_stops(handler), stops, "{handler}");
+    }
+    for op in "+-*%&|^!~=<>?:,.".chars() {
+        assert!(
+            handler_stops(&format!("x = a {op}\n            f(tick.stop())")),
+            "{op}"
+        );
+    }
+    for op in "+-*/%&|^!=<>?:,.([".chars() {
+        assert!(
+            handler_stops(&format!("a\n            {op} f(tick.stop())")),
+            "{op}"
+        );
+    }
+}
+
+#[test]
+fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
+    let wrapped =
+        "Item {\n    Timer {\n        interval: 1000\n        repeat:\n            true\n        \
+                   running: true\n    }\n    NumberAnimation on x {\n        loops:\n            \
+                   Animation.Infinite\n        running:\n\n            true\n    }\n}\n";
+    assert_eq!(tickers(wrapped), (2, vec![4, 9]));
+    assert_eq!(
+        tickers(&wrapped.replace("true\n    }", "page.active\n    }")),
+        (2, vec![])
+    );
+    assert_eq!(
+        tickers(
+            "Item {\n    Timer {\n        id:\n            tick\n        repeat: true\n        \
+                 onTriggered: tick.stop()\n    }\n}\n"
+        ),
+        (1, vec![])
+    );
+    assert_eq!(
+        own_binding("running:\n    page.active ? a : b", "running"),
+        Some("page.active ? a : b")
+    );
+    assert!(bound_to("x: on ? repeat\n    : true", "repeat", "true").is_empty());
+    assert_eq!(own_binding("repeat: true\nrunning:\n", "running"), Some(""));
+}
+
+/// `.qml` and `.js` under `qml/`.
+fn qml_and_scripts() -> Vec<PathBuf> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path
+                .extension()
+                .is_some_and(|ext| ext == "qml" || ext == "js")
+            {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml"),
+        &mut files,
+    );
+    files.sort();
+    files
+}
+
+/// Lines of `source` naming `console.` or calling bare `print(`, however spaced or wrapped.
+fn console_writes(source: &str) -> Vec<(usize, &str)> {
+    let code = without_comments_or_strings(source);
+    let own =
+        |at: usize| !code[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_');
+    let then =
+        |at: usize, word: &str, next: char| code[at + word.len()..].trim_start().starts_with(next);
+    let mut lines: Vec<usize> = code
+        .match_indices("console")
+        .filter(|(at, word)| own(*at) && then(*at, word, '.'))
+        .chain(code.match_indices("print").filter(|(at, word)| {
+            own(*at) && then(*at, word, '(') && !code[..*at].trim_end().ends_with('.')
+        }))
+        .map(|(at, _)| code[..at].matches('\n').count())
+        .collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+        .iter()
+        .map(|line| {
+            (
+                line + 1,
+                source.lines().nth(*line).unwrap_or_default().trim(),
+            )
+        })
+        .collect()
+}
+
+/// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
+#[test]
+fn qml_writes_nothing_to_the_console() {
+    let files = qml_and_scripts();
+    let scripts = files
+        .iter()
+        .filter(|file| file.extension().is_some_and(|ext| ext == "js"))
+        .count();
+    assert!(
+        scripts > 0 && files.len() > scripts,
+        "found no .qml or no .js files to check"
+    );
+
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read qml");
+        for (line, written) in console_writes(&text) {
+            offenders.push(format!("{}:{line}: {written}", file.display()));
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "QML writes to the console. That is a debugging leftover: take it \
+         out. What a user must learn goes on the screen; what a developer \
+         must learn is asserted in a test.\n  {}",
         offenders.join("\n  ")
     );
 }
