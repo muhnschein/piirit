@@ -1,6 +1,7 @@
 //! Arrival landing while list's refresh is out is announced from rows read after it, not from
 //! that refresh's: notification said chat's previous message, or nothing for a new chat. Chat
-//! read before list reads its row (nothing unread left): no banner, older notification goes.
+//! read before list reads its row, or while that answer is on the way: no banner, older
+//! notification goes.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -60,7 +61,7 @@ const PROBE_QML: &str = r"
 enum Do {
     /// Script lines for fake, last `mark N` (N from 1, one per `Script`); waits for marker.
     Script(&'static str),
-    /// List's next row read is answered only once released.
+    /// List's row reads answered only once released.
     Hold,
     /// Waits till that read is in, answer held.
     Held,

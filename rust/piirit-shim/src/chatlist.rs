@@ -157,9 +157,9 @@ pub struct ChatList {
     /// Delete chat and messages on device.
     pub delete_chat: qt_method!(fn(&mut self, chat_id: u32)),
 
-    /// Arrivals no refresh has asked for yet. Apart from own refresh, rarely landing: core
-    /// follows `IncomingMsg` with `ChatlistItemChanged`, `ChatlistChanged` same ms, staling it
-    /// (`generation`).
+    /// Arrivals no refresh has asked for yet, or put back (`read_since_ask`). Apart from own
+    /// refresh, rarely landing: core follows `IncomingMsg` with `ChatlistItemChanged`,
+    /// `ChatlistChanged` same ms, staling it (`generation`).
     pending_announcements: HashSet<u32>,
 
     /// Muted chats with reader's mention, unannounced. See `check_mention`.
