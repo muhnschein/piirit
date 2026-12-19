@@ -41,6 +41,11 @@ cpp_build = "0.5"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["io-std", "io-util", "macros"] }
+# Random text into message parsers (src/parser_checks.rs). 1.8: 1.9 needs Rust 1.82. No fork,
+# timeout, bit-set: nextest already runs a process per test with a kill time.
+# Cargo.lock keeps getrandom 0.3.3: 0.3.4 brings wit-bindgen (edition 2024), which cargo 1.75
+# can't even parse in a vendored build (`--with vendor`).
+proptest = { version = "1.8", default-features = false, features = ["std"] }
 
 [[bin]]
 name = "fake-health-server"
