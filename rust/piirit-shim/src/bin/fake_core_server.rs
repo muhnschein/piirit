@@ -634,6 +634,8 @@ impl State {
         // To top: list reorders.
         self.chat_order.retain(|chat| *chat != chat_id);
         self.chat_order.insert(0, chat_id);
+        // Core says `IncomingMsg` for fresh messages only: row counts it unread.
+        self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
             "contextId": account_id,
             "event": {"kind": "IncomingMsg", "chatId": chat_id, "msgId": id},
@@ -695,6 +697,7 @@ impl State {
         let messages = self.chats.entry(chat_id).or_default();
         let at = messages.len().saturating_sub(1);
         messages.insert(at, id);
+        self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
             "contextId": account_id,
             "event": {"kind": "IncomingMsg", "chatId": chat_id, "msgId": id},

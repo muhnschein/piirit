@@ -678,7 +678,8 @@ impl ChatList {
         })
     }
 
-    /// Announcements landed refresh asked for (`announcing`), rows current, unmuted chats.
+    /// Announcements landed refresh asked for (`announcing`), rows current, unmuted chats with
+    /// something unread (core says `IncomingMsg` for fresh only: none left = read meanwhile).
     /// Mute pass spent either way.
     fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
         let waiting: Vec<u32> = self.announcing.drain().collect();
@@ -688,7 +689,8 @@ impl ChatList {
             let row = self
                 .all_rows
                 .iter()
-                .find(|row| row.chat_id == chat_id && (!row.is_muted || mentioned));
+                .find(|row| row.chat_id == chat_id && (!row.is_muted || mentioned))
+                .filter(|row| row.unread_count > 0);
             if let Some(row) = row {
                 announcements.push((
                     chat_id,
