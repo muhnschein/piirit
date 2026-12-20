@@ -3,9 +3,9 @@
 # $GITHUB_OUTPUT (`changes` job in ci.yml, build.yml).
 #
 # false only for a PR touching nothing but `*.md` outside vendor/ and
-# third_party/: tests read vendor/deltachat-rpc-server/SOURCE.md,
-# vendor-check.sh third_party/. Push to main, dispatch, a diff that can't be
-# read: true. Running too much costs minutes; skipping wrongly costs a red main.
+# third_party/, docs/BUILDING.md apart: tests read vendor/deltachat-rpc-server/SOURCE.md
+# and BUILDING.md's dependency table, vendor-check.sh third_party/. Push to main, dispatch,
+# unreadable diff: true. Running too much costs minutes; skipping wrongly costs a red main.
 #
 # Usage:  ci/changes.sh                 (PR: diff of merge commit vs base)
 #         ci/changes.sh --classify      (file names on stdin; for selftest)
@@ -14,14 +14,14 @@
 set -euo pipefail
 
 # File names on stdin; docs only = every one `*.md`, none under vendor/ or
-# third_party/. Nothing named = true (empty diff is no proof).
+# third_party/, none docs/BUILDING.md. Nothing named = true (empty diff is no proof).
 classify() {
     local file seen=0
     while IFS= read -r file; do
         [[ -n "$file" ]] || continue
         seen=1
         case "$file" in
-        vendor/* | third_party/*)
+        vendor/* | third_party/* | docs/BUILDING.md)
             echo code=true
             return 0
             ;;
