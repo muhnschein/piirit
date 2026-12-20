@@ -95,7 +95,7 @@ fn platform_enum_properties_are_bound_by_name() {
     let mut offenders = Vec::new();
     for file in &files {
         let text = fs::read_to_string(file).expect("read qml");
-        for (number, line) in code_only(&text).lines().enumerate() {
+        for (number, line) in without_comments_or_strings(&text).lines().enumerate() {
             let Some((name, value)) = line.trim().split_once(':') else {
                 continue;
             };
@@ -458,7 +458,7 @@ fn no_list_says_it_is_empty_before_it_has_been_answered() {
         if file.ends_with("ProfilesPage.qml") {
             continue;
         }
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         let lines: Vec<&str> = code.lines().collect();
         for (start, line) in lines.iter().enumerate() {
             if !line.contains("ViewPlaceholder {") {
@@ -916,7 +916,7 @@ fn a_singleton_read_beside_it_is_imported_by_its_directory() {
         };
         let text = fs::read_to_string(&file).expect("read qml");
         let imports_itself = text.lines().any(|line| line.trim() == "import \".\"");
-        let used = tokens(&code_only(&text));
+        let used = tokens(&without_comments_or_strings(&text));
         for line in qmldir.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             let ["singleton", name, _, source] = words.as_slice() else {
@@ -954,7 +954,7 @@ fn a_singleton_read_beside_it_is_imported_by_its_directory() {
 fn no_wait_before_a_deletion_lives_on_the_row_it_was_asked_on() {
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         for (number, line) in code.lines().enumerate() {
             if line.contains("remorseAction(") {
                 offenders.push(format!("{}:{}", file.display(), number + 1));
@@ -976,7 +976,7 @@ fn no_wait_before_a_deletion_lives_on_the_row_it_was_asked_on() {
 fn every_pending_removal_is_drawn_by_the_platform() {
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         if !code.contains("PendingRemoval {") {
             continue;
         }
@@ -1003,7 +1003,7 @@ fn every_pending_removal_is_drawn_by_the_platform() {
 fn the_drawn_countdown_is_asked_for_rather_than_chosen() {
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         if !code.contains("PendingRemoval {") {
             continue;
         }
@@ -1037,7 +1037,7 @@ fn the_drawn_countdown_is_asked_for_rather_than_chosen() {
 fn a_row_waiting_to_go_is_faded_rather_than_hidden() {
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         if !code.contains("PendingRemoval {") {
             continue;
         }
@@ -1073,7 +1073,7 @@ fn every_pending_removal_is_emptied_on_the_way_out() {
     let mut offenders = Vec::new();
     for file in qml_files() {
         let text = fs::read_to_string(&file).expect("read qml");
-        if !code_only(&text).contains("PendingRemoval {") {
+        if !without_comments_or_strings(&text).contains("PendingRemoval {") {
             continue;
         }
         holders += 1;
@@ -1109,7 +1109,7 @@ fn every_pending_removal_is_emptied_on_the_way_out() {
 fn file_urls_are_encoded_per_segment() {
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         for (number, line) in code.lines().enumerate() {
             if line.contains("encodeURI(") {
                 offenders.push(format!("{}:{}", file.display(), number + 1));
@@ -1143,7 +1143,7 @@ fn only_the_picker_pages_import_sailfish_pickers() {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         let imports_pickers = code
             .lines()
             .any(|line| line.trim_start().starts_with("import Sailfish.Pickers"));
@@ -1173,7 +1173,7 @@ fn only_the_webxdc_pages_import_sailfish_webview() {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         let imports_webview = code
             .lines()
             .any(|line| line.trim_start().starts_with("import Sailfish.WebView"));
@@ -1199,7 +1199,7 @@ fn every_web_view_is_loaded_after_the_engine_is_given_its_profile() {
     let mut loads = 0;
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only_keeping_strings(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
         let lines: Vec<&str> = code.lines().collect();
         for (at, line) in lines.iter().enumerate() {
             let names_view = VIEWS
@@ -1238,7 +1238,9 @@ fn every_web_view_is_loaded_after_the_engine_is_given_its_profile() {
 fn the_webxdc_pages_leave_the_views_activation_alone() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/pages");
     for name in ["WebxdcPage.qml", "WebxdcStorePage.qml"] {
-        let code = code_only(&fs::read_to_string(root.join(name)).expect("read the page"));
+        let code = without_comments_or_strings(
+            &fs::read_to_string(root.join(name)).expect("read the page"),
+        );
         let offender = code
             .lines()
             .enumerate()
@@ -1261,7 +1263,7 @@ fn the_webxdc_pages_leave_the_views_activation_alone() {
 #[test]
 fn the_call_view_holds_its_page_running_only_once_it_has_come_up() {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/components/CallView.qml");
-    let code = code_only(&fs::read_to_string(file).expect("read the call view"));
+    let code = without_comments_or_strings(&fs::read_to_string(file).expect("read the call view"));
     let active: Vec<&str> = code
         .lines()
         .map(str::trim)
@@ -1306,8 +1308,8 @@ fn the_share_methods_and_what_answers_them_agree() {
          the phone's share sheet at all"
     );
 
-    // App side: one provider per method. Names are literals, which `code_only` blanks.
-    let answered: Vec<String> = code_only_keeping_strings(&target)
+    // App side: one provider per method. Names are literals: keep strings.
+    let answered: Vec<String> = without_comments(&target)
         .lines()
         .filter_map(|line| {
             line.trim()
@@ -1407,7 +1409,7 @@ fn only_the_share_files_import_sailfish_share() {
             .parent()
             .and_then(|dir| dir.file_name())
             .is_some_and(|dir| dir == "share");
-        let code = code_only_keeping_strings(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
         let imports_module = code
             .lines()
             .any(|line| line.trim_start().starts_with("import Sailfish.Share"));
@@ -1436,7 +1438,7 @@ fn only_the_share_files_import_sailfish_share() {
 fn the_frame_scripts_the_pages_load_are_there() {
     let mut loaded = Vec::new();
     for file in qml_files() {
-        let code = code_only_keeping_strings(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
         for line in code.lines() {
             let Some(rest) = line.split_once("loadFrameScript(") else {
                 continue;
@@ -1480,7 +1482,7 @@ fn the_frame_scripts_the_pages_load_are_there() {
 fn the_webxdc_page_keeps_a_handed_over_file() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/pages/WebxdcPage.qml");
     let text = fs::read_to_string(&path).expect("read WebxdcPage.qml");
-    let code = code_only(&text);
+    let code = without_comments_or_strings(&text);
     assert!(
         code.contains("onHanded_over:"),
         "the page ignores an app handing a file over, so the call resolves \
@@ -1522,7 +1524,7 @@ fn every_copy_goes_to_the_one_folder() {
     let mut keepers = 0;
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         if code.contains("FileSaver {") {
             makers.push(
                 file.file_name()
@@ -1566,7 +1568,7 @@ fn a_chat_file_reaches_another_app_only_as_a_named_copy() {
     let mut openers = Vec::new();
     let mut offenders = Vec::new();
     for file in qml_files() {
-        let code = code_only(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
         let name = file
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
@@ -1605,7 +1607,7 @@ fn a_chat_file_reaches_another_app_only_as_a_named_copy() {
 fn the_webxdc_page_keeps_serving_an_app_it_has_opened_a_page_over() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/pages/WebxdcPage.qml");
     let text = fs::read_to_string(&path).expect("read WebxdcPage.qml");
-    let code = code_only(&text);
+    let code = without_comments_or_strings(&text);
     assert!(
         !code.contains("PageStatus.Deactivating"),
         "the page stops its app when it deactivates, which is what being \
@@ -1628,7 +1630,7 @@ fn the_webxdc_page_keeps_serving_an_app_it_has_opened_a_page_over() {
 fn the_pages_the_app_pushes_are_there() {
     let mut pushed = Vec::new();
     for file in qml_files() {
-        let code = code_only_keeping_strings(&fs::read_to_string(&file).expect("read qml"));
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
         for line in code.lines() {
             let Some(rest) = line.split_once("Qt.resolvedUrl(") else {
                 continue;
@@ -1674,68 +1676,6 @@ fn the_pages_the_app_pushes_are_there() {
         "nothing pushes DeleteMessageDialog.qml any more, so Delete has \
          nowhere to ask which kind of delete it is: {pushed:?}"
     );
-}
-
-/// Comments blanked, strings kept. Scanned paths are string literals.
-fn code_only_keeping_strings(text: &str) -> String {
-    text.lines()
-        .map(|line| match line.split_once("//") {
-            // `//` in string is not comment; only URLs here.
-            Some((code, _)) if !code.contains('"') => code,
-            _ => line,
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Comments and string bodies blanked, newlines kept.
-/// Else a URL in a string ends a line comment; quotes pair wrong.
-fn code_only(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let blank = |c: char| if c == '\n' { '\n' } else { ' ' };
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let here = chars[i];
-        let next = chars.get(i + 1).copied();
-        if here == '/' && next == Some('/') {
-            while i < chars.len() && chars[i] != '\n' {
-                out.push(' ');
-                i += 1;
-            }
-        } else if here == '/' && next == Some('*') {
-            while i < chars.len() {
-                if chars[i] == '*' && chars.get(i + 1) == Some(&'/') {
-                    out.push_str("  ");
-                    i += 2;
-                    break;
-                }
-                out.push(blank(chars[i]));
-                i += 1;
-            }
-        } else if here == '"' || here == '\'' {
-            out.push(' ');
-            i += 1;
-            while i < chars.len() && chars[i] != here {
-                if chars[i] == '\\' {
-                    out.push(' ');
-                    i += 1;
-                }
-                if i < chars.len() {
-                    out.push(blank(chars[i]));
-                    i += 1;
-                }
-            }
-            if i < chars.len() {
-                out.push(' ');
-                i += 1;
-            }
-        } else {
-            out.push(here);
-            i += 1;
-        }
-    }
-    out
 }
 
 /// Identifiers and punctuation, in order.
@@ -1898,7 +1838,7 @@ fn qml_reads_no_name_that_is_not_there() {
 
     let mut offenders = Vec::new();
     for file in &files {
-        let code = code_only(&fs::read_to_string(file).expect("read qml"));
+        let code = without_comments_or_strings(&fs::read_to_string(file).expect("read qml"));
         let declared = declared_names(&code);
         let mut seen = Vec::new();
         for (line, name) in qualified_uses(&code) {
@@ -2041,7 +1981,7 @@ fn regex_may_start(last: (char, char), word: &str) -> bool {
     !operand || keyword.contains(&word)
 }
 
-/// Rest of a regex literal after its `/`, closing `/` included; whether it closed.
+/// Rest of a regex literal after its `/`, closing `/` and flags included; whether it closed.
 fn regex_body(chars: &mut std::iter::Peekable<std::str::Chars>) -> (String, bool) {
     let mut body = String::new();
     let mut class = false;
@@ -2051,21 +1991,95 @@ fn regex_body(chars: &mut std::iter::Peekable<std::str::Chars>) -> (String, bool
             '\\' => body.extend(chars.next()),
             '[' => class = true,
             ']' => class = false,
-            '/' if !class => return (body, true),
+            '/' if !class => {
+                while let Some(flag) = chars.next_if(|c| is_word(*c)) {
+                    body.push(flag);
+                }
+                return (body, true);
+            }
             _ => {}
         }
     }
     (body, false)
 }
 
-/// Whether `line` has `word` as own word.
-fn names(line: &str, word: &str) -> bool {
-    line.match_indices(word).any(|(at, _)| {
-        !line[..at]
-            .chars()
-            .next_back()
-            .is_some_and(|before| before.is_alphanumeric() || before == '_')
-    })
+/// Starts of `word` in `code` as own word, next non-space char in `next`; any if `next` empty.
+fn own_word<'a>(
+    code: &'a str,
+    word: &'a str,
+    next: &'static [char],
+) -> impl Iterator<Item = usize> + 'a {
+    code.match_indices(word)
+        .map(|(at, _)| at)
+        .filter(move |at| {
+            !code[..*at].ends_with(|before: char| before.is_alphanumeric() || before == '_')
+                && (next.is_empty()
+                    || code[at + word.len()..]
+                        .trim_start()
+                        .starts_with(|after: char| next.contains(&after)))
+        })
+}
+
+/// Line (from 0) of byte `at` in `code`.
+fn line_of(code: &str, at: usize) -> usize {
+    code[..at].matches('\n').count()
+}
+
+/// Line number and trimmed source line for each line (from 0), once each, in order.
+fn lines_at(source: &str, lines: impl IntoIterator<Item = usize>) -> Vec<(usize, &str)> {
+    let mut lines: Vec<usize> = lines.into_iter().collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+        .iter()
+        .map(|line| {
+            (
+                line + 1,
+                source.lines().nth(*line).unwrap_or_default().trim(),
+            )
+        })
+        .collect()
+}
+
+/// Each `createQmlObject(...)` in `kept` (strings kept): start, text. Parens in quotes skipped.
+/// Source held in a variable: missed.
+fn made_at_run_time(kept: &str) -> Vec<(usize, &str)> {
+    own_word(kept, "createQmlObject", &['('])
+        .filter_map(|at| {
+            let open = at + kept[at..].find('(')?;
+            let (mut depth, mut quote, mut escaped) = (0_usize, None, false);
+            for (i, c) in kept[open..].char_indices() {
+                match (quote, c) {
+                    _ if escaped => escaped = false,
+                    (Some(_), '\\') => escaped = true,
+                    (Some(open), _) if c == open => quote = None,
+                    (None, '"' | '\'' | '`') => quote = Some(c),
+                    (None, '(') => depth += 1,
+                    (None, ')') if depth == 1 => return Some((open, &kept[open..open + i])),
+                    (None, ')') => depth -= 1,
+                    _ => {}
+                }
+            }
+            None
+        })
+        .collect()
+}
+
+/// Lines of `source` drawing through a shader: `ShaderEffect`, `QtGraphicalEffects` (strings
+/// too), `layer` then `.` or `{` (strings only in `Qt.createQmlObject`), however spaced or wrapped.
+fn shader_uses(source: &str) -> Vec<(usize, &str)> {
+    let kept = without_comments(source);
+    let code = without_comments_or_strings(source);
+    let named = own_word(&kept, "ShaderEffect", &[])
+        .chain(own_word(&kept, "QtGraphicalEffects", &[]))
+        .map(|at| line_of(&kept, at));
+    let layered = own_word(&code, "layer", &['.', '{']).map(|at| line_of(&code, at));
+    let made: Vec<usize> = made_at_run_time(&kept)
+        .into_iter()
+        .flat_map(|(start, call)| own_word(call, "layer", &['.', '{']).map(move |at| start + at))
+        .map(|at| line_of(&kept, at))
+        .collect();
+    lines_at(source, named.chain(layered).chain(made))
 }
 
 /// No QML draws through its own shader.
@@ -2081,19 +2095,9 @@ fn qml_draws_nothing_through_a_shader_of_its_own() {
 
     let mut offenders = Vec::new();
     for file in &files {
-        let text = without_comments(&fs::read_to_string(file).expect("read qml"));
-        for (number, line) in text.lines().enumerate() {
-            if ["ShaderEffect", "layer.", "layer {", "QtGraphicalEffects"]
-                .iter()
-                .any(|banned| names(line, banned))
-            {
-                offenders.push(format!(
-                    "{}:{}: {}",
-                    file.display(),
-                    number + 1,
-                    line.trim()
-                ));
-            }
+        let source = fs::read_to_string(file).expect("read qml");
+        for (number, line) in shader_uses(&source) {
+            offenders.push(format!("{}:{number}: {line}", file.display()));
         }
     }
 
@@ -2523,7 +2527,7 @@ fn a_line_comment_hides_no_live_qml() {
             "a(\"x // y\", 'it\\'s /* z', `t ${u}`) // d",
             "a(\"\", '', ``) ",
         ),
-        ("a.replace(/\\/*x/g, \"y\") // d", "a.replace(//g, \"\") "),
+        ("a.replace(/\\/*x/g, \"y\") // d", "a.replace(//, \"\") "),
         ("if (/\"/.test(s)) b(\"q\")", "if (//.test(s)) b(\"\")"),
         ("a(\"x\") + /'/.test(s)\nb", "a(\"\") + //.test(s)\nb"),
         ("return /[/*]/.test(n) // d", "return //.test(n) "),
@@ -2600,6 +2604,113 @@ fn a_console_call_is_found_however_it_is_written() {
     ] {
         assert_eq!(console_writes(quiet), [], "{quiet}");
     }
+}
+
+#[test]
+fn a_shader_is_found_however_it_is_written() {
+    assert_eq!(
+        shader_uses(
+            "Item {\n    layer{ enabled: true }\n    Item { layer\n        { effect: e } }\n    \
+             a.layer . smooth = true\n    ShaderEffectSource {}\n}\n"
+        ),
+        [
+            (2, "layer{ enabled: true }"),
+            (3, "Item { layer"),
+            (5, "a.layer . smooth = true"),
+            (6, "ShaderEffectSource {}"),
+        ]
+    );
+    assert_eq!(
+        shader_uses("import QtGraphicalEffects 1.0\nQt.createQmlObject(\"ShaderEffect {}\", p)\n"),
+        [
+            (1, "import QtGraphicalEffects 1.0"),
+            (2, "Qt.createQmlObject(\"ShaderEffect {}\", p)")
+        ]
+    );
+    assert_eq!(
+        shader_uses(
+            "a: \"a long string, longer than a line\"\nItem { layer.enabled: true }\n\
+             b: 'import QtGraphicalEffects 1.0; FastBlur {}'\n"
+        ),
+        [
+            (2, "Item { layer.enabled: true }"),
+            (3, "b: 'import QtGraphicalEffects 1.0; FastBlur {}'"),
+        ]
+    );
+    assert_eq!(
+        shader_uses(
+            "Component.onCompleted: made.push(into.children.length, Qt.createQmlObject(\n    'import QtQuick 2.6; Text { text: \"it\\'s :)\"; layer.enabled: true }', into))\n"
+        ),
+        [(2, "'import QtQuick 2.6; Text { text: \"it\\'s :)\"; layer.enabled: true }', into))")]
+    );
+    let nested = "Qt.createQmlObject(head(1) + 'Item { layer { enabled: true } }', p)";
+    assert_eq!(shader_uses(nested), [(1, nested)]);
+    for quiet in [
+        "Label { text: \"layer { is a word\" }",
+        "Label { text: 'Item { layer.enabled: true }' }\nQt.createQmlObject(source(\"(\"), p); f('layer.x')",
+        "Qt.createQmlObject('Item { property bool layer: true }', p)",
+        "g(Qt.createQmlObject(src, p), 'layer.x')",
+        "// layer.enabled: true\n/* ShaderEffect {} */",
+        "Item { layers.x: 1; mylayer.enabled: true; my_layer.x: 1; layer_: 1; property real layer: 2 }",
+    ] {
+        assert_eq!(shader_uses(quiet), [], "{quiet}");
+    }
+}
+
+#[test]
+fn regex_flags_are_no_name_read() {
+    let code = without_comments_or_strings(
+        "var m = /^https?:\\/*([^\\/?#]*)/i.exec(a)\nvar n = /x/img.exec(b) || c / i.e\n\
+         width: parent.width/img.width + w / img.height\n",
+    );
+    assert_eq!(
+        qualified_uses(&code)
+            .into_iter()
+            .filter(|(_, name)| name != "parent")
+            .collect::<Vec<_>>(),
+        [
+            (2, "i".to_string()),
+            (3, "img".to_string()),
+            (3, "img".to_string())
+        ]
+    );
+}
+
+/// Scan the rules read keeps every line of code (`\/*` in a regex opens nothing), blanks every
+/// comment line. Holds while comments start their lines.
+#[test]
+fn the_rules_read_every_line_of_code_and_no_comment() {
+    let files = qml_and_scripts();
+    assert!(!files.is_empty(), "found no .qml or .js files to check");
+
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read qml");
+        let (kept, code) = (without_comments(&text), without_comments_or_strings(&text));
+        // Tree's comments start their lines; no code follows one on its line.
+        let mut in_block = false;
+        for (number, ((line, kept), code)) in
+            text.lines().zip(kept.lines()).zip(code.lines()).enumerate()
+        {
+            let line = line.trim();
+            let comment = in_block || line.starts_with("//") || line.starts_with("/*");
+            if in_block || line.starts_with("/*") {
+                in_block = !line.contains("*/");
+            }
+            let read = |seen: &str| !seen.trim().is_empty();
+            if !line.is_empty() && (read(kept) == comment || read(code) == comment) {
+                offenders.push(format!("{}:{}: {line}", file.display(), number + 1));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "the code the rules read drops these lines of code or keeps these \
+         comments, so a rule passes what it never saw or fails on prose. \
+         A comment that does not start its line also lands here: move it \
+         to a line of its own.\n  {}",
+        offenders.join("\n  ")
+    );
 }
 
 #[test]
@@ -3003,29 +3114,10 @@ fn qml_and_scripts() -> Vec<PathBuf> {
 /// Lines of `source` naming `console.` or calling bare `print(`, however spaced or wrapped.
 fn console_writes(source: &str) -> Vec<(usize, &str)> {
     let code = without_comments_or_strings(source);
-    let own =
-        |at: usize| !code[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_');
-    let then =
-        |at: usize, word: &str, next: char| code[at + word.len()..].trim_start().starts_with(next);
-    let mut lines: Vec<usize> = code
-        .match_indices("console")
-        .filter(|(at, word)| own(*at) && then(*at, word, '.'))
-        .chain(code.match_indices("print").filter(|(at, word)| {
-            own(*at) && then(*at, word, '(') && !code[..*at].trim_end().ends_with('.')
-        }))
-        .map(|(at, _)| code[..at].matches('\n').count())
-        .collect();
-    lines.sort_unstable();
-    lines.dedup();
-    lines
-        .iter()
-        .map(|line| {
-            (
-                line + 1,
-                source.lines().nth(*line).unwrap_or_default().trim(),
-            )
-        })
-        .collect()
+    let found = own_word(&code, "console", &['.'])
+        .chain(own_word(&code, "print", &['(']).filter(|at| !code[..*at].trim_end().ends_with('.')))
+        .map(|at| line_of(&code, at));
+    lines_at(source, found)
 }
 
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
