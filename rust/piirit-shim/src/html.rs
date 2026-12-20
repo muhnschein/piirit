@@ -19,7 +19,8 @@ pub(crate) fn to_text(html: &str) -> String {
     collapse_blank_lines(text.trim())
 }
 
-/// `<head>`, `<script>`, `<style>` with contents, comments.
+/// `<head>`, `<script>`, `<style>` with contents, comments. Other tags copied whole: `<!--` or
+/// `<script` in an attribute value hides nothing.
 ///
 /// Scan, not regex: crate has no regex engine.
 fn drop_hidden(html: &str) -> String {
@@ -50,8 +51,41 @@ fn drop_hidden(html: &str) -> String {
         }
         out.push('<');
         rest = after_bracket;
+        if after_bracket.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/') {
+            if let Some((tag, after_tag)) = split_tag(after_bracket) {
+                out.push_str(tag);
+                out.push('>');
+                rest = after_tag;
+            }
+        }
     }
     out
+}
+
+/// Tag after its `<`, and text after its `>`: first `>` outside a quoted attribute value
+/// (`title="a>b"`). Quote never closed: first `>`, so no text goes. None: no `>` at all.
+fn split_tag(after_bracket: &str) -> Option<(&str, &str)> {
+    let bytes = after_bracket.as_bytes();
+    let mut quote = None;
+    let mut after_equals = false;
+    for (at, &byte) in bytes.iter().enumerate() {
+        match quote {
+            Some(open) if byte == open => quote = None,
+            None if byte == b'>' => {
+                return Some((
+                    after_bracket.get(..at)?,
+                    after_bracket.get(at.saturating_add(1)..)?,
+                ));
+            }
+            // Quote opens a value only right after `=`: `it's` unquoted stays text.
+            None if after_equals && (byte == b'"' || byte == b'\'') => quote = Some(byte),
+            _ => {}
+        }
+        if !byte.is_ascii_whitespace() {
+            after_equals = quote.is_none() && byte == b'=';
+        }
+    }
+    after_bracket.split_once('>')
 }
 
 /// Text after comment opened by `<!--`. Ends at `-->`, not first `>`: Outlook's
@@ -97,7 +131,7 @@ fn replace_tags(html: &str) -> String {
         "h5",
         "h6",
     ];
-    // Next cell's words stay on the row, a space apart.
+    // Cells' words stay on the row, a space apart.
     const CELLS: [&str; 2] = ["td", "th"];
     let mut out = String::with_capacity(html.len());
     // Pending whitespace: one space once text follows. Lost at break.
@@ -118,7 +152,7 @@ fn replace_tags(html: &str) -> String {
             continue;
         }
         // No `>`: text, stop.
-        let Some((tag, after_tag)) = after_bracket.split_once('>') else {
+        let Some((tag, after_tag)) = split_tag(after_bracket) else {
             push_words("<", &mut out, &mut space, &mut fresh);
             push_words(after_bracket, &mut out, &mut space, &mut fresh);
             break;
@@ -136,7 +170,8 @@ fn replace_tags(html: &str) -> String {
             space = false;
             fresh = true;
             out.push('\n');
-        } else if closing && is(&CELLS) {
+        } else if is(&CELLS) {
+            // Either end: `</td>` may be left out.
             space = true;
         }
         rest = after_tag;
@@ -315,6 +350,26 @@ mod tests {
     }
 
     #[test]
+    fn markup_inside_an_attribute_value_is_part_of_the_value() {
+        // Comment or hidden tag there opened nothing: rest of mail was gone.
+        assert_eq!(
+            to_text("<p>before</p><div title='<!-- pending'>after</div><p>End</p>"),
+            "before\nafter\nEnd"
+        );
+        assert_eq!(
+            to_text("<p title=\"<script>\">kept</p><img alt=\"a > b\">too"),
+            "kept\ntoo"
+        );
+        // Unquoted value with an apostrophe: no quote opened.
+        assert_eq!(
+            to_text("<p title=it's>one</p><p title='x'>two</p>"),
+            "one\ntwo"
+        );
+        // Quote never closed: tag ends at first `>`.
+        assert_eq!(to_text("<p title=\"open>words</p>"), "words");
+    }
+
+    #[test]
     fn a_block_starts_a_line_of_its_own() {
         assert_eq!(to_text("intro<p>para</p>after"), "intro\npara\nafter");
         assert_eq!(
@@ -337,6 +392,11 @@ mod tests {
                 "<table><tr><th>Name</th><th>Price</th></tr>\
                  <tr><td>Tea</td><td></td><td>2 &euro;</td></tr></table>"
             ),
+            "Name Price\nTea 2 €"
+        );
+        // End tags left out, as HTML allows.
+        assert_eq!(
+            to_text("<table><tr><th>Name<th>Price<tr><td>Tea<td>2 &euro;</table>"),
             "Name Price\nTea 2 €"
         );
         // Spacer cell: no words, no indent.

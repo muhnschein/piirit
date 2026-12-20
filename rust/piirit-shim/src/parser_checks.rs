@@ -943,6 +943,10 @@ mod tests {
             " href=\"https://e.org/?a=1&amp;b=2\"",
             " /",
             "\n",
+            // Markup and quotes in a value are the value's.
+            " title='<!-- θ'",
+            " alt=\"a > <script\"",
+            " title=it's",
         ])
     }
 
@@ -1015,10 +1019,10 @@ mod tests {
                 } else {
                     format!("<{name}{attributes}>")
                 };
-                // Break tags and blocks either way; a cell's end parts words.
+                // Break tags and blocks either way; a cell parts words.
                 let seen = match name {
                     "br" | "hr" | "p" | "DIV" | "li" | "h1" | "blockquote" => BREAK,
-                    "td" | "TH" if closing => ' ',
+                    "td" | "TH" => ' ',
                     _ => return (tag, String::new()),
                 };
                 (tag, seen.to_string())
