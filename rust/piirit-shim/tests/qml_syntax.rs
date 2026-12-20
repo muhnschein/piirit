@@ -1768,10 +1768,6 @@ fn qualified_uses(code: &str) -> Vec<(usize, String)> {
             continue;
         }
         let name: String = chars[start..end].iter().collect();
-        // `/re/i.exec(s)`: regex flags (Qt 5.6 knows `gim`), not a name.
-        if start > 0 && chars[start - 1] == '/' && name.chars().all(|c| "gim".contains(c)) {
-            continue;
-        }
         // Types, attached props, enums capitalised; numbers not names.
         if !name.starts_with(|c: char| c.is_lowercase() && c.is_alphabetic()) {
             continue;
@@ -1985,7 +1981,7 @@ fn regex_may_start(last: (char, char), word: &str) -> bool {
     !operand || keyword.contains(&word)
 }
 
-/// Rest of a regex literal after its `/`, closing `/` included; whether it closed.
+/// Rest of a regex literal after its `/`, closing `/` and flags included; whether it closed.
 fn regex_body(chars: &mut std::iter::Peekable<std::str::Chars>) -> (String, bool) {
     let mut body = String::new();
     let mut class = false;
@@ -1995,7 +1991,12 @@ fn regex_body(chars: &mut std::iter::Peekable<std::str::Chars>) -> (String, bool
             '\\' => body.extend(chars.next()),
             '[' => class = true,
             ']' => class = false,
-            '/' if !class => return (body, true),
+            '/' if !class => {
+                while let Some(flag) = chars.next_if(|c| is_word(*c)) {
+                    body.push(flag);
+                }
+                return (body, true);
+            }
             _ => {}
         }
     }
@@ -2040,8 +2041,32 @@ fn lines_at(source: &str, lines: impl IntoIterator<Item = usize>) -> Vec<(usize,
         .collect()
 }
 
+/// Each `createQmlObject(...)` in `kept` (strings kept): start, text. Parens in quotes skipped.
+/// Source held in a variable: missed.
+fn made_at_run_time(kept: &str) -> Vec<(usize, &str)> {
+    own_word(kept, "createQmlObject", &['('])
+        .filter_map(|at| {
+            let open = at + kept[at..].find('(')?;
+            let (mut depth, mut quote, mut escaped) = (0_usize, None, false);
+            for (i, c) in kept[open..].char_indices() {
+                match (quote, c) {
+                    _ if escaped => escaped = false,
+                    (Some(_), '\\') => escaped = true,
+                    (Some(open), _) if c == open => quote = None,
+                    (None, '"' | '\'' | '`') => quote = Some(c),
+                    (None, '(') => depth += 1,
+                    (None, ')') if depth == 1 => return Some((open, &kept[open..open + i])),
+                    (None, ')') => depth -= 1,
+                    _ => {}
+                }
+            }
+            None
+        })
+        .collect()
+}
+
 /// Lines of `source` drawing through a shader: `ShaderEffect`, `QtGraphicalEffects` (strings
-/// too: `Qt.createQmlObject`), `layer` then `.` or `{`, however spaced or wrapped.
+/// too), `layer` then `.` or `{` (strings only in `Qt.createQmlObject`), however spaced or wrapped.
 fn shader_uses(source: &str) -> Vec<(usize, &str)> {
     let kept = without_comments(source);
     let code = without_comments_or_strings(source);
@@ -2049,7 +2074,12 @@ fn shader_uses(source: &str) -> Vec<(usize, &str)> {
         .chain(own_word(&kept, "QtGraphicalEffects", &[]))
         .map(|at| line_of(&kept, at));
     let layered = own_word(&code, "layer", &['.', '{']).map(|at| line_of(&code, at));
-    lines_at(source, named.chain(layered))
+    let made: Vec<usize> = made_at_run_time(&kept)
+        .into_iter()
+        .flat_map(|(start, call)| own_word(call, "layer", &['.', '{']).map(move |at| start + at))
+        .map(|at| line_of(&kept, at))
+        .collect();
+    lines_at(source, named.chain(layered).chain(made))
 }
 
 /// No QML draws through its own shader.
@@ -2497,7 +2527,7 @@ fn a_line_comment_hides_no_live_qml() {
             "a(\"x // y\", 'it\\'s /* z', `t ${u}`) // d",
             "a(\"\", '', ``) ",
         ),
-        ("a.replace(/\\/*x/g, \"y\") // d", "a.replace(//g, \"\") "),
+        ("a.replace(/\\/*x/g, \"y\") // d", "a.replace(//, \"\") "),
         ("if (/\"/.test(s)) b(\"q\")", "if (//.test(s)) b(\"\")"),
         ("a(\"x\") + /'/.test(s)\nb", "a(\"\") + //.test(s)\nb"),
         ("return /[/*]/.test(n) // d", "return //.test(n) "),
@@ -2607,8 +2637,19 @@ fn a_shader_is_found_however_it_is_written() {
             (3, "b: 'import QtGraphicalEffects 1.0; FastBlur {}'"),
         ]
     );
+    assert_eq!(
+        shader_uses(
+            "Component.onCompleted: made.push(into.children.length, Qt.createQmlObject(\n    'import QtQuick 2.6; Text { text: \"it\\'s :)\"; layer.enabled: true }', into))\n"
+        ),
+        [(2, "'import QtQuick 2.6; Text { text: \"it\\'s :)\"; layer.enabled: true }', into))")]
+    );
+    let nested = "Qt.createQmlObject(head(1) + 'Item { layer { enabled: true } }', p)";
+    assert_eq!(shader_uses(nested), [(1, nested)]);
     for quiet in [
         "Label { text: \"layer { is a word\" }",
+        "Label { text: 'Item { layer.enabled: true }' }\nQt.createQmlObject(source(\"(\"), p); f('layer.x')",
+        "Qt.createQmlObject('Item { property bool layer: true }', p)",
+        "g(Qt.createQmlObject(src, p), 'layer.x')",
         "// layer.enabled: true\n/* ShaderEffect {} */",
         "Item { layers.x: 1; mylayer.enabled: true; my_layer.x: 1; layer_: 1; property real layer: 2 }",
     ] {
@@ -2619,11 +2660,19 @@ fn a_shader_is_found_however_it_is_written() {
 #[test]
 fn regex_flags_are_no_name_read() {
     let code = without_comments_or_strings(
-        "var m = /^https?:\\/*([^\\/?#]*)/i.exec(a)\nvar n = /x/gm.test(b) || c / i.e + f/u.v\n",
+        "var m = /^https?:\\/*([^\\/?#]*)/i.exec(a)\nvar n = /x/img.exec(b) || c / i.e\n\
+         width: parent.width/img.width + w / img.height\n",
     );
     assert_eq!(
-        qualified_uses(&code),
-        [(2, "i".to_string()), (2, "u".to_string())]
+        qualified_uses(&code)
+            .into_iter()
+            .filter(|(_, name)| name != "parent")
+            .collect::<Vec<_>>(),
+        [
+            (2, "i".to_string()),
+            (3, "img".to_string()),
+            (3, "img".to_string())
+        ]
     );
 }
 
