@@ -186,6 +186,8 @@ struct State {
     unread: std::collections::BTreeMap<u32, u64>,
     /// Scripted: edits so far; numbers each new text.
     edit_count: u32,
+    /// Scripted: text an `arrive` line gave, by message.
+    texts: std::collections::BTreeMap<u32, String>,
 }
 
 impl State {
@@ -506,12 +508,20 @@ impl State {
             .map_or(0, |(chat, _)| *chat)
     }
 
+    /// `message` with text its `arrive` line gave, if any.
+    fn scripted_text(&self, mut message: Value, id: u32) -> Value {
+        if let Some(text) = self.texts.get(&id) {
+            message["text"] = json!(text);
+        }
+        message
+    }
+
     /// One message: seeded shape plus chat, sent data, edit, quote, download hold; shared by
     /// `get_message`/`get_messages` so they agree. Sent-here is own only under
     /// `PIIRIT_FAKE_SELF_SENT`: suite relies on sends returning as someone else's.
     fn full_message(&self, msg: u64) -> Value {
         let id = u32::try_from(msg).unwrap_or_default();
-        let mut message = self.with_read_state(message_object(msg), id);
+        let mut message = self.with_read_state(self.scripted_text(message_object(msg), id), id);
         message["chatId"] = json!(self.chat_of(id));
         if let Some(sent) = self.sent_files.get(&id) {
             message["file"] = sent.file.clone();
@@ -836,7 +846,8 @@ impl State {
     }
 
     /// One `PIIRIT_FAKE_SCRIPT` line: happening at core with no app call, events as core 2.71's.
-    /// `arrive CHAT`, `edit MSG`, `delete MSG` (for everyone): peer's. `read CHAT`: all read on
+    /// `arrive CHAT`, `edit MSG`, `delete MSG` (for everyone): peer's; arrive and edit may end in
+    /// text, `\n` for line breaks. `read CHAT`: all read on
     /// reader's other device. `mark N`: nothing; event of account 0 (no profile's) carrying N,
     /// so test knows app got everything before it.
     fn script(&mut self, line: &str) {
@@ -848,10 +859,18 @@ impl State {
         ) else {
             return;
         };
+        let text = line
+            .splitn(3, ' ')
+            .nth(2)
+            .filter(|text| !text.trim().is_empty())
+            .map(|text| text.replace("\\n", "\n"));
         match verb {
             "arrive" => {
                 self.next_message_id += 1;
                 let msg = self.next_message_id;
+                if let Some(text) = text {
+                    self.texts.insert(msg, text);
+                }
                 self.chats.entry(id).or_default().push(msg);
                 self.chat_order.retain(|chat| *chat != id);
                 self.chat_order.insert(0, id);
@@ -862,8 +881,9 @@ impl State {
                 let chat = self.chat_of(id);
                 if chat != 0 {
                     self.edit_count += 1;
-                    self.edits
-                        .insert(id, format!("message {id}, edit {}", self.edit_count));
+                    let text =
+                        text.unwrap_or_else(|| format!("message {id}, edit {}", self.edit_count));
+                    self.edits.insert(id, text);
                     self.content_changed("MsgsChanged", chat, id);
                 }
             }
@@ -3305,10 +3325,14 @@ async fn serve() {
                                     .count()
                             })
                         });
+                        // One line, as core's preview.
                         let said = scripted.map(|_| {
                             last.map_or_else(
                                 || json!("No messages"),
-                                |msg| state.full_message(u64::from(msg))["text"].clone(),
+                                |msg| {
+                                    let text = state.full_message(u64::from(msg))["text"].clone();
+                                    json!(text.as_str().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" "))
+                                },
                             )
                         });
                         let sender = scripted
