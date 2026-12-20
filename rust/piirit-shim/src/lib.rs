@@ -53,6 +53,8 @@ mod mic_watch;
 mod models;
 mod mute;
 mod page_preview;
+#[cfg(test)]
+mod parser_checks;
 mod pictures;
 mod pinned;
 mod prefetch;

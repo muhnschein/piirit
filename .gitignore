@@ -3,6 +3,10 @@
 **/target/
 Cargo.lock.bak
 
+# ci/fuzz.sh: grown inputs, failing inputs (seeds/ is committed)
+/rust/fuzz/corpus/
+/rust/fuzz/artifacts/
+
 # Sailfish SDK / mb2 / sfdk
 RPMS/
 *.rpm

@@ -15,8 +15,8 @@
 # test server).
 
 .PHONY: check test lint fmt qml-lint packaging-lint lockfile-lint doc-lint \
-        msrv deny workflow-lint leak-check integration harbour vendor-check fetch-server \
-        sonar-report-test apt-install-test changes-test changelog-test core-backtraces-test sonar-reports translations \
+        msrv deny workflow-lint leak-check fuzz fuzz-check integration harbour vendor-check fetch-server \
+        sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test sonar-reports translations \
         cover-icons clean
 
 CARGO ?= cargo
@@ -25,8 +25,8 @@ export QT_QPA_PLATFORM = offscreen
 
 ## CI's steps, same order; keep in step with ci.yml. `msrv` fetches toolchain
 ## first time, `deny` needs advisory DB.
-check: fmt lint test integration doc-lint msrv qml-lint lockfile-lint packaging-lint \
-       harbour sonar-report-test apt-install-test changes-test changelog-test core-backtraces-test vendor-check \
+check: fmt lint test fuzz-check integration doc-lint msrv qml-lint lockfile-lint packaging-lint \
+       harbour sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test vendor-check \
        deny workflow-lint
 
 ## Unit, integration, Qt event-loop tests.
@@ -116,6 +116,16 @@ workflow-lint:
 leak-check:
 	./ci/leak-check.sh
 
+## libFuzzer on message parsers, 5 min each; not in `check` (weekly in
+## scheduled.yml). Needs nightly, cargo-fuzz: ci/fuzz.sh.
+fuzz:
+	./ci/fuzz.sh
+
+## rust/fuzz still compiles: it builds five shim files by path, outside the
+## workspace, so nothing else notices one of them needing the rest of the shim.
+fuzz-check:
+	cd rust/fuzz && $(CARGO) check --locked --all-targets
+
 ## Fetch the pinned upstream deltachat-rpc-server binaries (network).
 fetch-server:
 	./scripts/fetch-rpc-server.sh
@@ -144,6 +154,10 @@ changes-test:
 ## changelog.d/ entries and scripts/changelog-draft.sh; wrong = entry lost from release notes.
 changelog-test:
 	./ci/changelog-selftest.sh
+
+## ci/pr-rules.sh judges a PR's title and changelog entry; wrong = change released unnamed, or every PR red.
+pr-rules-test:
+	./ci/pr-rules-selftest.sh
 
 ## ci/core-backtraces.sh reads a crashed test's core; wrong = crash with no stack.
 core-backtraces-test:

@@ -107,6 +107,7 @@ impl Watch {
             if Instant::now() >= deadline {
                 return false;
             }
+            #[allow(clippy::disallowed_methods)] // Poll's gap; the count ends the wait.
             std::thread::sleep(Duration::from_millis(50));
         }
         true
@@ -295,6 +296,7 @@ fn starting_and_stopping_at_any_moment_is_safe() {
     // Dropped at once: mid-connection, mid-listing, after answer.
     for round in 0..40_u64 {
         let watch = Watch::start("churn", me, Some(&server));
+        #[allow(clippy::disallowed_methods)] // Times the drop; waits on nothing.
         std::thread::sleep(Duration::from_micros(round * 250));
         drop(watch);
     }

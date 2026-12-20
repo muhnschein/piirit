@@ -32,6 +32,7 @@ fn a_step_that_runs_long_still_gives_the_next_its_whole_wait() {
     // Overruns its own wait and next one's: from-start times would run next at once.
     let mark = ended.clone();
     plan.after(0, move || {
+        #[allow(clippy::disallowed_methods)] // The overrun under test.
         std::thread::sleep(Duration::from_millis(1500));
         *mark.borrow_mut() = Some(Instant::now());
     });
