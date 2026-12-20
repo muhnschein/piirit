@@ -9,7 +9,7 @@
 # Doctests: not nextest. Makefile and ci.yml run `cargo test --doc`; packaging-lint checks both.
 
 [profile.default]
-# Qt test waiting on a never-arriving signal hangs, not fails. Warn 30s (slowest ~12s), kill at 4x.
+# Qt test waiting on a never-arriving signal hangs, not fails. Warn 30s (slowest ~18s), kill at 4x.
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # No retries: a pass-on-retry is a defect to see (phone delete run looked like a flake).

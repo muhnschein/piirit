@@ -291,8 +291,8 @@ pub fn value_of<'a>(steps: &'a [(String, String)], label: &str) -> &'a str {
 #[derive(Default)]
 pub struct Plan(Vec<Entry>);
 
-/// Wait in s, tries, whether to wait for settled core first, the step.
-type Entry = (u64, u32, bool, Check);
+/// Wait, tries, whether to wait for settled core first, the step.
+type Entry = (Duration, u32, bool, Check);
 
 /// One step's work. Told whether it is last try; says whether done.
 type Check = Box<dyn FnMut(bool) -> bool>;
@@ -318,7 +318,7 @@ impl Plan {
     fn push(&mut self, wait: u64, settle: bool, step: impl FnOnce() + 'static) {
         let mut step = Some(step);
         self.0.push((
-            wait,
+            Duration::from_secs(wait),
             1,
             settle,
             Box::new(move |_| {
@@ -334,6 +334,11 @@ impl Plan {
     /// `tries` ran; last try told so (record what is there). Waits on condition, not clock: loaded
     /// runner may take seconds.
     pub fn until(&mut self, every: u64, tries: u32, check: impl FnMut(bool) -> bool + 'static) {
+        self.poll(Duration::from_secs(every), tries, check);
+    }
+
+    /// [`Plan::until`] with wait under a second: test of hundreds of steps.
+    pub fn poll(&mut self, every: Duration, tries: u32, check: impl FnMut(bool) -> bool + 'static) {
         self.0.push((every, tries.max(1), false, Box::new(check)));
     }
 
@@ -347,9 +352,9 @@ impl Plan {
 
     /// Plan's one `single_shot`: each schedules next only once it ran.
     #[allow(clippy::disallowed_methods)] // Plan's own timer.
-    fn fire(self, wait: u64, tries: u32, settle: bool, check: Check) {
+    fn fire(self, wait: Duration, tries: u32, settle: bool, check: Check) {
         let mut pending = Some((check, self));
-        single_shot(Duration::from_secs(wait), move || {
+        single_shot(wait, move || {
             if let Some((check, rest)) = pending.take() {
                 if settle {
                     rest.settle(SETTLE_LIMIT, check);
@@ -367,7 +372,7 @@ impl Plan {
             if left == 0 {
                 eprintln!("plan: core still busy after {SETTLE_LIMIT} polls; step runs anyway");
             }
-            self.attempt(0, 1, check);
+            self.attempt(Duration::ZERO, 1, check);
             return;
         }
         let mut pending = Some((check, self));
@@ -378,7 +383,7 @@ impl Plan {
         });
     }
 
-    fn attempt(self, wait: u64, tries: u32, mut check: Check) {
+    fn attempt(self, wait: Duration, tries: u32, mut check: Check) {
         let last = tries <= 1;
         if check(last) || last {
             self.run();

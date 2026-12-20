@@ -140,7 +140,8 @@ struct State {
     blocked: std::collections::BTreeSet<u32>,
     /// Messages whose remainder was requested; see `downloadState`.
     downloaded: std::collections::BTreeSet<u32>,
-    /// Chats marked unread from list, per account; cleared when noticed. Flag only, no count.
+    /// Chats with something unread, per account: arrival (own sends too: echoed as arrivals) or
+    /// `markfresh_chat` sets, read clears. Flag only, no count.
     fresh: std::collections::BTreeSet<(u32, u32)>,
     /// Reactions by message, then contact (one list each); own send replaces own list.
     reactions: std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<String>>>,
@@ -178,6 +179,13 @@ struct State {
     pin_notices: std::collections::BTreeMap<u32, (u32, bool, u32)>,
     /// Saved Messages copy by original message (`save_msgs`).
     saved: std::collections::BTreeMap<u32, u32>,
+    /// `PIIRIT_FAKE_SCRIPT` set: messages keep read state, list rows count and preview them,
+    /// chats belong to one account ([`script_owner`]). Off: suite's stateless answers.
+    scripted: bool,
+    /// Scripted: unread incoming by message, 10 fresh or 13 noticed; absent is seen.
+    unread: std::collections::BTreeMap<u32, u64>,
+    /// Scripted: edits so far; numbers each new text.
+    edit_count: u32,
 }
 
 impl State {
@@ -502,8 +510,8 @@ impl State {
     /// `get_message`/`get_messages` so they agree. Sent-here is own only under
     /// `PIIRIT_FAKE_SELF_SENT`: suite relies on sends returning as someone else's.
     fn full_message(&self, msg: u64) -> Value {
-        let mut message = message_object(msg);
         let id = u32::try_from(msg).unwrap_or_default();
+        let mut message = self.with_read_state(message_object(msg), id);
         message["chatId"] = json!(self.chat_of(id));
         if let Some(sent) = self.sent_files.get(&id) {
             message["file"] = sent.file.clone();
@@ -627,6 +635,8 @@ impl State {
         // To top: list reorders.
         self.chat_order.retain(|chat| *chat != chat_id);
         self.chat_order.insert(0, chat_id);
+        // Core says `IncomingMsg` for fresh messages only: row counts it unread.
+        self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
             "contextId": account_id,
             "event": {"kind": "IncomingMsg", "chatId": chat_id, "msgId": id},
@@ -688,6 +698,7 @@ impl State {
         let messages = self.chats.entry(chat_id).or_default();
         let at = messages.len().saturating_sub(1);
         messages.insert(at, id);
+        self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
             "contextId": account_id,
             "event": {"kind": "IncomingMsg", "chatId": chat_id, "msgId": id},
@@ -743,6 +754,162 @@ impl State {
         }));
     }
 
+    /// Core's three events for one chat's content change (`emit_msgs_changed`,
+    /// `emit_incoming_msg`): first names `msg` (0: none).
+    fn content_changed(&mut self, kind: &str, chat: u32, msg: u32) {
+        let account = script_owner(chat);
+        for event in [
+            json!({"kind": kind, "chatId": chat, "msgId": msg}),
+            json!({"kind": "ChatlistChanged"}),
+            json!({"kind": "ChatlistItemChanged", "chatId": chat}),
+        ] {
+            self.events
+                .push_back(json!({"contextId": account, "event": event}));
+        }
+    }
+
+    /// Core's two events for chat whose messages were noticed or seen.
+    fn noticed(&mut self, chat: u32) {
+        let account = script_owner(chat);
+        for event in [
+            json!({"kind": "MsgsNoticed", "chatId": chat}),
+            json!({"kind": "ChatlistItemChanged", "chatId": chat}),
+        ] {
+            self.events
+                .push_back(json!({"contextId": account, "event": event}));
+        }
+    }
+
+    /// Scripted message state: 10 fresh, 13 noticed, 16 seen.
+    fn state_of(&self, msg: u32) -> u64 {
+        self.unread.get(&msg).copied().unwrap_or(16)
+    }
+
+    /// Scripted: message carries its state now. Else as seeded.
+    fn with_read_state(&self, mut message: Value, msg: u32) -> Value {
+        if self.scripted {
+            message["state"] = json!(self.state_of(msg));
+        }
+        message
+    }
+
+    /// Scripted `marknoticed_chat`, as core: fresh become noticed; none fresh, nothing said.
+    fn notice_chat(&mut self, chat: u32) {
+        let fresh: Vec<u32> = self
+            .chats
+            .get(&chat)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|msg| self.unread.get(msg) == Some(&10))
+            .collect();
+        if fresh.is_empty() {
+            return;
+        }
+        for msg in fresh {
+            self.unread.insert(msg, 13);
+        }
+        self.noticed(chat);
+        // `on_archived_chats_maybe_noticed`: archive link's row, same profile, every time.
+        let account = script_owner(chat);
+        for event in [
+            json!({"kind": "MsgsChanged", "chatId": ARCHIVED_LINK, "msgId": 0}),
+            json!({"kind": "ChatlistChanged"}),
+            json!({"kind": "ChatlistItemChanged", "chatId": ARCHIVED_LINK}),
+        ] {
+            self.events
+                .push_back(json!({"contextId": account, "event": event}));
+        }
+    }
+
+    /// Scripted `markseen_msgs`, as core: unread become seen, each chat touched says so.
+    fn see_messages(&mut self, ids: &[u32]) {
+        let mut chats = std::collections::BTreeSet::new();
+        for msg in ids {
+            if self.unread.remove(msg).is_some() {
+                chats.insert(self.chat_of(*msg));
+            }
+        }
+        for chat in chats {
+            self.noticed(chat);
+        }
+    }
+
+    /// One `PIIRIT_FAKE_SCRIPT` line: happening at core with no app call, events as core 2.71's.
+    /// `arrive CHAT`, `edit MSG`, `delete MSG` (for everyone): peer's. `read CHAT`: all read on
+    /// reader's other device. `mark N`: nothing; event of account 0 (no profile's) carrying N,
+    /// so test knows app got everything before it.
+    fn script(&mut self, line: &str) {
+        self.seed_chats();
+        let mut words = line.split_whitespace();
+        let (Some(verb), Some(id)) = (
+            words.next(),
+            words.next().and_then(|id| id.parse::<u32>().ok()),
+        ) else {
+            return;
+        };
+        match verb {
+            "arrive" => {
+                self.next_message_id += 1;
+                let msg = self.next_message_id;
+                self.chats.entry(id).or_default().push(msg);
+                self.chat_order.retain(|chat| *chat != id);
+                self.chat_order.insert(0, id);
+                self.unread.insert(msg, 10);
+                self.content_changed("IncomingMsg", id, msg);
+            }
+            "edit" => {
+                let chat = self.chat_of(id);
+                if chat != 0 {
+                    self.edit_count += 1;
+                    self.edits
+                        .insert(id, format!("message {id}, edit {}", self.edit_count));
+                    self.content_changed("MsgsChanged", chat, id);
+                }
+            }
+            "delete" => {
+                let chat = self.chat_of(id);
+                if chat != 0 {
+                    let account = script_owner(chat);
+                    for messages in self.chats.values_mut() {
+                        messages.retain(|msg| *msg != id);
+                    }
+                    self.unread.remove(&id);
+                    self.events.push_back(json!({
+                        "contextId": account,
+                        "event": {"kind": "MsgDeleted", "chatId": chat, "msgId": id},
+                    }));
+                    // `delete_msgs_locally_done`: chat, its row again, then "something, somewhere".
+                    self.content_changed("MsgsChanged", chat, 0);
+                    for event in [
+                        json!({"kind": "ChatlistItemChanged", "chatId": chat}),
+                        json!({"kind": "MsgsChanged", "chatId": 0, "msgId": 0}),
+                        json!({"kind": "ChatlistChanged"}),
+                    ] {
+                        self.events
+                            .push_back(json!({"contextId": account, "event": event}));
+                    }
+                }
+            }
+            "read" => {
+                let unread: Vec<u32> = self
+                    .chats
+                    .get(&id)
+                    .into_iter()
+                    .flatten()
+                    .copied()
+                    .filter(|msg| self.unread.contains_key(msg))
+                    .collect();
+                self.see_messages(&unread);
+            }
+            "mark" => self.events.push_back(json!({
+                "contextId": 0,
+                "event": {"kind": "WebxdcInstanceDeleted", "msgId": id},
+            })),
+            _ => {}
+        }
+    }
+
     /// Configure account; permille progress, then 1000.
     fn configure(&mut self, account_id: u32) {
         for account in &mut self.accounts {
@@ -757,6 +924,16 @@ impl State {
             }));
         }
     }
+}
+
+/// Core's `DC_CHAT_ID_ARCHIVED_LINK`.
+const ARCHIVED_LINK: u32 = 6;
+
+/// Scripted: account a chat belongs to. Ids from 1000 name it in their thousands, rest are
+/// first account's. Unscripted every account lists every chat; same id in two profiles (real
+/// core numbers each profile's chats alike) is not played.
+fn script_owner(chat: u32) -> u32 {
+    (chat / 1000).max(1)
 }
 
 /// Start time, journal clock.
@@ -1501,6 +1678,24 @@ async fn serve() {
             }
         });
     }
+    // Peer and other-device happenings: `PIIRIT_FAKE_SCRIPT` = file test drops, a line each
+    // (`State::script`), taken whole and in order. Watched as pins above.
+    if let Some(path) = std::env::var_os("PIIRIT_FAKE_SCRIPT") {
+        state.lock().await.scripted = true;
+        let state = state.clone();
+        tokio::spawn(async move {
+            let path = std::path::PathBuf::from(path);
+            loop {
+                file_present(&path, true).await;
+                let asked = tokio::fs::read_to_string(&path).await.unwrap_or_default();
+                let _ = tokio::fs::remove_file(&path).await;
+                let mut state = state.lock().await;
+                for line in asked.lines() {
+                    state.script(line);
+                }
+            }
+        });
+    }
     // Pictures arriving in gallery group (chat 2) when test says: `PIIRIT_FAKE_ARRIVALS` = file
     // test drops, a line per picture (`quiet`: events lost, core's overflow case; only reread
     // finds it). Landed before next request read: on test's clock, not this process's.
@@ -1869,10 +2064,14 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.fresh.remove(&(account, chat));
-                    state.events.push_back(json!({
-                        "contextId": account,
-                        "event": {"kind": "MsgsNoticed", "chatId": chat},
-                    }));
+                    if state.scripted {
+                        state.notice_chat(chat);
+                    } else {
+                        state.events.push_back(json!({
+                            "contextId": account,
+                            "event": {"kind": "MsgsNoticed", "chatId": chat},
+                        }));
+                    }
                     ok(&id, &Value::Null)
                 }
                 "markfresh_chat" => {
@@ -1897,7 +2096,7 @@ async fn serve() {
                     ok(&id, &Value::Null)
                 }
                 // Read position: last unseen run, newest back to first seen, as core; from
-                // `message_object` states so fake agrees with itself.
+                // `message_object` states (scripted: kept ones) so fake agrees with itself.
                 "get_first_unread_message_of_chat" => {
                     let chat = positional(1)
                         .as_u64()
@@ -1914,10 +2113,14 @@ async fn serve() {
                         .iter()
                         .rev()
                     {
-                        match message_object(u64::from(*msg))
-                            .get("state")
-                            .and_then(Value::as_u64)
-                        {
+                        let read = if state.scripted {
+                            Some(state.state_of(*msg))
+                        } else {
+                            message_object(u64::from(*msg))
+                                .get("state")
+                                .and_then(Value::as_u64)
+                        };
+                        match read {
                             // InSeen
                             Some(16) => break,
                             // InFresh, InNoticed
@@ -1931,22 +2134,55 @@ async fn serve() {
                 "get_fresh_msgs" => {
                     let account = account_id();
                     let state = state.lock().await;
-                    let ids: Vec<u32> = state
-                        .fresh
-                        .iter()
-                        .filter(|(owner, _)| *owner == account)
-                        .filter_map(|(_, chat)| {
-                            state
-                                .chats
-                                .get(chat)
-                                .and_then(|messages| messages.last().copied())
-                        })
-                        .collect();
+                    let ids: Vec<u32> = if state.scripted {
+                        state
+                            .unread
+                            .iter()
+                            .filter(|(msg, read)| {
+                                **read == 10 && script_owner(state.chat_of(**msg)) == account
+                            })
+                            .map(|(msg, _)| *msg)
+                            .collect()
+                    } else {
+                        state
+                            .fresh
+                            .iter()
+                            .filter(|(owner, _)| *owner == account)
+                            .filter_map(|(_, chat)| {
+                                state
+                                    .chats
+                                    .get(chat)
+                                    .and_then(|messages| messages.last().copied())
+                            })
+                            .collect()
+                    };
                     ok(&id, &json!(ids))
+                }
+                "markseen_msgs" => {
+                    let ids: Vec<u32> = positional(1)
+                        .as_array()
+                        .map(|array| {
+                            array
+                                .iter()
+                                .filter_map(Value::as_u64)
+                                .filter_map(|value| u32::try_from(value).ok())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    if state.scripted {
+                        state.see_messages(&ids);
+                    } else {
+                        let account = account_id();
+                        for msg in ids {
+                            let chat = state.chat_of(msg);
+                            state.fresh.remove(&(account, chat));
+                        }
+                    }
+                    ok(&id, &Value::Null)
                 }
                 "start_io"
                 | "maybe_network"
-                | "markseen_msgs"
                 | "set_chat_visibility"
                 | "resend_messages"
                 // Forgotten; tests read journal.
@@ -2998,7 +3234,7 @@ async fn serve() {
                     // that fails on device.
                     let query = positional(2).as_str().unwrap_or("").to_string();
                     let searching = !query.is_empty();
-                    let entries = if archived_only {
+                    let mut entries = if archived_only {
                         state.archived_order.clone()
                     } else if searching {
                         let mut all = state.chat_order.clone();
@@ -3007,6 +3243,10 @@ async fn serve() {
                     } else {
                         state.chat_order.clone()
                     };
+                    if state.scripted {
+                        let account = account_id();
+                        entries.retain(|chat| script_owner(*chat) == account);
+                    }
                     // Slow *ordinary* list: stale answer lands last. Concurrent as core; delays own
                     // reply.
                     if !archived_only {
@@ -3055,6 +3295,25 @@ async fn serve() {
                             .and_then(|messages| messages.last().copied());
                         let last_type = last.map(|msg| message_object(u64::from(msg))["viewType"].clone());
                         let voice = draft.is_none() && last_type.as_ref().is_some_and(|kind| kind == "Voice");
+                        // Scripted: row says what chat holds now, as core's.
+                        let scripted = u32::try_from(chat).ok().filter(|_| state.scripted);
+                        let unread = scripted.map(|chat| {
+                            state.chats.get(&chat).map_or(0, |messages| {
+                                messages
+                                    .iter()
+                                    .filter(|msg| state.unread.get(msg) == Some(&10))
+                                    .count()
+                            })
+                        });
+                        let said = scripted.map(|_| {
+                            last.map_or_else(
+                                || json!("No messages"),
+                                |msg| state.full_message(u64::from(msg))["text"].clone(),
+                            )
+                        });
+                        let sender = scripted
+                            .filter(|chat| last.is_some() && state.is_group(*chat))
+                            .map(|_| "Ada Lovelace");
                         items.insert(
                             chat.to_string(),
                             json!({
@@ -3063,19 +3322,19 @@ async fn serve() {
                                 "avatarPath": u32::try_from(chat)
                                     .ok()
                                     .and_then(|chat| state.group_images.get(&chat)),
-                                "summaryText1": draft.map(|_| "Draft"),
-                                "summaryText2": draft.map_or_else(
+                                "summaryText1": draft.map(|_| "Draft").or(sender),
+                                "summaryText2": said.unwrap_or_else(|| json!(draft.map_or_else(
                                     || if voice {
                                         VOICE_SUMMARY.to_string()
                                     } else {
                                         format!("last in {chat}")
                                     },
                                     Clone::clone,
-                                ),
+                                ))),
                                 "lastMessageId": last,
                                 "lastMessageType": last_type,
                                 "summaryStatus": if draft.is_some() { 19 } else { 0 },
-                                "freshMessageCounter": u32::from(fresh),
+                                "freshMessageCounter": unread.unwrap_or(usize::from(fresh)),
                                 "isMuted": u32::try_from(chat)
                                     .is_ok_and(|chat| state.muted.contains(&chat)),
                                 // Self and device chats when named; cover omits.
@@ -3636,6 +3895,21 @@ async fn serve() {
             } else {
                 response
             };
+            // Messages read, then held: event of a later change overtakes answer (as core's two
+            // channels allow). Reader must ask again.
+            let overtaken = delay("PIIRIT_FAKE_STALE_MS");
+            if method == "get_messages" && !overtaken.is_zero() {
+                tokio::time::sleep(overtaken).await;
+            }
+            // List rows read, then held while `PIIRIT_FAKE_ITEMS_GATE` file there; `.held` beside
+            // it says so. Test acts between read and answer.
+            if let Some(gate) = std::env::var_os("PIIRIT_FAKE_ITEMS_GATE")
+                .map(std::path::PathBuf::from)
+                .filter(|gate| method == "get_chatlist_items_by_entries" && gate.exists())
+            {
+                let _ = tokio::fs::write(gate.with_extension("held"), b"").await;
+                file_present(&gate, false).await;
+            }
             let mut out = stdout.lock().await;
             let _ = out.write_all(response.to_string().as_bytes()).await;
             let _ = out.write_all(b"\n").await;
