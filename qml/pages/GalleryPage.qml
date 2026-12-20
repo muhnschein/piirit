@@ -322,7 +322,7 @@ Page {
                     objectName: "videoView"
                     fileUrl: slide.fileUrl
                     fileName: slide.fileName
-                    mimeType: model.file_mime.length > 0 ? model.file_mime : "video/mp4"
+                    mimeType: Media.videoMime(model.file_mime)
                     active: slide.active
                     kept: slide.kept
                     controlsShown: page.controlsShown

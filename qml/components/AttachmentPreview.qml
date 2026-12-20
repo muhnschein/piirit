@@ -319,7 +319,8 @@ Item {
                     sourceSize.width: width
                     sourceSize.height: height
                     // Default fillMode crops; naming enum breaks headless stub.
-                    mimeType: root.fileMime
+                    // Always video: type may land after file, platform keeps first (#495).
+                    mimeType: Media.videoMime(root.fileMime)
                     source: root.fileUrl
                 }
 
