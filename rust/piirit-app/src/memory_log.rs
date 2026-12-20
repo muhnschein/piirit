@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 /// Start if env is whole seconds. Daemon thread: dies with process.
+#[allow(clippy::disallowed_methods)] // `sleep` = the log's period.
 pub fn start_from_env() {
     let Some(every) = std::env::var("PIIRIT_MEMORY_LOG")
         .ok()

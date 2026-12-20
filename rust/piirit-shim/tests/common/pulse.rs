@@ -155,6 +155,7 @@ impl Daemon {
                 "pulseaudio did not open its socket: {}",
                 self.log()
             );
+            #[allow(clippy::disallowed_methods)] // Poll's gap; the socket ends the wait.
             std::thread::sleep(Duration::from_millis(20));
         }
     }
