@@ -4,6 +4,8 @@
 //! (github.com/trufae/parla, `storage_quota.vala`), core's own percent and sentence. Own relay:
 //! `quota_from_report`; all relays (profile rows): `transport_reports`.
 
+use crate::entities::leading;
+
 // `get_connectivity` bands (at or above): 1000 not connected, 2000 connecting, 3000 working,
 // 4000 idle.
 
@@ -188,33 +190,17 @@ fn strip_tags(html: &str) -> String {
                 out.push(' ');
             }
             _ if in_tag => {}
-            '&' => {
-                let (decoded, after) = decode_entity(chars.as_str());
-                out.push_str(decoded);
-                chars = after.chars();
-            }
+            '&' => match leading(chars.as_str()) {
+                Some((decoded, after)) => {
+                    out.push(decoded);
+                    chars = after.chars();
+                }
+                None => out.push('&'),
+            },
             _ => out.push(c),
         }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Character an entity stands for, and text after it. Unknown entity: left as `&`.
-fn decode_entity(rest: &str) -> (&'static str, &str) {
-    for (entity, decoded) in [
-        ("amp;", "&"),
-        ("lt;", "<"),
-        ("gt;", ">"),
-        ("quot;", "\""),
-        ("apos;", "'"),
-        ("nbsp;", " "),
-        ("#39;", "'"),
-    ] {
-        if let Some(after) = rest.strip_prefix(entity) {
-            return (decoded, after);
-        }
-    }
-    ("&", rest)
 }
 
 #[cfg(test)]
