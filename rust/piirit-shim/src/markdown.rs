@@ -28,11 +28,15 @@ fn styled(text: &str) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut fence = Fence::default();
     for line in text.split('\n') {
-        let trimmed = line.trim_start();
-        if is_fence(trimmed) {
+        let mut line = line;
+        if let Some(words) = fence_words(line.trim_start()) {
             fence.cross(&mut lines);
-            continue;
+            if words.is_empty() {
+                continue;
+            }
+            line = words;
         }
+        let trimmed = line.trim_start();
         let mut out = String::with_capacity(line.len().saturating_add(8));
         if fence.opening {
             out.push_str("<pre>");
@@ -49,9 +53,22 @@ fn styled(text: &str) -> String {
     join_styled(&lines)
 }
 
-/// Fence marker: three backticks or tildes, optional language.
-fn is_fence(trimmed: &str) -> bool {
-    trimmed.starts_with("```") || trimmed.starts_with("~~~")
+/// Fence line: three or more backticks or tildes first. What follows them: "" for nothing or
+/// a language word (hidden), else words to show: first code line of block they open, text
+/// after block they close (other chat apps take code so). Marks again on the line
+/// (` ```ls``` `): no fence, `code_span`.
+fn fence_words(trimmed: &str) -> Option<&str> {
+    let mark = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let after = trimmed.trim_start_matches(mark);
+    let marks = trimmed.get(..3)?;
+    if trimmed.len().saturating_sub(after.len()) < 3 || after.contains(marks) {
+        return None;
+    }
+    let words = after.trim();
+    let language = words
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "+-#._".contains(c));
+    Some(if language { "" } else { words })
 }
 
 /// Code-block state between lines.
@@ -64,7 +81,7 @@ struct Fence {
 }
 
 impl Fence {
-    /// Fence line (language word too): never shown, leaves no line; block opens or closes.
+    /// Fence marks (language word too): never shown, leave no line; block opens or closes.
     /// Open tag goes on next line, close on line before. Nothing drawn since open: no block.
     fn cross(&mut self, lines: &mut [String]) {
         if !self.inside {
@@ -208,14 +225,21 @@ fn inline(line: &str, out: &mut String) {
     }
 }
 
-/// `` `code` ``: shown as typed, markers and all.
+/// `` `code` ``, or ` ```code``` ` on one line: shown as typed, markers and all.
 fn code_span(rest: &str, out: &mut String) -> Option<usize> {
-    let inner = rest.strip_prefix('`')?;
-    let (code, _) = inner.split_once('`').filter(|(code, _)| !code.is_empty())?;
+    let (marks, typed, code) = ["```", "`"].into_iter().find_map(|marks| {
+        let (typed, _) = rest.strip_prefix(marks)?.split_once(marks)?;
+        let code = if marks.len() == 1 {
+            typed
+        } else {
+            typed.trim()
+        };
+        (!code.is_empty()).then_some((marks, typed, code))
+    })?;
     out.push_str("<tt>");
     push_escaped(out, code);
     out.push_str("</tt>");
-    Some(code.len().saturating_add(2))
+    Some(typed.len().saturating_add(marks.len().saturating_mul(2)))
 }
 
 /// Href mark of link whose label is not its address: tap shows address first
@@ -459,8 +483,59 @@ mod tests {
             "before<pre>let x;</pre>"
         );
         assert_eq!(render("```\n```\nx"), "x");
+        assert_eq!(render("~~~~\n*x*\n~~~~"), "<pre>*x*</pre>");
+        assert_eq!(render("``` c++ \nx\n```"), "<pre>x</pre>");
         assert_eq!(render("```\nopen"), "<pre>open</pre>");
         assert_eq!(render("**bold *and* more**"), "<b>bold <i>and</i> more</b>");
+    }
+
+    #[test]
+    fn code_between_fence_marks_on_one_line_is_code_not_a_fence() {
+        assert_eq!(render("see:\n```ls```"), "see:<br><tt>ls</tt>");
+        assert_eq!(
+            render("```ls -la``` lists files\n**then** go"),
+            "<tt>ls -la</tt> lists files<br><b>then</b> go"
+        );
+        assert_eq!(render("``` a < b ``` c"), "<tt>a &lt; b</tt> c");
+        assert_eq!(
+            render("run ```x``` and `y`"),
+            "run <tt>x</tt> and <tt>y</tt>"
+        );
+        // Inside a block: code like any other, block stays open.
+        assert_eq!(
+            render("```\n```ls```\nmore\n```"),
+            "<pre>```ls```\nmore</pre>"
+        );
+        // Spaces alone are code only between single marks.
+        assert_eq!(styled("` `"), "<tt> </tt>");
+        assert_eq!(styled("``` ```"), "``<tt> </tt>``");
+        assert_eq!(
+            styled("~~~struck, no fence~~~"),
+            "<s>~struck, no fence</s>~"
+        );
+    }
+
+    #[test]
+    fn words_after_fence_marks_are_shown_and_the_block_still_opens_and_closes() {
+        // More than a language word: first line of the code, as other chat apps take it.
+        assert_eq!(
+            render("Try:\n```sudo apt update\nsudo apt upgrade\n```\nThen *reboot*"),
+            "Try:<pre>sudo apt update\nsudo apt upgrade</pre>Then <i>reboot</i>"
+        );
+        assert_eq!(
+            render("```{r}\nx <- 1\n```\n*after*"),
+            "<pre>{r}\nx &lt;- 1</pre><i>after</i>"
+        );
+        assert_eq!(styled("``` hello *world*"), "<pre>hello *world*</pre>");
+        assert_eq!(styled("~~~ not closed\nx"), "<pre>not closed\nx</pre>");
+        // After the closing marks: text again.
+        assert_eq!(
+            render("```\ncode\n``` and *then* text\nmore"),
+            "<pre>code</pre>and <i>then</i> text<br>more"
+        );
+        assert_eq!(render("```\n``` only *text*"), "only <i>text</i>");
+        // Two marks are none.
+        assert_eq!(styled("``\n*x*"), "``<br><i>x</i>");
     }
 
     #[test]

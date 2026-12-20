@@ -1,5 +1,5 @@
 //! piirit-shim's message parsers and their checks, compiled from its sources by path: no Qt,
-//! no `FFmpeg`, built in seconds. Works while those five files use nothing else of the shim,
+//! no `FFmpeg`, built in seconds. Works while those six files use nothing else of the shim,
 //! no crate but `std`; `make fuzz-check` (PR gate) builds this.
 
 // Shim calls what targets don't.
@@ -7,6 +7,8 @@
 
 #[path = "../../piirit-shim/src/connectivity.rs"]
 mod connectivity;
+#[path = "../../piirit-shim/src/entities.rs"]
+mod entities;
 #[path = "../../piirit-shim/src/html.rs"]
 mod html;
 #[path = "../../piirit-shim/src/links.rs"]
