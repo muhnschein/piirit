@@ -1,7 +1,8 @@
 //! Arrival landing while list's refresh is out is announced from rows read after it, not from
 //! that refresh's: notification said chat's previous message, or nothing for a new chat. Chat
 //! read before list reads its row, or while that answer is on the way: no banner, older
-//! notification goes.
+//! notification goes. Message opening with quote lines announced and restated by its own words
+//! after them (#496).
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -52,6 +53,10 @@ const PROBE_QML: &str = r"
         function note(chatId) {
             var note = notifier.item.notes[chatId]
             return note ? note.isPublished + '/' + note.bannerCount : 'none'
+        }
+        function said(chatId) {
+            var note = notifier.item.notes[chatId]
+            return note ? note.body + '|' + note.previewBody : 'none'
         }
     }
 ";
@@ -248,5 +253,39 @@ fn a_chat_read_while_its_row_is_on_the_way_raises_no_banner_but_its_next_message
         Some("true/1"),
         "chat 4's next message, after the read, raised no notification. After each look: \
          {seen:?}"
+    );
+}
+
+#[test]
+fn a_reply_opening_with_quote_lines_is_announced_by_its_own_words() {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let keep = std::rc::Rc::clone(&seen);
+    // Bot's reply repeats the quote as Markdown above its words (core keeps such text); then edits
+    // it. Chat 5 one to one, message 101.
+    play(
+        "list-announces-quote",
+        &[
+            Do::Script(
+                "arrive 5 > ORIGINAL quoted text\\n> its second line\\n\\nACTUAL new reply\nmark 1\n",
+            ),
+            Do::Look,
+            Do::Script("edit 101 > ORIGINAL quoted text\\n\\nEDITED reply\nmark 2\n"),
+            Do::Look,
+        ],
+        move |call| keep.borrow_mut().push(call("said", &[QVariant::from(5)])),
+    );
+
+    let seen = seen.borrow();
+    assert_eq!(
+        seen.first().map(String::as_str),
+        Some("ACTUAL new reply|ACTUAL new reply"),
+        "the notification for a reply opening with quote lines did not lead with its new words. \
+         After each look: {seen:?}"
+    );
+    assert_eq!(
+        seen.get(1).map(String::as_str),
+        // Restated in place: no banner text.
+        Some("EDITED reply|"),
+        "the edited reply's notification did not say its new words. After each look: {seen:?}"
     );
 }

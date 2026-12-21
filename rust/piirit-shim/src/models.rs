@@ -42,6 +42,11 @@ pub struct ChatListItem {
     pub avatar_path: QString,
     /// Last message, if voice: its transcript previews it. 0 otherwise.
     pub voice_message_id: u32,
+    /// Last message, if text whose preview opens with `>`: maybe quote lines (#496). 0 otherwise.
+    pub quote_led_id: u32,
+    /// Notification's text where not `preview`: message's own words after its opening quote
+    /// lines. Empty: `preview`.
+    pub notice: QString,
 }
 
 /// Chat-list model.

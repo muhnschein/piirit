@@ -706,12 +706,21 @@ impl ChatList {
                     chat_id,
                     row.name.clone(),
                     row.preview_sender.clone(),
-                    row.preview.clone(),
+                    Self::notice_of(row),
                     Self::notification_picture(&row.avatar_path),
                 ));
             }
         }
         announcements
+    }
+
+    /// Row's text as notification says it.
+    fn notice_of(row: &ChatListItem) -> QString {
+        if row.notice.is_empty() {
+            row.preview.clone()
+        } else {
+            row.notice.clone()
+        }
     }
 
     /// Chat picture as the notification shows it: round copy, `""` for none.
@@ -737,7 +746,7 @@ impl ChatList {
                     row.chat_id,
                     row.name.clone(),
                     row.preview_sender.clone(),
-                    row.preview.clone(),
+                    Self::notice_of(row),
                     row.unread_count,
                 )
             })
@@ -948,10 +957,12 @@ impl ChatList {
                     chat_items(&rpc, account_id, first).await?
                 };
                 with_transcripts(previews.as_ref(), account_id, &mut fresh).await;
+                with_notices(&rpc, account_id, &mut fresh).await;
                 if !rest.is_empty() {
                     early(rows(&fresh));
                     let mut more = chat_items(&rpc, account_id, rest).await?;
                     with_transcripts(previews.as_ref(), account_id, &mut more).await;
+                    with_notices(&rpc, account_id, &mut more).await;
                     fresh.extend(more);
                 }
                 Ok::<_, String>(rows(&fresh))
@@ -1263,10 +1274,89 @@ pub(crate) async fn chat_items(
                     } else {
                         0
                     },
+                    quote_led_id: if json::str_at(&item, "lastMessageType") == "Text"
+                        && json::str_at(&item, "summaryText2").starts_with('>')
+                    {
+                        json::u32_at(&item, "lastMessageId")
+                    } else {
+                        0
+                    },
+                    notice: QString::default(),
                 },
             )
         })
         .collect())
+}
+
+/// Rows whose text opens with quote lines get [`ChatListItem::notice`]: core's preview is one
+/// line, quote's end can't be told there (#496).
+async fn with_notices(rpc: &RpcClient, account_id: u32, items: &mut HashMap<u32, ChatListItem>) {
+    let ids: Vec<u32> = items
+        .values()
+        .map(|item| item.quote_led_id)
+        .filter(|msg| *msg != 0)
+        .collect();
+    if ids.is_empty() {
+        return;
+    }
+    // Not got: notification says core's preview, as before.
+    let Ok(messages) = rpc
+        .call::<_, HashMap<u32, serde_json::Value>>("get_messages", (account_id, &ids))
+        .await
+    else {
+        return;
+    };
+    for item in items.values_mut() {
+        if let Some(words) = messages
+            .get(&item.quote_led_id)
+            .and_then(|message| after_quote(json::str_at(message, "text")))
+        {
+            item.notice = words.into();
+        }
+    }
+}
+
+/// Core's preview length (`DC_DESIRED_TEXT_LEN`) before its `[...]`.
+const NOTICE_CHARS: usize = 3800;
+const ELLIPSIS: &str = "[...]";
+/// Core keeps text whole up to its limit plus mark's length.
+const WHOLE_CHARS: usize = NOTICE_CHARS + ELLIPSIS.len();
+
+/// Words after `text`'s opening quote lines (`>` after any indent; blank lines between quoted
+/// paragraphs too), one line cut as core's preview; `None` if no such lines or nothing after.
+fn after_quote(text: &str) -> Option<String> {
+    let lines: Vec<&str> = text.trim_start().lines().collect();
+    let is_quote = |line: &&str| line.trim_start().starts_with('>');
+    let is_blank = |line: &&str| line.trim().is_empty();
+    // Trimmed: first line not blank, so any run is led by quote.
+    let start = lines
+        .iter()
+        .take_while(|line| is_quote(line) || is_blank(line))
+        .count();
+    if start == 0 {
+        return None;
+    }
+    let rest = lines.get(start..).unwrap_or_default().join(" ");
+    let rest = rest.trim();
+    if rest.is_empty() {
+        return None;
+    }
+    // As core's summary: cut, then one line.
+    let cut = if rest.chars().nth(WHOLE_CHARS).is_none() {
+        rest.to_owned()
+    } else {
+        let end = rest
+            .char_indices()
+            .nth(NOTICE_CHARS)
+            .map_or(rest.len(), |(at, _)| at);
+        let head = rest.get(..end).unwrap_or(rest);
+        let kept = head
+            .rfind(' ')
+            .and_then(|at| head.get(..=at))
+            .unwrap_or(head);
+        format!("{kept}{ELLIPSIS}")
+    };
+    Some(cut.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// Core's mark on voice previews (`🎤 Voice message`); transcript follows it as text would.
@@ -1307,6 +1397,55 @@ mod tests {
         assert_eq!(voice_preview(" hello\n there\t "), "🎤 hello there");
         let long = "word ".repeat(400);
         assert_eq!(voice_preview(&long), format!("🎤 {}", long.trim_end()));
+    }
+
+    #[test]
+    fn a_notice_skips_the_quote_lines_a_message_opens_with() {
+        assert_eq!(
+            after_quote("> ORIGINAL quoted text\n> second line\n\nACTUAL new\nreply").as_deref(),
+            Some("ACTUAL new reply")
+        );
+        assert_eq!(after_quote(">tight\nreply").as_deref(), Some("reply"));
+        // Quoted paragraphs, a bare `>`, CRLF, blank lines before: all quote.
+        assert_eq!(
+            after_quote("\n\n> a\r\n>\r\n\r\n> b\r\n\r\nreply\r\n").as_deref(),
+            Some("reply")
+        );
+        // Quote further down is the reader's own business.
+        assert_eq!(after_quote("reply\n> quoted"), None);
+        assert_eq!(after_quote("> only a quote\n\n "), None);
+        assert_eq!(after_quote(""), None);
+        // Spaces before: core's preview trims them too; same on later quote lines.
+        assert_eq!(after_quote("  > quote\nreply").as_deref(), Some("reply"));
+        assert_eq!(
+            after_quote("  > first\n  > second\n\nACTUAL").as_deref(),
+            Some("ACTUAL")
+        );
+        assert_eq!(after_quote("> first\n  > second"), None);
+        // Short words, then a link: whole, as core's preview.
+        let intro = format!("See https://example.org/{}", "a".repeat(138));
+        assert_eq!(after_quote(&format!("> q\n{intro}")), Some(intro));
+        // Past core's limit: cut at word's end, as core.
+        let long = after_quote(&format!("> q\n{}", "word word\n".repeat(400))).unwrap_or_default();
+        assert_eq!(long, format!("{} [...]", vec!["word"; 760].join(" ")));
+        // Exactly core's limit plus mark's length: whole; one more: cut.
+        let whole = format!("{}word1", "word ".repeat(760));
+        let indented = format!("> q\n  {whole}");
+        assert_eq!(after_quote(&indented).as_deref(), Some(whole.as_str()));
+        let over = format!("> q\n{}word12", "word ".repeat(760));
+        assert_eq!(
+            after_quote(&over),
+            Some(format!("{} [...]", vec!["word"; 760].join(" ")))
+        );
+        // Blank lines, tabs, runs of spaces in reply: one line, as core's preview.
+        assert_eq!(after_quote("> q\n\na\n\n\tb  c").as_deref(), Some("a b c"));
+        // One word past the limit cut inside it.
+        let link = format!("https://example.org/{}", "a".repeat(4000));
+        let cut = after_quote(&format!("> q\n{link}")).unwrap_or_default();
+        assert_eq!(
+            cut,
+            format!("{}{ELLIPSIS}", link.get(..NOTICE_CHARS).unwrap_or_default())
+        );
     }
 
     #[test]
