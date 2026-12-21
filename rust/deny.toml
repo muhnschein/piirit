@@ -7,7 +7,7 @@ yanked = "deny"
 ignore = [
     # SQLite < 3.54 leaks page cache via crafted DB + `-wal` pair. Piirit's crate links phone's
     # SQLite (no `bundled`), opens only own transcript DB in sandboxed dir. Fixed crate needs Rust
-    # 1.88, SDK cargo 1.75. Bundled rpc-server (core 2.72.0) has SQLCipher 4.20 on SQLite 3.54.1.
+    # 1.88, SDK cargo 1.75. Bundled rpc-server (core 2.73.0) has SQLCipher 4.20 on SQLite 3.54.1.
     { id = "RUSTSEC-2026-0459", reason = "system SQLite linked, not bundled; fix needs Rust 1.88" },
 ]
 

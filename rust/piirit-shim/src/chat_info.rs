@@ -692,13 +692,14 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
     };
     let self_in_group = json::flag(&chat, "selfInGroup");
     let keyless = match chat_type {
-        // Request: `canSend` false anyway, key only in core's words.
+        // Request: `canSend` false anyway, key only in core's words. Core 2.73 errs here for
+        // a contact without fingerprint (was "No encryption.").
         "Single" if json::flag(&chat, "isContactRequest") => rpc
             .call::<_, String>("get_chat_encryption_info", (account_id, chat_id))
             .await
-            .ok()
-            .and_then(|text| crate::encryption::parse_chat(&text))
-            .is_some_and(|parsed| parsed.keys.is_empty()),
+            .map_or(true, |text| {
+                crate::encryption::parse_chat(&text).is_some_and(|parsed| parsed.keys.is_empty())
+            }),
         // Core's `MissingKey`; device chat takes nothing anyway.
         "Single" => !can_send && !json::flag(&chat, "isDeviceChat"),
         // Left group keeps others; stub keeps nobody.

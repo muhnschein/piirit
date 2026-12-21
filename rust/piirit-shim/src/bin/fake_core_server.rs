@@ -1848,7 +1848,7 @@ async fn serve() {
             let response = match method.as_str() {
                 "get_system_info" => ok(
                     &id,
-                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.72.0"}),
+                    &json!({"name": "fake-core-server", "deltachat_core_version": "v2.73.0"}),
                 ),
                 "get_all_accounts" => {
                     let mut state = state.lock().await;
@@ -2856,19 +2856,18 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    // Old classic-email 1:1: core's `encr_none` alone.
-                    let keyless = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
-                        && !state.is_group(chat);
+                    // Old classic-email 1:1: core 2.73 errs on member without fingerprint.
+                    if env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat))
+                        && !state.is_group(chat)
+                    {
+                        err(&id, "Contact does not have a fingerprint in encrypted chat")
+                    } else {
                     let members: Vec<u32> = state
                         .members(chat)
                         .into_iter()
-                        .filter(|member| *member != SELF && !keyless)
+                        .filter(|member| *member != SELF)
                         .collect();
-                    let mut text = String::from(if keyless {
-                        "No encryption.\n"
-                    } else {
-                        "Messages are end-to-end encrypted.\n"
-                    });
+                    let mut text = String::from("Messages are end-to-end encrypted.\n");
                     for (index, member) in members.iter().enumerate() {
                         let Some(object) = state.contact_object(account_id(), *member) else {
                             continue;
@@ -2883,6 +2882,7 @@ async fn serve() {
                         }
                     }
                     ok(&id, &json!(text.trim()))
+                    }
                 }
                 // Ada's first 1:1 chat; nobody else has one until made.
                 "get_chat_id_by_contact_id" => {

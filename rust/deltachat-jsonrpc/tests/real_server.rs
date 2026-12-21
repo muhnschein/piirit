@@ -517,14 +517,13 @@ async fn offline_round_trip_against_real_core() {
             "the keyless address chat's {flag} is not {expected}: {full:?}"
         );
     }
-    // Request chats: `ChatInfo.keyless` reads this, key or not.
-    let info: String = client
-        .call("get_chat_encryption_info", (account_id, chat_id))
-        .await
-        .expect("get_chat_encryption_info");
-    assert_eq!(
-        info, "No encryption.",
-        "core's words for a keyless chat changed"
+    // Request chats: `ChatInfo.keyless` reads this, key or not; core 2.73 errs without key.
+    let info = client
+        .call::<_, String>("get_chat_encryption_info", (account_id, chat_id))
+        .await;
+    assert!(
+        info.is_err(),
+        "core answers encryption info for a keyless chat: {info:?}"
     );
 
     client
@@ -860,7 +859,17 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("marknoticed_chat");
 
-    // Read position for "new messages" line. Nothing unseen: null, not zero.
+    // Read position for "new messages" line. Core 2.73 gives every new chat its e2ee notice,
+    // unread till seen. Seen, nothing unseen: null, not zero.
+    let notice: Option<u32> = client
+        .call("get_first_unread_message_of_chat", (account_id, chat_id))
+        .await
+        .expect("get_first_unread_message_of_chat on a new chat");
+    let notice = notice.expect("a new keyless chat has no e2ee notice");
+    client
+        .call::<_, ()>("markseen_msgs", (account_id, vec![notice]))
+        .await
+        .expect("markseen_msgs on the e2ee notice");
     let nothing: Option<u32> = client
         .call("get_first_unread_message_of_chat", (account_id, chat_id))
         .await
@@ -1476,13 +1485,25 @@ async fn offline_round_trip_against_real_core() {
         )
         .await
         .expect("create_contact");
-    let card: String = client
+    // Core 2.73: card without key goes as plain file (Piirit offers none such).
+    let keyless_card: String = client
         .call("make_vcard", (sender_id, vec![ada]))
         .await
         .expect("make_vcard");
     let card_path = std::env::temp_dir().join("piirit-real-server-ada.vcf");
+    std::fs::write(&card_path, &keyless_card).expect("write vcard");
+    let sent_keyless = send_file(&client, sender_id, saved, &card_path, "ada.vcf").await;
+    assert_eq!(
+        sent_keyless.get("viewType").and_then(Value::as_str),
+        Some("File"),
+        "the core took a card without key for a contact: {sent_keyless:?}"
+    );
+    let card: String = client
+        .call("make_vcard", (sender_id, vec![1]))
+        .await
+        .expect("make_vcard of self");
     std::fs::write(&card_path, &card).expect("write vcard");
-    let sent_card = send_file(&client, sender_id, saved, &card_path, "ada.vcf").await;
+    let sent_card = send_file(&client, sender_id, saved, &card_path, "me.vcf").await;
     assert_eq!(
         sent_card.get("viewType").and_then(Value::as_str),
         Some("Vcard"),
