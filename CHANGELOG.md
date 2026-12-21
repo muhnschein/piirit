@@ -10,19 +10,14 @@ prints them.
 
 ## 2.6.0 — 2026-12-21
 
-**Other changes**
+**What's new**
 
-- **Delta Chat core 2.72.0** (was 2.69.0): messages are end-to-end encrypted only, so the ✉ mark for classic email is gone. Old classic-email chats stay readable but take no new messages ([#453](https://github.com/muhnschein/piirit/pull/453), [#498](https://github.com/muhnschein/piirit/pull/498)).
-- **Notifications:** a tap opens the chat in the profile it came from ([#422](https://github.com/muhnschein/piirit/pull/422)). One you swiped away stays away when a message is edited or deleted ([#423](https://github.com/muhnschein/piirit/pull/423)). None pop up for the chat you are reading ([#424](https://github.com/muhnschein/piirit/pull/424)). After a backup or second-device setup, messages are notified once, not twice ([#425](https://github.com/muhnschein/piirit/pull/425)). When several messages arrive at once, the notification shows the newest, also for a new chat, and it goes away when the chat is read with "Mark as read" or on another device ([#492](https://github.com/muhnschein/piirit/pull/492)). A reply that opens with quoted lines shows its new words, not the quote ([#503](https://github.com/muhnschein/piirit/pull/503)).
-- **Webxdc apps** keep what they saved when Piirit restarts, each apart from the others ([#455](https://github.com/muhnschein/piirit/pull/455)). They can no longer reach the internet through WebRTC ([#445](https://github.com/muhnschein/piirit/pull/445)) or look up web addresses in the background ([#457](https://github.com/muhnschein/piirit/pull/457)), other apps on the phone can no longer reach into an open one ([#436](https://github.com/muhnschein/piirit/pull/436)), and a file one hands over is not saved when it arrives cut short ([#429](https://github.com/muhnschein/piirit/pull/429)).
-- **Links:** a link whose text differs from where it leads shows its real address and asks before it opens; the site sits on its own line, so a long address can't hide it ([#437](https://github.com/muhnschein/piirit/pull/437), [#460](https://github.com/muhnschein/piirit/pull/460)).
-- **Message field:** text, captions or a waiting photo no longer vanish when a message, voice message or location is sent ([#430](https://github.com/muhnschein/piirit/pull/430), [#460](https://github.com/muhnschein/piirit/pull/460)).
-- **Message text:** apostrophes, accented letters and other special characters show as they should, code between three backticks on one line shows as code, and Outlook mail no longer repeats hidden text or runs paragraphs together ([#497](https://github.com/muhnschein/piirit/pull/497)).
-- Videos in a chat's Gallery show a picture again instead of a grey tile ([#502](https://github.com/muhnschein/piirit/pull/502)).
-- Backups, restores and second-device setup no longer give up after one minute, so large profiles finish ([#428](https://github.com/muhnschein/piirit/pull/428)).
-- A save that fails halfway, for example on a full phone, no longer leaves a cut-off file in Downloads ([#426](https://github.com/muhnschein/piirit/pull/426)).
-- Stopping a voice message's transcription frees the processor sooner: about half a minute on a OnePlus 6 instead of over a minute ([#427](https://github.com/muhnschein/piirit/pull/427)).
-- On a group member's page, "Chats in common" and "Show in chat" open your chat with them, not the group ([#431](https://github.com/muhnschein/piirit/pull/431), [#432](https://github.com/muhnschein/piirit/pull/432)).
+- **Delta Chat core 2.72.0:** end-to-end encrypted messages only. Old classic-email chats stay readable but take no new messages ([#453](https://github.com/muhnschein/piirit/pull/453), [#498](https://github.com/muhnschein/piirit/pull/498)).
+- **Notifications** open the right profile, show the newest message, and go away once the chat is read ([#422](https://github.com/muhnschein/piirit/pull/422), [#423](https://github.com/muhnschein/piirit/pull/423), [#424](https://github.com/muhnschein/piirit/pull/424), [#425](https://github.com/muhnschein/piirit/pull/425), [#492](https://github.com/muhnschein/piirit/pull/492), [#503](https://github.com/muhnschein/piirit/pull/503)).
+- **Webxdc apps** are cut off from the internet and from other apps, and keep their data across restarts ([#436](https://github.com/muhnschein/piirit/pull/436), [#445](https://github.com/muhnschein/piirit/pull/445), [#455](https://github.com/muhnschein/piirit/pull/455), [#457](https://github.com/muhnschein/piirit/pull/457)).
+- **Disguised links** show where they really lead and ask before opening ([#437](https://github.com/muhnschein/piirit/pull/437), [#460](https://github.com/muhnschein/piirit/pull/460)).
+
+Plus many smaller fixes.
 
 ## 2.5.0 — 2026-12-11
 
