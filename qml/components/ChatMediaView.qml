@@ -337,17 +337,22 @@ Item {
                         color: Theme.rgba(Theme.highlightDimmerColor, 0.4)
                     }
 
-                    // Platform thumbnailer: cell-sized, cached; no full decode per tile.
-                    Thumbnail {
-                        objectName: "tileThumbnail"
+                    // Platform thumbnailer: cell-sized, cached; no full decode per tile. Made once
+                    // row has file: platform keeps a request's first type, and placeholder's
+                    // picture type left a video blank for the run (#495).
+                    Loader {
                         anchors.fill: parent
                         anchors.margins: tile.inset
-                        sourceSize.width: width
-                        sourceSize.height: height
-                        // Type told: thumbnailer picks reader by it. No core type: tile's kind.
-                        mimeType: model.file_mime.length > 0 ? model.file_mime
-                                  : tile.isVideo ? "video/mp4" : "image/jpeg"
-                        source: tile.fileUrl
+                        active: String(tile.fileUrl).length > 0
+                        sourceComponent: Thumbnail {
+                            objectName: "tileThumbnail"
+                            sourceSize.width: width
+                            sourceSize.height: height
+                            // Row's own roles: tile's bindings may not have caught up yet.
+                            mimeType: model.view_type === "Video" ? Media.videoMime(model.file_mime)
+                                      : model.file_mime.length > 0 ? model.file_mime : "image/jpeg"
+                            source: tile.fileUrl
+                        }
                     }
 
                     // Conversation's marks for same two kinds.

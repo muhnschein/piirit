@@ -237,6 +237,36 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
 
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("video-showing", call!("showing")));
+        // Type not handed over yet (row filling in): platform still told video (#495).
+        (*steps_ptr).push((
+            "video-read-as",
+            call!(
+                "textOf",
+                QString::from("videoThumbnail"),
+                QString::from("requestedMime")
+            ),
+        ));
+        // Sender's video type kept, not replaced by guess.
+        call!("set", QString::from("filePath"), QString::from(""));
+        call!(
+            "set",
+            QString::from("fileMime"),
+            QString::from("video/quicktime")
+        );
+        call!(
+            "set",
+            QString::from("filePath"),
+            QString::from("/tmp/clip.mov")
+        );
+        (*steps_ptr).push((
+            "mov-read-as",
+            call!(
+                "textOf",
+                QString::from("videoThumbnail"),
+                QString::from("requestedMime")
+            ),
+        ));
+        call!("set", QString::from("fileMime"), QString::from(""));
         (*steps_ptr).push(("video-height", call!("get", QString::from("height"))));
         // Video's shape (taken upright) given: box stands up.
         call!("set", QString::from("imageWidth"), 720);
@@ -481,6 +511,8 @@ fn assert_outcome(steps: &[(&str, String)]) {
         ("new-gif-showing", "attachmentImage,attachmentAnimation"),
         ("new-gif-ran-showing", "attachmentImage"),
         ("video-showing", "attachmentVideo"),
+        ("video-read-as", "video/mp4"),
+        ("mov-read-as", "video/quicktime"),
         ("voice-showing", "attachmentAudio"),
         ("card-showing", "attachmentVcard"),
         ("xdc-showing", "attachmentLabel"),

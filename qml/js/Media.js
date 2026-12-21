@@ -134,6 +134,12 @@ function previewKind(mime) {
     return ""
 }
 
+/// Type platform thumbnailer gets for a video: it reads frames only for `video/`, else
+/// decodes as picture and fails. Sender's type kept when video, else `video/mp4`.
+function videoMime(mime) {
+    return mime.indexOf("video/") === 0 ? mime : "video/mp4"
+}
+
 /// Peer's path as URL, encoded per segment (see AttachmentPreview.fileUrl).
 function fileUrl(path) {
     return "file://" + path.split("/").map(encodeURIComponent).join("/")

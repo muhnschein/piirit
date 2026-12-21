@@ -412,6 +412,15 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         record!("second-tile", get!("mediaTile10", "objectName"));
         record!("video-thumb", get!("mediaTile15", "fileUrl"));
         record!("video-mark", get!("mediaTile15", "isVideo"));
+        record!(
+            "video-read-as",
+            call!(
+                "getIn",
+                QString::from("mediaTile15"),
+                QString::from("tileThumbnail"),
+                QString::from("requestedMime")
+            )
+        );
         record!("picture-thumb", get!("mediaTile10", "fileUrl"));
         record!("picture-mark", get!("mediaTile10", "isVideo"));
         record!("open-picture", call!("click", QString::from("mediaTile10")));
@@ -776,6 +785,11 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
         ),
         ("second-tile", "mediaTile10", "the picture has no tile"),
         ("video-mark", "true", "the video is not marked as one"),
+        (
+            "video-read-as",
+            "video/mp4",
+            "the thumbnailer is asked to read the video as a picture (#495)",
+        ),
         ("picture-mark", "false", "the picture is marked as a video"),
     ] {
         assert_eq!(value(label), expected, "{complaint}. {context}");
