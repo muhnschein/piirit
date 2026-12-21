@@ -1316,14 +1316,17 @@ async fn with_notices(rpc: &RpcClient, account_id: u32, items: &mut HashMap<u32,
     }
 }
 
-/// Core's preview length before its `[...]`.
-const NOTICE_CHARS: usize = 160;
+/// Core's preview length (`DC_DESIRED_TEXT_LEN`) before its `[...]`.
+const NOTICE_CHARS: usize = 3800;
+const ELLIPSIS: &str = "[...]";
+/// Core keeps text whole up to its limit plus mark's length.
+const WHOLE_CHARS: usize = NOTICE_CHARS + ELLIPSIS.len();
 
-/// Words after `text`'s opening quote lines (`>`, as core's quote; blank lines between quoted
+/// Words after `text`'s opening quote lines (`>` after any indent; blank lines between quoted
 /// paragraphs too), one line cut as core's preview; `None` if no such lines or nothing after.
 fn after_quote(text: &str) -> Option<String> {
     let lines: Vec<&str> = text.trim_start().lines().collect();
-    let is_quote = |line: &&str| line.starts_with('>');
+    let is_quote = |line: &&str| line.trim_start().starts_with('>');
     let is_blank = |line: &&str| line.trim().is_empty();
     // Trimmed: first line not blank, so any run is led by quote.
     let start = lines
@@ -1333,25 +1336,27 @@ fn after_quote(text: &str) -> Option<String> {
     if start == 0 {
         return None;
     }
-    let words: Vec<&str> = lines
-        .iter()
-        .skip(start)
-        .flat_map(|line| line.split_whitespace())
-        .collect();
-    if words.is_empty() {
+    let rest = lines.get(start..).unwrap_or_default().join(" ");
+    let rest = rest.trim();
+    if rest.is_empty() {
         return None;
     }
-    let line = words.join(" ");
-    if line.chars().count() <= NOTICE_CHARS {
-        return Some(line);
-    }
-    let cut: String = line.chars().take(NOTICE_CHARS).collect();
-    // At word's end where one fits, as core.
-    let kept = cut
-        .rfind(' ')
-        .and_then(|space| cut.get(..space))
-        .unwrap_or(&cut);
-    Some(format!("{kept} [...]"))
+    // As core's summary: cut, then one line.
+    let cut = if rest.chars().nth(WHOLE_CHARS).is_none() {
+        rest.to_owned()
+    } else {
+        let end = rest
+            .char_indices()
+            .nth(NOTICE_CHARS)
+            .map_or(rest.len(), |(at, _)| at);
+        let head = rest.get(..end).unwrap_or(rest);
+        let kept = head
+            .rfind(' ')
+            .and_then(|at| head.get(..=at))
+            .unwrap_or(head);
+        format!("{kept}{ELLIPSIS}")
+    };
+    Some(cut.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// Core's mark on voice previews (`🎤 Voice message`); transcript follows it as text would.
@@ -1410,16 +1415,37 @@ mod tests {
         assert_eq!(after_quote("reply\n> quoted"), None);
         assert_eq!(after_quote("> only a quote\n\n "), None);
         assert_eq!(after_quote(""), None);
-        // Spaces before: core's preview trims them too.
+        // Spaces before: core's preview trims them too; same on later quote lines.
         assert_eq!(after_quote("  > quote\nreply").as_deref(), Some("reply"));
-        let long = after_quote(&format!("> q\n{}", "word ".repeat(100))).unwrap_or_default();
-        // Cut at word's end within 160 characters, as core.
-        assert_eq!(long, format!("{} [...]", vec!["word"; 32].join(" ")));
+        assert_eq!(
+            after_quote("  > first\n  > second\n\nACTUAL").as_deref(),
+            Some("ACTUAL")
+        );
+        assert_eq!(after_quote("> first\n  > second"), None);
+        // Short words, then a link: whole, as core's preview.
+        let intro = format!("See https://example.org/{}", "a".repeat(138));
+        assert_eq!(after_quote(&format!("> q\n{intro}")), Some(intro));
+        // Past core's limit: cut at word's end, as core.
+        let long = after_quote(&format!("> q\n{}", "word word\n".repeat(400))).unwrap_or_default();
+        assert_eq!(long, format!("{} [...]", vec!["word"; 760].join(" ")));
+        // Exactly core's limit plus mark's length: whole; one more: cut.
+        let whole = format!("{}word1", "word ".repeat(760));
+        let indented = format!("> q\n  {whole}");
+        assert_eq!(after_quote(&indented).as_deref(), Some(whole.as_str()));
+        let over = format!("> q\n{}word12", "word ".repeat(760));
+        assert_eq!(
+            after_quote(&over),
+            Some(format!("{} [...]", vec!["word"; 760].join(" ")))
+        );
+        // Blank lines, tabs, runs of spaces in reply: one line, as core's preview.
+        assert_eq!(after_quote("> q\n\na\n\n\tb  c").as_deref(), Some("a b c"));
         // One word past the limit cut inside it.
-        let link = format!("https://example.org/{}", "a".repeat(400));
+        let link = format!("https://example.org/{}", "a".repeat(4000));
         let cut = after_quote(&format!("> q\n{link}")).unwrap_or_default();
-        assert_eq!(cut.chars().count(), NOTICE_CHARS + 6, "{cut}");
-        assert!(cut.ends_with(" [...]") && link.starts_with(cut.trim_end_matches(" [...]")));
+        assert_eq!(
+            cut,
+            format!("{}{ELLIPSIS}", link.get(..NOTICE_CHARS).unwrap_or_default())
+        );
     }
 
     #[test]
