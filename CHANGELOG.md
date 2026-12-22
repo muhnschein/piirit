@@ -8,6 +8,17 @@ docs/BUILDING.md, "Cutting a release"). Changes not yet released wait in
 `changelog.d/`, one file per pull request; `scripts/changelog-draft.sh`
 prints them.
 
+## 2.6.0 — 2026-12-22
+
+**What's new**
+
+- **Delta Chat core 2.73.0:** end-to-end encrypted messages only. Old classic-email chats stay readable but take no new messages ([#453](https://github.com/muhnschein/piirit/pull/453), [#498](https://github.com/muhnschein/piirit/pull/498), [#504](https://github.com/muhnschein/piirit/pull/504)).
+- **Notifications** open the right profile, show the newest message, and go away once the chat is read ([#422](https://github.com/muhnschein/piirit/pull/422), [#423](https://github.com/muhnschein/piirit/pull/423), [#424](https://github.com/muhnschein/piirit/pull/424), [#425](https://github.com/muhnschein/piirit/pull/425), [#492](https://github.com/muhnschein/piirit/pull/492), [#503](https://github.com/muhnschein/piirit/pull/503)).
+- **Webxdc apps** are cut off from the internet and from other apps, and keep their data across restarts ([#436](https://github.com/muhnschein/piirit/pull/436), [#445](https://github.com/muhnschein/piirit/pull/445), [#455](https://github.com/muhnschein/piirit/pull/455), [#457](https://github.com/muhnschein/piirit/pull/457)).
+- **Disguised links** show where they really lead and ask before opening ([#437](https://github.com/muhnschein/piirit/pull/437), [#460](https://github.com/muhnschein/piirit/pull/460)).
+
+Plus many smaller fixes.
+
 ## 2.5.0 — 2026-12-11
 
 **What's new**
