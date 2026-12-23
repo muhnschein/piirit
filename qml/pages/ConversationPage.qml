@@ -1035,7 +1035,8 @@ Page {
         if (viewType === "Image" || viewType === "Gif" || viewType === "Video") {
             pageStack.push(Qt.resolvedUrl("GalleryPage.qml"), {
                 accountId: page.accountId,
-                chatId: page.chatId,
+                // File not sent yet: shown alone, chat's others not read.
+                chatId: messageId > 0 ? page.chatId : 0,
                 messageId: messageId > 0 ? messageId : 0,
                 fileUrl: fileUrl,
                 fileName: fileName,

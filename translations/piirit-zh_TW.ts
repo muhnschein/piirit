@@ -3009,17 +3009,17 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Not sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
-        <translation>未傳送</translation>
+        <translation>未在傳送</translation>
     </message>
     <message>
         <source>Location is not being sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out.</extracomment>
-        <translation>未在傳送位置</translation>
+        <translation>未在傳送地點</translation>
     </message>
     <message>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
-        <translation>正在分享位置</translation>
+        <translation>正在分享地點</translation>
     </message>
 </context>
 <context>

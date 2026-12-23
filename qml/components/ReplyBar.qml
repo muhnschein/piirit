@@ -24,8 +24,9 @@ Item {
                                       //: Above the message field while answering a message; its
                                       //: text is under it. %1 is who wrote it.
                                       : qsTr("Replying to %1").arg(root.author)
-    /// One line: message's own line breaks as spaces.
-    readonly property string quotedText: root.body.replace(/\s+/g, " ").trim()
+    /// One line: message's own line breaks as spaces. Start only: all of a long one would be laid
+    /// out.
+    readonly property string quotedText: root.body.substring(0, 300).replace(/\s+/g, " ").trim()
     visible: root.shown
     // Measure cancel too: its icon is taller than a small quote.
     height: root.shown ? Math.max(quote.height, cancel.height) + 2 * Theme.paddingSmall : 0
@@ -35,7 +36,7 @@ Item {
         x: Theme.horizontalPageMargin
         anchors.verticalCenter: parent.verticalCenter
         width: cancel.x - x
-        height: heading.height + quoted.height
+        height: heading.height + (quoted.visible ? quoted.height : 0)
 
         Rectangle {
             objectName: "replyLine"
@@ -61,6 +62,8 @@ Item {
         Label {
             id: quoted
             objectName: "replyQuote"
+            // Photo without a caption: no words.
+            visible: root.quotedText.length > 0
             x: heading.x
             y: heading.height
             width: heading.width

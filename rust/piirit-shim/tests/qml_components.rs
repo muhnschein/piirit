@@ -179,6 +179,20 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
             "bar-editing",
             call!("get", QString::from("replyLabel"), QString::from("text"))
         );
+        // Photo without caption: name alone, no blank line.
+        call!("set", QString::from("body"), QString::from(""));
+        record!(
+            "bar-wordless",
+            call!("get", QString::from("replyQuote"), QString::from("visible"))
+        );
+        record!(
+            "bar-wordless-line",
+            call!("get", QString::from("replyLine"), QString::from("height"))
+        );
+        record!(
+            "bar-name-height",
+            call!("get", QString::from("replyLabel"), QString::from("height"))
+        );
 
         record!(
             "jump-load",
@@ -350,6 +364,12 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "{context}"
     );
     assert_eq!(value("bar-heading"), "Replying to Ada", "{context}");
+    assert_eq!(value("bar-wordless"), "false", "{context}");
+    assert_eq!(
+        value("bar-wordless-line"),
+        value("bar-name-height"),
+        "a message without words leaves a blank line under the name. {context}"
+    );
     assert_eq!(value("bar-editing"), "Editing message", "{context}");
     assert!(
         value("bar-height").parse::<f64>().unwrap_or_default() > 0.0,

@@ -263,7 +263,7 @@
     <message>
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
-        <translation>%1. %2 артса, җибәрү барып чыкмаска мөмкин.</translation>
+        <translation>%1. %2 дан артса, җибәрү барып чыкмаска мөмкин.</translation>
     </message>
 </context>
 <context>

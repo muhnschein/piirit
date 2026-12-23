@@ -37,9 +37,10 @@ const PROBE_QML: &str = r"
             var maker = Qt.createComponent(url)
             var card = maker.createObject(probe, JSON.parse(given))
             if (!card) { return 'load-failed: ' + maker.errorString() }
-
             cards.push(card)
-            return 'ok'
+            // Contact, app still being read: not called a file meanwhile.
+            return findIn(card, 'pendingAttachmentLabel').text === ''
+                   && findIn(card, 'attachmentDetailLabel').text !== '' ? 'type before name' : 'ok'
         }
         function findIn(node, name) {
             if (!node) { return null }
@@ -95,12 +96,16 @@ const PROBE_QML: &str = r"
             var card = cards[at]
             var fill = findIn(card, 'preparingProgress')
             var detail = findIn(card, 'attachmentDetailLabel')
+            var opener = findIn(card, 'openAttachment')
+            var cancel = findIn(card, 'cancelAttachmentButton')
             return 'fill=' + (fill.visible ? Math.round(fill.width) + '/' + card.width : 'none')
                    + ' tall=' + (fill.height === card.height)
                    + ' lit=' + Qt.colorEqual(detail.color, Theme.highlightColor)
-                   + ' lines=' + detail.lineCount + ' cut=' + detail.truncated
-                   + ' fits=' + (card.height >= detail.height)
-                   + ' cross=' + plain(findIn(card, 'cancelAttachmentButton').icon)
+                   + ' lines=' + (detail.lineCount > 1 ? 'more' : 1) + ' cut=' + detail.truncated
+                   + ' fits=' + (card.height >= detail.parent.height + 2 * Theme.paddingSmall)
+                   + ' over=' + (detail.parent.height > cancel.height)
+                   + ' beside=' + (opener.x + opener.width <= cancel.x)
+                   + ' cross=' + plain(cancel.icon)
         }
         // Bare cross in second line's grey.
         function plain(icon) {
@@ -132,6 +137,22 @@ const PROBE_QML: &str = r"
             pageStack.log = ''
             findIn(loader.item, 'openAttachment').clicked()
             return pageStack.log + ' ' + findIn(loader.item, 'attachmentSaver').handedOn
+        }
+        // From field up: card, reply, list. Editing hides card, keeps file.
+        function stack() {
+            var page = loader.item
+            var card = findIn(page, 'attachmentBar')
+            var reply = findIn(page, 'replyBar')
+            var list = findIn(page, 'messageList')
+            page.replyAuthor = 'Ada'
+            page.replyBody = 'hi'
+            var seen = 'card=' + (card.y + card.height === findIn(page, 'inputRow').y)
+                       + ' reply=' + (reply.height > 0 && reply.y + reply.height === card.y)
+                       + ' list=' + (list.y + list.height <= reply.y)
+            page.beginEdit(1, 'hi')
+            seen += ' editing=' + card.shown
+            page.cancelEdit()
+            return seen + ' after=' + card.shown
         }
         // Apps switched on: page's card knows an app then.
         function apps() {
@@ -268,7 +289,7 @@ fn text(value: &str) -> QVariant {
 /// File, card's further properties, what it says and draws, what a tap reports.
 type Case = (&'static str, &'static str, &'static str, &'static str);
 
-const CASES: [Case; 16] = [
+const CASES: [Case; 18] = [
     (
         "IMG_2041.png",
         r#""bytes": 2400000"#,
@@ -323,7 +344,7 @@ const CASES: [Case; 16] = [
         "empty.vcf",
         r#""bytes": 300"#,
         "empty.vcf | File · 300 B | document icon-m-file-vcard",
-        "empty.vcf:",
+        "nothing",
     ),
     (
         "checklist-3.xdc",
@@ -358,7 +379,21 @@ const CASES: [Case; 16] = [
         "notes | File | document icon-m-file-other",
         "notes:",
     ),
-    // States: 14, 15.
+    // Every mark a path has to survive.
+    (
+        "100% #1 é?.png",
+        r#""bytes": 2400000"#,
+        "100% #1 é?.png | Picture · 2.4 MB | picture 1 true",
+        "100% #1 é?.png:Image",
+    ),
+    // Qt on phone can't draw it: another app's.
+    (
+        "IMG_0012.HEIC",
+        r#""bytes": 2400000"#,
+        "IMG_0012.HEIC | Picture · 2.4 MB | picture 3 true",
+        "IMG_0012.HEIC:",
+    ),
+    // States: 16, 17.
     (
         "shrinking.mov",
         r#""bytes": 9000000, "originalBytes": 24000000, "preparing": true, "progress": 0.42"#,
@@ -376,7 +411,9 @@ const CASES: [Case; 16] = [
 /// Files the cases name, in `dir`.
 fn write_files(dir: &Path) {
     let picture = std::fs::read(common::a_real_picture()).expect("read the art");
-    std::fs::write(dir.join("IMG_2041.png"), &picture).expect("write the picture");
+    for name in ["IMG_2041.png", "100% #1 é?.png"] {
+        std::fs::write(dir.join(name), &picture).expect("write the picture");
+    }
     std::fs::write(
         dir.join("contact-1.vcf"),
         "BEGIN:VCARD\r\nEMAIL:alice@example.org\r\nFN:Alice Peer\r\nEND:VCARD\r\n",
@@ -397,17 +434,21 @@ fn write_files(dir: &Path) {
 #[test]
 fn a_picked_file_says_what_it_is_and_opens() {
     let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml");
-    let steps = run("qml-card", &shipped, |plan, engine, steps, temp| {
-        let dir: PathBuf = temp.to_path_buf();
-        write_files(&dir);
-        let s = steps.clone();
-        plan.after(1, move || {
+    let steps =
+        run("qml-card", &shipped, |plan, engine, steps, temp| {
+            let dir: PathBuf = temp.to_path_buf();
+            write_files(&dir);
+            let s = steps.clone();
+            plan.after(1, move || {
             for (index, (file, given, _, _)) in CASES.iter().enumerate() {
                 // Card narrower in the last: warning has to wrap.
-                let width = if index == 15 { 260 } else { 540 };
+                let width = if index == 17 { 215 } else { 540 };
                 // Picker's URL, escaped, and a plain path both: as pickers hand them.
                 let path = if index % 2 == 0 {
-                    format!("file://{}/{}", dir.display(), file.replace(' ', "%20"))
+                    let escaped = [("%", "%25"), (" ", "%20"), ("#", "%23"), ("?", "%3F")]
+                        .iter()
+                        .fold((*file).to_string(), |name, (raw, code)| name.replace(raw, code));
+                    format!("file://{}/{escaped}", dir.display())
                 } else {
                     format!("{}/{file}", dir.display())
                 };
@@ -419,26 +460,26 @@ fn a_picked_file_says_what_it_is_and_opens() {
                 common::record(&s, &format!("load {index}"), loaded);
             }
         });
-        let s = steps;
-        plan.until(1, 30, move |last| {
-            if call(engine, "settled", &[]) != QString::from("true") && !last {
-                return false;
-            }
-            for index in 0..CASES.len() {
-                let at = [QVariant::from(i32::try_from(index).expect("few"))];
-                common::record(&s, &format!("told {index}"), call(engine, "told", &at));
-                common::record(&s, &format!("tap {index}"), call(engine, "tap", &at));
-                common::record(&s, &format!("look {index}"), call(engine, "look", &at));
-            }
-            for index in [14, 15] {
-                let at = [QVariant::from(index)];
-                common::record(&s, &format!("cancel {index}"), call(engine, "cancel", &at));
-            }
-            // SAFETY: as `call`.
-            unsafe { (*engine).quit() };
-            true
+            let s = steps;
+            plan.until(1, 30, move |last| {
+                if call(engine, "settled", &[]) != QString::from("true") && !last {
+                    return false;
+                }
+                for index in 0..CASES.len() {
+                    let at = [QVariant::from(i32::try_from(index).expect("few"))];
+                    common::record(&s, &format!("told {index}"), call(engine, "told", &at));
+                    common::record(&s, &format!("tap {index}"), call(engine, "tap", &at));
+                    common::record(&s, &format!("look {index}"), call(engine, "look", &at));
+                }
+                for index in [16, 17] {
+                    let at = [QVariant::from(index)];
+                    common::record(&s, &format!("cancel {index}"), call(engine, "cancel", &at));
+                }
+                // SAFETY: as `call`.
+                unsafe { (*engine).quit() };
+                true
+            });
         });
-    });
 
     let value = |label: &str| common::value_of(&steps, label);
     for (index, (file, _, told, tapped)) in CASES.iter().enumerate() {
@@ -453,24 +494,24 @@ fn a_picked_file_says_what_it_is_and_opens() {
     // Plain card: no fill, second line quiet, one line.
     assert_eq!(
         value("look 0"),
-        "fill=none tall=true lit=false lines=1 cut=false fits=true cross=true"
+        "fill=none tall=true lit=false lines=1 cut=false fits=true over=false beside=true cross=true"
     );
     // Fill as far as shrinking is, behind whole card.
     assert_eq!(
-        value("look 14"),
-        "fill=227/540 tall=true lit=false lines=1 cut=false fits=true cross=true"
+        value("look 16"),
+        "fill=227/540 tall=true lit=false lines=1 cut=false fits=true over=false beside=true cross=true"
     );
-    // Warning lit, wrapped not cut, card as tall as it needs.
+    // Warning lit, wrapped not cut, higher than ×: card as tall as it needs.
     assert_eq!(
-        value("look 15"),
-        "fill=none tall=true lit=true lines=2 cut=false fits=true cross=true"
+        value("look 17"),
+        "fill=none tall=true lit=true lines=more cut=false fits=true over=true beside=true cross=true"
     );
     assert_eq!(
-        value("cancel 14"),
+        value("cancel 16"),
         "stopped;cancelled;",
         "first press of a shrinking video's button drops the file"
     );
-    assert_eq!(value("cancel 15"), "cancelled;cancelled;");
+    assert_eq!(value("cancel 17"), "cancelled;cancelled;");
 }
 
 #[test]
@@ -491,6 +532,7 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
                 call(engine, "attach", &[text(&path)]);
                 common::record(&s, &format!("open-{label}"), call(engine, "open", &[]));
             }
+            common::record(&s, "stack", call(engine, "stack", &[]));
             call(engine, "share", &[QVariant::from(3600)]);
         });
         let s = steps.clone();
@@ -520,6 +562,7 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
     assert!(
         photo.starts_with("GalleryPage.qml{")
             && photo.contains(r#""messageId":0"#)
+            && photo.contains(r#""chatId":0"#)
             && photo.contains(r#""fileUrl":"file:///tmp/piirit-fake/my%20photo.jpg""#)
             && photo.contains(r#""viewType":"Image""#)
             && photo.ends_with("}| "),
@@ -532,6 +575,10 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
     );
 
     assert_eq!(value("apps"), "false true");
+    assert_eq!(
+        value("stack"),
+        "card=true reply=true list=true editing=false after=true"
+    );
     assert_eq!(
         value("row-bare"),
         "pinned=none sharing=none words=Sharing location rows=0 under=true"

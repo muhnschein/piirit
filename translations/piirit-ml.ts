@@ -3013,7 +3013,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1 min left</source>
         <extracomment>Time until live location sharing ends, under an hour, after &quot;Sharing location · &quot;. Shortest form for minutes: it shares one line on a phone.</extracomment>
-        <translation>%1 മിനിറ്റ് ബാക്കി</translation>
+        <translation>ഇനി %1 മിനിറ്റ്</translation>
     </message>
     <message>
         <source>%1 h</source>
@@ -3023,7 +3023,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1 h left</source>
         <extracomment>Time until live location sharing ends, an hour or more, after &quot;Sharing location · &quot;. Shortest form for hours: it shares one line on a phone.</extracomment>
-        <translation>%1 മണി. ബാക്കി</translation>
+        <translation>ഇനി %1 മണി.</translation>
     </message>
     <message>
         <source>Not sent</source>

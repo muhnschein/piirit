@@ -3013,7 +3013,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Not sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
-        <translation>未发送</translation>
+        <translation>未在发送</translation>
     </message>
     <message>
         <source>Location is not being sent</source>

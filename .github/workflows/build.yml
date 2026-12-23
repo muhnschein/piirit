@@ -91,7 +91,8 @@ jobs:
             libpulse-dev \
             libsqlite3-dev \
             pulseaudio \
-            pulseaudio-utils
+            pulseaudio-utils \
+            fonts-noto-core
 
       # Pinned toolchain only (rust-toolchain.toml), as ci.yml. llvm-tools:
       # cargo-llvm-cov reads profiles with them.

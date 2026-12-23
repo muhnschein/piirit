@@ -3,7 +3,8 @@
 //!
 //! Width at Jolla proportions, pixel ratio 1: 540 wide, `Theme.fontSizeSmall` 28, margins, tile,
 //! icon, button, padding removed (`AttachmentBar.qml`, `SharingBar.qml`). Other phones scale
-//! together. Text in `DejaVu Sans`, about a seventh wider than Sailfish's face.
+//! together. Text in `DejaVu Sans`, about a seventh wider than Sailfish's face. Indian scripts:
+//! not in it, drawn in Noto (`fonts-noto-core`), taken as is.
 
 // Qt harness: see qml_send_file.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -109,8 +110,9 @@ fn bar_texts_fit_one_line_in_every_language() {
             let wide: u32 = QString::from_qvariant(wide)
                 .and_then(|wide| wide.to_string().parse().ok())
                 .unwrap_or(u32::MAX);
-            // Sailfish's face: 6/7 of this one.
-            if wide * 6 / 7 > *room {
+            let indian = words.chars().any(|c| ('\u{900}'..='\u{dff}').contains(&c));
+            let on_phone = if indian { wide } else { wide * 6 / 7 };
+            if on_phone > *room {
                 (*too_wide_ptr).push(format!("{language}: {words:?} {wide} in {room}"));
             }
         }
@@ -121,7 +123,7 @@ fn bar_texts_fit_one_line_in_every_language() {
 
     assert!(
         too_wide.is_empty(),
-        "these lose their end on a phone:\n{}",
+        "these lose their end on a phone (Indian ones only: is fonts-noto-core there?):\n{}",
         too_wide.join("\n")
     );
 }

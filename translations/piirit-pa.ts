@@ -263,7 +263,7 @@
     <message>
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
-        <translation>%1. %2 ਤੋਂ ਵੱਧ ਹੋਣ &apos;ਤੇ ਭੇਜਣਾ ਅਸਫਲ ਹੋ ਸਕਦਾ ਹੈ।</translation>
+        <translation>%1। %2 ਤੋਂ ਵੱਧ ਹੋਣ &apos;ਤੇ ਭੇਜਣਾ ਅਸਫਲ ਹੋ ਸਕਦਾ ਹੈ।</translation>
     </message>
 </context>
 <context>
@@ -3018,17 +3018,17 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1 h</source>
         <extracomment>Time until live location sharing ends, an hour or more, beside a pin: shortest form for hours.</extracomment>
-        <translation>%1 ਘੰਟੇ</translation>
+        <translation>%1 ਘੰ.</translation>
     </message>
     <message>
         <source>%1 h left</source>
         <extracomment>Time until live location sharing ends, an hour or more, after &quot;Sharing location · &quot;. Shortest form for hours: it shares one line on a phone.</extracomment>
-        <translation>%1 ਘੰਟੇ ਬਾਕੀ</translation>
+        <translation>%1 ਘੰ. ਬਾਕੀ</translation>
     </message>
     <message>
         <source>Not sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
-        <translation>ਨਹੀਂ ਭੇਜਿਆ ਜਾ ਰਿਹਾ</translation>
+        <translation>ਭੇਜਣਾ ਬੰਦ</translation>
     </message>
     <message>
         <source>Location is not being sent</source>

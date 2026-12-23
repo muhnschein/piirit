@@ -105,15 +105,18 @@ Item {
         }
     }
 
-    // Contact, app: nothing on phone opens them before they are sent.
+    // Contact card, app: nothing on phone opens them before they are sent. Ends at ×: miss of it
+    // opens nothing.
     BackgroundItem {
         id: opener
         objectName: "openAttachment"
-        width: root.width
+        width: cancel.x
         height: root.height
-        enabled: root.kind !== "contact" && root.kind !== "app"
+        enabled: about.mime !== "text/vcard" && root.kind !== "app"
+        // Qt on phone can't decode HEIC, AVIF: another app's.
         onClicked: root.openRequested(about.local, root.kind === "video" ? "Video"
-                                      : root.kind !== "picture" ? ""
+                                      : root.kind !== "picture"
+                                        || /hei[cf]|avif/.test(about.mime) ? ""
                                       : about.mime === "image/gif" ? "Gif" : "Image")
     }
 
@@ -153,7 +156,7 @@ Item {
                 // Camera's turn is in EXIF.
                 autoTransform: true
                 fillMode: Image.PreserveAspectCrop
-                sourceSize.width: 2 * width
+                sourceSize.width: 2 * Theme.itemSizeExtraSmall
                 source: width > 0 ? root.fileUrl : ""
             }
         }
@@ -275,7 +278,8 @@ Item {
             color: root.tooLarge ? Theme.highlightColor
                  : opener.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
             textFormat: Text.PlainText
-            text: root.tooLarge
+            text: about.reading ? ""
+                  : root.tooLarge
                   //: Under the name of a picked file bigger than Delta Chat recommends. It is still
                   //: sent. %1 is its size and %2 the recommended largest, such as "24 MB".
                   ? qsTr("%1. Over %2, sending may fail.").arg(Format.readableSize(root.bytes))

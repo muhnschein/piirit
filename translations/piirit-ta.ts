@@ -3024,7 +3024,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Not sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
-        <translation>அனுப்பப்படவில்லை</translation>
+        <translation>அனுப்பவில்லை</translation>
     </message>
     <message>
         <source>Location is not being sent</source>
