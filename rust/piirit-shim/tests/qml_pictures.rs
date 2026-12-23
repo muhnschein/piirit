@@ -314,6 +314,61 @@ fn a_settings_icon_is_inked_at_its_size_with_soft_edges_on_clear_ground() {
     }
 }
 
+/// About page's app icon: outline at full strength, bubble paler, dots clear, all one colour.
+#[test]
+fn the_app_icon_is_an_outline_round_a_paler_bubble_with_clear_dots() {
+    let art = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../qml/art/piirit.svg")
+        .canonicalize()
+        .expect("the committed icon is there");
+    // Four pixels per unit of its 80 grid.
+    let (pixels, width, height) = made_from(
+        &format!(
+            "ink?file={}&ink=%23336699&lit=%2300ff00&inkStrength=1&litStrength=1",
+            art.display()
+        ),
+        320,
+    );
+    assert_eq!((width, height), (320, 320), "not made at its size");
+
+    let alpha = |x: usize, y: usize| at(&pixels, width, x * 4, y * 4).0;
+    for (name, x, y) in [
+        ("ground outside", 2, 2),
+        ("gap between outline and bubble", 40, 15),
+        ("left dot", 29, 39),
+        ("middle dot", 40, 39),
+        ("right dot", 51, 39),
+    ] {
+        assert_eq!(alpha(x, y), 0, "{name} is not clear");
+    }
+    for (name, x, y) in [
+        ("top", 40, 11),
+        ("right", 69, 40),
+        ("left", 11, 55),
+        ("foot", 25, 69),
+    ] {
+        assert!(
+            alpha(x, y) > 250,
+            "{name} of the outline is not inked whole"
+        );
+    }
+    for (name, x, y) in [("bubble", 40, 28), ("its tail", 20, 62)] {
+        assert_eq!(alpha(x, y), 153, "{name} is not inked at 60 %");
+    }
+    assert!(
+        pixels
+            .iter()
+            .filter(|pixel| pixel.0 > 100)
+            .all(|&(_, r, g, b)| (r, g, b) == (0x33, 0x66, 0x99)),
+        "the icon is inked in a colour it was not given"
+    );
+    // Across outline's right side: line fades at its edges only if drawn on black.
+    assert!(
+        (270..282).any(|x| (40..200).contains(&at(&pixels, width, x, 160).0)),
+        "the outline has hard edges"
+    );
+}
+
 /// Zip of one stored entry, as an office file keeps its page picture.
 fn a_zip(dir: &Path, name: &str, data: &[u8]) -> PathBuf {
     let size = u32::try_from(data.len()).expect("small").to_le_bytes();

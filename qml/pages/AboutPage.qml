@@ -55,13 +55,14 @@ Page {
                 title: qsTr("About")
             }
 
-            Image {
+            InkArt {
+                objectName: "appIcon"
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Theme.itemSizeHuge
+                width: Theme.iconSizeExtraLarge
                 height: width
-                sourceSize.width: width
-                sourceSize.height: height
-                source: "/usr/share/icons/hicolor/172x172/apps/harbour-piirit.png"
+                source: Qt.resolvedUrl("../art/piirit.svg")
+                colour: Theme.highlightColor
+                ink: 1
             }
 
             Label {

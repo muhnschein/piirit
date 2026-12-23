@@ -3173,20 +3173,22 @@ fn qml_writes_nothing_to_the_console() {
     );
 }
 
-/// Own settings icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide
-/// at the size shown (`Theme.iconSizeMedium`, 64 at ratio 1).
+/// Own icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide at the size
+/// shown (at ratio 1: settings `Theme.iconSizeMedium`, 64; About `iconSizeExtraLarge`, 128).
 #[test]
 fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    let (dir, shown) = ("qml/art/settings", 64.0);
+    let dir = "qml/art/settings";
     let mut files: Vec<_> = fs::read_dir(root.join(dir))
         .unwrap_or_else(|error| panic!("read {dir}: {error}"))
         .map(|entry| entry.expect("read a directory entry").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
         .collect();
     files.sort();
-    for file in files {
+    let mut icons: Vec<_> = files.into_iter().map(|file| (file, 64.0)).collect();
+    icons.push((root.join("qml/art/piirit.svg"), 128.0));
+    for (file, shown) in icons {
         let text = fs::read_to_string(&file).expect("read an icon");
         let name = file.display();
         let view_box = text
@@ -3219,7 +3221,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 2, "not every own settings icon was checked");
+    assert_eq!(checked, 3, "not every own icon was checked");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
