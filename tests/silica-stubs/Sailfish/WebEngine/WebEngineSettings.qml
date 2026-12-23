@@ -6,6 +6,9 @@ import QtQuick 2.0
 QtObject {
     enum PreferenceType { UnknownPref, StringPref, IntPref, BoolPref }
 
+    // CSS pixels to screen pixels, engine-wide. Test starts from plugin's 2.
+    property real pixelRatio: 2
+
     function setPreference(key, value, kind) {
         WebEngine.notified += "pref " + key + "=" + value + " kind=" + kind + "\n"
     }

@@ -1191,6 +1191,30 @@ fn only_the_webxdc_pages_import_sailfish_webview() {
     );
 }
 
+/// Scale is engine-wide, plugin's default comes back at every start: page with a web view that
+/// doesn't set it draws at whatever was opened before (#374).
+#[test]
+fn every_web_view_file_sets_the_scale() {
+    let mut views = 0;
+    for file in qml_files() {
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
+        let mut lines = code.lines().map(str::trim);
+        if !lines
+            .clone()
+            .any(|line| line.starts_with("import Sailfish.WebView"))
+        {
+            continue;
+        }
+        views += 1;
+        assert!(
+            lines.any(|line| line == "WebScale {}"),
+            "{} has a web view but no WebScale",
+            file.display()
+        );
+    }
+    assert_eq!(views, 3, "web view files found: test lost its way");
+}
+
 /// Web view QML loaded only after `core.prepare_web_engine()`: first engine init picks profile;
 /// plugin's own, on first compile, puts it on wiped tmpfs (#406). Call view: loader gated.
 #[test]
