@@ -1,4 +1,4 @@
-//! Web pages' scale (#374): Salama's rule, per theme ratio. Which files set it: qml_syntax.rs.
+//! Web pages' scale (#374): Salama's rule, per theme ratio. Which files set it: `qml_syntax.rs`.
 //! That the engine draws at it is a device question.
 
 // Qt harness: see qml_chat_list.rs.
