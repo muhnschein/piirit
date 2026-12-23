@@ -258,7 +258,7 @@
     <message>
         <source>Making video smaller</source>
         <extracomment>On the file above the message field, while a picked video is made smaller so that relays take it. A bar behind it shows how far along it is.</extracomment>
-        <translation>வீடியோ சிறியதாகிறது</translation>
+        <translation>வீடியோ சிறிதாகிறது</translation>
     </message>
     <message>
         <source>%1. Over %2, sending may fail.</source>
@@ -3024,7 +3024,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Not sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
-        <translation>அனுப்பவில்லை</translation>
+        <translation>நிறுத்தம்</translation>
     </message>
     <message>
         <source>Location is not being sent</source>

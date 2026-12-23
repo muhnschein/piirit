@@ -258,7 +258,7 @@
     <message>
         <source>Making video smaller</source>
         <extracomment>On the file above the message field, while a picked video is made smaller so that relays take it. A bar behind it shows how far along it is.</extracomment>
-        <translation>ವೀಡಿಯೊ ಚಿಕ್ಕದಾಗಿಸಲಾಗುತ್ತಿದೆ</translation>
+        <translation>ವೀಡಿಯೊ ಚಿಕ್ಕದಾಗುತ್ತಿದೆ</translation>
     </message>
     <message>
         <source>%1. Over %2, sending may fail.</source>

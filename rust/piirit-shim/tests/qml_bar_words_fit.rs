@@ -4,7 +4,7 @@
 //! Width at Jolla proportions, pixel ratio 1: 540 wide, `Theme.fontSizeSmall` 28, margins, tile,
 //! icon, button, padding removed (`AttachmentBar.qml`, `SharingBar.qml`). Other phones scale
 //! together. Text in `DejaVu Sans`, about a seventh wider than Sailfish's face. Indian scripts:
-//! not in it, drawn in Noto (`fonts-noto-core`), taken as is.
+//! not in it, each in its Noto (`fonts-noto-core`), taken as is.
 
 // Qt harness: see qml_send_file.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -18,12 +18,29 @@ mod common;
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     Text {
-        font.family: 'DejaVu Sans'
         font.pixelSize: 28
         textFormat: Text.PlainText
-        function wide(words) { text = words; return String(Math.ceil(implicitWidth)) }
+        function wide(words, face) {
+            // Else host's pick among its fonts, or boxes.
+            if (Qt.fontFamilies().indexOf(face) < 0) { return 'no font ' + face }
+            font.family = face
+            text = words
+            return String(Math.ceil(implicitWidth))
+        }
     }
 ";
+
+/// Indian scripts of the catalogs: first letter's block, Noto face.
+const INDIAN: [(u32, &str); 8] = [
+    (0x0900, "Noto Sans Devanagari"),
+    (0x0980, "Noto Sans Bengali"),
+    (0x0a00, "Noto Sans Gurmukhi"),
+    (0x0a80, "Noto Sans Gujarati"),
+    (0x0b80, "Noto Sans Tamil"),
+    (0x0c00, "Noto Sans Telugu"),
+    (0x0c80, "Noto Sans Kannada"),
+    (0x0d00, "Noto Sans Malayalam"),
+];
 
 /// Margin 24 each side, tile 70, padding 12, button 80.
 const CARD: u32 = 540 - 24 - 70 - 12 - 80 - 24;
@@ -103,16 +120,27 @@ fn bar_texts_fit_one_line_in_every_language() {
     let mut plan = common::Plan::default();
     plan.after(0, move || unsafe {
         for (language, words, room) in &wanted {
+            let indian = INDIAN.iter().find(|(block, _)| {
+                words
+                    .chars()
+                    .any(|c| (*block..block + 0x80).contains(&u32::from(c)))
+            });
+            let face = indian.map_or("DejaVu Sans", |(_, face)| face);
             let wide = (*engine_ptr).invoke_method(
                 "wide".into(),
-                &[QVariant::from(QString::from(words.as_str()))],
+                &[
+                    QVariant::from(QString::from(words.as_str())),
+                    QVariant::from(QString::from(face)),
+                ],
             );
-            let wide: u32 = QString::from_qvariant(wide)
-                .and_then(|wide| wide.to_string().parse().ok())
-                .unwrap_or(u32::MAX);
-            let indian = words.chars().any(|c| ('\u{900}'..='\u{dff}').contains(&c));
-            let on_phone = if indian { wide } else { wide * 6 / 7 };
-            if on_phone > *room {
+            let wide = QString::from_qvariant(wide)
+                .map(|wide| wide.to_string())
+                .unwrap_or_default();
+            let fits = wide.parse::<u32>().is_ok_and(|wide| {
+                let on_phone = if indian.is_some() { wide } else { wide * 6 / 7 };
+                on_phone <= *room
+            });
+            if !fits {
                 (*too_wide_ptr).push(format!("{language}: {words:?} {wide} in {room}"));
             }
         }
@@ -123,7 +151,7 @@ fn bar_texts_fit_one_line_in_every_language() {
 
     assert!(
         too_wide.is_empty(),
-        "these lose their end on a phone (Indian ones only: is fonts-noto-core there?):\n{}",
+        "these lose their end on a phone:\n{}",
         too_wide.join("\n")
     );
 }
