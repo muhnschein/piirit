@@ -114,6 +114,19 @@ const PROBE_QML: &str = r"
                            && notice.shownOffset + Theme.paddingLarge >= end)
             return [saved, failed, failure.visible, free].join('|')
         }
+        // Chat scrolled up, a message arrived below: way back stays free under the notice.
+        function overJumpButton(url, properties) {
+            if (!load(url, properties)) { return 'load-failed' }
+            var page = loader.item
+            var button = findIn(page, 'jumpButton')
+            var list = listIn(page)
+            list.stickToBottom = false
+            list.missedCount = 1
+            page.say('Copied to clipboard')
+            var notice = findIn(page, 'notice')
+            return [button.visible, button.height > 0,
+                    page.height + notice.shownOffset - Theme.paddingLarge <= button.y].join('|')
+        }
         // What page says once `name` is told `what`, a problem up: notice lies over the window,
         // so its offset must clear the text (and in a chat, field and bars).
         function says(url, properties, name, what, first, second) {
@@ -225,6 +238,10 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
         if answer != "1|Saved to Downloads/Piirit|false|1|true|no space left|true|false|true" {
             wrong.push(format!("{page}: {answer}"));
         }
+    }
+    let answer = ask("overJumpButton", "ConversationPage.qml", chat, &[]);
+    if answer != "true|true|true" {
+        wrong.push(format!("notice over the chat's jump button: {answer}"));
     }
     let web_app = "accountId=1,messageId=10";
     for (page, properties, told, words) in [

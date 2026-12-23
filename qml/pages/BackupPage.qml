@@ -8,7 +8,7 @@ import Piirit 1.0
  * profile: messages, contacts, key into one .tar; reached from profile's row.
  * To Documents under core's name (readers don't type paths); full path shown
  * after, for copying off phone. Core writes, shim reports (`backup.rs`): bar,
- * stop. Error: bottom strip, button retries. Done: button goes, chats attach
+ * stop. Error: text below page, button retries. Done: button goes, chats attach
  * right (app's current profile, maybe not this).
  */
 Page {

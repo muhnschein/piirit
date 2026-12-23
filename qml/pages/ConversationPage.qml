@@ -757,6 +757,7 @@ Page {
 
     // Only when scrolled from newest with arrivals below.
     JumpButton {
+        id: jumpButton
         objectName: "jumpButton"
         visible: !listView.stickToBottom && listView.missedCount > 0
         count: listView.missedCount
@@ -882,12 +883,12 @@ Page {
     }
 
     // What happened where page has no state (clipboard).
-    // Drawn over window: lifted above field, bars and error text.
+    // Drawn over window: lifted above field, bars, error text, jump button.
     Notice {
         id: notice
         objectName: "notice"
         duration: Notice.Short
-        verticalOffset: banner.y - page.height
+        verticalOffset: (jumpButton.visible ? jumpButton.y : banner.y) - page.height
     }
 
     /// File on bar still shrinking: holds send. Not while editing.
