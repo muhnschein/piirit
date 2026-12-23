@@ -11,6 +11,8 @@ import Sailfish.WebEngine 1.0
 Item {
     id: root
 
+    WebScale {}
+
     /// Call page URL.
     property string url: ""
 

@@ -16,6 +16,8 @@ import Piirit 1.0
 Page {
     id: page
 
+    WebScale {}
+
     property int accountId
 
     /// App chosen, at this path.
