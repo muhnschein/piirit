@@ -41,6 +41,9 @@ QtObject {
     property int iconSizeExtraLarge: 128
     property size coverSizeLarge: Qt.size(234, 374)
 
+    // Jolla Phone 2026's. Written by qml_web_scale.rs.
+    property real pixelRatio: 1.5
+
     // Device pixels for `v` at ratio 1.
     function dp(v) {
         return v

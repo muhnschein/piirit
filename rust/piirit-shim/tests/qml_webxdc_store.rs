@@ -49,6 +49,7 @@ impl StackProbe {
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
+    import Sailfish.WebEngine 1.0
     Item {
         property string chosen: ''
         Loader { id: loader }
@@ -57,6 +58,7 @@ const PROBE_QML: &str = r"
             loader.setSource(url, { accountId: accountId })
             if (loader.status !== Loader.Ready) { return 'load-failed' }
             loader.item.picked.connect(function (path) { chosen = path })
+            if (WebEngineSettings.pixelRatio !== 2.5) { return 'scale not set' }
             return 'ok'
         }
         function findIn(node, name) {

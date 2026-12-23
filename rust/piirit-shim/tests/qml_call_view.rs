@@ -25,7 +25,8 @@ const PROBE_QML: &str = r"
         function load(url) {
             WebEngine.ready = false
             holder.setSource(url, { url: 'http://127.0.0.1:4242/index.html?key=ab#startCall' })
-            return holder.status === Loader.Ready ? 'ok' : 'load-failed'
+            if (holder.status !== Loader.Ready) { return 'load-failed' }
+            return WebEngineSettings.pixelRatio === 2.5 ? 'ok' : 'scale not set'
         }
         function said() {
             var view = holder.item.children[holder.item.children.length - 1]
