@@ -3,7 +3,7 @@
 //! free memory each thread's arena may keep (to 64 MiB). Arenas then keep what calls, speech, web
 //! pages freed, until exit (#493). First limit set by hand: both stay put.
 
-/// Blocks from here on are mapped, so go back when freed. Below: arenas.
+/// Blocks from here on are mapped (unless an arena has room), so go back when freed.
 #[cfg(target_env = "gnu")]
 const MAPPED_FROM: std::ffi::c_int = 1024 * 1024;
 
@@ -65,15 +65,19 @@ mod tests {
         usize::try_from(bytes).unwrap_or(0) / MIB
     }
 
-    /// What raises glibc's own limits: a big mapped block, freed.
-    fn free_a_big_block() {
-        drop(block(24 * MIB));
-    }
-
+    /// One test: totals are the process's, two at once would mix.
     #[test]
-    fn a_thread_gives_back_what_it_freed() {
+    fn freed_memory_goes_back_after_a_big_block_was_freed() {
         pin_thresholds();
-        free_a_big_block();
+        // What raises glibc's own limits.
+        drop(block(24 * MIB));
+
+        let before = mib(malloc_state().hblkhd);
+        let big = block(8 * MIB);
+        let mapped = mib(malloc_state().hblkhd) - before;
+        drop(big);
+        assert!(mapped >= 8, "8 MiB came from an arena");
+
         std::thread::spawn(|| {
             let before = mib(malloc_state().arena);
             let blocks: Vec<_> = (0..96).map(|_| block(MIB / 4)).collect();
@@ -94,19 +98,5 @@ mod tests {
         assert!(body
             .trim_start()
             .starts_with("allocator::pin_thresholds();"));
-    }
-
-    #[test]
-    fn big_blocks_stay_mapped_after_one_was_freed() {
-        pin_thresholds();
-        free_a_big_block();
-        let before = mib(malloc_state().hblkhd);
-        let big = block(8 * MIB);
-        let mapped = mib(malloc_state().hblkhd);
-        drop(big);
-        assert!(
-            mapped >= before + 8,
-            "8 MiB came from an arena, not a mapping of their own"
-        );
     }
 }
