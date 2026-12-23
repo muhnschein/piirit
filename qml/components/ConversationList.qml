@@ -171,7 +171,7 @@ SilicaListView {
         : ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     /// Picture/video open in PicturePage/VideoPage (ConversationPage.openAttachment),
-    /// which offer Open and Save; row menu omits them.
+    /// which offer Open and Save; row menu omits Open.
     function opensOnItsOwnPage(viewType) {
         return viewType === "Image" || viewType === "Gif"
                || viewType === "Sticker" || viewType === "Video"
@@ -525,7 +525,20 @@ SilicaListView {
             ContextMenu {
                 id: rowMenu
 
-                highlightColor: reactionPicker.down || actionRow.down
+                /// Last entry under finger was a strip, which lights own cell: menu's bar stays
+                /// off, its fade-out after finger left included.
+                property bool onStrip: false
+                Connections {
+                    target: rowMenu
+                    ignoreUnknownSignals: true
+                    on_HighlightedItemChanged: {
+                        var entry = rowMenu._highlightedItem
+                        if (entry) {
+                            rowMenu.onStrip = entry === reactionPicker || entry === actionRow
+                        }
+                    }
+                }
+                highlightColor: rowMenu.onStrip
                                 ? "transparent"
                                 : Theme.rgba(Theme.highlightBackgroundColor,
                                              Theme.highlightBackgroundOpacity)

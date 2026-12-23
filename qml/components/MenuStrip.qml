@@ -15,18 +15,36 @@ MenuItem {
     property real cellsX: 0
     property real cellWidth: strip.width / Math.max(1, strip.count)
     /// Cell under finger, -1 none.
-    property int current: -1
+    readonly property int current: strip.down
+        ? Math.max(0, Math.min(strip.count - 1,
+                               Math.floor((strip.fingerX - strip.cellsX) / strip.cellWidth)))
+        : -1
 
     /// Finger let go on cell.
     signal chosen(int index)
 
+    property real fingerX: 0
+    /// Where finger came onto strip, -1 off it.
+    property real enteredX: -1
     /// Area still holding press that opened menu (row, or picture, chip in it): finger's moves
     /// go there, not to menu. Silica names it nowhere public.
     readonly property Item heldArea: strip.menu && strip.menu._parentMouseArea || null
 
-    function follow(area, fingerX) {
-        var x = strip.mapFromItem(area, fingerX, 0).x - strip.cellsX
-        strip.current = Math.max(0, Math.min(strip.count - 1, Math.floor(x / strip.cellWidth)))
+    function follow(area, x) {
+        strip.fingerX = strip.mapFromItem(area, x, 0).x
+    }
+
+    /// List scrolled as menu opened: Silica ignores finger till it travels half an entry, but
+    /// counts height only. Sideways on a strip counts too.
+    function heed(mouse) {
+        var at = strip.mapFromItem(strip.heldArea, mouse.x, mouse.y)
+        if (!strip.visible || !strip.menu._expanded || at.y < 0 || at.y >= strip.height) {
+            strip.enteredX = -1
+        } else if (strip.enteredX < 0) {
+            strip.enteredX = at.x
+        } else if (Math.abs(at.x - strip.enteredX) > Theme.itemSizeSmall / 2) {
+            strip.menu._flickableMoved = false
+        }
     }
 
     x: 0
@@ -35,26 +53,30 @@ MenuItem {
     enabled: strip.count > 0
 
     onDownChanged: {
-        if (!strip.down) {
-            strip.current = -1
-        } else if (strip.menu.pressed || !strip.heldArea) {
-            strip.follow(strip.menu, strip.menu.mouseX)
-        } else {
-            strip.follow(strip.heldArea, strip.heldArea.mouseX)
+        if (strip.down) {
+            var area = strip.menu.pressed || !strip.heldArea ? strip.menu : strip.heldArea
+            strip.follow(area, area.mouseX)
         }
     }
     onClicked: if (strip.current >= 0) strip.chosen(strip.current)
 
     Connections {
         target: strip.menu
-        onPositionChanged: if (strip.down) strip.follow(strip.menu, mouse.x)
+        // Strip may still be `down` from a press that ended unheeded.
+        onPressedChanged: if (strip.menu.pressed) strip.follow(strip.menu, strip.menu.mouseX)
+        onPositionChanged: strip.follow(strip.menu, mouse.x)
     }
     Connections {
         target: strip.heldArea
-        onPositionChanged: if (strip.down) strip.follow(strip.heldArea, mouse.x)
+        onPositionChanged: {
+            if (strip.menu._flickableMoved) {
+                strip.heed(mouse)
+            }
+            strip.follow(strip.heldArea, mouse.x)
+        }
     }
 
-    // Menu's own bar spans whole row: menu hides it on strips (`highlightColor`).
+    // Menu's own bar spans whole row: menu hides it on strips (`onStrip`).
     Rectangle {
         objectName: "stripMark"
         visible: strip.current >= 0

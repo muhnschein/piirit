@@ -13,6 +13,7 @@ mod common;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     Item {
         width: 540
         height: 900
@@ -42,6 +43,8 @@ const PROBE_QML: &str = r"
             rows.append(base)
         }
         function load(url) {
+            // See-through, as on phones.
+            Theme.secondaryColor = '#99a0a0a0'
             row(1, {})
             // Saved before: copy 55 sits in Saved Messages.
             row(2, { saved_message_id: 55 })
@@ -110,7 +113,7 @@ const PROBE_QML: &str = r"
             var rows = rowsInOrder()
             return findIn(rows[0].menu, 'originalItem').text + '|'
                    + ('' + findIn(rows[1], 'savedMark').source).split('?file=')[1]
-                       .split('&')[0].split('/').pop()
+                       .split('/').pop()
         }
         function pick(index, name) {
             var rows = rowsInOrder()
@@ -228,7 +231,7 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
     assert_eq!(
         value("shown"),
-        "Show in chat|bookmark-on.svg",
+        "Show in chat|bookmark-on.svg&ink=%2399a0a0a0&lit=%2399a0a0a0&inkStrength=0.6&litStrength=0.6",
         "the way to the original changed its words, or the saved mark its drawing. {context}"
     );
     // Save, Unsave, Show in chat, bookmark.

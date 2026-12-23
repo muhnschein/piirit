@@ -6,8 +6,7 @@
 //! Webxdc app: no Open where apps are on (run, not handed over); off, .xdc offered like a note.
 //! Save always offered. Tap: `qml_row_tap.rs`.
 //!
-//! Picture and video: no menu offers; their page's pull-down already has Open and Save. Voice:
-//! Save, no Open; plays in its row.
+//! Picture and video: Save, no Open; tap opens them. Voice: Save, no Open; plays in its row.
 
 // Qt harness: see qml_reactions.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]

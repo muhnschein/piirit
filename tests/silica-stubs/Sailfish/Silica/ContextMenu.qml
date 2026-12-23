@@ -15,40 +15,58 @@ Item {
     property bool pressed: false
     property real mouseX: 0
     signal positionChanged(var mouse)
+    // Stays set once let go, till menu closes.
     property Item _parentMouseArea: null
-    property Item finger: null
+    property Item _highlightedItem: null
+    property bool _expanded: true
+    // List scrolled as menu opened: finger ignored till it travels (height only; here: never).
+    property bool _flickableMoved: false
 
-    /// Finger down on open menu, or `area` holding it since before menu opened.
-    function fingerDown(area) {
-        // Stays set once let go, till menu closes.
-        if (area) { _parentMouseArea = area }
-        pressed = area === null
-    }
-    /// Finger to middle of `target` (entry, or cell within one).
-    function fingerTo(target) {
+    function entryOf(target) {
         var entry = target
         while (entry.parent !== holder) { entry = entry.parent }
+        return entry
+    }
+    function highlight(entry) {
+        if (entry === _highlightedItem) { return }
+        if (_highlightedItem) { _highlightedItem.down = false }
+        _highlightedItem = entry
+        if (entry) { entry.down = true }
+    }
+    /// `area` held since before menu opened.
+    function hold(area) { _parentMouseArea = area }
+    /// Press on open menu, on `target` (entry, or cell within one).
+    function press(target) {
+        _flickableMoved = false
+        mouseX = menu.mapFromItem(target, target.width / 2, 0).x
+        pressed = true
+        var entry = entryOf(target)
+        highlight(entry.visible && entry.enabled ? entry : null)
+    }
+    /// Finger to middle of `target`.
+    function moveTo(target) {
         var area = pressed ? menu : _parentMouseArea
-        var x = area.mapFromItem(target, target.width / 2, 0).x
-        area.mouseX = x
+        var at = area.mapFromItem(target, target.width / 2, target.height / 2)
+        area.mouseX = at.x
         // Order of Silica's handler and ours is not ours to pick: ours may come first.
-        area.positionChanged({ x: x, y: 0 })
-        if (finger !== entry) {
-            if (finger) { finger.down = false }
-            finger = entry.visible && entry.enabled ? entry : null
-            if (finger) { finger.down = true }
+        area.positionChanged({ x: at.x, y: at.y })
+        var entry = entryOf(target)
+        if (!_flickableMoved) { highlight(entry.visible && entry.enabled ? entry : null) }
+    }
+    /// Off every entry.
+    function leave() { highlight(null) }
+    function letGo() {
+        pressed = false
+        // Unheeded: entry under finger stays lit.
+        if (_flickableMoved) {
+            _flickableMoved = false
+        } else if (_highlightedItem) {
+            _highlightedItem.clicked()
+            highlight(null)
         }
     }
-    function fingerUp() {
-        pressed = false
-        var entry = finger
-        if (entry) { entry.clicked() }
-        finger = null
-        if (entry) { entry.down = false }
-    }
     function tap(target) {
-        fingerDown(null)
-        fingerTo(target)
-        fingerUp()
+        press(target)
+        letGo()
     }
 }

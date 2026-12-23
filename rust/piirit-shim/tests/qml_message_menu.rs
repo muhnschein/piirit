@@ -132,56 +132,93 @@ const PROBE_QML: &str = r"
             menu.tap(findAll(menu, name, [])[nth])
             return raised
         }
-        /// Lit now: strip mark's left edge and width as shares of cell under finger, menu's bar,
-        /// cell's own ink.
+        /// Lit now: cell under finger by strip's mark, or not; menu's own bar; image cell's ink.
         function lit(menu, cell) {
             var strip = cell.parent
+            var bar = menu.highlightColor.a === 0 ? 'nobar' : 'bar'
+            if (strip.current === undefined) { return 'word ' + bar }
             var mark = findIn(strip, 'stripMark')
             var middle = cell.x + cell.width / 2
             var on = mark.visible && mark.x < middle && middle < mark.x + mark.width
                      && mark.width < 540 / 2
-            return (on ? 'cell' : 'none') + ' ' + (menu.highlightColor.a === 0 ? 'nobar' : 'bar')
+            var inked = cell.source === undefined || ('' + cell.source).indexOf('80c0ff') > 0
+            return (on && inked ? 'cell ' : 'none ') + bar
         }
-        /// One press held since before menu opened, slid over `path` ('name' or 'name/nth'),
-        /// let go on last. Returns what lit on the way, then what was asked.
-        function slide(id, path) {
+        /// Finger slid over `path` ('name' or 'name/nth'), let go on last: what lit on the way,
+        /// what was asked, cells lit after. `how`: 'held' since before menu opened, 'pressed' on
+        /// open menu, 'scrolled' held while list scrolled under it.
+        function slide(id, how, path) {
             raised = ''
             var menu = menuOf(id)
-            menu.fingerDown(held)
             var out = []
-            path.split(' ').forEach(function(step) {
+            menu.hold(held)
+            menu._flickableMoved = how === 'scrolled'
+            path.split(' ').forEach(function(step, at) {
                 var target = findAll(menu, step.split('/')[0], [])[+(step.split('/')[1] || 0)]
-                menu.fingerTo(target)
-                out.push(target.parent.current === undefined
-                         ? 'word ' + (menu.highlightColor.a === 0 ? 'nobar' : 'bar')
-                         : lit(menu, target))
+                if (how === 'pressed' && at === 0) {
+                    menu.press(target)
+                } else {
+                    menu.moveTo(target)
+                }
+                out.push(lit(menu, target))
             })
-            menu.fingerUp()
+            menu.letGo()
             out.push(raised)
-            out.push(findIn(menu, 'actionRow').current + ',' + findIn(menu, 'reactionPicker').current)
+            out.push(findIn(menu, 'actionRow').current + ','
+                     + findIn(menu, 'reactionPicker').current)
             return out.join('|')
         }
         /// Finger `x` px into menu, at height of `name` strip, let go.
         function letGoAt(id, name, x) {
             raised = ''
             var menu = menuOf(id)
-            var strip = findIn(menu, name)
-            menu.fingerDown(null)
             menu.mouseX = x
-            strip.down = true
-            strip.clicked()
-            strip.down = false
+            menu.pressed = true
+            menu.highlight(findIn(menu, name))
+            menu.letGo()
             return raised
         }
         /// Hold and let go without reaching an entry.
         function letGoNowhere(id) {
             raised = ''
             var menu = menuOf(id)
-            menu.fingerDown(held)
+            menu.hold(held)
             held.mouseX = 20
             held.positionChanged({ x: 20, y: 5 })
-            menu.fingerUp()
+            menu.letGo()
             return 'asked:' + raised
+        }
+        /// Slid to bin, letting go went unheeded (list moved): bin stays lit. Then tap on first
+        /// icon.
+        function tapAfterUnheeded(id) {
+            raised = ''
+            var menu = menuOf(id)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'deleteItem'))
+            menu._flickableMoved = true
+            menu.letGo()
+            menu.tap(findIn(menu, 'saveMessageItem'))
+            return raised
+        }
+        /// Finger off strip, no entry under it: bar fades from what it was.
+        function barAfterLeaving(id) {
+            var menu = menuOf(id)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'deleteItem'))
+            menu.leave()
+            return menu.highlightColor.a === 0 ? 'nobar' : 'bar'
+        }
+        /// Pin goes (send failed) under a resting finger: lit cell, and what letting go asks.
+        function pinGoes(id) {
+            raised = ''
+            var menu = menuOf(id)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'deleteItem'))
+            rows.setProperty(id - 1, 'state', 24)
+            var strip = findIn(menu, 'actionRow')
+            var lit = strip.current + '/' + strip.count
+            menu.letGo()
+            return lit + ' ' + raised
         }
     }
 ";
@@ -246,19 +283,52 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ] {
             common::record(&recorded, label, call!("tap", id, QString::from(name), nth));
         }
-        for (label, id, path) in [
-            ("slide-emoji", 1, "reactionOption/0 reactionOption/5"),
-            ("slide-more", 1, "reactionOption/0 reactionMore"),
+        for (label, id, how, path) in [
+            (
+                "slide-emoji",
+                1,
+                "held",
+                "reactionOption/0 reactionOption/5",
+            ),
+            ("slide-more", 1, "held", "reactionOption/0 reactionMore"),
+            (
+                "slide-pressed",
+                1,
+                "pressed",
+                "saveMessageItem pinItem deleteItem",
+            ),
+            (
+                "slide-scrolled",
+                1,
+                "scrolled",
+                "saveMessageItem pinItem deleteItem",
+            ),
+            ("rest-scrolled", 5, "scrolled", "deleteItem deleteItem"),
             (
                 "slide-icons",
                 3,
+                "held",
                 "saveMessageItem saveItem pinItem deleteItem",
             ),
-            ("slide-back", 3, "deleteItem saveMessageItem"),
-            ("slide-through", 1, "reactionOption/3 replyItem deleteItem"),
-            ("slide-word", 1, "deleteItem reactionOption/2 replyItem"),
+            ("slide-back", 3, "held", "deleteItem saveMessageItem"),
+            (
+                "slide-through",
+                1,
+                "held",
+                "reactionOption/3 replyItem deleteItem",
+            ),
+            (
+                "slide-word",
+                1,
+                "held",
+                "deleteItem reactionOption/2 replyItem",
+            ),
         ] {
-            common::record(&recorded, label, call!("slide", id, QString::from(path)));
+            common::record(
+                &recorded,
+                label,
+                call!("slide", id, QString::from(how), QString::from(path)),
+            );
         }
         for (label, name, x) in [
             ("edge-emoji-left", "reactionPicker", 0),
@@ -278,6 +348,13 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "tap-after-hold",
             call!("tap", 1, QString::from("deleteItem"), 0),
         );
+        for (label, name, id) in [
+            ("tap-after-unheeded", "tapAfterUnheeded", 1),
+            ("bar-after-leaving", "barAfterLeaving", 1),
+            ("pin-goes", "pinGoes", 2),
+        ] {
+            common::record(&recorded, label, call!(name, id));
+        }
         (*engine_ptr).quit();
     });
     plan.run();
@@ -348,6 +425,21 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "slide to +",
         ),
         (
+            "slide-pressed",
+            "cell nobar|cell nobar|cell nobar|delete:1:false;|-1,-1",
+            "press on an icon of the open menu, slide to another",
+        ),
+        (
+            "slide-scrolled",
+            "none nobar|cell nobar|cell nobar|delete:1:false;|-1,-1",
+            "slide sideways only, after the list scrolled to fit the menu",
+        ),
+        (
+            "rest-scrolled",
+            "none nobar|none nobar||-1,-1",
+            "a finger that rests while the list scrolls picks nothing",
+        ),
+        (
             "slide-icons",
             "cell nobar|cell nobar|cell nobar|cell nobar|delete:3:false;|-1,-1",
             "slide along the icons",
@@ -377,6 +469,21 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "tap-after-hold",
             "delete:1:false;",
             "tap on the menu a hold left open",
+        ),
+        (
+            "tap-after-unheeded",
+            "keep:1;",
+            "a tap runs the cell lit before, not the one tapped",
+        ),
+        (
+            "bar-after-leaving",
+            "nobar",
+            "menu's bar flashes as the finger leaves a strip",
+        ),
+        (
+            "pin-goes",
+            "1/2 delete:2:true;",
+            "an icon that goes under a resting finger leaves another action lit than is run",
         ),
     ] {
         assert_eq!(
