@@ -62,6 +62,32 @@ fn qml_avoids_qt_5_15_only_signal_handler_syntax() {
     );
 }
 
+/// `Connections` in Qt 5.6 takes no handler of a private (`_foo`) property: `on_FooChanged`
+/// there fails the whole file, on device a page that won't open. Qt 5.15 takes it.
+#[test]
+fn no_handler_names_a_private_property() {
+    let mut offenders = Vec::new();
+    for file in &qml_files() {
+        let text = fs::read_to_string(file).expect("read qml");
+        for (number, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("on_") {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "bind the private property to one of your own and handle that one's change:\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
 /// Platform enum property bound by name, never number.
 ///
 /// Qt's QML compiler checks a literal on an enum property against key names; "2" is none,

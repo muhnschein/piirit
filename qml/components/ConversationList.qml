@@ -528,14 +528,10 @@ SilicaListView {
                 /// Last entry under finger was a strip, which lights own cell: menu's bar stays
                 /// off, its fade-out after finger left included.
                 property bool onStrip: false
-                Connections {
-                    target: rowMenu
-                    ignoreUnknownSignals: true
-                    on_HighlightedItemChanged: {
-                        var entry = rowMenu._highlightedItem
-                        if (entry) {
-                            rowMenu.onStrip = entry === reactionPicker || entry === actionRow
-                        }
+                readonly property Item lit: rowMenu._highlightedItem
+                onLitChanged: {
+                    if (rowMenu.lit) {
+                        rowMenu.onStrip = rowMenu.lit === reactionPicker || rowMenu.lit === actionRow
                     }
                 }
                 highlightColor: rowMenu.onStrip
