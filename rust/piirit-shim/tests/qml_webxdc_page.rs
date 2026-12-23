@@ -34,6 +34,7 @@ impl StackProbe {
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
+    import Sailfish.WebEngine 1.0
     Item {
         Loader { id: loader }
         function load(url, accountId, messageId) {
@@ -43,7 +44,8 @@ const PROBE_QML: &str = r"
                 messageId: messageId,
                 appName: 'Checkers'
             })
-            return loader.status === Loader.Ready ? 'ok' : 'load-failed'
+            if (loader.status !== Loader.Ready) { return 'load-failed' }
+            return WebEngineSettings.pixelRatio === 2.5 ? 'ok' : 'scale not set'
         }
         // As map opens it: where to look, under chat's name.
         function loadMap(url) {

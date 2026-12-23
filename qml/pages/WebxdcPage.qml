@@ -19,6 +19,8 @@ Page {
         ready: page.status === PageStatus.Active
     }
 
+    WebScale {}
+
     property int accountId
     property int messageId
 
