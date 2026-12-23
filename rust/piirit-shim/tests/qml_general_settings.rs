@@ -667,7 +667,8 @@ fn the_settings_page_writes_what_the_app_reads() {
         let source = value(label);
         assert!(
             source.starts_with("image://piirit/ink?file=")
-                && source.contains(&format!("/qml/art/settings/{file}&ink=")),
+                && source.contains(&format!("/qml/art/settings/{file}&ink=%23"))
+                && source.contains("&lit=%23"),
             "{label} is not the drawing {file}, inked. {context}"
         );
     }

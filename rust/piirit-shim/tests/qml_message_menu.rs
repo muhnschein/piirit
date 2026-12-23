@@ -178,6 +178,7 @@ const PROBE_QML: &str = r"
             raised = ''
             var menu = menuOf(id)
             menu.fingerDown(held)
+            held.mouseX = 20
             held.positionChanged({ x: 20, y: 5 })
             menu.fingerUp()
             return 'asked:' + raised
@@ -272,6 +273,11 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             );
         }
         common::record(&recorded, "nowhere", call!("letGoNowhere", 1));
+        common::record(
+            &recorded,
+            "tap-after-hold",
+            call!("tap", 1, QString::from("deleteItem"), 0),
+        );
         (*engine_ptr).quit();
     });
     plan.run();
@@ -367,6 +373,11 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ("edge-icon-left", "keep:1;", "left of the icons"),
         ("edge-icon-right", "delete:1:false;", "right of the icons"),
         ("nowhere", "asked:", "let go short of the menu"),
+        (
+            "tap-after-hold",
+            "delete:1:false;",
+            "tap on the menu a hold left open",
+        ),
     ] {
         assert_eq!(
             common::value_of(&steps, label),

@@ -20,7 +20,8 @@ Item {
 
     /// Finger down on open menu, or `area` holding it since before menu opened.
     function fingerDown(area) {
-        _parentMouseArea = area
+        // Stays set once let go, till menu closes.
+        if (area) { _parentMouseArea = area }
         pressed = area === null
     }
     /// Finger to middle of `target` (entry, or cell within one).
