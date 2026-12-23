@@ -3,10 +3,9 @@ import Sailfish.Silica 1.0
 import Sailfish.WebEngine 1.0
 
 /*
- * Web pages' scale: Salama's (its `Settings::pageZoom`). Engine-wide, so every page with a web
- * view has one. Plugin's own default falls to a whole number where the screen doesn't divide
- * evenly: 2, not 2.5, on Jolla Phone 2026 (1032x2272), all drawn a fifth too small (#374). Set
- * each time: plugin writes its default again at every start.
+ * Web pages' scale: Salama's (its `Settings::pageZoom`). Engine-wide: every page with a web view
+ * has one. Plugin's default drops to a whole number where screen doesn't divide evenly: 2, not
+ * 2.5, on Jolla Phone 2026 (1032x2272). Comes back at every start: its marker isn't kept here.
  */
 QtObject {
     Component.onCompleted: {

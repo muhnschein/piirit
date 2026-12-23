@@ -1191,8 +1191,7 @@ fn only_the_webxdc_pages_import_sailfish_webview() {
     );
 }
 
-/// Scale is engine-wide, plugin's default comes back at every start: page with a web view that
-/// doesn't set it draws at whatever was opened before (#374).
+/// Scale is engine-wide: web view page that doesn't set it draws at whatever page before it left.
 #[test]
 fn every_web_view_file_sets_the_scale() {
     let mut views = 0;
@@ -1212,7 +1211,7 @@ fn every_web_view_file_sets_the_scale() {
             file.display()
         );
     }
-    assert_eq!(views, 3, "web view files found: test lost its way");
+    assert_eq!(views, 3, "web view files changed: count them here");
 }
 
 /// Web view QML loaded only after `core.prepare_web_engine()`: first engine init picks profile;
