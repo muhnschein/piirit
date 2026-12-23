@@ -369,7 +369,7 @@ const CASES: [Case; 18] = [
     (
         "backup-photos.zip",
         r#""bytes": 18000000"#,
-        "backup-photos.zip | File · 18.0 MB | document icon-m-file-archive",
+        "backup-photos.zip | File · 18.0 MB | document icon-m-file-archive-folder",
         "backup-photos.zip:",
     ),
     // Gone, or not weighed: no size, no dangling dot.
@@ -403,7 +403,7 @@ const CASES: [Case; 18] = [
     (
         "huge.zip",
         r#""bytes": 31000000, "tooLarge": true, "limitBytes": 24000000"#,
-        "huge.zip | 31.0 MB. Over 24.0 MB, sending may fail. | document icon-m-file-archive",
+        "huge.zip | 31.0 MB. Over 24.0 MB, sending may fail. | document icon-m-file-archive-folder",
         "huge.zip:",
     ),
 ];

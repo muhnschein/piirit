@@ -100,7 +100,7 @@ function fileIcon(mime) {
             || mime === "application/gzip" || mime === "application/x-xz"
             || mime === "application/x-7z-compressed"
             || mime === "application/vnd.rar") {
-        return "icon-m-file-archive"
+        return "icon-m-file-archive-folder"
     }
     if (mime.indexOf("spreadsheet") !== -1 || mime === "application/vnd.ms-excel"
             || mime === "text/csv") {
