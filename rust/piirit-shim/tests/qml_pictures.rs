@@ -276,7 +276,7 @@ fn a_vector_drawing_inked_above_its_stated_size_stays_sharp() {
     );
 }
 
-/// Own icons (SettingsPage, message menu): line drawings inked like theme icons, at the size drawn.
+/// Own icons (`SettingsPage`, message menu): line drawings inked like theme icons, at the size drawn.
 #[test]
 fn an_own_icon_is_inked_at_its_size_with_soft_edges_on_clear_ground() {
     for name in [
