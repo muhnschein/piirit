@@ -93,6 +93,7 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
+    piirit_shim::install_pictures(&engine);
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(probe_qml()));
     let stack = engine.invoke_method("stackObject".into(), &[]);
@@ -120,6 +121,16 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         common::record(&s, "icon-size", call!("get", "appIcon", "width"));
         common::record(&s, "app-early", call!("get", "appVersion", "text"));
         common::record(&s, "core-early", call!("get", "coreVersion", "text"));
+    });
+    // Made off main thread.
+    let s = steps.clone();
+    plan.until(1, 50, move |last| unsafe {
+        let ready = call!("get", "appIcon", "ready");
+        if ready.to_string() != "true" && !last {
+            return false;
+        }
+        common::record(&s, "icon-ready", ready);
+        true
     });
     let core_ptr: *const QObjectBox<DeltaChatCore> = std::ptr::addr_of!(core_box);
     plan.after(1, move || unsafe {
@@ -170,6 +181,11 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
             && icon.contains("/qml/art/piirit.svg&ink=#80c0ff&")
             && icon.contains("&inkStrength=1&"),
         "the app icon is not Piirit's glyph inked in the ambience's highlight colour. {context}"
+    );
+    assert_eq!(
+        value("icon-ready"),
+        "true",
+        "the app icon is not drawn. {context}"
     );
     assert_eq!(
         value("icon-size"),
