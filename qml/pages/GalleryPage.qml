@@ -408,12 +408,14 @@ Page {
         onError: failure.show(message)
     }
 
-    // Where copy went: top, over sender and day; bottom has the buttons.
+    // Where copy went: under close button (long translations reach it); bottom has the others.
     Notice {
         id: notice
         objectName: "notice"
         duration: Notice.Short
         anchor: Notice.Top
+        // From Silica's own top margin.
+        verticalOffset: overlay.headEnd - Theme.paddingLarge
         text: saver.savedText
     }
 
@@ -426,6 +428,7 @@ Page {
             left: parent.left
             right: parent.right
             top: parent.top
+            topMargin: overlay.headEnd
         }
         onDismissed: failure.text = ""
     }

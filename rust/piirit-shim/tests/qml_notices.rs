@@ -106,7 +106,13 @@ const PROBE_QML: &str = r"
                           findIn(failure, 'textBackdrop').visible].join('|')
             // Second try done: failure not left under the notice.
             findIn(page, 'saver').saved('/tmp/a.jpg')
-            return [saved, failed, failure.visible].join('|')
+            // Viewer's close button stays free: long translations reach across to it.
+            var close = findIn(page, 'closeButton')
+            var end = close ? close.y + close.height : 0
+            var free = close === null
+                       || (close.height > 0 && failure.y >= end
+                           && notice.shownOffset + Theme.paddingLarge >= end)
+            return [saved, failed, failure.visible, free].join('|')
         }
         // What page says once `name` is told `what`, a problem up: notice lies over the window,
         // so its offset must clear the text (and in a chat, field and bars).
@@ -216,7 +222,7 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
         ("GalleryPage.qml", gallery.as_str(), "viewerFailure"),
     ] {
         let answer = ask("copied", page, properties, &[name]);
-        if answer != "1|Saved to Downloads/Piirit|false|1|true|no space left|true|false" {
+        if answer != "1|Saved to Downloads/Piirit|false|1|true|no space left|true|false|true" {
             wrong.push(format!("{page}: {answer}"));
         }
     }
