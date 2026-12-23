@@ -38,6 +38,7 @@ QtObject {
     property int iconSizeSmallPlus: 48
     property int iconSizeMedium: 64
     property int iconSizeLarge: 96
+    property int iconSizeExtraLarge: 128
     property size coverSizeLarge: Qt.size(234, 374)
 
     // Device pixels for `v` at ratio 1.

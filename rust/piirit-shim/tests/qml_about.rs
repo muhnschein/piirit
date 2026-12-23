@@ -1,5 +1,6 @@
-//! About page: Piirit's and core's versions (core's asked once core is up), the versions copied
-//! for a report, the intro slides opened as a tour (no way on into setup). Vs fake core.
+//! About page: app icon in the ambience's colour, Piirit's and core's versions (core's asked once
+//! core is up), the versions copied for a report, the intro slides opened as a tour (no way on
+//! into setup). Vs fake core.
 
 // Qt harness: see qml_pages.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -58,6 +59,16 @@ fn probe_qml() -> String {
             if (!item) {{ return 'missing:' + name }}
             return '' + item[property]
         }}
+        function drawing(name) {{
+            var item = findIn(loader.item, name)
+            if (!item) {{ return 'missing:' + name }}
+            for (var i = 0; i < item.children.length; i++) {{
+                if (item.children[i].source !== undefined) {{
+                    return decodeURIComponent('' + item.children[i].source)
+                }}
+            }}
+            return 'no picture'
+        }}
         function click(name) {{
             var item = findIn(loader.item, name)
             if (!item) {{ return 'missing:' + name }}
@@ -105,6 +116,8 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     let s = steps.clone();
     plan.after(1, move || unsafe {
         common::record(&s, "load", call!("load", common::page_url("AboutPage.qml")));
+        common::record(&s, "icon", call!("drawing", "appIcon"));
+        common::record(&s, "icon-size", call!("get", "appIcon", "width"));
         common::record(&s, "app-early", call!("get", "appVersion", "text"));
         common::record(&s, "core-early", call!("get", "coreVersion", "text"));
     });
@@ -149,6 +162,19 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         (value("app-early"), value("core-early")),
         (app_line.clone(), String::new()),
         "Piirit's version is not there at once, or core's is guessed before core says. {context}"
+    );
+    // Stub Theme: highlight #80c0ff, iconSizeExtraLarge 128.
+    let icon = value("icon");
+    assert!(
+        icon.starts_with("image://piirit/ink?file=file://")
+            && icon.contains("/qml/art/piirit.svg&ink=#80c0ff&")
+            && icon.contains("&inkStrength=1&"),
+        "the app icon is not Piirit's glyph inked in the ambience's highlight colour. {context}"
+    );
+    assert_eq!(
+        value("icon-size"),
+        "128",
+        "the app icon is not an extra large icon, whose lines its drawing is made for. {context}"
     );
     // Fake core answers the pinned version, as the real one does (`real_server.rs`).
     let pin = pinned_core_version();

@@ -2,8 +2,8 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Intro picture (pages/IntroPage.qml) from tools/faces/scenes.py into qml/art/.
- * Square. Red/green recoloured per ambience: one file fits all.
+ * Intro picture (pages/IntroPage.qml) from tools/faces/scenes.py into qml/art/, app icon
+ * on AboutPage. Square. Red/green recoloured per ambience: one file fits all.
  */
 Item {
     id: art
