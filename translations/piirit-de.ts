@@ -984,10 +984,6 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <translation>Herunterladen</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Löschen</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Wird gelöscht</translation>
@@ -1002,10 +998,6 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <translation>Öffnen</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Speichern</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Bearbeiten</translation>
     </message>
@@ -1018,24 +1010,6 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Transkribieren</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Loslösen</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Anheften</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Nachricht speichern</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Nicht mehr speichern</translation>
     </message>
     <message>
         <source>Show in chat</source>

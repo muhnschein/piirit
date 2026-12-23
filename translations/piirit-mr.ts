@@ -984,10 +984,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>डाउनलोड करा</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>हटवा</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>हटवत आहे</translation>
@@ -1002,10 +998,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>उघडा</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>जतन करा</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>संपादित करा</translation>
     </message>
@@ -1018,24 +1010,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>लिप्यंतरण करा</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>अनपिन करा</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>पिन करा</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>संदेश जतन करा</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>जतन केलेल्यांतून काढा</translation>
     </message>
     <message>
         <source>Show in chat</source>

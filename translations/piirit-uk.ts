@@ -988,10 +988,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Завантажити</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Видалити</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Видалення</translation>
@@ -1006,10 +1002,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Відкрити</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Зберегти</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Змінити</translation>
     </message>
@@ -1022,24 +1014,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Розшифрувати</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Відкріпити</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Закріпити</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Зберегти повідомлення</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Відмінити збереження</translation>
     </message>
     <message>
         <source>Show in chat</source>

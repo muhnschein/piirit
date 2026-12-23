@@ -984,10 +984,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Atsisiųsti</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Ištrinti</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Trinama</translation>
@@ -1002,10 +998,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Atverti</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Įrašyti</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Redaguoti</translation>
     </message>
@@ -1018,24 +1010,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Transkribuoti</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Atsegti</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Prisegti</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Įrašyti žinutę</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Pašalinti iš įrašytų</translation>
     </message>
     <message>
         <source>Show in chat</source>

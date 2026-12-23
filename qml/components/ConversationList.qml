@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Icons.js" as Icons
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -524,74 +525,58 @@ SilicaListView {
             ContextMenu {
                 id: rowMenu
 
-                // Reactions above actions, one tap closes. Not MenuItem (one line).
-                Item {
+                highlightColor: reactionPicker.down || actionRow.down
+                                ? "transparent"
+                                : Theme.rgba(Theme.highlightBackgroundColor,
+                                             Theme.highlightBackgroundOpacity)
+
+                MenuStrip {
                     id: reactionPicker
                     objectName: "reactionPicker"
+                    menu: rowMenu
                     // Where core takes reactions; not on core notices.
-                    readonly property bool shown: root.canReact && !model.is_info
-                    visible: reactionPicker.shown
-                    width: parent ? parent.width : 0
-                    height: reactionPicker.shown ? Theme.itemSizeSmall : 0
+                    visible: root.canReact && !model.is_info
                     /// Read now: menu can outlive row.
                     readonly property int messageId: model.message_id
                     /// Own reaction for picker to mark; read now likewise.
                     readonly property string myReaction: model.my_reaction
-                    // Emoji and "+" centred, shrunk if needed; hand-laid (see MessageDelegate).
-                    readonly property int slots: root.quickReactions.length
-                                                 + (root.channel ? 0 : 1)
-                    readonly property real slotGap: Theme.paddingSmall
-                    readonly property real slotSize: Math.min(
-                        Theme.itemSizeSmall,
-                        Math.floor((width - (slots - 1) * slotGap) / slots))
-                    readonly property real slotsX: (width - slots * slotSize
-                                                    - (slots - 1) * slotGap) / 2
+                    // Emoji, then "+" (channel: none), centred, shrunk if needed.
+                    count: root.quickReactions.length + (root.channel ? 0 : 1)
+                    cellWidth: Math.min(Theme.itemSizeSmall + Theme.paddingSmall,
+                                        Math.floor(width / count))
+                    cellsX: (width - count * cellWidth) / 2
+                    onChosen: {
+                        if (index < root.quickReactions.length) {
+                            root.reactionRequested(messageId, root.quickReactions[index])
+                        } else {
+                            root.reactionPickerRequested(messageId, myReaction)
+                        }
+                    }
 
                     Repeater {
                         model: root.quickReactions
 
-                        MouseArea {
+                        EmojiGlyph {
                             objectName: "reactionOption"
-                            x: reactionPicker.slotsX
-                               + index * (reactionPicker.slotSize + reactionPicker.slotGap)
-                            width: reactionPicker.slotSize
-                            height: reactionPicker.height
-                            readonly property string emoji: modelData
-                            function choose() {
-                                root.reactionRequested(reactionPicker.messageId, emoji)
-                                rowMenu.close()
-                            }
-                            onClicked: choose()
-
-                            EmojiGlyph {
-                                anchors.centerIn: parent
-                                size: Theme.fontSizeLarge
-                                emoji: modelData
-                            }
+                            x: reactionPicker.cellsX + (index + 0.5) * reactionPicker.cellWidth
+                               - width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: Theme.fontSizeLarge
+                            emoji: modelData
                         }
                     }
 
                     // Other emoji: picker page.
-                    MouseArea {
-                        id: morePicker
+                    Image {
                         objectName: "reactionMore"
                         visible: !root.channel
-                        x: reactionPicker.slotsX + root.quickReactions.length
-                           * (reactionPicker.slotSize + reactionPicker.slotGap)
-                        width: reactionPicker.slotSize
-                        height: reactionPicker.height
-                        function choose() {
-                            root.reactionPickerRequested(reactionPicker.messageId,
-                                                         reactionPicker.myReaction)
-                            rowMenu.close()
-                        }
-                        onClicked: choose()
-
-                        Image {
-                            anchors.centerIn: parent
-                            source: "image://theme/icon-m-add"
-                                    + (morePicker.pressed ? "?" + Theme.highlightColor : "")
-                        }
+                        x: reactionPicker.cellsX
+                           + (root.quickReactions.length + 0.5) * reactionPicker.cellWidth
+                           - width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Icons.source("icon-m-add",
+                                             reactionPicker.current === root.quickReactions.length
+                                             ? Theme.highlightColor : Theme.primaryColor)
                     }
                 }
 
@@ -607,6 +592,14 @@ SilicaListView {
                         && messageRow.transcript.text.length > 0
                         ? "🎤 " + messageRow.transcript.text : model.text,
                         model.sender_name)
+                }
+                MenuItem {
+                    objectName: "forwardItem"
+                    // Not on core notices.
+                    visible: !model.is_info
+                    text: qsTr("Forward")
+                    // Id read now: row may be gone by chat pick.
+                    onClicked: root.forwardRequested(model.message_id)
                 }
                 MenuItem {
                     objectName: "editItem"
@@ -659,40 +652,6 @@ SilicaListView {
                                    model.view_type, 0, model.message_id)
                 }
                 MenuItem {
-                    objectName: "saveItem"
-                    // Copy outside app; skipped where own page offers it.
-                    visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(model.view_type)
-                    text: qsTr("Save")
-                    onClicked: root.saveRequested("file://" + model.file_path,
-                                                  model.file_name)
-                }
-                MenuItem {
-                    objectName: "forwardItem"
-                    // Not on core notices.
-                    visible: !model.is_info
-                    text: qsTr("Forward")
-                    // Id read now: row may be gone by chat pick.
-                    onClicked: root.forwardRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "saveMessageItem"
-                    // As reference clients: not core notices, not from Saved Messages.
-                    visible: !root.selfTalk && !model.is_info
-                             && !((model.saved_message_id || 0) > 0)
-                    //: Message menu: copies the message into the "Saved Messages" chat.
-                    text: qsTr("Save message")
-                    onClicked: root.saveMessageRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "unsaveMessageItem"
-                    visible: (model.saved_message_id || 0) > 0
-                    //: Message menu, on a message that was saved before:
-                    //: removes its copy from the "Saved Messages" chat.
-                    text: qsTr("Unsave")
-                    onClicked: root.unsaveMessageRequested(model.message_id)
-                }
-                MenuItem {
                     objectName: "originalItem"
                     visible: root.selfTalk && (model.original_message_id || 0) > 0
                     //: Message menu in the "Saved Messages" chat: opens the
@@ -700,14 +659,6 @@ SilicaListView {
                     text: qsTr("Show in chat")
                     // Id read now: row may be gone by answer.
                     onClicked: root.originalRequested(model.original_message_id)
-                }
-                MenuItem {
-                    objectName: "pinItem"
-                    // As core: not notices, not failed sends (24 = DC_STATE_OUT_FAILED).
-                    visible: root.canPin && !model.is_info && model.state !== 24
-                    text: model.is_pinned ? qsTr("Unpin") : qsTr("Pin")
-                    // Read now: row may be gone by answer.
-                    onClicked: root.pinRequested(model.message_id, !model.is_pinned)
                 }
                 MenuItem {
                     objectName: "resendItem"
@@ -724,15 +675,82 @@ SilicaListView {
                     text: qsTr("Download")
                     onClicked: root.downloadRequested(model.message_id)
                 }
-                MenuItem {
-                    objectName: "deleteItem"
-                    text: qsTr("Delete")
-                    // Kind asked in dialog: side-by-side items got mis-tapped. Read now; everyone
-                    // only for own.
-                    onClicked: root.deleteChoiceRequested(
-                                   model.message_id,
-                                   root.canDeleteForEveryone && model.is_outgoing
-                                   && !model.is_info)
+
+                // Icons alone, as deltachat-ios.
+                MenuStrip {
+                    id: actionRow
+                    objectName: "actionRow"
+                    menu: rowMenu
+                    count: actions.length
+                    cellsX: Theme.horizontalPageMargin
+                    cellWidth: (width - 2 * cellsX) / count
+
+                    readonly property var actions: {
+                        var offered = []
+                        if ((model.saved_message_id || 0) > 0) {
+                            offered.push({ name: "unsaveMessageItem",
+                                           icon: Qt.resolvedUrl("../art/menu/bookmark-on.svg") })
+                        } else if (!root.selfTalk && !model.is_info) {
+                            offered.push({ name: "saveMessageItem",
+                                           icon: Qt.resolvedUrl("../art/menu/bookmark.svg") })
+                        }
+                        if (model.file_path.length > 0) {
+                            offered.push({ name: "saveItem", icon: "icon-m-downloads" })
+                        }
+                        // As core: not notices, not failed sends (24 = DC_STATE_OUT_FAILED).
+                        if (root.canPin && !model.is_info && model.state !== 24) {
+                            offered.push(model.is_pinned
+                                         ? { name: "unpinItem",
+                                             icon: Qt.resolvedUrl("../art/menu/pin-on.svg") }
+                                         : { name: "pinItem",
+                                             icon: Qt.resolvedUrl("../art/menu/pin.svg") })
+                        }
+                        offered.push({ name: "deleteItem", icon: "icon-m-delete" })
+                        return offered
+                    }
+
+                    onChosen: {
+                        switch (actions[index].name) {
+                        case "saveMessageItem":
+                            root.saveMessageRequested(model.message_id)
+                            break
+                        case "unsaveMessageItem":
+                            root.unsaveMessageRequested(model.message_id)
+                            break
+                        case "saveItem":
+                            root.saveRequested("file://" + model.file_path, model.file_name)
+                            break
+                        case "pinItem":
+                            root.pinRequested(model.message_id, true)
+                            break
+                        case "unpinItem":
+                            root.pinRequested(model.message_id, false)
+                            break
+                        case "deleteItem":
+                            // Kind asked in dialog; everyone only for own.
+                            root.deleteChoiceRequested(
+                                model.message_id,
+                                root.canDeleteForEveryone && model.is_outgoing
+                                && !model.is_info)
+                            break
+                        }
+                    }
+
+                    Repeater {
+                        model: actionRow.actions
+
+                        Image {
+                            objectName: modelData.name
+                            x: actionRow.cellsX + (index + 0.5) * actionRow.cellWidth - width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.iconSizeMedium
+                            height: width
+                            sourceSize.width: width
+                            sourceSize.height: height
+                            source: Icons.source(modelData.icon, actionRow.current === index
+                                                 ? Theme.highlightColor : Theme.primaryColor)
+                        }
+                    }
                 }
             }
         }

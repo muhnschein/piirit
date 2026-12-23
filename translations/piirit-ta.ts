@@ -980,10 +980,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>பதிவிறக்கு</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>நீக்கு</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>நீக்கப்படுகிறது</translation>
@@ -998,10 +994,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>திற</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>சேமி</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>திருத்து</translation>
     </message>
@@ -1014,24 +1006,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>எழுத்தாக்கு</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>பின்னை நீக்கு</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>பின் செய்</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>செய்தியைச் சேமி</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>சேமித்தவற்றிலிருந்து நீக்கு</translation>
     </message>
     <message>
         <source>Show in chat</source>

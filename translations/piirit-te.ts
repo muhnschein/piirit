@@ -980,10 +980,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>డౌన్‌లోడ్ చేయి</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>తొలగించు</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>తొలగిస్తోంది</translation>
@@ -998,10 +994,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>తెరువు</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>భద్రపరచు</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>సవరించు</translation>
     </message>
@@ -1014,24 +1006,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>లిప్యంతరీకరించు</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>అన్‌పిన్ చేయి</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>పిన్ చేయి</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>సందేశాన్ని భద్రపరచు</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>భద్రపరచిన వాటి నుండి తీసివేయి</translation>
     </message>
     <message>
         <source>Show in chat</source>

@@ -79,20 +79,25 @@ const PROBE_QML: &str = r"
             }
             return null
         }
-        // Row's menu entry; row known by its bubble.
-        function pinItem(text) {
+        // Row's menu; row known by its bubble.
+        function menuOf(text) {
             var rows = findAll(loader.item, 'messageRow', [])
             for (var i = 0; i < rows.length; i++) {
                 var shown = findIn(rows[i], 'messageDelegate')
                 if (shown && shown.messageText === text) {
-                    return findIn(rows[i].menu, 'pinItem')
+                    return rows[i].menu
                 }
             }
             return null
         }
+        function pickPin(text) {
+            var menu = menuOf(text)
+            menu.tap(findIn(menu, 'pinItem') || findIn(menu, 'unpinItem'))
+        }
         function offer(text) {
-            var item = pinItem(text)
-            return item ? item.visible + ':' + item.text : 'missing'
+            var menu = menuOf(text)
+            var names = ['pinItem', 'unpinItem']
+            return names.filter(function(name) { return findIn(menu, name) !== null }).join()
         }
         function bar() {
             var strip = findIn(loader.item, 'pinnedBar')
@@ -122,10 +127,10 @@ const PROBE_QML: &str = r"
                 var list = findIn(page, 'messageList')
                 var strip = findIn(page, 'pinnedBar')
                 if (phase === 'start') {
-                    if (!pinItem('message 30')) { return }
+                    if (!menuOf('message 30')) { return }
                     note('self-talk', messages.is_self_talk)
                     note('offer', offer('message 30'))
-                    pinItem('message 30').clicked()
+                    pickPin('message 30')
                     phase = 'pinned'
                 } else if (phase === 'pinned') {
                     if (bar().indexOf('message 30') < 0) { return }
@@ -238,7 +243,7 @@ fn saved_messages_pin_without_a_question() {
     );
     assert_eq!(
         step("offer"),
-        "true:Pin",
+        "pinItem",
         "a saved message does not offer Pin. {context}"
     );
     assert_eq!(

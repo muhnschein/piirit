@@ -5,6 +5,7 @@ import "../js/Media.js" as Media
 import "../js/Format.js" as Format
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 
 /*
  * One message: loads and measures alone, no page.
@@ -73,7 +74,7 @@ Item {
     property int markdownMode: 1
     /// Sender edited: footer says so.
     property bool isEdited: false
-    /// Saved, or a copy in Saved Messages: star in footer (reference clients: bookmark).
+    /// Saved, or a copy in Saved Messages: bookmark in footer, as reference clients.
     property bool isSaved: false
     /// downloadState: Done, Available, InProgress, Failure, Undecipherable. Not Done, not empty:
     /// header only.
@@ -235,9 +236,9 @@ Item {
     readonly property bool showsFull: root.hasBody
                                       && (root.wasCut || messageLabel.truncated)
 
-    /// Star's side, a footer line high.
+    /// Bookmark's side, a footer line high.
     readonly property real savedMarkSize: Theme.fontSizeExtraSmall
-    /// Room star takes beside footer text; 0 unsaved.
+    /// Room bookmark takes beside footer text; 0 unsaved.
     readonly property real savedMarkWidth: root.isSaved
                                            ? root.savedMarkSize + Theme.paddingSmall : 0
 
@@ -869,7 +870,8 @@ Item {
             height: root.savedMarkSize
             sourceSize.width: width
             sourceSize.height: height
-            source: root.isSaved ? "image://theme/icon-s-favorite?" + Theme.secondaryColor : ""
+            source: root.isSaved ? Icons.source(Qt.resolvedUrl("../art/menu/bookmark-on.svg"),
+                                                Theme.secondaryColor) : ""
         }
     }
 

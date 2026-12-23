@@ -984,10 +984,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Laadi alla</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Kustuta</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Kustutan</translation>
@@ -1002,10 +998,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Ava</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Salvesta</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Muuda</translation>
     </message>
@@ -1018,24 +1010,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Transkribeeri</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Eemalda kinnitus</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Kinnita</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Salvesta sõnum</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Ära enam salvesta</translation>
     </message>
     <message>
         <source>Show in chat</source>

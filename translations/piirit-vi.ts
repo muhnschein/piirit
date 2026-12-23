@@ -976,10 +976,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Tải xuống</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Xóa</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Đang xóa</translation>
@@ -994,10 +990,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Mở</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Lưu</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Sửa</translation>
     </message>
@@ -1010,24 +1002,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Chép lời</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Bỏ ghim</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Ghim</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Lưu tin nhắn</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Bỏ lưu</translation>
     </message>
     <message>
         <source>Show in chat</source>

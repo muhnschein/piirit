@@ -192,7 +192,7 @@ const PROBE_QML: &str = r"
             var menu = rows[index].menu
             if (!menu) { return 'no-menu' }
             var item = findIn(menu, name)
-            return item ? '' + item.visible : 'missing:' + name
+            return '' + (item !== null && item.visible)
         }
         function labelOf(index, name) {
             var rows = rowsInOrder()
@@ -205,7 +205,7 @@ const PROBE_QML: &str = r"
             if (index >= rows.length) { return 'missing:row' }
             var item = findIn(rows[index].menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            rows[index].menu.tap(item)
             return 'ok'
         }
         function raisedSignal() { return raised }
@@ -264,7 +264,6 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         record!("file-open", call!("offered", 0, QString::from("openItem")));
         record!("file-save", call!("offered", 0, QString::from("saveItem")));
         record!("open-label", call!("labelOf", 0, QString::from("openItem")));
-        record!("save-label", call!("labelOf", 0, QString::from("saveItem")));
         record!("words-open", call!("offered", 1, QString::from("openItem")));
         record!("words-save", call!("offered", 1, QString::from("saveItem")));
         record!("picked-open", call!("pick", 0, QString::from("openItem")));
@@ -291,7 +290,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
             "xdc-save-on",
             call!("offered", 2, QString::from("saveItem"))
         );
-        // Picture and video: neither offer; their page has both.
+        // Picture and video: no Open, a tap does that.
         record!(
             "picture-open",
             call!("offered", 3, QString::from("openItem"))
@@ -334,9 +333,9 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
          is the one thing a tap on it cannot do. {context}"
     );
     assert_eq!(
-        (value("open-label"), value("save-label")),
-        ("Open".to_string(), "Save".to_string()),
-        "the two offers do not say what they do. {context}"
+        value("open-label"),
+        "Open",
+        "the offer does not say what it does. {context}"
     );
     assert_eq!(
         value("words-open"),
@@ -374,15 +373,13 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
 
     assert_eq!(
         (value("picture-open"), value("picture-save")),
-        ("false".to_string(), "false".to_string()),
-        "a picture's menu offers Open or Save, which the page a tap opens \
-         already carries on its pull-down. {context}"
+        ("false".to_string(), "true".to_string()),
+        "a picture's menu offers Open, which a tap does, or does not offer Save. {context}"
     );
     assert_eq!(
         (value("video-open"), value("video-save")),
-        ("false".to_string(), "false".to_string()),
-        "a video's menu offers Open or Save, which the page a tap opens \
-         already carries on its pull-down. {context}"
+        ("false".to_string(), "true".to_string()),
+        "a video's menu offers Open, which a tap does, or does not offer Save. {context}"
     );
 
     // #297: Open handed voice message to other app, which failed.

@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/Icons.js" as Icons
 
 /*
  * Per-phone settings, from chat list: one row per topic, each its own page (as
@@ -26,24 +27,14 @@ Page {
         { key: "privacy", icon: "icon-m-device-lock", title: qsTr("Privacy and security"),
           url: "SettingsPrivacyPage.qml" },
         //: Settings topic: the actions offered on the app's cover (the minimised app on the home screen).
-        { key: "quickActions", icon: "../art/settings/quick-actions.svg", title: qsTr("Quick actions"),
+        { key: "quickActions", icon: Qt.resolvedUrl("../art/settings/quick-actions.svg"), title: qsTr("Quick actions"),
           url: "QuickActionsPage.qml" },
         //: Settings topic: features that may still change or go away.
-        { key: "experimental", icon: "../art/settings/flask.svg", title: qsTr("Experimental"),
+        { key: "experimental", icon: Qt.resolvedUrl("../art/settings/flask.svg"), title: qsTr("Experimental"),
           url: "SettingsExperimentalPage.qml" },
         { key: "about", icon: "icon-m-about", title: qsTr("About"),
           url: "AboutPage.qml" }
     ]
-
-    /// Theme icon, or own drawing inked like one (red strokes on black, src/pictures.rs).
-    function iconSource(icon, tint) {
-        if (icon.indexOf("icon-") === 0) {
-            return "image://theme/" + icon + "?" + tint
-        }
-        var ink = encodeURIComponent("" + tint)
-        return "image://piirit/ink?file=" + encodeURIComponent("" + Qt.resolvedUrl(icon))
-               + "&ink=" + ink + "&lit=" + ink + "&inkStrength=1&litStrength=1"
-    }
 
     function open(url) {
         pageStack.push(Qt.resolvedUrl(url), { accountId: page.accountId })
@@ -108,7 +99,7 @@ Page {
                         height: width
                         sourceSize.width: width
                         sourceSize.height: height
-                        source: page.iconSource(modelData.icon, topic.tint)
+                        source: Icons.source(modelData.icon, topic.tint)
                     }
 
                     Label {

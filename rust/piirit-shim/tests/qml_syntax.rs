@@ -3174,17 +3174,20 @@ fn qml_writes_nothing_to_the_console() {
 }
 
 /// Own icons drawn like Sailfish's `icon-m-*`: every line 2 px per pixel ratio wide at the size
-/// shown (at ratio 1: settings `Theme.iconSizeMedium`, 64; About `iconSizeExtraLarge`, 128).
+/// shown (at ratio 1: settings, message menu `Theme.iconSizeMedium`, 64; About `iconSizeExtraLarge`, 128).
 #[test]
 fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    let dir = "qml/art/settings";
-    let mut files: Vec<_> = fs::read_dir(root.join(dir))
-        .unwrap_or_else(|error| panic!("read {dir}: {error}"))
-        .map(|entry| entry.expect("read a directory entry").path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "svg"))
-        .collect();
+    let mut files = Vec::new();
+    for dir in ["qml/art/settings", "qml/art/menu"] {
+        files.extend(
+            fs::read_dir(root.join(dir))
+                .unwrap_or_else(|error| panic!("read {dir}: {error}"))
+                .map(|entry| entry.expect("read a directory entry").path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "svg")),
+        );
+    }
     files.sort();
     let mut icons: Vec<_> = files.into_iter().map(|file| (file, 64.0)).collect();
     icons.push((root.join("qml/art/piirit.svg"), 128.0));
@@ -3221,7 +3224,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 3, "not every own icon was checked");
+    assert_eq!(checked, 7, "not every own icon was checked");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
