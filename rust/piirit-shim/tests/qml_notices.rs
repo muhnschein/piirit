@@ -43,7 +43,8 @@ const PROBE_QML: &str = r"
             loader.setSource(url, properties)
             return loader.status === Loader.Ready
         }
-        // Beside `text`: what scrolls or draws a web page, and shares pixels with it.
+        // Beside `text`: what scrolls, draws a web page or is tapped, and shares pixels with it,
+        // or draws outside its box.
         function under(text) {
             var found = []
             var beside = text.parent.children
@@ -51,9 +52,13 @@ const PROBE_QML: &str = r"
                 var item = beside[i]
                 var content = item.contentY !== undefined || item.url !== undefined
                               || item.objectName === 'view'
+                              || item.objectName === 'fromPhoneButton'
                 if (content && item.visible && item.y + item.height > text.y + 0.5
                         && item.y < text.y + text.height) {
                     found.push(item.objectName || ('' + item))
+                }
+                if (item.contentY !== undefined && item.visible && !item.clip) {
+                    found.push('unclipped ' + (item.objectName || item))
                 }
             }
             return found.join(',')
@@ -72,6 +77,21 @@ const PROBE_QML: &str = r"
             var strip = findIn(text, 'backdrop').visible
             page.errorMessage = ''
             return [before, said, hidden, strip, text.height].join('|')
+        }
+        // List under a search field and its error text: rows stay in its box?
+        function rowsStayIn(url, properties) {
+            if (!load(url, properties)) { return 'load-failed' }
+            var list = listIn(loader.item)
+            return list ? '' + list.clip : 'no-list'
+        }
+        function listIn(node) {
+            if (!node) { return null }
+            if (node.delegate !== undefined && node.contentY !== undefined) { return node }
+            for (var i = 0; node.children && i < node.children.length; i++) {
+                var hit = listIn(node.children[i])
+                if (hit) { return hit }
+            }
+            return null
         }
         // Viewer whose copy is done, then failed.
         function copied(url, properties, name) {
@@ -175,6 +195,17 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
         let answer = ask("problem", page, properties, &[name]);
         if answer != "0|true||false|0" {
             wrong.push(format!("{page}: {answer}"));
+        }
+    }
+    for page in [
+        "AddMembersPage.qml",
+        "AttachContactPage.qml",
+        "BlockContactPage.qml",
+        "NewChatPage.qml",
+    ] {
+        let answer = ask("rowsStayIn", page, "accountId=1", &[]);
+        if answer != "true" {
+            wrong.push(format!("{page} rows in their box: {answer}"));
         }
     }
     let picture = "fileUrl=file:///tmp/a.jpg,fileName=a.jpg";
