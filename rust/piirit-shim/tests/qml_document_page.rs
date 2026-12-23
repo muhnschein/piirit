@@ -113,7 +113,7 @@ fn a_document_shows_its_first_page_where_one_can_be_had_and_its_icon_where_not()
     a_zip(
         &with_page,
         "Thumbnails/thumbnail.png",
-        b"P6\n2 2\n255\n\x10\x20\x30\x10\x20\x30\x10\x20\x30\x10\x20\x30",
+        &common::bmp(2, 2, |_, _| (0x10, 0x20, 0x30)),
     );
     let without = temp.join("plain.docx");
     a_zip(&without, "word/document.xml", b"<w:document/>");

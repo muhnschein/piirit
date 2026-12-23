@@ -8,5 +8,7 @@ Text {
     property int truncationMode: TruncationMode.None
     // Silica's default; Qt's is black.
     color: Theme.primaryColor
+    // Window's, as Silica's own; Qt's where test has no window.
+    textFormat: typeof _defaultLabelFormat === "undefined" ? Text.AutoText : _defaultLabelFormat
     elide: truncationMode === TruncationMode.None ? Text.ElideNone : Text.ElideRight
 }

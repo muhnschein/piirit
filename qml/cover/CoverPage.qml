@@ -4,7 +4,6 @@ import Piirit 1.0
 import "../components"
 import "../js/Emoji.js" as Emoji
 import "../js/QuickActions.js" as QuickActions
-import "../js/Media.js" as Media
 
 /*
  * Cover while minimised: who is there, who wrote new.
@@ -453,10 +452,13 @@ CoverBackground {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
+            sourceSize.width: width
             sourceSize.height: height
             opacity: 0.4
             visible: cover.callPictured
-            source: cover.callPicturePath.length > 0 ? Media.fileUrl(cover.callPicturePath) : ""
+            // Never the file itself: see src/pictures.rs, `piirit_drawable`.
+            source: cover.callPicturePath.length > 0
+                    ? "image://piirit/photo?file=" + encodeURIComponent(cover.callPicturePath) : ""
         }
 
         // Shade: dark behind words and foot so they and action read over face.

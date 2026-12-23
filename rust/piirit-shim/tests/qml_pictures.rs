@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use piirit_shim::render_picture;
 
+mod common;
+
 /// Test picture colours: left half, right half.
 const LEFT: (u8, u8, u8) = (200, 40, 40);
 const RIGHT: (u8, u8, u8) = (40, 160, 60);
@@ -26,20 +28,18 @@ fn a_dir(test: &str) -> PathBuf {
     dir
 }
 
-/// Wide opaque picture as PPM (Qt reads without plugin).
+/// Wide opaque picture.
 fn a_picture(dir: &Path) -> PathBuf {
     a_picture_of(dir, 40, 30)
 }
 
 fn a_picture_of(dir: &Path, width: usize, height: usize) -> PathBuf {
-    let mut bytes = format!("P6\n{width} {height}\n255\n").into_bytes();
-    for _ in 0..height {
-        for x in 0..width {
-            let (r, g, b) = if x < width / 2 { LEFT } else { RIGHT };
-            bytes.extend([r, g, b]);
-        }
-    }
-    let path = dir.join("picture.ppm");
+    let bytes = common::bmp(
+        width,
+        height,
+        |x, _| if x < width / 2 { LEFT } else { RIGHT },
+    );
+    let path = dir.join("picture.bmp");
     std::fs::write(&path, bytes).expect("write the test picture");
     path
 }
@@ -165,6 +165,62 @@ fn a_picture_that_is_not_there_is_nothing_rather_than_a_crash() {
     assert!(
         render_picture("teapot?file=/no/such/picture.png", 24, 24).is_none(),
         "a picture was made of a kind there is none of"
+    );
+}
+
+/// Core stores a profile picture without looking: only plain pictures are drawn, of a size a
+/// phone can hold. Own art (emoji, icons) stays SVG.
+#[test]
+fn a_picture_from_someone_else_is_a_plain_one_of_a_sane_size_or_none() {
+    let dir = a_dir("theirs");
+    let drawing = b"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 36 36\">\
+                    <rect fill=\"#ffcc4d\" width=\"36\" height=\"36\"/></svg>";
+    // As core stores bytes it does not know: no ending.
+    let vector = dir.join("vector");
+    std::fs::write(&vector, drawing).expect("write the drawing");
+    let office = common::a_zip(&dir, "Thumbnails/thumbnail.png", drawing);
+
+    // One bit a pixel, 3 MB on disk as a hole.
+    let huge = dir.join("huge.bmp");
+    let mut header = common::bmp(4800, 0, |_, _| LEFT);
+    header[22..26].copy_from_slice(&4800_u32.to_le_bytes());
+    header[28] = 1;
+    header[10..14].copy_from_slice(&62_u32.to_le_bytes());
+    header.extend([0, 0, 0, 0, 255, 255, 255, 0]);
+    std::fs::write(&huge, header).expect("write the large picture");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&huge)
+        .and_then(|file| file.set_len(62 + 600 * 4800))
+        .expect("make it as long as it says");
+
+    for (recipe, file) in [
+        ("face", &vector),
+        ("blur", &vector),
+        ("photo", &vector),
+        ("page", &office),
+        ("face", &huge),
+        ("blur", &huge),
+        ("photo", &huge),
+    ] {
+        let id = format!("{recipe}?file={}", file.display());
+        assert!(
+            render_picture(&id, 24, 24).is_none(),
+            "{recipe} was drawn from {}",
+            file.display()
+        );
+    }
+    // Reader's own photo, picked for a new group, may be larger.
+    let picked = format!("face?file={}&own=1", huge.display());
+    assert!(
+        render_picture(&picked, 24, 24).is_some(),
+        "a large photo of one's own is not drawn"
+    );
+    // The drawing itself is fine: as app's own, it is drawn.
+    let own = format!("emoji?file={}", vector.display());
+    assert!(
+        render_picture(&own, 24, 24).is_some(),
+        "the drawing is broken, so the above says nothing"
     );
 }
 
@@ -369,54 +425,15 @@ fn the_app_icon_is_an_outline_round_a_paler_bubble_with_clear_dots() {
     );
 }
 
-/// Zip of one stored entry, as an office file keeps its page picture.
-fn a_zip(dir: &Path, name: &str, data: &[u8]) -> PathBuf {
-    let size = u32::try_from(data.len()).expect("small").to_le_bytes();
-    let name_length = u16::try_from(name.len()).expect("short").to_le_bytes();
-    let mut out = b"PK\x03\x04".to_vec();
-    out.extend([0; 14]);
-    out.extend(size);
-    out.extend(size);
-    out.extend(name_length);
-    out.extend([0; 2]);
-    out.extend(name.as_bytes());
-    out.extend(data);
-    let directory_at = u32::try_from(out.len()).expect("small").to_le_bytes();
-    out.extend(b"PK\x01\x02");
-    out.extend([0; 16]);
-    out.extend(size);
-    out.extend(size);
-    out.extend(name_length);
-    out.extend([0; 16]);
-    out.extend(name.as_bytes());
-    let directory_length = u32::try_from(46 + name.len()).expect("small").to_le_bytes();
-    out.extend(b"PK\x05\x06");
-    out.extend([0, 0, 0, 0, 1, 0, 1, 0]);
-    out.extend(directory_length);
-    out.extend(directory_at);
-    out.extend([0; 2]);
-    let path = dir.join("letter.odt");
-    std::fs::write(&path, out).expect("write the office file");
-    path
-}
-
 /// Tall page, top red, rest green: tile must show the top.
 fn a_page() -> Vec<u8> {
-    let (width, height) = (20, 60);
-    let mut bytes = format!("P6\n{width} {height}\n255\n").into_bytes();
-    for y in 0..height {
-        for _ in 0..width {
-            let (r, g, b) = if y < 30 { LEFT } else { RIGHT };
-            bytes.extend([r, g, b]);
-        }
-    }
-    bytes
+    common::bmp(20, 60, |_, y| if y < 30 { LEFT } else { RIGHT })
 }
 
 #[test]
 fn an_office_file_is_drawn_as_the_top_of_the_page_stored_in_it() {
     let dir = a_dir("page");
-    let file = a_zip(&dir, "Thumbnails/thumbnail.png", &a_page());
+    let file = common::a_zip(&dir, "Thumbnails/thumbnail.png", &a_page());
     let (pixels, width, height) = made("page", &file, 40);
 
     assert_eq!((width, height), (40, 40), "a page is not made at its size");
@@ -445,12 +462,12 @@ fn an_office_file_is_drawn_as_the_top_of_the_page_stored_in_it() {
 #[test]
 fn an_office_file_without_a_stored_page_or_a_plain_picture_is_no_page() {
     let dir = a_dir("no-page");
-    let file = a_zip(&dir, "content.xml", &a_page());
+    let file = common::a_zip(&dir, "content.xml", &a_page());
     assert!(
         render_picture(&format!("page?file={}", file.display()), 40, 40).is_none(),
         "a page was drawn from an office file that stores none"
     );
-    let undrawable = a_zip(&dir, "Thumbnails/thumbnail.png", b"not a picture");
+    let undrawable = common::a_zip(&dir, "Thumbnails/thumbnail.png", b"not a picture");
     assert!(
         render_picture(&format!("page?file={}", undrawable.display()), 40, 40).is_none(),
         "a page was drawn from bytes that are no picture"
