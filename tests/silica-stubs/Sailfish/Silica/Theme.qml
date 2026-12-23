@@ -33,6 +33,7 @@ QtObject {
     property color highlightDimmerColor: "#404040"
     property color errorColor: "#ff4040"
     property real opacityLow: 0.4
+    property real opacityHigh: 0.6
     property real highlightBackgroundOpacity: 0.3
     property int iconSizeSmall: 32
     property int iconSizeSmallPlus: 48

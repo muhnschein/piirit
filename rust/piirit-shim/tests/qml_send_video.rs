@@ -178,9 +178,10 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         // Shrink started on pick.
         probe!("preparing", "messages", "preparing");
         probe!("label-preparing", "pendingAttachmentLabel", "text");
-        probe!("large", "largeFileBar", "visible");
+        probe!("large", "attachmentBar", "tooLarge");
         probe!("planned-bytes", "messages", "attachment_bytes");
-        probe!("sizes-preparing", "attachmentSizesLabel", "text");
+        probe!("sizes-preparing", "attachmentDetailLabel", "text");
+        probe!("fill-preparing", "preparingProgress", "visible");
         probe!("send-enabled-preparing", "sendButton", "enabled");
         // Caption typed meanwhile; send does nothing.
         (*steps_ptr).push(("type", call!("type", QString::from("ice on the lake"))));
@@ -198,7 +199,9 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         probe!("bar-done", "attachmentBar", "visible");
         probe!("made-bytes", "messages", "attachment_bytes");
         probe!("original-bytes", "messages", "original_bytes");
-        probe!("sizes-done", "attachmentSizesLabel", "text");
+        probe!("sizes-done", "attachmentDetailLabel", "text");
+        probe!("label-done", "pendingAttachmentLabel", "text");
+        probe!("fill-done", "preparingProgress", "visible");
         (*steps_ptr).push(("sends-before-tap", sends_in(&journal_mid).to_string()));
         let made: Vec<u64> = std::fs::read_dir(&recoded_mid)
             .map(|dir| {
@@ -231,8 +234,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         probe!("sending-stopped-bar", "messages", "sending");
         probe!("bar-kept", "attachmentBar", "visible");
         probe!("label-kept", "pendingAttachmentLabel", "text");
-        probe!("sizes-kept", "attachmentSizesLabel", "visible");
-        probe!("large-kept", "largeFileLabel", "text");
+        probe!("large-kept", "attachmentDetailLabel", "text");
         (*steps_ptr).push(("quality-kept", call!("quality", 1)));
         probe!("preparing-kept", "messages", "preparing");
         (*steps_ptr).push(("type-kept", call!("type", QString::from("as it was"))));
@@ -269,7 +271,8 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         // Too long even shrunk: warned.
         (*steps_ptr).push(("attach-long", call!("attach", QString::from(long.as_str()))));
         probe!("preparing-long", "messages", "preparing");
-        probe!("large-long", "largeFileLabel", "text");
+        probe!("large-long", "attachmentDetailLabel", "text");
+        probe!("bytes-long", "messages", "attachment_bytes");
         for step in ["stop-long", "drop-long"] {
             (*steps_ptr).push((
                 step,
@@ -315,8 +318,17 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
     );
     assert_eq!(
         value("label-preparing"),
-        "Making video smaller for sending: 0%",
+        "Making video smaller",
         "the bar does not say the video is being made smaller. {context}"
+    );
+    assert_eq!(
+        (
+            value("fill-preparing").as_str(),
+            value("label-done").as_str(),
+            value("fill-done").as_str(),
+        ),
+        ("true", "lake at dusk.mov", "false"),
+        "progress is not there while the video is made smaller, or not gone after. {context}"
     );
     // Measured as sent, not on phone.
     assert_eq!(
@@ -380,10 +392,16 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         made_bytes < picked,
         "the smaller video came out no smaller and was kept. {context}"
     );
+    // Encoder may overshoot plan, past ceiling: warned then instead (both: qml_attachment_card.rs).
+    let went = if made_bytes > 1_000_000.0 {
+        format!("{}. Over 1.0 MB, sending may fail.", readable(made_bytes))
+    } else {
+        format!("{} → {}", readable(picked), readable(made_bytes))
+    };
     assert_eq!(
         value("sizes-done"),
-        format!("{} → {}", readable(picked), readable(made_bytes)),
-        "the bar does not say how much smaller the video went. {context}"
+        went,
+        "the bar does not say what the smaller video weighs. {context}"
     );
 
     let sends: Vec<(String, serde_json::Value)> = common::calls(&journal)
@@ -444,22 +462,13 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
     );
     assert_eq!(
         (value("bar-kept").as_str(), value("label-kept").as_str()),
-        ("true", "Sending lake at dusk.mov"),
+        ("true", "lake at dusk.mov"),
         "stopping it dropped the file the reader picked. {context}"
     );
-    assert_eq!(
-        value("sizes-kept"),
-        "false",
-        "a video going as it was still says it went smaller. {context}"
-    );
-    // Warned at its own size.
+    // Warned at its own size, not as one that went smaller.
     assert_eq!(
         value("large-kept"),
-        format!(
-            "At {}, this file is bigger than the 1.0 MB most relays accept. \
-             Sending may fail.",
-            readable(picked)
-        ),
+        format!("{}. Over 1.0 MB, sending may fail.", readable(picked)),
         "a video going as it was is not warned about at its own size. {context}"
     );
     assert_eq!(
@@ -503,8 +512,10 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
     );
     assert_eq!(
         value("large-long"),
-        "Even made smaller, this file is bigger than the 1.0 MB most relays \
-         accept. Sending may fail.",
+        format!(
+            "{}. Over 1.0 MB, sending may fail.",
+            readable(value("bytes-long").parse().unwrap_or(0.0))
+        ),
         "a video too big even made smaller is not warned about as such. {context}"
     );
     assert_eq!(

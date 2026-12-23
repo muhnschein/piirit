@@ -32,8 +32,9 @@ FileSaver {
         return "file://" + path.split("/").map(encodeURIComponent).join("/")
     }
 
-    function handOn(copy) {
-        saver.handedOn = saver.urlOf(copy)
+    /// Hand file at `path` to another app; only one its sandbox can read: copy, or reader's own.
+    function handOn(path) {
+        saver.handedOn = saver.urlOf(path)
         Qt.openUrlExternally(saver.handedOn)
     }
 

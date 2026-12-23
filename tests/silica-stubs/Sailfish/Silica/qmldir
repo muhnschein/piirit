@@ -13,6 +13,7 @@ ContextMenu 1.0 ContextMenu.qml
 CoverAction 1.0 CoverAction.qml
 CoverActionList 1.0 CoverActionList.qml
 CoverBackground 1.0 CoverBackground.qml
+HighlightImage 1.0 HighlightImage.qml
 IconButton 1.0 IconButton.qml
 Label 1.0 Label.qml
 ListItem 1.0 ListItem.qml

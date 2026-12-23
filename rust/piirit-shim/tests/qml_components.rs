@@ -44,6 +44,16 @@ const PROBE_QML: &str = r"
             return '' + item[property].a
         }
         function own(property) { return '' + loader.item[property] }
+        // Bubble's quote: line and name lit, words grey; cross bare and grey.
+        function quoteLook() {
+            var grey = findIn(loader.item, 'replyQuote').color
+            var lit = findIn(loader.item, 'replyLine').color
+            var icon = findIn(loader.item, 'cancelReplyButton').icon
+            return 'name=' + Qt.colorEqual(findIn(loader.item, 'replyLabel').color, lit)
+                   + ' words=' + !Qt.colorEqual(grey, lit)
+                   + ' cross=' + (('' + icon.source).indexOf('icon-m-input-remove') > 0
+                                  && Qt.colorEqual(icon.color, grey))
+        }
         // Any themed icon anywhere under the loaded item, by name rather
         // than by objectName: whoever puts one back will not name it after
         // the check that is meant to stop them.
@@ -82,8 +92,8 @@ const PROBE_QML: &str = r"
     }
 ";
 
-/// Long enough to overflow 3 lines even at stub's small font; on a phone far less.
-const LONG_BODY: &str = "a quoted message long enough to need three lines of its own in \
+/// Too long for a line even at stub's small font, with line breaks of its own.
+const LONG_BODY: &str = "a quoted message\n\nlong enough to need three lines of its own in \
      the bar above the field, and then a good deal more after that, so that what does \
      not fit has to be cut off rather than run off the side of the screen, which is what \
      it did before -- the label had no wrapping at all, so a single long line simply ran \
@@ -93,7 +103,7 @@ const LONG_BODY: &str = "a quoted message long enough to need three lines of its
 // Timed steps in order.
 #[allow(clippy::too_many_lines)]
 #[test]
-fn the_reply_bar_wraps_the_jump_button_is_opaque_and_a_notice_is_quiet() {
+fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_quiet() {
     // SAFETY: single-threaded; set pre-Qt.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -142,7 +152,7 @@ fn the_reply_bar_wraps_the_jump_button_is_opaque_and_a_notice_is_quiet() {
             "bar-lines",
             call!(
                 "get",
-                QString::from("replyLabel"),
+                QString::from("replyQuote"),
                 QString::from("lineCount")
             )
         );
@@ -150,11 +160,25 @@ fn the_reply_bar_wraps_the_jump_button_is_opaque_and_a_notice_is_quiet() {
             "bar-truncated",
             call!(
                 "get",
-                QString::from("replyLabel"),
+                QString::from("replyQuote"),
                 QString::from("truncated")
             )
         );
+        record!(
+            "bar-quote",
+            call!("get", QString::from("replyQuote"), QString::from("text"))
+        );
+        record!(
+            "bar-heading",
+            call!("get", QString::from("replyLabel"), QString::from("text"))
+        );
+        record!("bar-look", call!("quoteLook"));
         record!("bar-height", call!("own", QString::from("height")));
+        call!("set", QString::from("editing"), true);
+        record!(
+            "bar-editing",
+            call!("get", QString::from("replyLabel"), QString::from("text"))
+        );
 
         record!(
             "jump-load",
@@ -307,17 +331,29 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         value("bar-lines"),
-        "3",
-        "a long quote is not wrapped to three lines. {context}"
+        "1",
+        "a long quote takes more than its one line. {context}"
     );
     assert_eq!(
         value("bar-truncated"),
         "true",
-        "a quote too long for three lines is not cut off. {context}"
+        "a quote too long for its line is not cut off. {context}"
     );
     assert!(
+        value("bar-quote").starts_with("a quoted message long enough"),
+        "the message's own line breaks are not one space, so its first line is all that shows. \
+         {context}"
+    );
+    assert_eq!(
+        value("bar-look"),
+        "name=true words=true cross=true",
+        "{context}"
+    );
+    assert_eq!(value("bar-heading"), "Replying to Ada", "{context}");
+    assert_eq!(value("bar-editing"), "Editing message", "{context}");
+    assert!(
         value("bar-height").parse::<f64>().unwrap_or_default() > 0.0,
-        "the bar has no height to wrap into. {context}"
+        "the bar has no height. {context}"
     );
 
     assert_eq!(

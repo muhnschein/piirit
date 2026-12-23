@@ -999,7 +999,7 @@ fn vcard_contact(file: &Value) -> Value {
     match (field("FN:"), field("EMAIL:")) {
         (Some(name), Some(addr)) => json!({
             "displayName": name, "addr": addr, "color": "#00875a",
-            "key": null, "profileImage": null, "timestamp": null,
+            "key": "xjMEaywz", "profileImage": null, "timestamp": null,
         }),
         _ => Value::Null,
     }
@@ -2317,6 +2317,12 @@ async fn serve() {
                         .iter()
                         .filter_map(|contact| state.contact_object(account_id(), *contact))
                         .collect();
+                    ok(&id, &Value::Array(contacts))
+                }
+                // Path, no account.
+                "parse_vcard" => {
+                    let contact = vcard_contact(&request["params"][0]);
+                    let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
                 // Card as core writes it: address, then name they chose (never reader's nickname).
