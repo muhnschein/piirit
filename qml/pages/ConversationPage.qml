@@ -239,6 +239,12 @@ Page {
     //: Shown when a reply's quoted message was tapped but is no longer there.
     readonly property string quoteMissingText: qsTr("Original message not found")
 
+    /// Short notice, by itself gone.
+    function say(message) {
+        notice.text = message
+        notice.show()
+    }
+
     /// Ask model where message is, once rows in; answer in `onRevealed`.
     function revealIfAsked() {
         if (page.findMessageId !== 0 && messages.loaded) {
@@ -319,7 +325,7 @@ Page {
         }
         // Page at a time; asks again on finish until nothing left.
         onHydrating_changed: if (!messages.hydrating) listView.askForRows()
-        onQuote_missing: notice.show(page.quoteMissingText)
+        onQuote_missing: page.say(page.quoteMissingText)
         // Answer after reader left: not pushed over another page.
         onQuote_elsewhere: {
             if (page.status !== PageStatus.Active) {
@@ -670,7 +676,7 @@ Page {
         onEditRequested: page.beginEdit(messageId, body)
         onCopyRequested: {
             Clipboard.text = body
-            notice.show(qsTr("Copied to clipboard"))
+            page.say(qsTr("Copied to clipboard"))
         }
         onOpenRequested: page.openAttachment(fileUrl, fileName, viewType,
                                              previewWidth, messageId)
@@ -787,7 +793,7 @@ Page {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: notice.top
+            bottom: replyBar.top
         }
         sharing: messages.sharing_location
         until: messages.sharing_until
@@ -876,18 +882,12 @@ Page {
     }
 
     // What happened where page has no state (clipboard).
-    Banner {
+    // Drawn over window: lifted above field, bars and error text.
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: replyBar.top
-        }
-        onDismissed: notice.text = ""
+        duration: Notice.Short
+        verticalOffset: banner.y - page.height
     }
 
     /// File on bar still shrinking: holds send. Not while editing.
@@ -1075,7 +1075,7 @@ Page {
     AttachmentSaver {
         id: attachmentSaver
         objectName: "attachmentSaver"
-        onSaved: notice.show(attachmentSaver.savedText)
+        onSaved: page.say(attachmentSaver.savedText)
         onError: page.errorMessage = message
     }
 

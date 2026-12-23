@@ -72,7 +72,14 @@ Page {
 
     SilicaListView {
         id: listView
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         model: blockList.rows
 
         header: PageHeader {
@@ -117,6 +124,7 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

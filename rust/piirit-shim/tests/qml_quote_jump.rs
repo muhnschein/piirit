@@ -111,10 +111,10 @@ const PROBE_QML: &str = r"
             return area !== null
         }
         function notice() {
-            var label = findIn(loader.item, 'noticeLabel')
-            return label ? label.text : 'missing:noticeLabel'
+            var shown = findIn(loader.item, 'notice')
+            return shown ? shown.shownText : 'missing:notice'
         }
-        function clearNotice() { findIn(loader.item, 'notice').text = '' }
+        function clearNotice() { findIn(loader.item, 'notice').shownText = '' }
 
         property string phase: 'start'
         property var steps: ({})

@@ -93,7 +93,8 @@ Page {
         if (filePath.length === 0) {
             if (text.length > 0) {
                 Clipboard.text = text
-                notice.show(qsTr("Copied to clipboard"))
+                notice.text = qsTr("Copied to clipboard")
+                notice.show()
             }
             return
         }
@@ -116,7 +117,8 @@ Page {
         /// Dropped once saved or failed: no retry, no leftovers.
         property var handedOver: []
         onSaved: {
-            notice.show(handoverSaver.savedText)
+            notice.text = handoverSaver.savedText
+            notice.show()
             handoverSaver.forget()
         }
         onError: {
@@ -239,7 +241,7 @@ Page {
             top: header.bottom
             left: parent.left
             right: parent.right
-            bottom: parent.bottom
+            bottom: errorBanner.top
         }
         url: page.address
         onUrlChanged: page.keepInside()
@@ -281,20 +283,16 @@ Page {
     }
 
     // Stateless notice: file copied out, or text on clipboard.
-    Banner {
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
+        duration: Notice.Short
+        // Drawn over window: clear of error text.
+        verticalOffset: -errorBanner.height
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

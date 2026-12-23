@@ -75,7 +75,14 @@ Page {
     }
 
     SilicaFlickable {
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: column.height + Theme.paddingLarge
 
         Column {
@@ -172,8 +179,9 @@ Page {
         }
     }
 
-    // Export refused or folder unwritable. Strip: button stays.
+    // Export refused or folder unwritable. Below page: button stays.
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

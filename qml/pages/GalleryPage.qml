@@ -391,13 +391,11 @@ Page {
         id: saver
         objectName: "saver"
         onSaved: {
-            notice.tone = "info"
-            notice.show(saver.savedText)
+            // Same place: earlier failure goes.
+            failure.text = ""
+            notice.show()
         }
-        onError: {
-            notice.tone = "error"
-            notice.show(message)
-        }
+        onError: failure.show(message)
     }
 
     // Copy for share sheet.
@@ -407,25 +405,29 @@ Page {
         property string mimeType
         handsOn: false
         onOpened: if (shareAction.item) shareAction.item.shareFile(sharer.urlOf(path), sharer.mimeType)
-        onError: {
-            notice.tone = "error"
-            notice.show(message)
-        }
+        onError: failure.show(message)
     }
 
-    // Where copy went, or why not: top, over sender and day, a few seconds.
-    Banner {
+    // Where copy went: top, over sender and day; bottom has the buttons.
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "viewerNoticeLabel"
-        tone: "info"
-        timeout: 4
+        duration: Notice.Short
+        anchor: Notice.Top
+        text: saver.savedText
+    }
+
+    // System's own words, often long: wrapped, not a notice's one line.
+    Banner {
+        id: failure
+        objectName: "viewerFailure"
+        overPicture: true
         anchors {
             left: parent.left
             right: parent.right
             top: parent.top
         }
-        onDismissed: notice.text = ""
+        onDismissed: failure.text = ""
     }
 
     // Share sheet, loaded not declared: see share/ShareFile.qml.

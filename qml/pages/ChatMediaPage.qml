@@ -61,7 +61,10 @@ Page {
         transcriber: page.transcriber
         transcriptMaker: page.transcriptMaker
         pendingDelay: page.pendingDelay
-        onNoticed: notice.show(text)
+        onNoticed: {
+            notice.text = text
+            notice.show()
+        }
         onFailed: page.errorMessage = message
     }
 
@@ -71,24 +74,18 @@ Page {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: notice.top
+            bottom: parent.bottom
         }
         text: page.errorMessage
         timeout: 8
         onDismissed: page.errorMessage = ""
     }
 
-    Banner {
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-        onDismissed: notice.text = ""
+        duration: Notice.Short
+        // Drawn over window: clear of error text.
+        verticalOffset: -errorBanner.height
     }
 }

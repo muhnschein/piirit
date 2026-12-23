@@ -142,7 +142,14 @@ Page {
     }
 
     SilicaFlickable {
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: column.height + Theme.paddingLarge
 
         // Destructive farthest from finger. Left: Delete chat in Leave's place.
@@ -360,6 +367,7 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

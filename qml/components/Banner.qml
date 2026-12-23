@@ -2,7 +2,8 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Status strip: failure or confirm. Transient; page clears on `dismissed`.
+ * What went wrong, as stock Messages: plain centred text, wrapped (core's words run long).
+ * Page's content must end above it. Short notices: Silica's Notice. Page clears on `dismissed`.
  */
 Item {
     id: root
@@ -10,6 +11,8 @@ Item {
     property string text: ""
     // "error" or "info": severity.
     property string tone: "error"
+    /// Over a picture or camera: dark behind the words.
+    property bool overPicture: false
     // Test objectName; two per page clash.
     property string labelObjectName: "errorLabel"
     // Auto-clear seconds; 0 keeps.
@@ -29,7 +32,7 @@ Item {
     }
 
     width: parent ? parent.width : 0
-    height: root.text.length > 0 ? strip.height : 0
+    height: root.text.length > 0 ? label.implicitHeight + 2 * Theme.paddingMedium : 0
     visible: root.text.length > 0
 
     onTextChanged: {
@@ -41,32 +44,33 @@ Item {
     }
 
     Rectangle {
-        id: strip
-        width: parent.width
-        height: label.implicitHeight + 2 * Theme.paddingMedium
-        color: Theme.rgba(root.toneColor, 0.15)
+        objectName: "backdrop"
+        anchors.fill: parent
+        visible: root.overPicture
+        color: Qt.rgba(0, 0, 0, 0.6)
+    }
 
-        Label {
-            id: label
-            objectName: root.labelObjectName
-            anchors {
-                left: parent.left
-                right: parent.right
-                verticalCenter: parent.verticalCenter
-                leftMargin: Theme.horizontalPageMargin
-                rightMargin: Theme.horizontalPageMargin
-            }
-            textFormat: Text.PlainText
-            text: root.text
-            color: root.toneColor
-            font.pixelSize: Theme.fontSizeSmall
-            wrapMode: Text.Wrap
+    Label {
+        id: label
+        objectName: root.labelObjectName
+        anchors {
+            left: parent.left
+            right: parent.right
+            verticalCenter: parent.verticalCenter
+            leftMargin: Theme.horizontalPageMargin
+            rightMargin: Theme.horizontalPageMargin
         }
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
+        text: root.text
+        color: root.toneColor
+        font.pixelSize: Theme.fontSizeSmall
+        wrapMode: Text.Wrap
+    }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.dismissed()
-        }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: root.dismissed()
     }
 
     Timer {
