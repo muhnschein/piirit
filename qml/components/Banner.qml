@@ -44,7 +44,7 @@ Item {
     }
 
     Rectangle {
-        objectName: "backdrop"
+        objectName: "textBackdrop"
         anchors.fill: parent
         visible: root.overPicture
         color: Qt.rgba(0, 0, 0, 0.6)

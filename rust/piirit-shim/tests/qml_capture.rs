@@ -217,6 +217,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
         probe!("notice-anchor", "notice", "anchor");
         probe!("notice-offset", "notice", "shownOffset");
         probe!("row-height", "settingsRow", "height");
+        probe!("error-dark", "errorBanner", "overPicture");
         film!(
             "matroska-asked",
             "matroska-picked",
@@ -263,6 +264,11 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
         value("notice-text"),
         "The video could not be saved",
         "a refused recording is said in the backend's words. {context}"
+    );
+    assert_eq!(
+        value("error-dark"),
+        "true",
+        "an error's text lies bare on the camera picture. {context}"
     );
     // Silica's Notice.Top: offset is from the top.
     assert_eq!(value("notice-anchor"), "4", "{context}");

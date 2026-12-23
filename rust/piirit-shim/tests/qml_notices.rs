@@ -74,7 +74,7 @@ const PROBE_QML: &str = r"
             page.errorMessage = 'cannot copy a.jpg to Downloads: No space left on device (os error 28)'
             var said = text.visible && text.height > 0 && text.text === page.errorMessage
             var hidden = under(text)
-            var strip = findIn(text, 'backdrop').visible
+            var strip = findIn(text, 'textBackdrop').visible
             page.errorMessage = ''
             return [before, said, hidden, strip, text.height].join('|')
         }
@@ -103,7 +103,7 @@ const PROBE_QML: &str = r"
             var saved = [notice.shown, notice.shownText, failure.visible].join('|')
             findIn(page, 'saver').error('no space left')
             var failed = [notice.shown, failure.visible, failure.text,
-                          findIn(failure, 'backdrop').visible].join('|')
+                          findIn(failure, 'textBackdrop').visible].join('|')
             // Second try done: failure not left under the notice.
             findIn(page, 'saver').saved('/tmp/a.jpg')
             return [saved, failed, failure.visible].join('|')
@@ -126,6 +126,7 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
     let temp = std::env::temp_dir().join(format!("piirit-notices-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
