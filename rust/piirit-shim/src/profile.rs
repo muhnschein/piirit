@@ -2,6 +2,7 @@
 
 use qmetaobject::*;
 
+use crate::chat::DraftTurn;
 use crate::connectivity::{quota_from_report, Quota};
 use crate::core::{connection, own_address};
 use crate::json;
@@ -82,6 +83,9 @@ pub struct Profile {
     /// Load counter: stale answers must not win.
     generation: u64,
 }
+
+/// Chat id core never gives: account's profile, in line of [`DraftTurn`]s.
+const PROFILE: u32 = 0;
 
 /// Load result: name, status, picture, address, receipts, colour, limit.
 type Fields = (String, String, String, String, bool, String, u64);
@@ -235,7 +239,11 @@ impl Profile {
             }
         });
 
+        // Behind saves asked before, page left just now included.
+        let mut turn = DraftTurn::take(account_id, PROFILE);
         runtime.spawn(async move {
+            turn.reached().await;
+            drop(turn);
             let result = async {
                 let get = |key: &'static str| {
                     let rpc = rpc.clone();
@@ -287,11 +295,15 @@ impl Profile {
             self.error(QString::from("not started"));
             return;
         };
+        // Reads asked before are stale now; save's own reload follows.
+        self.generation = self.generation.wrapping_add(1);
         let done = self.stored_callback();
         let display_name = display_name.to_string();
         let status = status.to_string();
 
+        let mut turn = DraftTurn::take(account_id, PROFILE);
         runtime.spawn(async move {
+            turn.reached().await;
             let result = async {
                 rpc.call::<_, ()>(
                     "set_config",
