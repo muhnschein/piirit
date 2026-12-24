@@ -815,6 +815,7 @@ impl State {
     /// `message_object` has it (`PIIRIT_FAKE_NOTICE_ONLY`: core's unseen notices).
     fn read_states(&self, chat: u32) -> Vec<(u32, u64)> {
         let only_notices = std::env::var_os("PIIRIT_FAKE_NOTICE_ONLY").is_some();
+        let own = env_ids("PIIRIT_FAKE_OWN_MESSAGES");
         self.chats
             .get(&chat)
             .into_iter()
@@ -824,6 +825,9 @@ impl State {
                     self.state_of(*msg)
                 } else if only_notices {
                     13
+                } else if own.contains(&u64::from(*msg)) {
+                    // DC_STATE_OUT_DELIVERED.
+                    26
                 } else {
                     message_object(u64::from(*msg))
                         .get("state")
