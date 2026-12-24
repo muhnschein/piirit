@@ -493,6 +493,8 @@ Item {
                     hasFile: voiceText.source !== null
                     transcriptState: voiceText.source !== null ? voiceText.source.state : 0
                     manual: voiceText.source !== null && voiceText.source.manual === true
+                    needsCharger: voiceText.source !== null
+                                  && voiceText.source.needs_charger === true
                     permille: voiceText.source !== null ? voiceText.source.permille : 0
                     text: voiceText.source !== null ? voiceText.source.text : ""
                     language: voiceText.source !== null ? voiceText.source.language : ""
@@ -503,7 +505,6 @@ Item {
                                  && root.transcriber.power_saving === true
                     charging: root.transcriber !== null
                               && root.transcriber.charger_ready === true
-                    mode: root.transcriber !== null ? root.transcriber.mode : 0
                     selected: root.transcriber !== null ? root.transcriber.languages : ""
                     compact: root.compactTranscript
                     onTranscribeRequested: voiceText.source.transcribe(anyLanguage)

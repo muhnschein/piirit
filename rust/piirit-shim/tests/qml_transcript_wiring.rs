@@ -43,6 +43,7 @@ const PROBE_QML: &str = r"
                 property int message_id
                 property int state: 0
                 property bool manual: false
+                property bool needs_charger: false
                 property int permille: 0
                 property string text: ''
                 property string language: ''
@@ -160,7 +161,6 @@ const PROBE_QML: &str = r"
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
         function setModel(state) { transcriber.model_state = state; return 'ok' }
         function setCharger(charging, ready) {
-            transcriber.mode = 1
             transcriber.charging = charging
             transcriber.charger_ready = ready
             return 'ok'
@@ -250,7 +250,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         call!(
             "setState",
             0,
-            QString::from(r#"{"state": 1, "manual": false}"#)
+            QString::from(r#"{"state": 1, "manual": false, "needs_charger": true}"#)
         );
         common::record(&s, "low-bubble", call!("bubble", 0));
         call!("setCharger", true, true);

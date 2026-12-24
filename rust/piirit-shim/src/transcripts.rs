@@ -512,6 +512,8 @@ pub struct Transcript {
     pub state: qt_property!(u32; NOTIFY changed),
     /// Queued or run by a tap: charger and battery saving don't hold it back.
     pub manual: qt_property!(bool; NOTIFY changed),
+    /// Queued: runs only once `Transcriber.charger_ready`.
+    pub needs_charger: qt_property!(bool; NOTIFY changed),
     /// Running: 0..=1000.
     pub permille: qt_property!(u32; NOTIFY changed),
     /// Done: transcript. Running: text so far.
@@ -590,6 +592,7 @@ impl Transcript {
         );
         if self.state == shown.state
             && self.manual == shown.manual
+            && self.needs_charger == shown.needs_charger
             && self.permille == shown.permille
             && self.text == text
             && self.language == language
@@ -599,6 +602,7 @@ impl Transcript {
         }
         self.state = shown.state;
         self.manual = shown.manual;
+        self.needs_charger = shown.needs_charger;
         self.permille = shown.permille;
         self.text = text;
         self.language = language;

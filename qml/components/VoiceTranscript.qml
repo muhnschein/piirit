@@ -17,6 +17,8 @@ Item {
     property int transcriptState: 0
     /// Queued or run by a tap.
     property bool manual: false
+    /// Queued: runs only while `charging`.
+    property bool needsCharger: false
     /// Running: 0..1000.
     property int permille: 0
     /// Done: transcript; running: text so far. From the sender's voice: plain.
@@ -31,8 +33,6 @@ Item {
     /// Battery saving mode on; charger lets automatic jobs run (`Transcriber.charger_ready`).
     property bool powerSaving: false
     property bool charging: false
-    /// Auto-transcribe: 0 never, 1 while charging, 2 always.
-    property int mode: 0
     /// `Transcriber.languages`.
     property string selected: ""
     /// Audio list: folds to three lines, tap unfolds. Chat: six, "Show all".
@@ -69,8 +69,7 @@ Item {
             if (root.powerSaving) {
                 return "saving"
             }
-            // Mode 0: only backlog queues on its own, and backlog waits for charger.
-            if (root.mode !== 2 && !root.charging) {
+            if (root.needsCharger && !root.charging) {
                 return "charger"
             }
             return "waiting"

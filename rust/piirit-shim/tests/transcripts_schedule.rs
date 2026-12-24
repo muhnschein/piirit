@@ -6,8 +6,8 @@
 mod schedule;
 
 use schedule::{
-    charger_ready, keeps, may_run, next, queues_backlog, queues_new, Conditions, Entry, Kind,
-    MODE_ALWAYS, MODE_CHARGING, MODE_NEVER,
+    charger_ready, keeps, may_run, needs_charger, next, queues_backlog, queues_new, Conditions,
+    Entry, Kind, MODE_ALWAYS, MODE_CHARGING, MODE_NEVER,
 };
 
 const KINDS: [Kind; 3] = [Kind::Manual, Kind::New, Kind::Backlog];
@@ -62,6 +62,14 @@ fn every_mode_charger_battery_and_battery_saving_case_runs_as_the_settings_say()
                 expected(kind, &c),
                 "{kind:?} under {c:?}"
             );
+            // #594: what bubble says a queued one waits for.
+            if c.enabled && c.model_ready && keeps(kind, &c) && !c.power_saving {
+                assert_eq!(
+                    may_run(kind, &c),
+                    charger_ready(&c) || !needs_charger(kind, &c),
+                    "{kind:?} waits for something else under {c:?}"
+                );
+            }
         }
     }
 }

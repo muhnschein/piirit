@@ -40,9 +40,9 @@ const PROBE_QML: &str = r"
         function show(json) {
             var item = loader.item
             var base = {
-                transcriptState: 0, manual: false, permille: 0, text: '',
+                transcriptState: 0, manual: false, needsCharger: false, permille: 0, text: '',
                 language: '', hasFile: true, modelState: 2, modelPermille: 0,
-                powerSaving: false, charging: false, mode: 0, selected: 'de',
+                powerSaving: false, charging: false, selected: 'de',
                 compact: false, unfolded: false
             }
             var own = JSON.parse(json)
@@ -174,7 +174,7 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "1-asked", call!("heard"));
 
-        show!(r#"{"transcriptState": 1, "mode": 1, "charging": false}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "charging": false}"#);
         common::record(&s, "2-charger", call!("drawn"));
         common::record(
             &s,
@@ -183,13 +183,10 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "2-asked", call!("heard"));
         // Charger in: queued behind others, not waiting for it.
-        show!(r#"{"transcriptState": 1, "mode": 1, "charging": true}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "charging": true}"#);
         common::record(&s, "2-charging", call!("drawn"));
-        // Only backlog queues on its own under "Never"; backlog waits for charger.
-        show!(r#"{"transcriptState": 1, "mode": 0, "charging": false}"#);
-        common::record(&s, "2-backlog", call!("drawn"));
 
-        show!(r#"{"transcriptState": 1, "mode": 2, "powerSaving": true, "charging": true}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "powerSaving": true}"#);
         common::record(&s, "3-saving", call!("drawn"));
         common::record(
             &s,
@@ -198,10 +195,10 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "3-asked", call!("heard"));
 
-        show!(r#"{"transcriptState": 1, "mode": 2}"#);
+        show!(r#"{"transcriptState": 1}"#);
         common::record(&s, "4-waiting", call!("drawn"));
         // Tapped: charger and battery saving hold it back no more.
-        show!(r#"{"transcriptState": 1, "mode": 1, "manual": true, "powerSaving": true}"#);
+        show!(r#"{"transcriptState": 1, "manual": true, "powerSaving": true}"#);
         common::record(&s, "4-manual", call!("drawn"));
 
         show!(r#"{"transcriptState": 1, "manual": true, "modelState": 1, "modelPermille": 345}"#);
@@ -338,11 +335,6 @@ fn each_state_shows_its_line_and_its_button() {
         (
             "2-charging",
             "waiting|Waiting for other voice messages to be transcribed.|-|-|-|no|no|visible",
-        ),
-        (
-            "2-backlog",
-            "charger|This voice message is transcribed when the phone is charging. \
-             The battery level must be at least 50%.|Transcribe now|-|-|no|no|visible",
         ),
         (
             "3-saving",
