@@ -394,8 +394,8 @@ pub struct ChatMessages {
     unread_marked_chat: u32,
     /// Every message `late_from` stands for.
     late: HashSet<u32>,
-    /// More unread below than an opening fills: badge can't wait for `late`, unfilled ones would
-    /// stay on it.
+    /// More unread on opening than it fills: first marking can't wait for `late`, unfilled ones
+    /// would stay on badge.
     unread_beyond_view: bool,
     /// Rows on screen, as view last said.
     on_screen: Option<(i32, i32)>,
@@ -1538,21 +1538,12 @@ impl ChatMessages {
     fn remove_rows(&mut self, gone: &[usize]) {
         let mut rows = self.rows.borrow_mut();
         for index in gone.iter().rev() {
+            if let Some(row) = rows.iter().nth(*index) {
+                self.late.remove(&row.message_id);
+            }
             rows.remove(*index);
         }
         drop(rows);
-        if !self.late.is_empty() {
-            let here: HashSet<u32> = self
-                .rows
-                .borrow()
-                .iter()
-                .map(|row| row.message_id)
-                .collect();
-            self.late.retain(|id| here.contains(id));
-            if self.late.is_empty() && !self.reading_history {
-                self.mark_chat_seen();
-            }
-        }
         self.place_late();
     }
 
@@ -1734,7 +1725,7 @@ impl ChatMessages {
 
     /// Mark chat seen (`mark_seen_all` alone keeps badge); receipts for loaded rows. Not before
     /// unread mark is known, which calls again. Badge stays while a late message was not on screen:
-    /// noticed, next opening would not find it.
+    /// noticed, next opening would not find it (but see `unread_beyond_view`).
     fn mark_chat_seen(&mut self) {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 || self.unread_marked_chat != chat_id {
@@ -1742,10 +1733,11 @@ impl ChatMessages {
         }
         self.last_late_seen();
         let unseen = self.unseen_ids();
-        let all_seen = self.late.is_empty() || self.unread_beyond_view;
         let Some((rpc, runtime)) = connection() else {
             return;
         };
+        let beyond = std::mem::take(&mut self.unread_beyond_view);
+        let all_seen = self.late.is_empty() || beyond;
         runtime.spawn(async move {
             if all_seen {
                 if let Err(err) = rpc
