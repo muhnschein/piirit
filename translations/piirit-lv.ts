@@ -509,6 +509,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Incoming video call</source>
         <translation>Ienākošs videozvans</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera nav pieejama.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

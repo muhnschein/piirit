@@ -97,6 +97,10 @@ const PROBE_QML: &str = r"
         function findIn(node, name) {
             if (!node) { return null }
             if (node.objectName === name) { return node }
+            // One per chat, made as they come.
+            if (name === 'missedNote' && node.objectName === 'missedCalls') {
+                return node.notes[Object.keys(node.notes)[0]]
+            }
             var kids = node.data !== undefined ? node.data : node.children
             for (var i = 0; kids && i < kids.length; i++) {
                 var hit = findIn(kids[i], name)

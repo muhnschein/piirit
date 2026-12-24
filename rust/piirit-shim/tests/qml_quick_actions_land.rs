@@ -42,6 +42,8 @@ const PROBE_QML: &str = r"
                 log += 'replaceAbove:' + name(page) + ':' + JSON.stringify(properties) + '|'
             }
             function pop() { log += 'pop|' }
+            // No chat open.
+            function find(test) { return null }
         }
         property QtObject appWindow: QtObject {
             property int accountId: 0

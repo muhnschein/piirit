@@ -110,6 +110,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     }
 
+    piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
@@ -231,10 +232,12 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         // Off: pending drop, arrivals silent. On: news again.
         record!("before-off", call!("published"));
         call!("set", QString::from("enabled"), false);
+        call!("set", QString::from("off"), true);
         record!("after-off", call!("published"));
         arrived!(17, "Linus", "", "anyone there?");
         record!("while-off", call!("published"));
         record!("nothing-said", call!("saying", 17));
+        call!("set", QString::from("off"), false);
         call!("set", QString::from("enabled"), true);
         arrived!(17, "Linus", "", "hello again");
         record!("after-on", call!("published"));

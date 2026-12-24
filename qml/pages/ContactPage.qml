@@ -52,6 +52,7 @@ Page {
     ChatList {
         id: commonChats
         objectName: "commonChats"
+        silent: true
         onError: page.errorMessage = message
     }
 

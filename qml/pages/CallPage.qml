@@ -137,16 +137,29 @@ Page {
         onTriggered: page.controlsShown = false
     }
 
-    onVideoChanged: {
-        if (!page.video) {
+    onVideoChanged: page.showUnlessWatching()
+    // Connection lost: said over still picture.
+    onConnectedChanged: page.showUnlessWatching()
+    function showUnlessWatching() {
+        if (!page.video || !page.connected) {
             page.controlsShown = true
+        }
+    }
+    /// Neither camera opens. Lines stay longer: says so.
+    readonly property bool cameraFailed: page.call !== null && page.call.camera_unavailable
+    onCameraFailedChanged: {
+        if (page.cameraFailed) {
+            page.touched()
         }
     }
 
     /// Touch: lines stay longer.
     function touched() {
         page.controlsShown = true
-        tuck.restart()
+        // Its own condition starts it.
+        if (tuck.running) {
+            tuck.restart()
+        }
     }
 
     /// Turn camera. `turning` set after `flip_camera`: call reports facing at once, so later
@@ -178,7 +191,7 @@ Page {
         if (!page.video) {
             return
         }
-        if (page.controlsShown) {
+        if (page.controlsShown && page.connected) {
             page.controlsShown = false
         } else {
             page.touched()
@@ -412,7 +425,8 @@ Page {
             left: parent.left
             right: parent.right
         }
-        height: who.y + who.height + statusLine.height + 2 * Theme.paddingLarge
+        height: (statusLine.visible ? statusLine.y : who.y + who.height)
+                + statusLine.height + 2 * Theme.paddingLarge
         visible: page.video && page.overlay
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.rgba("black", 0.6) }
@@ -427,7 +441,8 @@ Page {
             left: parent.left
             right: parent.right
         }
-        height: parent.height - switches.y + Theme.paddingLarge
+        height: parent.height + Theme.paddingLarge
+                - (cameraFailure.visible ? cameraFailure.y : switches.y)
         visible: page.video && page.overlay
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
@@ -483,7 +498,10 @@ Page {
         id: statusLine
         anchors {
             top: who.bottom
-            topMargin: Theme.itemSizeLarge
+            // Clear of own picture.
+            topMargin: Math.max(Theme.itemSizeLarge, ownPicture.cornered
+                                ? ownPicture.y + ownPicture.height + Theme.paddingLarge
+                                  - who.y - who.height : 0)
         }
         width: parent.width
         height: clockMetric.height
@@ -558,13 +576,29 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
-            enabled: page.call !== null && !page.call.camera_unavailable
+            enabled: page.call !== null && !page.cameraFailed
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()
                 page.call.set_camera(!page.call.camera)
             }
         }
+    }
+
+    // Under switches; over pictures, above them.
+    Label {
+        id: cameraFailure
+        objectName: "cameraFailure"
+        visible: switches.visible && page.cameraFailed
+        x: Theme.horizontalPageMargin
+        width: parent.width - 2 * Theme.horizontalPageMargin
+        y: page.video ? switches.y - height - Theme.paddingLarge
+                      : switches.y + switches.height + Theme.paddingLarge
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        color: Theme.highlightColor
+        //: Delta Chat's "chat_camera_unavailable". On the call screen, when the camera does not start.
+        text: qsTr("Camera unavailable.")
     }
 
     // Decline left, answer right while ringing, as phone.

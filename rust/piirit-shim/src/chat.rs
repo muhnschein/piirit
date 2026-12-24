@@ -2672,13 +2672,6 @@ async fn mark_seen(rpc: &RpcClient, account_id: u32, unseen: Vec<u32>) {
     }
 }
 
-/// Group, mailing list or broadcast (senders shown).
-pub(crate) async fn chat_is_group(rpc: &RpcClient, account_id: u32, chat_id: u32) -> bool {
-    basic_chat_info(rpc, account_id, chat_id)
-        .await
-        .is_some_and(|info| is_group_info(&info))
-}
-
 /// Chat holding `message_id` and its name, if not `here`. `None`: gone (core loads no deleted
 /// message, errs) or here after all (not in list: deleted since).
 async fn chat_elsewhere(

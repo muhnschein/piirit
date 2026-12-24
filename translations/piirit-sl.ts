@@ -510,6 +510,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Incoming video call</source>
         <translation>Dohodni videoklic</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera ni na voljo.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

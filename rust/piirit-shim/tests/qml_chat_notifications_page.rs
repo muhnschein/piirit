@@ -2,7 +2,7 @@
 //!
 //! Page: "on" first, then reference clients' lengths, as Delta Chat words them. Active choice
 //! marked, with time left; muted with end not known: none marked. Tap marks, saves nothing;
-//! swipe back saves once, only another choice. Note on mentions only when caller says they
+//! swipe back saves once, another choice or a length tapped again (#553). Note on mentions only when caller says they
 //! still notify. Row: length and time left, time left alone when narrow. Callers:
 //! `qml_mute_flow.rs`.
 
@@ -462,4 +462,73 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         "a mute this app did not keep claims time left. {context}"
     );
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+/// Chat muted for an hour, 10 minutes left, as `MuteState` reads it from core.
+const RUNNING_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    Item {
+        Loader { id: loader }
+        property string picked: 'nothing'
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            return node.contentItem && node.contentItem !== node
+                   ? findIn(node.contentItem, name) : null
+        }
+        function load(url, seconds) {
+            picked = 'nothing'
+            loader.setSource('', {})
+            loader.setSource(url, { accountId: 1, chatId: 2, muted: true })
+            if (loader.status !== Loader.Ready) { return 'load-failed' }
+            loader.item.picked.connect(function(seconds) { picked = '' + seconds })
+            var kept = findIn(loader.item, 'keptMute')
+            kept.length = seconds
+            kept.until = seconds > 0 ? kept.now() + 600 : 0
+            kept.loaded_changed()
+            return findIn(loader.item, 'muteOption' + seconds).text
+        }
+        // Tap (or not), swipe back; what was saved.
+        function leave(tapped) {
+            if (tapped !== 0) { findIn(loader.item, 'muteOption' + tapped).clicked() }
+            loader.item.status = PageStatus.Active
+            loader.item.status = PageStatus.Deactivating
+            return picked
+        }
+    }
+";
+
+#[test]
+fn choosing_the_running_length_again_starts_it_anew() {
+    // SAFETY: single-threaded; set pre-Qt.
+    unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
+    piirit_shim::register_qml_types();
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
+    engine.load_data(QByteArray::from(RUNNING_QML));
+    let mut call = |name: &str, args: &[QVariant]| -> String {
+        QString::from_qvariant(engine.invoke_method(name.into(), args))
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert_eq!(
+        call("load", &[url(), 3600.into()]),
+        "Off for 1 hour(s) (10 min remaining)"
+    );
+    assert_eq!(
+        call("leave", &[3600.into()]),
+        "3600",
+        "10 minutes stayed 10"
+    );
+    call("load", &[url(), 3600.into()]);
+    assert_eq!(call("leave", &[0.into()]), "nothing", "saved without a tap");
+    // No end to move.
+    call("load", &[url(), (-1).into()]);
+    assert_eq!(call("leave", &[(-1).into()]), "nothing");
 }

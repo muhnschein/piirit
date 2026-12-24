@@ -128,6 +128,7 @@ Page {
         archived: page.archived
         // Reply to own message passes muted group, if wanted. `=== true`: dconf undefined till read.
         notify_mentions: Settings.mentionNotifications === true
+        silent: !notifier.enabled
         onError: page.errorMessage = message
     }
 
@@ -136,9 +137,13 @@ Page {
         id: notifier
         objectName: "notifier"
         accountId: page.accountId
-        // Off: nothing announced, shown ones withdrawn; model still reports arrivals. Attached
-        // list sits beside window's list of same profile: that one announces, else each twice.
+        // Off: nothing announced, model still reports arrivals. Attached list sits beside window's
+        // list of same profile: that one announces, else each twice.
         enabled: Settings.notificationsEnabled === true && !page.attached
+        // Not "not on": dconf undefined till read.
+        off: Settings.notificationsEnabled === false
+        onTookOver: chats.note_shown(chatId)
+        onChatSeen: page.chatSeen(page.accountId, chatId)
         detail: Settings.notificationDetail
     }
 
@@ -168,26 +173,46 @@ Page {
         }
     }
 
-    /// Bring list to front as outside tap does: raise window (lipstick only calls app), pop
-    /// pages above. Test pages: no window. During call or core-busy work (backup, profile move;
-    /// `quickActionsPaused`): app comes forward onto it, returns false; popping would drop call
-    /// sound or leave core nothing to report to.
-    function comeForward() {
+    /// Bring `target` (list if none) to front as outside tap does: raise window (lipstick only
+    /// calls app), pop pages above. Test pages: no window. During call or core-busy work (backup,
+    /// profile move; `quickActionsPaused`): app comes forward onto it, returns false; popping
+    /// would drop call sound or leave core nothing to report to. `tapped`: notification's.
+    function comeForward(target, tapped) {
         if (typeof appWindow !== "undefined") {
             appWindow.activate()
             if (appWindow.callBusy === true) {
                 appWindow.showCall()
                 return false
             }
-            if (appWindow.quickActionsPaused === true) {
+            if (appWindow.quickActionsPaused === true && !(tapped && page.tapMayLeave())) {
                 return false
             }
         }
-        if (pageStack.currentPage !== page) {
-            pageStack.pop(page, PageStackAction.Immediate)
+        var wanted = target ? target : page
+        if (pageStack.currentPage !== wanted) {
+            pageStack.pop(wanted, PageStackAction.Immediate)
         }
         return true
     }
+
+    /// No page up that must also stay for a notification's tap.
+    function tapMayLeave() {
+        return pageStack.find(function (above) {
+            return above.pausesQuickActions === true && above.staysForTap !== false
+        }) === null
+    }
+
+    /// Open page of this profile's chat, null none. Popping it would delete photo on its bar,
+    /// drop reply, edit.
+    function openedChat(chatId) {
+        return pageStack.find(function (above) {
+            return above.holdsChat === true && above.accountId === page.accountId
+                && above.chatId === chatId
+        })
+    }
+
+    /// Tapped while a page had to stay: opens once list is back. Null none.
+    property var tapWaiting: null
 
     /// Replaces the pages above the list, so back returns here; sets the open chat for notifications.
     /// `sharedFile`, `sharedText`: handed to chat as a share is (ContactPage's Share). `messageId`:
@@ -213,7 +238,18 @@ Page {
 
     /// Chat page of this profile on screen, however opened: its arrivals not announced.
     function chatOnScreen(chatId) {
+        // Reader went on elsewhere: late jump would surprise.
+        page.tapWaiting = null
         notifier.viewingChatId = chatId
+    }
+
+    /// As Notifier.qml's, for missed calls: window takes it.
+    signal chatSeen(int accountId, int chatId)
+
+    /// Reader has that chat before them.
+    function viewing(accountId, chatId) {
+        return notifier.appActive && accountId === page.accountId
+                && notifier.viewingChatId === chatId
     }
 
     /// That chat's page gone (back may land off list). Page below may have told already.
@@ -223,29 +259,49 @@ Page {
         }
     }
 
-    /// Open chat from notification tap; 0 `accountId`: this profile. Other profile's chat
-    /// opens as cover's does.
-    function showChat(accountId, chatId) {
-        if (accountId > 0 && accountId !== page.accountId) {
-            page.quickAction("chat", accountId, chatId)
+    /// Open chat from notification tap; 0 `accountId`: this profile. Other profile's chat, and
+    /// one to `lookUp`, open as cover's do.
+    function showChat(accountId, chatId, lookUp) {
+        page.tapWaiting = null
+        var own = accountId === 0 || accountId === page.accountId
+        var opened = own ? page.openedChat(chatId) : null
+        if (!page.comeForward(opened, true)) {
+            if (opened === null && appWindow.callBusy !== true) {
+                page.tapWaiting = { accountId: accountId, chatId: chatId, lookUp: lookUp === true }
+            }
             return
         }
-        if (!page.comeForward()) {
+        if (opened !== null) {
+            // Scrolled up there: tapped message is at the end.
+            opened.showNewest()
             return
         }
-        page.openChat(chatId, notifier.nameOf(chatId), 0)
+        if (own && lookUp !== true) {
+            page.openChat(chatId, notifier.nameOf(chatId), 0)
+        } else {
+            page.quickAction("chat", own ? page.accountId : accountId, chatId)
+        }
     }
 
     /// Cover quick action (piirit.qml). Chat kinds need `accountId`, `chatId`; `sendNow`: capture
     /// sent once chat picked. Comes forward over open pages. Chat looked up first: deleted one
     /// reported gone. Core not up: ends at list, chat opens once it is.
     function quickAction(kind, accountId, chatId, sendNow) {
-        if (!page.comeForward()) {
+        // Going back may activate list at once.
+        var tapped = page.tapWaiting
+        page.tapWaiting = null
+        var opened = kind === "chat" && accountId === page.accountId ? page.openedChat(chatId)
+                                                                    : null
+        if (!page.comeForward(opened)) {
+            page.tapWaiting = tapped
             return
         }
         // Earlier lookup no longer wanted.
         page.quickChatPending = false
         page.chatWaiting = null
+        if (opened !== null) {
+            return
+        }
         if (QuickActions.isCapture(kind)) {
             page.capture(QuickActions.captures[kind], sendNow === true)
         } else if (kind === "search") {
@@ -454,6 +510,9 @@ Page {
                 var arriving = page.arrivingChatId
                 page.arrivingChatId = 0
                 page.openChat(arriving, page.arrivingChatName, 0)
+            } else if (page.tapWaiting !== null) {
+                var tapped = page.tapWaiting
+                page.showChat(tapped.accountId, tapped.chatId, tapped.lookUp)
             }
             page.takeSearch()
         } else if (status === PageStatus.Deactivating) {

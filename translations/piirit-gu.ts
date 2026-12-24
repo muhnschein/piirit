@@ -508,6 +508,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Incoming video call</source>
         <translation>આવતો વિડિઓ કૉલ</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>કૅમેરા ઉપલબ્ધ નથી.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
