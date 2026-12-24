@@ -91,7 +91,7 @@ Item {
     property double sentAt: 0
     property string senderName: ""
     property string senderColor: ""
-    // Only groups name speaker.
+    // Groups and Saved Messages name speaker.
     property bool showSender: false
     property string quoteText: ""
     property string quoteAuthor: ""

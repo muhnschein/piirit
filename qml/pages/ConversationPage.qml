@@ -713,7 +713,8 @@ Page {
         messageCount: messages.count
         // Which rows are on screen, for model to fill.
         onHydrateRequested: messages.hydrate(first, last)
-        showSender: messages.is_group
+        // Saved copies are other people's words.
+        showSender: messages.is_group || messages.is_self_talk
         // Last-read place, from core on open.
         unreadFrom: messages.unread_from
         markdownMode: Settings.markdownMode
