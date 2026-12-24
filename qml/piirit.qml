@@ -323,22 +323,27 @@ ApplicationWindow {
     onAppActiveChanged: {
         if (appWindow.appActive) {
             appWindow.resumeIo()
-            appWindow.tellOfUpdate()
+            appWindow.updated = core.was_updated()
         }
     }
 
-    /// Reader told that app was updated under them. Once per run.
+    /// Update replaced files of running app: pages not opened yet no longer fit it.
+    property bool updated: false
     property bool toldOfUpdate: false
 
-    /// Update replaced the pages of running app: those not opened yet no longer fit it. Not over
-    /// a call, a backup or a page change; next return tells.
-    function tellOfUpdate() {
-        if (appWindow.toldOfUpdate || appWindow.callBusy || appWindow.quickActionsPaused
-                || pageStack.busy === true || !core.was_updated()) {
-            return
+    // Reader told once, in front, after any call or backup; page change ends first.
+    Timer {
+        objectName: "updateNotice"
+        interval: 500
+        repeat: true
+        running: appWindow.updated && !appWindow.toldOfUpdate && appWindow.appActive
+                 && callCenter.page === null && !appWindow.quickActionsPaused
+        onTriggered: {
+            if (pageStack.busy !== true) {
+                appWindow.toldOfUpdate = true
+                pageStack.push(updatedPage)
+            }
         }
-        appWindow.toldOfUpdate = true
-        pageStack.push(updatedPage)
     }
 
     // Inline: a page file of its own would come from the new version.
