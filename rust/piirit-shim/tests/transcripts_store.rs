@@ -147,6 +147,31 @@ fn rows_go_with_their_message_or_profile() {
 }
 
 #[test]
+fn only_rows_of_that_state_and_language_are_taken() {
+    const OTHER_LANGUAGE: u32 = 5;
+    let store = Store::open_in_memory().unwrap();
+    let spoken = |account, msg, state, language: &str| Row {
+        language: language.into(),
+        ..row(account, msg, state, "")
+    };
+    for row in [
+        spoken(1, 1, OTHER_LANGUAGE, "es"),
+        spoken(1, 2, OTHER_LANGUAGE, "fi"),
+        spoken(1, 3, DONE, "es"),
+        spoken(2, 1, OTHER_LANGUAGE, "de"),
+        spoken(2, 4, OTHER_LANGUAGE, "es"),
+    ] {
+        store.put(&row).unwrap();
+    }
+    let languages = ["es".to_owned(), "de".to_owned()];
+    let mut taken = store.take(OTHER_LANGUAGE, &languages).unwrap();
+    taken.sort_unstable();
+    assert_eq!(taken, vec![(1, 1), (2, 1), (2, 4)]);
+    assert_eq!(store.messages(1).unwrap(), vec![2, 3]);
+    assert!(store.messages(2).unwrap().is_empty());
+}
+
+#[test]
 fn previews_read_done_transcripts_with_text_only() {
     const NO_SPEECH: u32 = 4;
     let store = Store::open_in_memory().unwrap();

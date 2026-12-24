@@ -223,6 +223,8 @@ struct Hub {
     store: Option<StoreThread>,
     swept: bool,
     scanning: bool,
+    /// Backlog asked for during a scan: scan again.
+    rescan: bool,
     /// Messages seen this session needing no look again (row, or not voice).
     skip: BTreeSet<Key>,
     /// Bumped on every row written and switch: preview read before it may be stale.
@@ -393,8 +395,13 @@ fn count_moved() {
 
 /// Settings or power changed.
 pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
-    let (was, dropped) = with(|hub| {
+    let (was, dropped, added) = with(|hub| {
         let was = std::mem::replace(&mut hub.conditions, conditions);
+        let added: Vec<String> = languages
+            .iter()
+            .filter(|code| !hub.languages.contains(code))
+            .cloned()
+            .collect();
         hub.languages = languages;
         let mut dropped = Vec::new();
         hub.queue.retain(|job| {
@@ -416,8 +423,12 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
             }
             hub.skip.clear();
         }
-        (was, dropped)
+        (was, dropped, added)
     });
+    // Before backlog scan: its reads queue behind on store's thread.
+    if !added.is_empty() {
+        forget_refused(added);
+    }
     if was.enabled == conditions.enabled {
         if !dropped.is_empty() {
             count_moved();
@@ -433,6 +444,38 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
         scan_backlog();
     }
     pump();
+}
+
+/// Voice messages refused as spoken in `languages`, selected now: no outcome again. Every
+/// start too: first call finds all selected ones new.
+fn forget_refused(languages: Vec<String>) {
+    let Some(store) = with(Hub::existing_store) else {
+        return;
+    };
+    let done = queued_callback(|keys: Vec<Key>| {
+        if keys.is_empty() {
+            return;
+        }
+        let backlog = with(|hub| {
+            for key in &keys {
+                hub.skip.remove(key);
+            }
+            schedule::queues_backlog(&hub.conditions)
+        });
+        for key in keys {
+            refresh(key);
+        }
+        count_moved();
+        if backlog {
+            scan_backlog();
+        }
+    });
+    store.send(
+        move |store| match store.take(STATE_OTHER_LANGUAGE, &languages) {
+            Ok(keys) => done(keys),
+            Err(err) => eprintln!("piirit: dropping refused transcripts: {err}"),
+        },
+    );
 }
 
 /// View `view` moved from `old` to `new`; shows `new` soon.
@@ -614,11 +657,24 @@ fn on_report(report: Report) {
                     }
                     refresh(key);
                 }
+                // Selected since run started: on to it.
+                Ok(Outcome::OtherLanguage { language }) if selected(&language) => {
+                    if run.cancel.load(Ordering::Relaxed) {
+                        count_moved();
+                    } else {
+                        with(|hub| hub.queue.push(run.job));
+                    }
+                    refresh(key);
+                }
                 result => record(&run.job, result),
             }
             pump();
         }
     }
+}
+
+fn selected(language: &str) -> bool {
+    with(|hub| hub.languages.iter().any(|code| code == language))
 }
 
 /// Store outcome of `job`, then show it.
@@ -936,6 +992,7 @@ fn scan_backlog() {
     };
     let Some(store) = with(|hub| {
         if std::mem::replace(&mut hub.scanning, true) {
+            hub.rescan = true;
             None
         } else {
             hub.store()
@@ -944,10 +1001,16 @@ fn scan_backlog() {
         return;
     };
     let done = queued_callback(|found: Result<Vec<Found>, String>| {
-        with(|hub| hub.scanning = false);
+        let again = with(|hub| {
+            hub.scanning = false;
+            std::mem::take(&mut hub.rescan)
+        });
         match found {
             Ok(found) => queue_all(&found, Kind::Backlog),
             Err(err) => eprintln!("piirit: looking for older voice messages: {err}"),
+        }
+        if again {
+            scan_backlog();
         }
     });
     runtime.spawn(async move {
