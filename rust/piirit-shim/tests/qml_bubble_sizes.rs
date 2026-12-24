@@ -1,4 +1,5 @@
-//! What a bubble shows of something big: long picture cropped, sticker at sticker size.
+//! What a bubble shows of something big: long picture cropped, sticker at sticker size, caption of
+//! a file not here yet with a way to its rest.
 
 // Qt harness: see qml_attachments.rs, qml_long_message.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -35,6 +36,11 @@ const PROBE_QML: &str = r"
             return Math.round(image.width) + 'x' + Math.round(image.height) + ' '
                    + (image.fillMode === Image.PreserveAspectCrop ? 'cropped' : 'whole')
                    + ' in ' + Math.round(loader.item.contentWidth)
+        }
+        function caption() {
+            return 'cut=' + findIn(loader.item, 'messageLabel').truncated
+                   + ' offer=' + findIn(loader.item, 'bodyActions').visible
+                   + ' ' + findIn(loader.item, 'downloadButton').text
         }
     }
 ";
@@ -118,4 +124,32 @@ fn a_sticker_stays_that_size_in_a_bubble_its_text_widens() {
 #[test]
 fn a_tall_sticker_is_whole_in_its_square() {
     assert_eq!(drawn("Sticker", 256, 512), "360x360 whole in 360");
+}
+
+/// Caption of `lines` lines as core hands it over: whole, kind and size of file at its end.
+fn held(lines: usize, file: &str) -> String {
+    let mut text: Vec<String> = (1..lines).map(|line| format!("line {line}")).collect();
+    text.push(format!("THE END [{file} – 3.00 MiB]"));
+    bubble(
+        &serde_json::json!({"viewType": "Text", "downloadState": "Available",
+            "messageText": text.join("\n")}),
+        "caption",
+    )
+}
+
+#[test]
+fn a_held_back_message_offers_the_rest_of_its_caption_and_says_what_is_held() {
+    assert_eq!(
+        held(25, "Video"),
+        "cut=true offer=true ⬇ Download · Video – 3.00 MiB"
+    );
+    assert_eq!(
+        held(25, "Talk [final].mkv"),
+        "cut=true offer=true ⬇ Download · Talk [final].mkv – 3.00 MiB"
+    );
+}
+
+#[test]
+fn a_held_back_message_shown_whole_does_not_say_it_twice() {
+    assert_eq!(held(2, "Video"), "cut=false offer=false ⬇ Download");
 }

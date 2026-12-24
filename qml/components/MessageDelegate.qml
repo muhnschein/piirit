@@ -223,9 +223,8 @@ Item {
     /// Body lines before page takes over (a paragraph). Not lifted in place: open body made row
     /// taller than view, unscrollable.
     property int collapsedLines: 12
-    /// Long bodies only; not captionless pictures nor held-back messages.
-    readonly property bool hasBody: root.showsText && !root.heldBack
-                                    && !root.isCall
+    /// Not captionless pictures. Held-back message has its whole caption (core 2.73).
+    readonly property bool hasBody: root.showsText && !root.isCall
     /// Core cut message: rest in HTML part, off phone. `hasHtml` alone too broad: core sets it
     /// for most mail (HTML alternative/only, stripped quote, forward). Only real cut ends in
     /// core's `[...]` marker: rest missing, not a second rendering.
@@ -234,6 +233,14 @@ Item {
     /// Offer page: anything not shown whole, every cut message.
     readonly property bool showsFull: root.hasBody
                                       && (root.wasCut || messageLabel.truncated)
+
+    /// Kind (or name, brackets and all) and size of held-back file, which core puts at text's end
+    /// ("[Video – 3.00 MiB]"), when that end is cut off here.
+    readonly property string heldNote: {
+        var note = root.heldBack && messageLabel.truncated
+                   ? /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]$/.exec(root.messageText) : null
+        return note ? note[1] : ""
+    }
 
     /// Star's side, a footer line high.
     readonly property real savedMarkSize: Theme.fontSizeExtraSmall
@@ -836,7 +843,8 @@ Item {
                     : root.downloadState === "Undecipherable"
                       ? qsTr("Cannot be decrypted")
                       //: Fetches a message the auto-download limit held back.
-                      : qsTr("⬇ Download")
+                      : qsTr("⬇ Download") + (root.heldNote.length > 0
+                                              ? " · " + root.heldNote : "")
 
             MouseArea {
                 anchors.fill: parent
