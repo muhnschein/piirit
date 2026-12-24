@@ -523,7 +523,7 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         );
     }
     assert!(
-        text.contains("Clipboard.text = body") && text.contains("notice.show("),
+        text.contains("Clipboard.text = body") && text.contains("page.say("),
         "copying a message does not say that it happened"
     );
     // Right inset must match left, or send sits nearer edge. Scoped to row: jump button has

@@ -146,13 +146,11 @@ Item {
         id: saver
         objectName: "saver"
         onSaved: {
-            notice.tone = "info"
-            notice.show(saver.savedText)
+            // Same place: earlier failure goes.
+            failure.text = ""
+            notice.show()
         }
-        onError: {
-            notice.tone = "error"
-            notice.show(message)
-        }
+        onError: failure.show(message)
     }
 
     // Behind picture: photos read better on black.
@@ -303,18 +301,24 @@ Item {
         }
     }
 
-    // Where copy went, or why not. Over picture: pan doesn't move it.
-    Banner {
+    // Where copy went.
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
+        duration: Notice.Short
+        text: saver.savedText
+    }
+
+    // System's own words, often long: wrapped, not a notice's one line.
+    Banner {
+        id: failure
+        objectName: "failure"
+        overPicture: true
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
         }
-        onDismissed: notice.text = ""
+        onDismissed: failure.text = ""
     }
 }

@@ -144,7 +144,7 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
         record!("selected-first", shown!("selectableBody", "selectedText"));
         record!("cursor-first", shown!("selectableBody", "cursorPosition"));
         record!("clipboard-all", call!("clipboard"));
-        record!("notice", shown!("noticeLabel", "text"));
+        record!("notice-at-once", shown!("notice", "shown"));
         record!("offered-after", shown!("selectItem", "visible"));
 
         // One word mid-message, as handles leave it.
@@ -159,9 +159,16 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
             call!("select", QString::from("selectableBody"), 0, 0)
         );
         record!("clipboard-kept", call!("clipboard"));
+    });
+
+    // Handles at rest: said once, not per step (each replaces the notice up).
+    plan.after(1, move || unsafe {
+        record!("notice", shown!("notice", "shownText"));
+        record!("notice-count", shown!("notice", "shown"));
 
         // Copy is still whole message.
         record!("copy", call!("click", QString::from("copyItem")));
+        record!("copy-count", shown!("notice", "shown"));
         record!("clipboard-copy", call!("clipboard"));
         (*engine_ptr).quit();
     });
@@ -240,7 +247,18 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
              view: a long message would jump to its last line",
         ),
         ("clipboard-all", WHOLE, "the first selection was not copied"),
+        (
+            "notice-at-once",
+            "0",
+            "a notice per step of a selection's handles",
+        ),
         ("notice", "Copied", "copying a selection says nothing"),
+        (
+            "notice-count",
+            "1",
+            "one selection is said to be copied more than once",
+        ),
+        ("copy-count", "2", "Copy says nothing"),
         (
             "offered-after",
             "false",

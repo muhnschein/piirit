@@ -349,11 +349,19 @@ Page {
         onError: {
             if (page.quickChatPending) {
                 page.quickChatPending = false
-                //: A quick action on the cover was tapped, and the chat it
-                //: was set up to open has been deleted since.
-                page.errorMessage = qsTr("That chat no longer exists.")
+                goneNotice.show()
             }
         }
+    }
+
+    Notice {
+        id: goneNotice
+        objectName: "goneNotice"
+        // Drawn over window: clear of error text.
+        verticalOffset: -banner.height
+        //: A quick action on the cover was tapped, and the chat it
+        //: was set up to open has been deleted since.
+        text: qsTr("That chat no longer exists.")
     }
 
     Timer {
@@ -830,7 +838,7 @@ Page {
                 right: parent.right
                 bottom: banner.top
             }
-            // Else delegates draw outside list box; banner translucent.
+            // Else delegates draw outside list box, under error text.
             clip: true
             model: chats.rows
 
