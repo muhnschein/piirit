@@ -2054,7 +2054,7 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<MessageListItem, String>| {
+        let done = queued_callback(move |result: Result<Sent, String>| {
             if let Some(this) = ptr.as_pinned() {
                 this.borrow_mut().sent_or_not(quoted, result);
             }
@@ -2072,7 +2072,7 @@ impl ChatMessages {
     }
 
     /// Core answered send: clear the way, put message on row or report failure.
-    fn sent_or_not(&mut self, quoted: u32, result: Result<MessageListItem, String>) {
+    fn sent_or_not(&mut self, quoted: u32, result: Result<Sent, String>) {
         // Both paths: failed send retryable.
         self.sending = false;
         self.sending_changed();
@@ -2087,24 +2087,28 @@ impl ChatMessages {
             }
         }
         match result {
-            Ok(item) => self.place_sent(quoted, item),
+            Ok(sent) => self.place_sent(quoted, sent),
             Err(err) => self.error(err.into()),
         }
     }
 
     /// Sent message goes at chat end, or fills row own event made first.
-    fn place_sent(&mut self, quoted: u32, item: MessageListItem) {
-        let message_id = item.message_id;
-        {
-            let mut rows = self.rows.borrow_mut();
-            let existing = rows.iter().position(|row| row.message_id == message_id);
-            if let Some(index) = existing {
-                rows.change_line(index, item);
-            } else {
-                rows.push(item);
+    fn place_sent(&mut self, quoted: u32, sent: Sent) {
+        let Sent { message_id, row } = sent;
+        if let Some(item) = row {
+            {
+                let mut rows = self.rows.borrow_mut();
+                let existing = rows.iter().position(|row| row.message_id == message_id);
+                if let Some(index) = existing {
+                    rows.change_line(index, item);
+                } else {
+                    rows.push(item);
+                }
             }
+            self.rows_changed();
+        } else {
+            self.sync_rows();
         }
-        self.rows_changed();
         // Cleared once gone: failed send keeps reply, as does one picked meanwhile.
         if quoted != 0 && self.quoted_message_id == quoted {
             self.quoted_message_id = 0;
@@ -2156,6 +2160,13 @@ struct Outgoing {
     quoted: u32,
 }
 
+/// Message core took. Row missing: core has it, reading it back failed; not a failed send, which
+/// reader would repeat.
+struct Sent {
+    message_id: u32,
+    row: Option<MessageListItem>,
+}
+
 impl Outgoing {
     /// Hand message to core, fetch the row it became.
     async fn send(
@@ -2163,7 +2174,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         // Two kinds named, rest typed from file. Empty name = voice (just sound to core). Picture
         // named so core recodes it: `misc_send_msg` keeps `File` original size, and media quality
         // is read only in that recode (`media.rs`).
@@ -2186,7 +2197,7 @@ impl Outgoing {
         account_id: u32,
         chat_id: u32,
         viewtype: &str,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // send_msg params: account, chat, MessageData (camelCase, view type by variant name).
         // Pinned: deltachat-jsonrpc/tests/real_server.rs.
@@ -2202,14 +2213,13 @@ impl Outgoing {
             .call::<_, u32>("send_msg", (account_id, chat_id, data))
             .await
         {
-            Ok(message_id) => fetch_messages(rpc, account_id, &[message_id])
-                .await
-                .and_then(|items| {
-                    items
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| "the core lost the message it just sent".to_string())
-                }),
+            Ok(message_id) => Ok(Sent {
+                message_id,
+                row: fetch_messages(rpc, account_id, &[message_id])
+                    .await
+                    .ok()
+                    .and_then(|rows| rows.into_iter().next()),
+            }),
             Err(err) => Err(err.to_string()),
         }
     }
@@ -2220,7 +2230,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // Caption-only is text; "" would be body "".
         let text = (!self.text.is_empty()).then_some(self.text);
@@ -2246,7 +2256,10 @@ impl Outgoing {
                 let mut row = row_from(message_id, &message);
                 // Sent .xdc an app on its row at once, not a file until reopen.
                 with_extras(rpc, account_id, std::slice::from_mut(&mut row)).await;
-                Ok(row)
+                Ok(Sent {
+                    message_id,
+                    row: Some(row),
+                })
             }
             Err(err) => Err(err),
         }
