@@ -3,7 +3,9 @@ import QtQuick 2.0
 // Silica multi-line field: grows with text; return inserts line break.
 // `implicitHeight` grows per line; conversation caps it at page share.
 Item {
-    property string text: ""
+    // Real editor: turns no-break space plain, as Silica's.
+    property alias text: editor.text
+    TextEdit { id: editor; visible: false }
     property string label
     property string placeholderText
     property string description
