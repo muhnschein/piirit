@@ -587,6 +587,7 @@ Item {
                         text: model.loaded
                               ? model.sender_name + " · "
                                 + (model.date_group <= 2
+                                   && Format.sentOnDay(model.timestamp, model.day_number)
                                    ? Qt.formatTime(new Date(model.timestamp * 1000),
                                                    Qt.DefaultLocaleShortDate)
                                    : Qt.formatDate(new Date(model.timestamp * 1000),

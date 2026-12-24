@@ -76,7 +76,7 @@ pub struct MessageListItem {
     /// `DC_STATE_*`: out 20 pending, 24 failed, 26 delivered, 28 read; in 10 fresh, 13 noticed,
     /// 16 seen.
     pub state: u32,
-    /// `overrideSenderName`, else contact name.
+    /// `overrideSenderName` with `~` (not in the group), else contact name.
     pub sender_name: QString,
     /// Contact colour, `#rrggbb`.
     pub sender_color: QString,

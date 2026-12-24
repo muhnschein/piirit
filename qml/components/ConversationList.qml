@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Format.js" as Format
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -694,7 +695,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "forwardItem"
                     // Not on core notices.
-                    visible: !model.is_info
+                    visible: !model.is_info && !messageRow.heldBack
                     text: qsTr("Forward")
                     // Id read now: row may be gone by chat pick.
                     onClicked: root.forwardRequested(model.message_id)
@@ -702,7 +703,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "saveMessageItem"
                     // As reference clients: not core notices, not from Saved Messages.
-                    visible: !root.selfTalk && !model.is_info
+                    visible: !root.selfTalk && !model.is_info && !messageRow.heldBack
                              && !((model.saved_message_id || 0) > 0)
                     //: Message menu: copies the message into the "Saved Messages" chat.
                     text: qsTr("Save message")
@@ -768,6 +769,9 @@ SilicaListView {
         /// Pending delete.
         readonly property bool doomed: doomedMessages.pending(model.message_id)
 
+        /// File not here yet: core would forward or save its name and size as plain text.
+        readonly property bool heldBack: (model.download_state || "Done") !== "Done"
+
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null
         readonly property string openAs: body.item ? body.item.openAs : model.view_type
@@ -820,7 +824,8 @@ SilicaListView {
         // pending; placeholder opens nothing.
         onClicked: {
             if (body.item) {
-                body.item.tapped()
+                var at = messageRow.mapToItem(body.item, messageRow.mouseX, messageRow.mouseY)
+                body.item.tapped(at.x, at.y)
             }
         }
 
@@ -939,6 +944,8 @@ SilicaListView {
                 isFound: root.foundMessageId === model.message_id
                 deliveryState: model.state
                 sentAt: model.timestamp
+                sentOtherDay: model.day_number > 0
+                              && !Format.sentOnDay(model.timestamp, model.day_number)
                 senderName: model.sender_name
                 senderColor: model.sender_color
                 showSender: root.showSender

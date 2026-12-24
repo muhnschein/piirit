@@ -40,8 +40,14 @@ Item {
     /// Location tapped: page shows map.
     signal locationRequested()
 
-    /// One surface: tap opens, long press menu. Attachments take no tap of own.
-    function tapped() {
+    /// One surface: tap opens, long press menu. Attachments and links take no tap of own: Text
+    /// with a link handler keeps the press on a link, so holding it opened no menu.
+    function tapped(x, y) {
+        var link = root.linkAt(x, y)
+        if (link.length > 0) {
+            root.followLink(link)
+            return
+        }
         if (root.isCall) {
             root.callRequested()
             return
@@ -53,11 +59,31 @@ Item {
             root.appRequested()
         } else if (preview && preview.openable) {
             root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
-                               preview.contentWidth)
+                               preview.pictureWidth)
         } else if (root.showsLocation) {
             root.locationRequested()
         } else if (root.canDownload) {
             root.downloadRequested()
+        }
+    }
+
+    /// Link of body at point of this item; "" none.
+    function linkAt(x, y) {
+        // Core notice: label laid out unseen, name in it may hold a URL.
+        if (root.isInfo || !messageLabel.shown || !root.bodyStyled) {
+            return ""
+        }
+        var at = root.mapToItem(messageLabel, x, y)
+        return messageLabel.linkAt(at.x, at.y)
+    }
+
+    /// Labelled link shows its address first (OpenLinkDialog).
+    function followLink(link) {
+        if (link.indexOf("piirit-ask:") === 0) {
+            pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
+                           { url: link.substring("piirit-ask:".length) })
+        } else {
+            Qt.openUrlExternally(link)
         }
     }
 
@@ -89,9 +115,11 @@ Item {
     property int deliveryState: 0
     // Unix seconds.
     property double sentAt: 0
+    /// Heading above isn't day it was sent: footer has date too.
+    property bool sentOtherDay: false
     property string senderName: ""
     property string senderColor: ""
-    // Only groups name speaker.
+    // Groups and Saved Messages name speaker.
     property bool showSender: false
     property string quoteText: ""
     property string quoteAuthor: ""
@@ -218,6 +246,9 @@ Item {
     /// Footer: pinned, edited, time, progress. Built once.
     readonly property string footerText: (root.isPinned ? "📌 " : "")
                                          + (root.isEdited ? qsTr("Edited") + " · " : "")
+                                         + (root.sentOtherDay
+                                            ? Qt.formatDate(new Date(root.sentAt * 1000),
+                                                            Qt.DefaultLocaleShortDate) + " " : "")
                                          + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
                                          + (root.isOutgoing
                                             ? " " + Format.stateMark(root.deliveryState) : "")
@@ -225,9 +256,8 @@ Item {
     /// Body lines before page takes over (a paragraph). Not lifted in place: open body made row
     /// taller than view, unscrollable.
     property int collapsedLines: 12
-    /// Long bodies only; not captionless pictures nor held-back messages.
-    readonly property bool hasBody: root.showsText && !root.heldBack
-                                    && !root.isCall
+    /// Not captionless pictures. Held-back message has its whole caption (core 2.73).
+    readonly property bool hasBody: root.showsText && !root.isCall
     /// Core cut message: rest in HTML part, off phone. `hasHtml` alone too broad: core sets it
     /// for most mail (HTML alternative/only, stripped quote, forward). Only real cut ends in
     /// core's `[...]` marker: rest missing, not a second rendering.
@@ -236,6 +266,14 @@ Item {
     /// Offer page: anything not shown whole, every cut message.
     readonly property bool showsFull: root.hasBody
                                       && (root.wasCut || messageLabel.truncated)
+
+    /// Kind (or name, brackets and all) and size of held-back file, which core puts at text's end
+    /// ("[Video – 3.00 MiB]"), when that end is cut off here.
+    readonly property string heldNote: {
+        var note = root.heldBack && messageLabel.truncated
+                   ? /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]$/.exec(root.messageText) : null
+        return note ? note[1] : ""
+    }
 
     /// Star's side, a footer line high.
     readonly property real savedMarkSize: Theme.fontSizeExtraSmall
@@ -258,11 +296,13 @@ Item {
                  reactionRow.wantedWidth,
                  footerMetric.implicitWidth + root.savedMarkWidth,
                  root.attachmentFillsBubble ? root.maxWidth : 0,
+                 // As AttachmentPreview's `stickerSide`.
+                 root.isSticker ? 2 * Theme.itemSizeExtraLarge : 0,
                  Theme.itemSizeSmall))
     /// Attachment fills bubble: preview's `wantsFullWidth`, computed here (preview null while
     /// loading; asking it decoded a picture twice). Keep in step; qml_bubble_width.rs checks.
     readonly property bool attachmentFillsBubble: root.hasFile
-        && (root.viewType === "Image" || root.viewType === "Sticker"
+        && (root.viewType === "Image"
             || root.viewType === "Gif" || root.viewType === "Video"
             || root.viewType === "Audio" || root.viewType === "Voice"
             || root.viewType === "Vcard"
@@ -751,15 +791,6 @@ Item {
             // Plain unless shim rendered: see top.
             textFormat: root.bodyStyled ? Text.StyledText : Text.PlainText
             text: root.bodyText
-            // Link followed on tap only; labelled one shows its address first (OpenLinkDialog).
-            onLinkActivated: {
-                if (link.indexOf("piirit-ask:") === 0) {
-                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
-                                   { url: link.substring("piirit-ask:".length) })
-                } else {
-                    Qt.openUrlExternally(link)
-                }
-            }
 
             // Big emoji in place of text.
             Repeater {
@@ -836,7 +867,8 @@ Item {
                     : root.downloadState === "Undecipherable"
                       ? qsTr("Cannot be decrypted")
                       //: Fetches a message the auto-download limit held back.
-                      : qsTr("⬇ Download")
+                      : qsTr("⬇ Download") + (root.heldNote.length > 0
+                                              ? " · " + root.heldNote : "")
 
             MouseArea {
                 anchors.fill: parent

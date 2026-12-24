@@ -3,7 +3,7 @@
 //! One per conversation page: no shared model. Batch load; events update rows in place.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -468,6 +468,15 @@ impl ChatMessages {
         });
 
         runtime.spawn(async move {
+            // Core's own notices in a new chat stay unread till seen, but nobody wrote: not fresh.
+            let fresh: u32 = rpc
+                .call("get_fresh_msg_cnt", (account_id, chat_id))
+                .await
+                .unwrap_or_default();
+            if fresh == 0 {
+                done(None);
+                return;
+            }
             let first = rpc
                 .call::<_, Option<u32>>("get_first_unread_message_of_chat", (account_id, chat_id))
                 .await
@@ -1186,8 +1195,11 @@ impl ChatMessages {
                     self.refresh_one(message_id);
                 }
             }
-            // Group or 1:1 contact rename (core doesn't say whose).
+            // Group or 1:1 contact rename.
             "ChatModified" | "ContactsChanged" => {
+                if let Some(contact_id) = json::u32_opt(&payload, "contactId") {
+                    self.refresh_sender(contact_id);
+                }
                 // Live location started, stopped or ran out (any device) is `ChatModified` too.
                 self.refresh_sharing();
                 self.refresh_name();
@@ -1198,6 +1210,49 @@ impl ChatMessages {
             }
             _ => {}
         }
+    }
+
+    /// Contact changed: name on their rows here, and on quotes of them. Not a reread of rows: core
+    /// says this for every message a contact writes too (last seen).
+    fn refresh_sender(&mut self, contact_id: u32) {
+        let account_id = self.account_id;
+        if !self
+            .rows
+            .borrow()
+            .iter()
+            .any(|row| named_by(row, contact_id))
+        {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |name: QString| {
+            let Some(this) = ptr.as_pinned() else { return };
+            // Contact ids unique per account only.
+            if this.borrow().account_id != account_id || name.to_string().is_empty() {
+                return;
+            }
+            let this_ref = this.borrow();
+            let mut rows = this_ref.rows.borrow_mut();
+            let changed = renamed(&rows.iter().collect::<Vec<_>>(), contact_id, &name);
+            for (index, row) in changed {
+                rows.change_line(index, row);
+            }
+        });
+        runtime.spawn(async move {
+            let contacts: BTreeMap<u32, serde_json::Value> = rpc
+                .call("get_contacts_by_ids", (account_id, [contact_id]))
+                .await
+                .unwrap_or_default();
+            done(
+                contacts
+                    .get(&contact_id)
+                    .map(|contact| json::text(contact, "/displayName"))
+                    .unwrap_or_default(),
+            );
+        });
     }
 
     /// Reread chat name (`get_basic_chat_info`). Silent if unchanged.
@@ -2808,13 +2863,91 @@ fn placeholder(entry: Entry) -> MessageListItem {
     }
 }
 
+/// Row stands under this contact's name; `~` one was sent along with message.
+fn named_by(row: &MessageListItem, contact_id: u32) -> bool {
+    row.loaded
+        && row.sender_id == contact_id
+        && !row.is_outgoing
+        && !row.sender_name.to_string().starts_with('~')
+}
+
+/// Rows that change, by index, when contact is called `name` now: theirs, and quotes of them.
+fn renamed(
+    rows: &[&MessageListItem],
+    contact_id: u32,
+    name: &QString,
+) -> Vec<(usize, MessageListItem)> {
+    let stale = |row: &MessageListItem| named_by(row, contact_id) && row.sender_name != *name;
+    let old: Vec<&QString> = rows
+        .iter()
+        .filter(|row| stale(row))
+        .map(|row| &row.sender_name)
+        .collect();
+    if old.is_empty() {
+        return Vec::new();
+    }
+    // Quote carries its author's name only. Whose: original says; not loaded, name does unless
+    // somebody else here has it.
+    let loaded = rows.iter().filter(|row| row.loaded);
+    let authors: HashMap<u32, u32> = loaded
+        .clone()
+        .map(|row| (row.message_id, row.sender_id))
+        .collect();
+    let namesake = loaded
+        .clone()
+        .any(|row| row.sender_id != contact_id && old.contains(&&row.sender_name));
+    let quotes = |row: &MessageListItem| {
+        old.contains(&&row.quote_author)
+            && authors
+                .get(&row.quote_message_id)
+                .map_or(!namesake, |author| *author == contact_id)
+    };
+    rows.iter()
+        .enumerate()
+        .filter(|(_, row)| stale(row) || quotes(row))
+        .map(|(index, row)| {
+            let mut new = (*row).clone();
+            if stale(row) {
+                new.sender_name = name.clone();
+            }
+            if quotes(row) {
+                new.quote_author = name.clone();
+            }
+            (index, new)
+        })
+        .collect()
+}
+
+/// Name a message or quote stands under. `overridden`: set for a sender not in the group; core
+/// leaves the mark to the app.
+fn signed(overridden: &str, contact: QString) -> QString {
+    if overridden.is_empty() {
+        contact
+    } else {
+        format!("~{overridden}").into()
+    }
+}
+
+/// Day core lists message under, as its day markers: by sort time (saved copy keeps its original's
+/// `timestamp`). Sort time 0: chat's opening notice, no marker. None in send's short object.
+fn day_listed(message: &serde_json::Value, timestamp: i64) -> i64 {
+    match message
+        .get("sortTimestamp")
+        .and_then(serde_json::Value::as_i64)
+    {
+        Some(0) => 0,
+        Some(sorted) => local_day_number(sorted),
+        None => local_day_number(timestamp),
+    }
+}
+
 /// One row from core's message object.
 fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
     let timestamp = json::i64_at(message, "timestamp");
-    let sender_name = match json::str_at(message, "overrideSenderName") {
-        "" => json::text(message, "/sender/displayName"),
-        name => name.into(),
-    };
+    let sender_name = signed(
+        json::str_at(message, "overrideSenderName"),
+        json::text(message, "/sender/displayName"),
+    );
     let text = json::str_at(message, "text");
     let is_outgoing = json::u32_opt(message, "fromId") == Some(1);
     let state = json::u32_at(message, "state");
@@ -2846,7 +2979,7 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // Contact 1 is DC_CONTACT_ID_SELF.
         is_outgoing,
         timestamp,
-        day_number: local_day_number(timestamp),
+        day_number: day_listed(message, timestamp),
         state,
         // Set at build, rebuilt on change; playing GIF keeps its runs, unscrolled-to one still new.
         is_new: !is_outgoing && UNSEEN_STATES.contains(&state),
@@ -2857,7 +2990,10 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // forwards via `get_messages`.
         is_forwarded: json::flag(message, "isForwarded"),
         quote_text: json::text(message, "/quote/text"),
-        quote_author: json::text(message, "/quote/authorDisplayName"),
+        quote_author: signed(
+            json::str_at(message, "/quote/overrideSenderName"),
+            json::text(message, "/quote/authorDisplayName"),
+        ),
         // `JustText` quote has none.
         quote_message_id: json::u32_at(message, "/quote/messageId"),
         quote_is_voice: json::str_at(message, "/quote/viewType") == "Voice",
@@ -3125,8 +3261,8 @@ fn file_name_of(path: &str) -> String {
 mod tests {
     use super::{
         file_name_of, fill_order, gif_dimensions, local_path, opening_page, other_chat,
-        own_reaction, place_arrivals, reactions_json, row_from, video_dimensions, Entry, RowDiff,
-        MARGIN,
+        own_reaction, place_arrivals, reactions_json, renamed, row_from, video_dimensions, Entry,
+        RowDiff, MARGIN,
     };
     use crate::models::MessageListModel;
     use serde_json::json;
@@ -3283,6 +3419,58 @@ mod tests {
             None
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_rename_leaves_quotes_of_a_namesake_alone() {
+        let row = |id: u32, sender: u32, quoted: u32| {
+            row_from(
+                id,
+                &json!({"fromId": sender, "sender": {"displayName": "Anna"},
+                    "quote": {"kind": "WithMessage", "messageId": quoted,
+                              "authorDisplayName": "Anna"}}),
+            )
+        };
+        // 1 by 10, 2 by 11, who quotes 1, 2, then one not loaded.
+        let rows = [row(1, 10, 2), row(2, 11, 1), row(3, 11, 2), row(4, 11, 99)];
+        let rows: Vec<_> = rows.iter().collect();
+        let changed: Vec<_> = renamed(&rows, 10, &"Anna Work".into())
+            .into_iter()
+            .map(|(index, row)| {
+                (
+                    index,
+                    row.sender_name.to_string(),
+                    row.quote_author.to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            changed,
+            [
+                (0, "Anna Work".to_string(), "Anna".to_string()),
+                (1, "Anna".to_string(), "Anna Work".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_outsider_is_marked_in_quotes_too_and_kept_through_a_rename() {
+        let row = row_from(
+            5,
+            &json!({"fromId": 10, "sender": {"displayName": "Bob"}, "overrideSenderName": "Bob",
+                "quote": {"kind": "WithMessage", "messageId": 4, "authorDisplayName": "Bob",
+                          "overrideSenderName": "Bob"}}),
+        );
+        assert_eq!(row.sender_name.to_string(), "~Bob");
+        assert_eq!(row.quote_author.to_string(), "~Bob");
+        assert!(renamed(&[&row], 10, &"Robert".into()).is_empty());
+    }
+
+    #[test]
+    fn the_notice_a_chat_opens_with_stands_under_no_day() {
+        // As core stores "Messages are end-to-end encrypted.".
+        let notice = json!({"timestamp": 1_700_000_000, "sortTimestamp": 0});
+        assert_eq!(row_from(5, &notice).day_number, 0);
     }
 
     #[test]

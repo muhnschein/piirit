@@ -795,6 +795,30 @@ impl State {
         self.unread.get(&msg).copied().unwrap_or(16)
     }
 
+    /// Chat's messages in order, each with its state: scripted ones kept, else as
+    /// `message_object` has it (`PIIRIT_FAKE_NOTICE_ONLY`: core's unseen notices).
+    fn read_states(&self, chat: u32) -> Vec<(u32, u64)> {
+        let only_notices = std::env::var_os("PIIRIT_FAKE_NOTICE_ONLY").is_some();
+        self.chats
+            .get(&chat)
+            .into_iter()
+            .flatten()
+            .map(|msg| {
+                let read = if self.scripted {
+                    self.state_of(*msg)
+                } else if only_notices {
+                    13
+                } else {
+                    message_object(u64::from(*msg))
+                        .get("state")
+                        .and_then(Value::as_u64)
+                        .unwrap_or_default()
+                };
+                (*msg, read)
+            })
+            .collect()
+    }
+
     /// Scripted: message carries its state now. Else as seeded.
     fn with_read_state(&self, mut message: Value, msg: u32) -> Value {
         if self.scripted {
@@ -2136,31 +2160,29 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let mut first: Option<u32> = None;
-                    for msg in state
-                        .chats
-                        .get(&chat)
-                        .cloned()
-                        .unwrap_or_default()
-                        .iter()
-                        .rev()
-                    {
-                        let read = if state.scripted {
-                            Some(state.state_of(*msg))
-                        } else {
-                            message_object(u64::from(*msg))
-                                .get("state")
-                                .and_then(Value::as_u64)
-                        };
+                    for (msg, read) in state.read_states(chat).into_iter().rev() {
                         match read {
                             // InSeen
-                            Some(16) => break,
+                            16 => break,
                             // InFresh, InNoticed
-                            Some(10 | 13) => first = Some(*msg),
+                            10 | 13 => first = Some(msg),
                             // Outgoing: neither.
                             _ => {}
                         }
                     }
                     ok(&id, &first.map_or(Value::Null, |msg| json!(msg)))
+                }
+                // Chat's fresh ones; noticed don't count.
+                "get_fresh_msg_cnt" => {
+                    let chat = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let states = state.read_states(chat);
+                    let fresh = states.iter().filter(|(_, read)| *read == 10).count();
+                    ok(&id, &json!(fresh))
                 }
                 "get_fresh_msgs" => {
                     let account = account_id();
