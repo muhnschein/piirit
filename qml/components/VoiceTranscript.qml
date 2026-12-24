@@ -110,6 +110,11 @@ Item {
             return qsTr("Downloading the speech model… %1%")
                 .arg(Math.floor(root.modelPermille / 10))
         case "running":
+            // Engine counts per 30 s decoded: shorter message has no number to show.
+            if (root.permille < 10) {
+                //: Under a voice message while the phone turns it into text.
+                return qsTr("Transcribing…")
+            }
             //: %1 is how much of the voice message is transcribed, as a percentage.
             return qsTr("Transcribing… %1%").arg(Math.floor(root.permille / 10))
         case "other":

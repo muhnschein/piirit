@@ -206,6 +206,14 @@ fn each_state_shows_its_line_and_its_button() {
         show!(r#"{"transcriptState": 1, "manual": true, "modelState": 1, "modelPermille": 345}"#);
         common::record(&s, "5-model", call!("drawn"));
 
+        show!(r#"{"transcriptState": 2, "permille": 0}"#);
+        common::record(&s, "6-starting", call!("drawn"));
+        common::record(&s, "6-starting-busy", call!("busy"));
+        // Engine's encoder steps before first words.
+        show!(r#"{"transcriptState": 2, "permille": 9}"#);
+        common::record(&s, "6-under-one", call!("drawn"));
+        show!(r#"{"transcriptState": 2, "permille": 10}"#);
+        common::record(&s, "6-one", call!("drawn"));
         show!(r#"{"transcriptState": 2, "permille": 404, "text": "Okay so about Saturday"}"#);
         common::record(&s, "6-running", call!("drawn"));
         common::record(&s, "6-busy", call!("busy"));
@@ -343,6 +351,10 @@ fn each_state_shows_its_line_and_its_button() {
             "5-model",
             "model|Downloading the speech model… 34%|-|-|-|yes|no|visible",
         ),
+        // #325: up to 30 s of sound, engine says 0 till it is done.
+        ("6-starting", "running|Transcribing…|-|-|-|no|no|visible"),
+        ("6-under-one", "running|Transcribing…|-|-|-|no|no|visible"),
+        ("6-one", "running|Transcribing… 1%|-|-|-|no|no|visible"),
         (
             "6-running",
             "running|Transcribing… 40%|-|Okay so about Saturday|-|no|no|visible",
@@ -402,8 +414,8 @@ fn each_state_shows_its_line_and_its_button() {
         "Transcribe now did not ask to run it ahead of the charger or battery saving. {context}"
     );
     assert_eq!(
-        value("6-busy"),
-        "true",
+        (value("6-starting-busy"), value("6-busy")),
+        ("true".to_string(), "true".to_string()),
         "nothing turns while transcribing. {context}"
     );
     assert_eq!(
