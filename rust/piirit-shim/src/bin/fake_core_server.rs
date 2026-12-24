@@ -2433,6 +2433,12 @@ async fn serve() {
                 }
                 // Profile page connectivity: band, web-view report with quota bar (pinned in
                 // real_server.rs). IO stopped: not connected, no relay.
+                // Outbox empty, unless `PIIRIT_FAKE_OUTBOX` file is there.
+                "is_sending_finished" => {
+                    let waiting = std::env::var_os("PIIRIT_FAKE_OUTBOX")
+                        .is_some_and(|file| std::path::Path::new(&file).exists());
+                    ok(&id, &json!(!waiting))
+                }
                 "get_connectivity" => {
                     let band = if state.lock().await.io_stopped {
                         1000

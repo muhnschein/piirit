@@ -15,7 +15,7 @@ use jiff::Timestamp;
 use qmetaobject::*;
 use tokio::sync::oneshot;
 
-use crate::core::connection;
+use crate::core::{closing, connection, OpenSend};
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
 use crate::runtime::CoreRuntime;
@@ -2104,6 +2104,7 @@ impl ChatMessages {
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let ended = runtime.clone();
+        let sent_text = text.trim().to_string();
         let typed = if location.is_none() {
             text.clone()
         } else {
@@ -2124,8 +2125,14 @@ impl ChatMessages {
             location,
             quoted,
         };
+        let open = OpenSend::new(account_id);
         runtime.spawn(async move {
-            done(outgoing.send(&rpc, account_id, chat_id).await);
+            let result = outgoing.send(&rpc, account_id, chat_id).await;
+            if result.is_ok() && closing() && !sent_text.is_empty() {
+                drop_sent_draft(&rpc, account_id, chat_id, &sent_text).await;
+            }
+            drop(open);
+            done(result);
         });
     }
 
@@ -2254,6 +2261,23 @@ async fn prepend_draft(
         later => format!("{text}\n{later}"),
     };
     set_draft(rpc, account_id, chat_id, whole).await
+}
+
+/// Sent words are no draft. App on its way out only: else page drops them, and what was typed
+/// after them stays.
+async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &str) {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .unwrap_or_default();
+    if json::str_at(&draft, "text").trim() == text {
+        if let Err(err) = rpc
+            .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
+            .await
+        {
+            eprintln!("piirit: remove_draft: {err}");
+        }
+    }
 }
 
 /// `misc_set_draft` params: account, chat, text, file, filename, quote, view type (not
