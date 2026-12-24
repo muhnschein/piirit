@@ -504,6 +504,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Incoming video call</source>
         <translation>Chamada de vídeo recebida</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Camera indisponivel.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

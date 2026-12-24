@@ -505,6 +505,11 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <source>Incoming video call</source>
         <translation>Przychodzące połączenie wideo</translation>
     </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Aparat niedostępny.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
