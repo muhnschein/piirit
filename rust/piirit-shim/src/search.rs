@@ -343,20 +343,12 @@ async fn matching_messages(
         chat_items(rpc, account_id, &chat_ids).await?
     };
 
-    let mut blocked = 0_u32;
     let rows = shown
         .into_iter()
         .filter_map(|message_id| {
             let message = messages.get(&message_id)?;
             // Load failure: skip, no blank row.
             if json::str_at(message, "kind") == "loadingError" {
-                return None;
-            }
-            let transcript = transcripts.get(&message_id);
-            // Core leaves blocked senders out; same for their transcripts. Not counted either
-            // (those past cut still are: sender known only once loaded).
-            if transcript.is_some() && json::flag(message, "/sender/isBlocked") {
-                blocked = blocked.saturating_add(1);
                 return None;
             }
             let chat_id = chat_of(Some(message)).unwrap_or(0);
@@ -367,7 +359,7 @@ async fn matching_messages(
                 contact_id: 0,
                 message_id,
                 title: chat.map(|chat| chat.name.clone()).unwrap_or_default(),
-                subtitle: subtitle(message, transcript),
+                subtitle: subtitle(message, transcripts.get(&message_id)),
                 timestamp: json::i64_at(message, "timestamp"),
                 color: chat.map(|chat| chat.color.clone()).unwrap_or_default(),
                 avatar_path: chat
@@ -376,7 +368,7 @@ async fn matching_messages(
             })
         })
         .collect();
-    Ok((rows, total.saturating_sub(blocked)))
+    Ok((rows, total))
 }
 
 /// Message text; voice message (transcript: always one) as chat list previews it, `🎤 text`, by
@@ -391,7 +383,8 @@ fn subtitle(message: &serde_json::Value, transcript: Option<&String>) -> QString
     }
 }
 
-/// Transcript hits core didn't find, in chats core lists: blocked chats keep their transcripts.
+/// Transcript hits core didn't find, as core would: only chats it lists, no blocked senders
+/// (both keep their transcripts).
 async fn spoken_only(
     rpc: &RpcClient,
     account_id: u32,
@@ -422,11 +415,45 @@ async fn spoken_only(
             .map_err(|err| err.to_string())?;
         listed.extend(entries);
     }
-    Ok(spoken
+    let mut spoken: HashMap<u32, String> = spoken
         .into_iter()
         .filter(|(_, chat_id, _)| listed.contains(chat_id))
         .map(|(message_id, _, text)| (message_id, text))
-        .collect())
+        .collect();
+    drop_blocked(rpc, account_id, &mut spoken).await?;
+    Ok(spoken)
+}
+
+/// Drop transcripts of blocked senders. Store knows no sender: messages loaded, but only once
+/// somebody is blocked.
+async fn drop_blocked(
+    rpc: &RpcClient,
+    account_id: u32,
+    spoken: &mut HashMap<u32, String>,
+) -> Result<(), String> {
+    if spoken.is_empty() {
+        return Ok(());
+    }
+    let blocked: Vec<serde_json::Value> = rpc
+        .call("get_blocked_contacts", (account_id,))
+        .await
+        .map_err(|err| err.to_string())?;
+    if blocked.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<u32> = spoken.keys().copied().collect();
+    for page in ids.chunks(MESSAGE_LIMIT) {
+        let messages: HashMap<u32, serde_json::Value> = rpc
+            .call("get_messages", (account_id, page))
+            .await
+            .map_err(|err| err.to_string())?;
+        spoken.retain(|message_id, _| {
+            !messages
+                .get(message_id)
+                .is_some_and(|message| json::flag(message, "/sender/isBlocked"))
+        });
+    }
+    Ok(())
 }
 
 /// Chat a message is in.

@@ -113,12 +113,14 @@ fn voice_messages_are_found_by_their_transcript() {
             .put(&row(2, 12, 2, DONE, "café of profile two"))
             .expect("row");
     }
+    let transcripts = speech.join("transcripts.sqlite");
 
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "2");
         std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
@@ -162,7 +164,7 @@ fn voice_messages_are_found_by_their_transcript() {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0)
     };
-    let mut step = |label: &'static str, what: &'static str| {
+    let step = |plan: &mut common::Plan, label: &'static str, what: &'static str| {
         let log = log.clone();
         let before = Rc::new(RefCell::new(None::<u32>));
         plan.until(1, 30, move |last| {
@@ -179,12 +181,23 @@ fn voice_messages_are_found_by_their_transcript() {
             true
         });
     };
-    step("any case", "CAFÉ");
-    step("merged", "message 1");
-    step("off", "off");
-    step("on", "on");
-    step("block", "block");
-    step("blocked", "Café");
+    step(&mut plan, "any case", "CAFÉ");
+    step(&mut plan, "merged", "message 1");
+    step(&mut plan, "off", "off");
+    step(&mut plan, "on", "on");
+    step(&mut plan, "block", "block");
+    step(&mut plan, "blocked", "Café");
+    // More than a page of newer ones by blocked sender. Written now: fake core holds no such
+    // messages, and connecting drops transcripts of messages gone.
+    plan.after(1, move || {
+        let store = store::Store::open(&transcripts).expect("open store");
+        for msg in 200..251 {
+            store
+                .put(&row(1, msg, 2, DONE, "message 2 said aloud"))
+                .expect("row");
+        }
+    });
+    step(&mut plan, "crowded", "message 2");
     plan.after(1, move || unsafe { (*engine_ptr).quit() });
     plan.run();
     engine.exec();
@@ -221,6 +234,8 @@ fn voice_messages_are_found_by_their_transcript() {
     // Switched off: transcripts hidden, here too.
     assert_eq!(shown("off"), "0/0:", "{log:?}");
     assert_eq!(shown("on"), shown("any case"), "{log:?}");
-    // Every seeded message is from contact 10.
+    // Every seeded message but own 2 is from contact 10.
     assert_eq!(shown("blocked"), "0/0:", "{log:?}");
+    // Blocked ones take no place in the page, nor in total.
+    assert_eq!(shown("crowded"), "1/1:2@1=message 2;", "{log:?}");
 }
