@@ -566,6 +566,7 @@ Page {
     ConversationHeader {
         id: conversationHeader
         objectName: "conversationHeader"
+        portrait: page.orientation === Orientation.Portrait
         title: page.chatName
         // Member count. None for one-to-one ("2") or before chat shape arrives
         // ("0 members" flicker). Request says so first.
