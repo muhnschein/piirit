@@ -101,6 +101,8 @@ pub struct ContactList {
 
     /// Chat ready to show.
     pub chat_ready: qt_signal!(chat_id: u32),
+    /// Group or channel made, but these contacts, or its picture, refused. `chat_ready` follows.
+    pub partly_made: qt_signal!(refused: QVariantList, picture_refused: bool),
 
     /// Counts loads: out-of-order stale answer must not land.
     generation: u64,
@@ -343,24 +345,19 @@ impl ContactList {
     /// Create group or channel, add members, set picture; open it even if some refused.
     fn create(&mut self, made: Made, name: QString, picture_path: QString) {
         let account_id = self.account_id;
-        // Channel's only possible refusal: picture.
-        let partly = match made {
-            Made::Group(_) => "the group was made, but some people could not be added",
-            Made::Channel => "the channel was made, but its picture could not be set",
-        };
         let Some((rpc, runtime)) = connection() else {
             self.error(QString::from("not started"));
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<(u32, Vec<String>), String>| {
+        let done = queued_callback(move |result: Result<(u32, Vec<u32>, bool), String>| {
             let Some(this) = ptr.as_pinned() else { return };
             match result {
-                Ok((chat_id, refused)) => {
-                    // Report, then open: chat exists; error on picker strands reader.
-                    if !refused.is_empty() {
-                        this.borrow()
-                            .error(format!("{partly} ({})", refused.join("; ")).into());
+                Ok((chat_id, refused, picture_refused)) => {
+                    // Report, then open: chat exists, opened page takes report along.
+                    if !refused.is_empty() || picture_refused {
+                        let refused = refused.into_iter().map(QVariant::from).collect();
+                        this.borrow().partly_made(refused, picture_refused);
                     }
                     this.borrow().chat_ready(chat_id);
                 }
@@ -397,23 +394,23 @@ impl ContactList {
                 // Try every member; chat returned anyway.
                 let mut refused = Vec::new();
                 for member in members {
-                    if let Err(err) = rpc
+                    if rpc
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
+                        .is_err()
                     {
-                        refused.push(format!("{member}: {err}"));
+                        refused.push(member);
                     }
                 }
-                // Picture last, on existing chat; refusal reported like member's.
-                if let Some(path) = picture {
-                    if let Err(err) = rpc
+                // Picture last, on existing chat; refusal reported apart from members'.
+                let picture_refused = match picture {
+                    Some(path) => rpc
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
-                    {
-                        refused.push(format!("picture: {err}"));
-                    }
-                }
-                Ok::<_, String>((chat_id, refused))
+                        .is_err(),
+                    None => false,
+                };
+                Ok::<_, String>((chat_id, refused, picture_refused))
             }
             .await;
             done(result);

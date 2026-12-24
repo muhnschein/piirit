@@ -35,7 +35,11 @@ Item {
     height: root.text.length > 0 ? label.implicitHeight + 2 * Theme.paddingMedium : 0
     visible: root.text.length > 0
 
-    onTextChanged: {
+    onTextChanged: root.rewind()
+    // Bound beside text: either may change first.
+    onTimeoutChanged: root.rewind()
+
+    function rewind() {
         if (root.text.length > 0 && root.timeout > 0) {
             fade.restart()
         } else {

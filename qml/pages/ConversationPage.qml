@@ -97,6 +97,8 @@ Page {
     /// ChatListPage.capture).
     property string sharedFile: ""
     property string sharedText: ""
+    /// Said of a group just made: who, or that its picture, core refused.
+    property string madeWithout: ""
     /// Shared file sent without send button (camera quick action "send at
     /// once"). Read at creation.
     property bool sendShared: false
@@ -805,11 +807,17 @@ Page {
             bottom: replyBar.top
         }
         // Core state outranks earlier failure: read now, don't wait for change.
-        text: page.coreStatusMessage.length > 0
-              ? page.coreStatusMessage : page.errorMessage
-        // Reconnect ends when status says; stopped never does.
-        timeout: page.coreStatusMessage.length > 0 ? 0 : 8
-        onDismissed: page.errorMessage = ""
+        text: page.coreStatusMessage.length > 0 ? page.coreStatusMessage
+              : page.errorMessage.length > 0 ? page.errorMessage : page.madeWithout
+        // Reconnect ends when status says; stopped never does. `madeWithout` stays till tapped.
+        timeout: page.coreStatusMessage.length > 0 || page.errorMessage.length === 0 ? 0 : 8
+        onDismissed: {
+            if (page.errorMessage.length > 0) {
+                page.errorMessage = ""
+            } else if (page.coreStatusMessage.length === 0) {
+                page.madeWithout = ""
+            }
+        }
     }
 
     // Reply or edit bar, one for both (edit isn't a send); reply returns after.
