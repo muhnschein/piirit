@@ -1,4 +1,4 @@
-//! What a bubble shows of something big: long picture cropped.
+//! What a bubble shows of something big: long picture cropped, sticker at sticker size.
 
 // Qt harness: see qml_attachments.rs, qml_long_message.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -7,7 +7,7 @@ use qmetaobject::*;
 
 mod common;
 
-/// Bubble 540 wide: content at most 405.
+/// Bubble 540 wide: content at most 405. Sticker's side 360: 2 x the stub's `itemSizeExtraLarge`.
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     Item {
@@ -100,4 +100,22 @@ fn a_long_screenshot_is_cropped_as_a_video_is() {
 #[test]
 fn an_ordinary_picture_is_shown_whole() {
     assert_eq!(drawn("Image", 1000, 1500), "405x608 whole in 405");
+}
+
+#[test]
+fn a_sticker_is_smaller_than_a_photo() {
+    assert_eq!(drawn("Sticker", 256, 256), "360x360 whole in 360");
+}
+
+#[test]
+fn a_sticker_stays_that_size_in_a_bubble_its_text_widens() {
+    assert_eq!(
+        drawn_with_text("Sticker", 256, 256, &"a long text ".repeat(9)),
+        "360x360 whole in 405"
+    );
+}
+
+#[test]
+fn a_tall_sticker_is_whole_in_its_square() {
+    assert_eq!(drawn("Sticker", 256, 512), "360x360 whole in 360");
 }

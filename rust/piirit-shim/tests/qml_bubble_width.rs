@@ -295,9 +295,7 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
         );
     }
 
-    let fill = [
-        "image", "sticker", "gif", "video", "audio", "voice", "vcard", "app",
-    ];
+    let fill = ["image", "gif", "video", "audio", "voice", "vcard", "app"];
     for (label, _) in &attachments {
         for load in [format!("{label}-load"), format!("{label}-bare-load")] {
             assert_eq!(value(&load), "ok", "{load} failed. {context}");

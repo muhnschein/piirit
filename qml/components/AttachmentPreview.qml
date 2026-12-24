@@ -123,7 +123,7 @@ Item {
     /// Kind to open as: failed picture goes to system like any file.
     readonly property string openAs: root.pictureFailed ? "File" : root.viewType
     /// Fills bubble, not hugging text.
-    readonly property bool wantsFullWidth: root.isPicture || root.isVideo
+    readonly property bool wantsFullWidth: (root.isPicture && !root.isSticker) || root.isVideo
                                            || root.isSound || root.isCard
                                            || app.shown || root.pagePreviewed
     /// File draws first page above name, bubble wide, top 3/4 of a width high.
@@ -184,6 +184,12 @@ Item {
     /// Height/width past which a picture is cropped, as a video's; tap shows it whole.
     readonly property real tallestAspect: 16 / 9
 
+    readonly property bool isSticker: root.viewType === "Sticker"
+    /// Sticker's box: half a phone's width, not a photo's. MessageDelegate sizes bubble by same.
+    readonly property real stickerSide: Math.min(root.contentWidth, 2 * Theme.itemSizeExtraLarge)
+    /// Width picture or video is drawn at.
+    readonly property real pictureWidth: root.isSticker ? root.stickerSide : root.contentWidth
+
     /// Passes left: unseen GIF 3, older 0.
     property int runsLeft: 0
     readonly property int runsPerPlay: 3
@@ -212,18 +218,19 @@ Item {
             Image {
                 id: picture
                 objectName: "attachmentImage"
-                width: root.contentWidth
+                width: root.pictureWidth
                 // Failed: label below names file; box would be empty.
                 visible: !root.pictureFailed
                 readonly property real whole: root.pictureHeight(width, picture)
-                readonly property real tallest: width * root.tallestAspect
+                // Sticker shown whole, in a square.
+                readonly property real tallest: width * (root.isSticker ? 1 : root.tallestAspect)
                 height: root.pictureFailed ? 0 : Math.min(picture.whole, picture.tallest)
-                fillMode: picture.whole > picture.tallest
+                fillMode: picture.whole > picture.tallest && !root.isSticker
                           ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                 asynchronous: true
                 // Decode at drawn width (4 bytes/px; photos many screens wide): bounds memory,
                 // crafted-file alloc. Width only: keeps shape.
-                sourceSize.width: root.contentWidth
+                sourceSize.width: root.pictureWidth
                 // EXIF orientation honoured only with autoTransform: own photo lay sideways.
                 autoTransform: true
                 source: root.fileUrl

@@ -53,7 +53,7 @@ Item {
             root.appRequested()
         } else if (preview && preview.openable) {
             root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
-                               preview.contentWidth)
+                               preview.pictureWidth)
         } else if (root.showsLocation) {
             root.locationRequested()
         } else if (root.canDownload) {
@@ -256,11 +256,13 @@ Item {
                  reactionRow.wantedWidth,
                  footerMetric.implicitWidth + root.savedMarkWidth,
                  root.attachmentFillsBubble ? root.maxWidth : 0,
+                 // As AttachmentPreview's `stickerSide`.
+                 root.isSticker ? 2 * Theme.itemSizeExtraLarge : 0,
                  Theme.itemSizeSmall))
     /// Attachment fills bubble: preview's `wantsFullWidth`, computed here (preview null while
     /// loading; asking it decoded a picture twice). Keep in step; qml_bubble_width.rs checks.
     readonly property bool attachmentFillsBubble: root.hasFile
-        && (root.viewType === "Image" || root.viewType === "Sticker"
+        && (root.viewType === "Image"
             || root.viewType === "Gif" || root.viewType === "Video"
             || root.viewType === "Audio" || root.viewType === "Voice"
             || root.viewType === "Vcard"
