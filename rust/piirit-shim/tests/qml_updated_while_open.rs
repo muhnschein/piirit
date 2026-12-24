@@ -1,7 +1,7 @@
 //! Update installed while Piirit is open: said once when reader comes back (#583).
 //!
 //! Pages load from disk when first opened, so new ones ran against the old binary: a tapped chat
-//! or accepted call failed. Said not over a backup or mid page change; next return says it.
+//! or accepted call failed. Said after any call, backup or page change under way, not over it.
 
 // Qt harness: see qml_startup.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -26,21 +26,40 @@ const PROBE_QML: &str = r"
                 return paused && func({ pausesQuickActions: true }) ? backup : null
             }
             function push(page) {
+                if (page.createObject === undefined) {
+                    return callPage.createObject(probe)
+                }
                 pushed += 1
                 last = page.createObject(probe)
                 return last
             }
         }
         QtObject { id: backup }
+        Component { id: callPage; Item { objectName: 'callPage' } }
         Loader { id: loader }
         function load(url) {
             loader.setSource(url, {})
             return loader.status === Loader.Ready ? 'ok' : 'load-failed'
         }
-        function comeBack() {
-            loader.item.appActive = false
-            loader.item.appActive = true
-            return '' + pageStack.pushed
+        function leave() { loader.item.appActive = false; return 'ok' }
+        function comeBack() { loader.item.appActive = true; return 'ok' }
+        function pushed() { return '' + pageStack.pushed }
+        function placeCall() { return '' + loader.item.placeCall(1, 1, false) }
+        function callCenter() {
+            var kids = loader.item.data
+            for (var i = 0; i < kids.length; i++) {
+                if (kids[i].objectName === 'callCenter') { return kids[i] }
+            }
+            return null
+        }
+        function hangUp() { callCenter().decline(); return '' + loader.item.callBusy }
+        // Call page leaves the stack.
+        function closeCallPage() {
+            var page = callCenter().page
+            if (!page) { return 'no call page' }
+            callCenter().page = null
+            page.destroy()
+            return 'ok'
         }
         function setBusy(on) { pageStack.busy = on === 'true'; return 'ok' }
         // Backup page up. Depth: what window watches.
@@ -113,27 +132,58 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
     let window = format!("file://{}", main_qml.display());
     let mut plan = common::Plan::default();
+    macro_rules! step {
+        ($label:expr, $value:expr) => {
+            (*steps_ptr).push(($label, $value))
+        };
+    }
+    // Notice waits half a second between looks: each step reads what the one before led to.
     plan.after(1, move || unsafe {
-        let steps = &mut *steps_ptr;
-        steps.push(("load", call!("load", window.as_str())));
-        steps.push(("no update", call!("comeBack")));
-
+        step!("load", call!("load", window.as_str()));
+        call!("leave");
+        call!("comeBack");
+    });
+    plan.after(1, move || unsafe {
+        step!("no update", call!("pushed"));
         // As rpm does it: new file renamed over the old.
         let new = main_qml.with_extension("qml;new");
         std::fs::copy(&main_qml, &new).expect("new version");
         std::fs::rename(&new, &main_qml).expect("put in place");
-
-        steps.push(("backup up", call!("setPaused", "true")));
-        steps.push(("over a backup", call!("comeBack")));
-        steps.push(("backup done", call!("setPaused", "false")));
-        call!("setBusy", "true");
-        steps.push(("mid page change", call!("comeBack")));
-        call!("setBusy", "false");
-        steps.push(("update", call!("comeBack")));
-        steps.push(("words", call!("said")));
-        steps.push(("again", call!("comeBack")));
+        call!("leave");
+        step!("call", call!("placeCall"));
+        call!("comeBack");
     });
-    plan.after(0, move || unsafe {
+    plan.after(1, move || unsafe {
+        step!("during a call", call!("pushed"));
+        step!("still in it", call!("hangUp"));
+    });
+    plan.after(1, move || unsafe {
+        step!("over the call's page", call!("pushed"));
+        step!("backup up", call!("setPaused", "true"));
+        step!("call's page gone", call!("closeCallPage"));
+    });
+    plan.after(1, move || unsafe {
+        step!("over a backup", call!("pushed"));
+        call!("leave");
+        step!("backup done", call!("setPaused", "false"));
+    });
+    plan.after(1, move || unsafe {
+        step!("app away", call!("pushed"));
+        call!("setBusy", "true");
+        call!("comeBack");
+    });
+    plan.after(1, move || unsafe {
+        step!("mid page change", call!("pushed"));
+        call!("setBusy", "false");
+    });
+    plan.after(1, move || unsafe {
+        step!("free", call!("pushed"));
+        step!("words", call!("said"));
+        call!("leave");
+        call!("comeBack");
+    });
+    plan.after(1, move || unsafe {
+        step!("again", call!("pushed"));
         (*engine_ptr).quit();
     });
     plan.run();
@@ -142,11 +192,17 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     let expected = [
         ("load", "ok"),
         ("no update", "0"),
+        ("call", "true"),
+        ("during a call", "0"),
+        ("still in it", "false"),
+        ("over the call's page", "0"),
         ("backup up", "true"),
+        ("call's page gone", "ok"),
         ("over a backup", "0"),
         ("backup done", "false"),
+        ("app away", "0"),
         ("mid page change", "0"),
-        ("update", "1"),
+        ("free", "1"),
         ("words", "Piirit was updated|Restart Piirit."),
         ("again", "1"),
     ];
