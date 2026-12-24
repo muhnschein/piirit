@@ -1870,7 +1870,7 @@ async fn serve() {
         let state = state.clone();
         tokio::spawn(async move {
             file_present(std::path::Path::new(&path), true).await;
-            let below = std::fs::read_to_string(&path).unwrap_or_default();
+            let below = tokio::fs::read_to_string(&path).await.unwrap_or_default();
             let below = below.trim().parse().unwrap_or(1);
             state.lock().await.add_late_message(1, 1, below);
         });

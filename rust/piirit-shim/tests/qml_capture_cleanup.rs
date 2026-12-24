@@ -268,12 +268,27 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (*steps_ptr).push(("close-again", call!("close")));
     });
 
-    let (url, path) = (page, sending);
+    let (url, path) = (page.clone(), sending.clone());
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("sending-capture", exists(&path)));
         (*steps_ptr).push(("load-last", call!("load", QString::from(url.clone()))));
         (*steps_ptr).push(("bar-last", call!("bar")));
         (*steps_ptr).push(("replying-last", call!("replying")));
+        call!("attach", QString::from(path.to_string_lossy().as_ref()));
+    });
+
+    // Reply picked while photo without one is on its way, chat left.
+    plan.after(1, move || unsafe {
+        call!("send");
+        call!("reply", 1_u32);
+        (*steps_ptr).push((
+            "sending-no-reply",
+            call!("get", QString::from("messages"), QString::from("sending")),
+        ));
+        call!("close");
+        call!("load", QString::from(page.clone()));
+        (*steps_ptr).push(("bar-picked", call!("bar")));
+        (*steps_ptr).push(("replying-picked", call!("replying")));
         (*engine_ptr).quit();
     });
 
@@ -338,6 +353,15 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (value("bar-last"), value("replying-last")),
         (String::new(), "0 : ".to_string()),
         "what was being sent as the chat was left waits there to be sent again. {context}"
+    );
+    assert_eq!(
+        [
+            value("sending-no-reply"),
+            value("bar-picked"),
+            value("replying-picked")
+        ],
+        ["true", "", "1 Bob: the question"],
+        "a reply picked while a photo was being sent is gone once the chat was left. {context}"
     );
     assert_eq!(
         (value("old-capture"), value("old-video")),

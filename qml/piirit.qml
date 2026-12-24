@@ -55,12 +55,6 @@ ApplicationWindow {
         return pageStack.find(function (page) { return page.pausesQuickActions === true })
             !== null
     }
-    // Recording would pick the sound up, call would talk over it.
-    onQuickActionsPausedChanged: {
-        if (appWindow.quickActionsPaused) {
-            soundPlayer.stop()
-        }
-    }
 
     /// Cover quick action: app opens, chat list does rest, like notification.
     function quickAction(side) {
@@ -159,7 +153,10 @@ ApplicationWindow {
     /// One sound at a time, app-wide. Lists read `appWindow.sounds`.
     readonly property QtObject sounds: soundPlayer
 
-    SoundPlayer { id: soundPlayer }
+    SoundPlayer {
+        id: soundPlayer
+        blocked: appWindow.quickActionsPaused
+    }
 
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not
     /// loaded. Pages read `appWindow.transcriber`.
