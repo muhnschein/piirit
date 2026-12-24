@@ -31,7 +31,7 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use crate::json;
-use crate::webxdc_host::{content_type, read_body, read_head, token};
+use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
 
 /// Upstream release build, verbatim; pinned by `scripts/fetch-calls-webapp.sh`. Compiled in:
 /// file package could lose = call failing on phone only.
@@ -386,7 +386,7 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         Some(head) => {
             let (method, target, host) =
                 (head.method.clone(), head.target.clone(), head.host.clone());
-            match read_body(&mut stream, head).await? {
+            match read_body(&mut stream, head, MAX_BODY).await? {
                 None => Response::empty("413 Payload Too Large"),
                 Some(body) => route(&shared, &method, &target, &host, body).await,
             }

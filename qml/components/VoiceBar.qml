@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import Piirit 1.0
 
 /*
@@ -34,6 +35,8 @@ Item {
     property real limitBytes: 0
     /// Quality: 0 balanced, 1 less data. Sets bit rate.
     property int mediaQuality: 0
+    /// App in front. Writable: tests set it.
+    property bool appActive: Qt.application.state === Qt.ApplicationActive
     /// Done; `path` to send.
     signal recorded(string path)
     /// Failed; platform's message.
@@ -115,6 +118,12 @@ Item {
         repeat: true
         running: recorder.recording
         onTriggered: recorder.poll()
+    }
+
+    // Lit while recording (no touch while speaking), app in front.
+    DisplayBlanking {
+        objectName: "voiceDisplay"
+        preventBlanking: recorder.recording && root.appActive
     }
 
     // Own flag, not `visible` (see ReplyBar).

@@ -68,6 +68,10 @@ Item {
         "dclogin:"
     ]
 
+    /// Controls on camera picture: light, whatever ambience. No picture: on page, ambience's.
+    readonly property int controlScheme: camera.cameraStatus === Camera.ActiveStatus
+                                         ? Theme.LightOnDark : Theme.colorScheme
+
     /// Read or typed text, once worth acting on.
     function found(text) {
         if (root.done) {
@@ -369,6 +373,7 @@ Item {
         IconButton {
             id: torchButton
             objectName: "torchButton"
+            palette.colorScheme: root.controlScheme
             anchors {
                 left: parent.left
                 leftMargin: Theme.horizontalPageMargin
@@ -383,6 +388,7 @@ Item {
         Button {
             id: typeLinkButton
             objectName: "typeLinkButton"
+            palette.colorScheme: root.controlScheme
             visible: root.offerLink
             anchors {
                 horizontalCenter: parent.horizontalCenter

@@ -56,6 +56,8 @@ Page {
 
     /// App drew once; later loads bring no spinner.
     property bool drew: false
+    /// App on screen. Not: failure is why, and stays (error text at bottom goes in seconds).
+    readonly property bool appShown: page.drew && !page.blocked
 
     /// Served `acc<A>-msg<M>.localhost:port`, which app may not leave.
     function authorityOf(where) {
@@ -92,6 +94,9 @@ Page {
         onGone: navigation.pop()
         // Handed-over file kept, not sent to a chat (see `offer`).
         onHanded_over: page.offer(file_path, text)
+        //: Shown over a webxdc app, a small app sent in a chat, when something the user did in it
+        //: did not reach the chat.
+        onNot_sent: page.errorMessage = qsTr("The app could not send your last change.")
     }
 
     /// Save app's file unasked (its button is a download) via AttachmentSaver, with notice.
@@ -150,6 +155,10 @@ Page {
 
     function run() {
         if (core.status === "ready") {
+            // Core back: tried anew.
+            if (!page.blocked) {
+                page.errorMessage = ""
+            }
             app.reload()
             app.start()
         }
@@ -263,7 +272,7 @@ Page {
         objectName: "webxdcBusy"
         anchors.centerIn: view
         size: BusyIndicatorSize.Large
-        running: !page.drew && page.errorMessage.length === 0
+        running: !page.appShown && page.errorMessage.length === 0
     }
 
     // Shown until app draws, with reason if it never does.
@@ -279,11 +288,10 @@ Page {
         }
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        visible: !page.drew
+        visible: !page.appShown
         font.pixelSize: Theme.fontSizeExtraSmall
         color: Theme.secondaryColor
         textFormat: Text.PlainText
-        // Reason stays here: banner clears in seconds, leaving blank view unexplained.
         //: Shown while a webxdc app is being made ready to run.
         text: page.errorMessage.length > 0 ? page.errorMessage
                                            : qsTr("Starting the app")
@@ -306,7 +314,7 @@ Page {
             right: parent.right
             bottom: parent.bottom
         }
-        text: page.errorMessage
+        text: page.appShown ? page.errorMessage : ""
         onDismissed: page.errorMessage = ""
     }
 }

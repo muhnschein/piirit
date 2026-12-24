@@ -1325,9 +1325,9 @@ fn the_call_view_holds_its_page_running_only_once_it_has_come_up() {
     );
 }
 
-/// Share methods in desktop file must match `ShareProvider`s in app.
+/// Share methods in desktop file must match app's D-Bus objects.
 ///
-/// Mismatch = dead sheet entry or unreached provider, phone only.
+/// Mismatch = dead sheet entry or unreached object, phone only.
 /// Sheet reads descriptions from desktop file, which no catalogue reaches: repeated in
 /// `ShareTarget.qml` under `qsTr` for `lupdate`, and must match.
 #[test]
@@ -1356,20 +1356,20 @@ fn the_share_methods_and_what_answers_them_agree() {
          the phone's share sheet at all"
     );
 
-    // App side: one provider per method. Names are literals: keep strings.
+    // App side: one object per method. Paths are literals: keep strings.
     let answered: Vec<String> = without_comments(&target)
         .lines()
         .filter_map(|line| {
             line.trim()
-                .strip_prefix("method:")
-                .map(|value| value.trim().trim_matches('"').to_string())
+                .strip_prefix("path: \"/share/")
+                .map(|value| value.trim_end_matches('"').to_string())
         })
         .collect();
     for name in &offered {
         assert!(
             answered.contains(name),
             "the desktop entry offers the share method {name:?} and no \
-             ShareProvider answers it: {answered:?}"
+             object of that path answers it: {answered:?}"
         );
         let group = format!("[X-Share Method {name}]");
         let description = block_of(&desktop, &group)
@@ -1392,7 +1392,7 @@ fn the_share_methods_and_what_answers_them_agree() {
     for name in &answered {
         assert!(
             offered.contains(name),
-            "a ShareProvider answers {name:?}, which the desktop entry does \
+            "an object answers {name:?}, which the desktop entry does \
              not offer, so nothing will ever reach it: {offered:?}"
         );
     }
@@ -1446,7 +1446,7 @@ fn a_share_to_the_closed_app_can_start_it() {
 }
 
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
-/// files only from a `Loader` (window's share target, viewer's share sheet):
+/// files only from a `Loader` (viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory
 /// as types either.
 #[test]

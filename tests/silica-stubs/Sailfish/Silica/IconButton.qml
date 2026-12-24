@@ -5,6 +5,7 @@ import QtQuick 2.0
 Item {
     property alias icon: iconImage
     HighlightImage { id: iconImage; visible: false }
+    property Palette palette: Palette {}
     signal clicked()
     // Silica's: MouseArea raising this on long press.
     signal pressAndHold()

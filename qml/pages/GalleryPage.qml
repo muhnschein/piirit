@@ -126,6 +126,17 @@ Page {
         }
     }
 
+    //: Shown over a video that was tapped to play, when the phone has no decoder for its
+    //: format or the file is damaged. Its sound may still play.
+    readonly property string refusedText: qsTr("This phone cannot show this video.")
+
+    function sayRefused() {
+        failure.show(page.refusedText)
+    }
+
+    // Not over next slide.
+    onShownIdChanged: if (failure.text === page.refusedText) failure.text = ""
+
     /// List to `shownId` once ids in; again after restart (rows reset).
     function place() {
         if (!media.loaded) {
@@ -329,6 +340,7 @@ Page {
                     // Sender's: seek bar's length till player has file.
                     durationMs: slide.durationMs
                     onTapped: page.tapped(shown.item)
+                    onRefused: page.sayRefused()
                 }
             }
         }
@@ -366,6 +378,7 @@ Page {
             active: page.settled
             controlsShown: page.controlsShown
             onTapped: page.tapped(seed.item)
+            onRefused: page.sayRefused()
         }
     }
 

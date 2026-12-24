@@ -3075,10 +3075,12 @@ fn own_reaction(message: &serde_json::Value) -> String {
         .unwrap_or_default()
 }
 
-/// Local path from picker: Silica `filePath` plain; `selectedContent`, `url` give
-/// percent-encoded `file://` URLs. Core takes a path.
+/// Local path from picker: Silica `filePath` plain, '%' in it literal; `selectedContent`, `url`
+/// give percent-encoded `file://` URLs. Core takes a path.
 pub(crate) fn local_path(raw: &str) -> String {
-    let path = raw.strip_prefix("file://").unwrap_or(raw);
+    let Some(path) = raw.strip_prefix("file://") else {
+        return raw.to_string();
+    };
     if !path.contains('%') {
         return path.to_string();
     }
@@ -3370,12 +3372,23 @@ mod tests {
 
     #[test]
     fn a_literal_percent_is_not_an_escape() {
-        assert_eq!(local_path("/home/user/100%.png"), "/home/user/100%.png");
-        assert_eq!(local_path("/home/user/%zz.png"), "/home/user/%zz.png");
+        let url = |name: &str| local_path(&format!("file:///home/user/{name}"));
+        assert_eq!(url("100%.png"), "/home/user/100%.png");
+        assert_eq!(url("%zz.png"), "/home/user/%zz.png");
         // Truncated at end: nothing to decode.
-        assert_eq!(local_path("/home/user/x%2"), "/home/user/x%2");
+        assert_eq!(url("x%2"), "/home/user/x%2");
         // Sign would decode to 0x0a with from_str_radix.
-        assert_eq!(local_path("/home/user/%+a.png"), "/home/user/%+a.png");
+        assert_eq!(url("%+a.png"), "/home/user/%+a.png");
+    }
+
+    /// #465: "a b.jpg" beside "a%20b.jpg" went out in its place.
+    #[test]
+    fn a_percent_escape_in_a_plain_path_is_literal() {
+        assert_eq!(local_path("/home/user/a%20b.jpg"), "/home/user/a%20b.jpg");
+        assert_eq!(
+            local_path("file:///home/user/a%2520b.jpg"),
+            "/home/user/a%20b.jpg"
+        );
     }
 
     #[test]

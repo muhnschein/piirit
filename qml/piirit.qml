@@ -80,12 +80,23 @@ ApplicationWindow {
             return
         }
         picker.chatPicked.connect(function (chatId, chatName) {
-            appWindow.openShared(chatId, chatName, filePath, text)
+            appWindow.openShared(picker, chatId, chatName, filePath, text)
         })
     }
 
-    /// Open share's chat, replacing picker: back goes to before share.
-    function openShared(chatId, chatName, filePath, text) {
+    /// Open share's chat, replacing picker: back goes to before share. Picker opened over that
+    /// very chat: back to it, else each share stacks one more (#555). Not from under other pages:
+    /// a call or app between would end.
+    function openShared(picker, chatId, chatName, filePath, text) {
+        var below = pageStack.previousPage(picker)
+        if (below && below.takeShared !== undefined && below.chatId === chatId
+                && below.accountId === appWindow.accountId) {
+            // Refused while pages move: picker stays for another tap.
+            if (pageStack.pop(below)) {
+                below.takeShared(filePath, text)
+            }
+            return
+        }
         pageStack.replace(Qt.resolvedUrl("pages/ConversationPage.qml"), {
             accountId: appWindow.accountId,
             chatId: chatId,
@@ -95,8 +106,7 @@ ApplicationWindow {
         })
     }
 
-    // Share sheet, loaded not declared: `Sailfish.Share` resolves only on releases shipping it;
-    // failed import would take window down. Background, off first frame. See
+    // Share sheet's way in, loaded not declared: background, off first frame. See
     // qml/share/ShareTarget.qml.
     Loader {
         id: shareTarget

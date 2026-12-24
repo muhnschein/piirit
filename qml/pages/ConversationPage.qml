@@ -119,6 +119,26 @@ Page {
         }
     }
 
+    /// Share into chat already open: file on bar as a picked one, text after what is typed.
+    /// Editing: both wait under the edit.
+    function takeShared(filePath, text) {
+        page.attach(filePath)
+        if (text.length === 0) {
+            return
+        }
+        if (page.editing) {
+            page.stashedDraft = page.joined(page.stashedDraft, text)
+            messages.save_draft(page.stashedDraft)
+            return
+        }
+        textField.text = page.joined(textField.text, text)
+        textField.cursorPosition = textField.text.length
+    }
+
+    function joined(typed, text) {
+        return typed.trim().length > 0 ? typed + "\n" + text : text
+    }
+
     /// Shared file sent once size limit known, shrink done (else full size),
     /// rows in (else lands on replaced rows, missing till reopen). Cleared once
     /// sent, refused or taken over (other file, shrink stopped, reply/edit, send).
@@ -438,10 +458,13 @@ Page {
     property string attachmentPath: ""
     readonly property string attachmentName: page.displayName(page.attachmentPath)
 
-    // Decoded as shim decodes sent path (picker URLs escape spaces).
+    // Decoded as shim decodes sent path (picker URLs escape spaces, plain paths don't).
     // Undecodable escape: literal '%' in name.
     function displayName(path) {
         var name = path.substring(path.lastIndexOf('/') + 1)
+        if (path.indexOf("file://") !== 0) {
+            return name
+        }
         try {
             return decodeURIComponent(name)
         } catch (error) {

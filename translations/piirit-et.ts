@@ -1400,6 +1400,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>See telefon ei saa seda videot näidata.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -3858,6 +3863,11 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit ei suutnud selle rakenduse internetiühendust blokeerida.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Rakendus ei suutnud sinu viimast muudatust saata.</translation>
     </message>
 </context>
 <context>
