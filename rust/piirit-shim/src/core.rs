@@ -133,8 +133,8 @@ fn forget_thumbnails(events: &[CoreEvent], lost: &tokio::sync::mpsc::UnboundedSe
 
 /// Core keeps a deleted message's file for a day if written or read in the last hour, and doesn't
 /// say which: thumbnails of all such files go, one still needed is made again.
-async fn forget_recent(rpc: Arc<RpcClient>, accounts: Vec<u32>) {
-    for account in accounts.into_iter().collect::<BTreeSet<u32>>() {
+async fn forget_recent(rpc: Arc<RpcClient>, accounts: BTreeSet<u32>) {
+    for account in accounts {
         let files = blob_files(&rpc, account, crate::thumbnails::is_recent).await;
         tokio::task::spawn_blocking(move || {
             for file in &files {
@@ -146,16 +146,17 @@ async fn forget_recent(rpc: Arc<RpcClient>, accounts: Vec<u32>) {
     }
 }
 
-/// `work` on what arrives, one round at a time: all that came during a round shares the next.
-async fn in_rounds<T, W>(
+/// `work` on what arrives, one round at a time: all that came during a round shares the next, each
+/// once.
+async fn in_rounds<T: Ord, W>(
     mut arriving: tokio::sync::mpsc::UnboundedReceiver<T>,
-    work: impl Fn(Vec<T>) -> W,
+    work: impl Fn(BTreeSet<T>) -> W,
 ) where
     W: std::future::Future<Output = ()>,
 {
     let mut round = Vec::new();
     while arriving.recv_many(&mut round, usize::MAX).await > 0 {
-        work(std::mem::take(&mut round)).await;
+        work(round.drain(..).collect()).await;
     }
 }
 
@@ -1832,6 +1833,8 @@ pub(crate) fn reconcile_rows<T, K>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::{
         core_version_of, files_in, in_rounds, is_relayed, last_words, reconcile_accounts,
         restart_delay, resume_account, server_path, AccountItem, AccountListModel, BUNDLED_SERVER,
@@ -1901,11 +1904,14 @@ mod tests {
             let send = send.take();
             async move {
                 if let Some(send) = send {
-                    (1..=300).for_each(|n| send.send(n).expect("sent"));
+                    (0..300).for_each(|n| send.send(n % 3).expect("sent"));
                 }
             }
         }));
-        assert_eq!(rounds.into_inner(), [vec![0], (1..=300).collect()]);
+        assert_eq!(
+            rounds.into_inner(),
+            [BTreeSet::from([0]), BTreeSet::from([0, 1, 2])]
+        );
     }
 
     #[test]
