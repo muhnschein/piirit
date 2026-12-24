@@ -66,9 +66,17 @@ QtObject {
             cameraStatus = 8
         }
     }
-    // Stop also ends recording: page's fallback.
+    onCameraStateChanged: {
+        if (cameraState === 0) {
+            halt()
+        }
+    }
     function stop() {
         cameraState = 1
+        halt()
+    }
+    // Stop also ends recording: page's fallback.
+    function halt() {
         cameraStatus = 4
         if (videoRecorder.recorderState === 1) {
             videoRecorder.recorderState = 0

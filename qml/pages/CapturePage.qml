@@ -495,7 +495,12 @@ Page {
             }
             // Capture being written: camera goes with its file, or by `stopFallback`, `takingLimit`.
             if (!page.making) {
-                camera.stop()
+                // Slides away stopped; covered, it may be started again.
+                if (page.status === PageStatus.Inactive) {
+                    page.unloadCamera()
+                } else {
+                    camera.stop()
+                }
             }
         }
     }
@@ -527,8 +532,13 @@ Page {
     onMakingChanged: {
         if (!page.making && !page.shown) {
             selfTimer.stop()
-            camera.stop()
+            page.unloadCamera()
         }
+    }
+    /// Out of sight, as platform camera. Only stopped, it comes back on picture buffers gone
+    /// meanwhile: gst-droid breaks memory, next stop aborts app.
+    function unloadCamera() {
+        camera.cameraState = Camera.UnloadedState
     }
     function followApp() {
         if (page.status !== PageStatus.Active || page.done || page.making) {
@@ -538,7 +548,7 @@ Page {
             camera.start()
         } else {
             selfTimer.stop()
-            camera.stop()
+            page.unloadCamera()
         }
     }
 
