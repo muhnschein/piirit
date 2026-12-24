@@ -177,6 +177,8 @@ jobs:
       - run: ./ci/pr-rules-selftest.sh
       # ci/core-backtraces.sh: wrong = a crashed test leaves no stack.
       - run: ./ci/core-backtraces-selftest.sh
+      # Downloads tried again: wrong = one dropped connection turns a check red.
+      - run: ./ci/downloads-selftest.sh
 
   # Harbour rejects, caught from sources before intake. Authority: `sfdk check
   # -s harbour` on real RPM (rpm.yml). Mandatory: fixes only get dearer.

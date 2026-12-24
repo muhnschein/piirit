@@ -33,6 +33,7 @@ vendor/emoji/SOURCE.md to match.
 """
 
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -41,6 +42,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 EMOJIBASE_VERSION = "17.0.0"
@@ -74,10 +76,25 @@ def fail(message):
     sys.exit(1)
 
 
+def retried(download):
+    """Its result; tried again after a pause when the network drops it."""
+    for pause in (2, 4, 8, 16):
+        try:
+            return download()
+        except (OSError, http.client.HTTPException, subprocess.CalledProcessError) as error:
+            print("fetch-emoji: " + str(error) + "; again in " + str(pause) + " s", file=sys.stderr)
+            time.sleep(pause)
+    return download()
+
+
+def read_url(url):
+    with urllib.request.urlopen(url) as response:
+        return response.read()
+
+
 def fetch_emojibase():
     """The English data, after checking the tarball is the pinned one."""
-    with urllib.request.urlopen(EMOJIBASE_URL) as response:
-        blob = response.read()
+    blob = retried(lambda: read_url(EMOJIBASE_URL))
     if hashlib.sha256(blob).hexdigest() != EMOJIBASE_SHA256:
         fail("checksum mismatch for emojibase-data " + EMOJIBASE_VERSION + "; refusing it")
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
@@ -91,12 +108,20 @@ def fetch_twemoji(workdir):
     """The SVGs, from a checkout that must be the pinned commit."""
     checkout = os.path.join(workdir, "twemoji")
     git = ["git", "-c", "advice.detachedHead=false"]
-    subprocess.run(
-        git + ["clone", "--quiet", "--depth", "1", "--branch", TWEMOJI_TAG,
-               "--filter=blob:none", "--sparse", TWEMOJI_REPO, checkout],
-        check=True,
-    )
-    subprocess.run(git + ["-C", checkout, "sparse-checkout", "set", "assets/svg"], check=True)
+
+    def clone():
+        # Left by a clone that lost its second connection; git won't write into it.
+        shutil.rmtree(checkout, ignore_errors=True)
+        subprocess.run(
+            git + ["clone", "--quiet", "--depth", "1", "--branch", TWEMOJI_TAG,
+                   "--filter=blob:none", "--sparse", TWEMOJI_REPO, checkout],
+            check=True,
+        )
+
+    retried(clone)
+    # Fetches the SVGs: a download too.
+    retried(lambda: subprocess.run(
+        git + ["-C", checkout, "sparse-checkout", "set", "assets/svg"], check=True))
     head = subprocess.run(
         git + ["-C", checkout, "rev-parse", "HEAD"],
         check=True, capture_output=True, text=True,

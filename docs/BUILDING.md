@@ -68,6 +68,7 @@ cargo install --locked cargo-nextest
     - `rust/fuzz` = own workspace (nightly, own lockfile, not shipped), compiles the four parsers, `entities.rs` and the checks by path, no Qt: those six files use nothing else of the shim, no crate. `make fuzz-check` (in `check`, CI `test`) compiles it.
 14. **PR rules** (`ci/pr-rules-selftest.sh`): `ci/pr-rules.sh` (`pr.yml`) fails a PR whose title isn't `type(scope): outcome`, a `feat`/`fix`/`perf` changing what the RPM ships (`qml/`, a crate's `src/`, `csrc/`, `translations/`, `icons/`, desktop entry) without adding `changelog.d/<PR number>.md`, a `CHANGELOG.md` edit outside `chore(release)`.
 15. **House rules** (`tests/house_rules.rs`): every dependency `cargo metadata` names (dev, build too) has a row in "Dependencies" table below (hence `docs/BUILDING.md` runs Rust jobs: `ci/changes.sh`); no plain comment past four lines in shipped Rust (tests, QML, scripts hold older ones: trimmed when touched).
+16. **Downloads** (`ci/downloads-selftest.sh`): every curl fetch, SDK image pull, `fetch-emoji.py` tries again after a dropped connection (#531), against stand-ins.
 
 Aspiration, tracked not gated: test volume > source volume.
 
@@ -206,7 +207,7 @@ Release = `rpm.yml` run for a version, on `main`:
 
 Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`, `sfos_version` ≠ `build-in-container.sh` default (rebuild's SDK). Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
 
-Rehearsal: dispatch with `rehearse` ticked, any branch. Same cold build, rebuild, compare; tags and publishes nothing. Use when release path changed. Publishes GitHub release `v<version>`: device RPM, `SHA256SUMS`, `CHANGELOG.md` section as text (`scripts/release-notes.sh`; missing fails run). Debug/source RPMs stay run artifacts.
+Rehearsal: dispatch with `rehearse` ticked, any branch. Same cold build, rebuild, compare; tags and publishes nothing; together with a version, or on a `v*` tag, refused. Use when release path changed. Publishes GitHub release `v<version>`: device RPM, `SHA256SUMS`, `CHANGELOG.md` section as text (`scripts/release-notes.sh`; missing fails run). Debug/source RPMs stay run artifacts.
 
 Harbour intake by hand: upload release RPM; `docs/HARBOUR.md` = what validator will say.
 
