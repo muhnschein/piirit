@@ -991,4 +991,17 @@ mod tests {
              <a href=\"https://b.example/\">https://b.example/</a>"
         );
     }
+
+    #[test]
+    fn the_marks_the_setting_names_do_what_it_says() {
+        let page = include_str!("../../../qml/pages/SettingsMessagesPage.qml");
+        let sentence = page
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("description: qsTr(\"Formats "))
+            .and_then(|line| line.strip_suffix(" in messages.\")"));
+        assert_eq!(
+            sentence.map(render).as_deref(),
+            Some("<b>bold</b>, <i>italic</i> and <tt>code</tt>")
+        );
+    }
 }
