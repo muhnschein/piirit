@@ -63,6 +63,7 @@ const PROBE_QML: &str = r"
             var recorder = findIn(loader.item, 'recorder')
             recorder.recording = recording
             recorder.recording_changed()
+            if (loader.item.needsQuiet !== recording) { return 'sound' }
             return loader.item.backNavigation + ' ' + !loader.item.pausesQuickActions
         }
         // Put out of the group while recording: × and send are gone.
@@ -289,6 +290,14 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         call!("load", QString::from(page.clone()));
         (*steps_ptr).push(("bar-picked", call!("bar")));
         (*steps_ptr).push(("replying-picked", call!("replying")));
+        // That reply sent, next file on bar, chat left.
+        call!("attach", QString::from("/tmp/reply.pdf"));
+        call!("send");
+        call!("attach", QString::from("/tmp/next.pdf"));
+        call!("close");
+        call!("load", QString::from(page.clone()));
+        (*steps_ptr).push(("bar-next", call!("bar")));
+        (*steps_ptr).push(("replying-next", call!("replying")));
         (*engine_ptr).quit();
     });
 
@@ -362,6 +371,11 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         ],
         ["true", "", "1 Bob: the question"],
         "a reply picked while a photo was being sent is gone once the chat was left. {context}"
+    );
+    assert_eq!(
+        [value("bar-next"), value("replying-next")],
+        ["/tmp/next.pdf", "0 : "],
+        "a reply sent already shows again over the next file. {context}"
     );
     assert_eq!(
         (value("old-capture"), value("old-video")),

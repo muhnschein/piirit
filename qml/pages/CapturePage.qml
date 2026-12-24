@@ -34,6 +34,7 @@ Page {
     property bool closeOnPick: true
     /// Cover quick action would pop recording; fine once reported.
     readonly property bool pausesQuickActions: (page.recording || page.stopping) && !page.done
+    readonly property bool needsQuiet: page.pausesQuickActions
     /// Video being recorded: recorder's word.
     readonly property bool recording:
         camera.videoRecorder.recorderState === page.recordingState

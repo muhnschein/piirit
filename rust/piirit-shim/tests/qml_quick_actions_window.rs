@@ -49,7 +49,12 @@ const PROBE_QML: &str = r"
             }
         }
         QtObject { id: backup; objectName: 'backup'; property bool pausesQuickActions: true }
-        QtObject { id: conversation; objectName: 'conversation' }
+        QtObject {
+            id: conversation
+            objectName: 'conversation'
+            property bool needsQuiet: false
+        }
+        function recording(on) { conversation.needsQuiet = on === 'true'; return 'ok' }
         QtObject { id: chats; objectName: 'chats' }
 
         // Where the window hands a tap: what the chat list was asked to do.
@@ -287,12 +292,14 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
             )
         );
         record!("play", call!("play"));
+        call!("recording", QString::from("true"));
+        record!("play-recording", call!("playing"));
+        record!("play-while-recording", call!("play"));
+        call!("recording", QString::from("false"));
         record!(
             "paused-top",
             call!("stack", QString::from("backup,chats"), QString::from(""))
         );
-        record!("play-paused", call!("playing"));
-        record!("play-while-paused", call!("play"));
         record!(
             "paused-below",
             call!(
@@ -301,6 +308,8 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
                 QString::from("")
             )
         );
+        // Shared into over the QR page, say.
+        record!("play-over-paused", call!("play"));
         record!(
             "resumed",
             call!("stack", QString::from("chats"), QString::from(""))
@@ -426,9 +435,14 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         "one side's send-at-once reached the other side's action. {context}"
     );
     assert_eq!(
-        ["play", "play-paused", "play-while-paused"].map(value),
+        ["play", "play-recording", "play-while-recording"].map(value),
         ["true", "false", "false"],
         "a voice message plays on into a recording or a call. {context}"
+    );
+    assert_eq!(
+        value("play-over-paused"),
+        "true",
+        "no voice message plays in a chat over the QR page. {context}"
     );
     assert_eq!(
         value("plain"),

@@ -141,6 +141,10 @@ fn the_camera_opens_in_the_mode_and_on_the_side_it_is_asked_for() {
             "recording-paused",
             call!("page", QString::from("pausesQuickActions"))
         );
+        record!(
+            "recording-quiet",
+            call!("page", QString::from("needsQuiet"))
+        );
         record!("stop", call!("tap", QString::from("shutter")));
         record!(
             "stopping-paused",
@@ -279,6 +283,7 @@ fn the_camera_opens_in_the_mode_and_on_the_side_it_is_asked_for() {
         "the camera did not start once on screen, as asked. {context}"
     );
 
+    assert_eq!(value("recording-quiet"), "true", "{context}");
     assert_eq!(
         (
             value("idle-paused").as_str(),

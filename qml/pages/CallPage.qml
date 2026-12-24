@@ -57,6 +57,7 @@ Page {
 
     /// Cover quick actions must not jump away from this.
     readonly property bool pausesQuickActions: page.busy
+    readonly property bool needsQuiet: page.busy
 
     backNavigation: !page.busy
 
