@@ -146,6 +146,17 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function heardText() { return heard }
+        // Every state camera goes through from now on.
+        property string camStates: ''
+        function watchCamera() {
+            var cam = cameraOf()
+            camStates = ''
+            cam.cameraStateChanged.connect(function() {
+                camStates += (camStates.length > 0 ? ',' : '') + cam.cameraState
+            })
+            return 'ok'
+        }
+        function cameraStates() { return camStates }
         // A camera that gets no picture when started, with or without saying so.
         function failStarts(fails) {
             var camera = cameraOf()
@@ -303,9 +314,19 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         );
         call!("setActive", true);
         call!("setActive", false);
+        // Unloading would hold up a page sliding away.
+        record!("camera-sliding", get!("camera", "cameraState"));
+        call!("expire", QString::from("letGo"));
         // Only stopped, it could not come back: see CapturePage `unloadCamera`.
         record!("camera-away", get!("camera", "cameraState"));
         call!("setActive", true);
+        record!("camera-back", get!("camera", "cameraState"));
+        // Back before that: started afresh, and not let go later.
+        call!("setActive", false);
+        call!("watchCamera");
+        call!("setActive", true);
+        record!("camera-quick", call!("cameraStates"));
+        record!("letting-go", get!("letGo", "running"));
         // Tap: plain autofocus on point under finger for a while,
         // then lock off, continuous back.
         record!(
@@ -343,9 +364,13 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         call!("setActive", true);
         call!("click", QString::from("typeLinkButton"));
         call!("setActive", false);
+        call!("expire", QString::from("letGo"));
         call!("click", QString::from("followButton"));
         record!("late-heard", call!("heardText"));
         record!("late-camera", get!("camera", "cameraState"));
+        // Shown again, answer still being acted on.
+        call!("setActive", true);
+        record!("done-camera", get!("camera", "cameraState"));
         // Frame grabbed in viewfinder's shape, long side capped;
         // viewfinder smaller than cap taken as is, not blown up.
         call!("sizeView", QString::from("1080"), QString::from("1920"));
@@ -686,6 +711,15 @@ fn assert_scan(steps: &[(&str, String)]) {
         "0",
         "a camera out of sight is not unloaded. {context}"
     );
+    assert_eq!(value("done-camera"), "0", "{context}");
+    assert_eq!(value("camera-sliding"), "1", "{context}");
+    assert_eq!(value("camera-back"), "2", "{context}");
+    assert_eq!(
+        value("camera-quick"),
+        "0,2",
+        "a stopped camera is started without letting it go first. {context}"
+    );
+    assert_eq!(value("letting-go"), "false", "{context}");
     assert_eq!(value("late-heard"), value("typed-heard"), "{context}");
     assert_eq!(
         value("late-camera"),
