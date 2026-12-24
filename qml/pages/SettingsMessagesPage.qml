@@ -101,12 +101,13 @@ Page {
     /// Deletion period picked. Off: set outright. Else deletes at once in all
     /// chats: core counts, reader confirms on own page; stored value till then.
     function choosePeriod(seconds) {
+        // Earlier choice's count or question no longer wanted.
+        page.pendingPeriod = 0
+        page.pendingAnswer = null
         if (seconds === 0) {
             Settings.deleteDeviceAfter = 0
             return
         }
-        // Silica moved choice already.
-        page.refresh()
         if (seconds === Settings.deleteDeviceAfter) {
             return
         }
@@ -260,6 +261,8 @@ Page {
                 id: deletionCombo
                 objectName: "deletionCombo"
                 width: parent.width
+                // Only stored setting moves row: Silica selects after `clicked`, before the question.
+                automaticSelection: false
                 label: qsTr("Delete old messages")
                 // One sentence per string (docs/PROJECT.md).
                 description: qsTr("Messages are deleted from this phone only, in every profile.")

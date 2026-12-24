@@ -8,6 +8,7 @@ Item {
     property string description
     property string value
     property int currentIndex: -1
+    property bool automaticSelection: true
     property var currentItem
     property var menu
     implicitWidth: 400
