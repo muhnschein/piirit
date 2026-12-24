@@ -172,8 +172,9 @@ if [ "$keep_id" = 0 ]; then
 fi
 
 # build-init before build; -X (no-fix-version) on both: version from spec, not
-# git. Without it build-init may not write .mb2/spec. build-requires is a no-op
-# on the derived image; kept so new BuildRequires fail here. --privileged: as
+# git. Without it build-init may not write .mb2/spec. build-requires installs
+# nothing on the right image; if it does, image is behind the spec and the
+# package would come unpinned from Jolla's server: stop. --privileged: as
 # SDK's own instructions. Fixed host name: rpm records it (spec pins
 # %_buildhost too).
 echo ">> building in $image, target $target"
@@ -183,8 +184,17 @@ in_image --privileged --hostname piirit-build -w "$builddir" \
     ${SOURCE_DATE_EPOCH:+-e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"} "$image" \
     /bin/bash -c 'set -e
         mb2 -t "$TARGET" -X build-init
+        packages() { sb2 -t "$TARGET.default" rpm -qa | sort; }
+        packages > /tmp/image-packages
         mb2 -t "$TARGET" -X build-requires ||
             echo "build-in-container: mb2 build-requires failed; the SDK image may be behind the spec" >&2
+        packages > /tmp/build-packages
+        cmp -s /tmp/image-packages /tmp/build-packages || {
+            echo "build-in-container: not in the SDK image, installed from the network:" >&2
+            comm -13 /tmp/image-packages /tmp/build-packages >&2
+            echo "build-in-container: rebuild the image (sdk-image.yml), pin it in ci/sdk-images" >&2
+            exit 1
+        }
         mb2 -t "$TARGET" -X build --no-check --define "jobs $JOBS" \
             --define "make_jobs $MAKE_JOBS"'
 
