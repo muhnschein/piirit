@@ -1664,7 +1664,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Leave %1? You need its invite to join again.</source>
         <extracomment>%1 is the channel&apos;s name.</extracomment>
-        <translation>Zapustiti kanal %1? Za ponovno pridružitev potrebuješ povabilo.</translation>
+        <translation>Zapustiti kanal %1? Za ponovno pridružitev potrebujete povabilo.</translation>
     </message>
 </context>
 <context>
@@ -2749,7 +2749,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Če na drugi napravi teče Piirit, odpri »Profili«, pridrži profil in se dotakni »Dodaj drugo napravo«.</translation>
+        <translation>Če na drugi napravi teče Piirit, odprite »Profili«, pridržite profil in se dotaknite »Dodaj drugo napravo«.</translation>
     </message>
 </context>
 <context>
@@ -4036,7 +4036,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Aplikacija ni mogla poslati tvoje zadnje spremembe.</translation>
+        <translation>Aplikacija ni mogla poslati vaše zadnje spremembe.</translation>
     </message>
 </context>
 <context>

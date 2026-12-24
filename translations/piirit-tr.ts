@@ -1640,7 +1640,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Leave %1? You need its invite to join again.</source>
         <extracomment>%1 is the channel&apos;s name.</extracomment>
-        <translation>%1 kanalından çıkılsın mı? Yeniden katılmak için kanalın davetine ihtiyacın olacak.</translation>
+        <translation>%1 kanalından çıkılsın mı? Yeniden katılmak için kanalın davetine ihtiyacınız olacak.</translation>
     </message>
 </context>
 <context>
@@ -2707,7 +2707,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Diğer cihazda Piirit varsa &quot;Profiller&quot; sayfasına git, profile basılı tut ve &quot;İkinci cihaz ekle&quot; seçeneğine dokun.</translation>
+        <translation>Diğer cihazda Piirit varsa &quot;Profiller&quot; sayfasına gidin, profile basılı tutun ve &quot;İkinci cihaz ekle&quot; seçeneğine dokunun.</translation>
     </message>
 </context>
 <context>
@@ -3991,7 +3991,7 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Uygulama, yaptığın son değişikliği gönderemedi.</translation>
+        <translation>Uygulama, yaptığınız son değişikliği gönderemedi.</translation>
     </message>
 </context>
 <context>
@@ -4031,7 +4031,7 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     </message>
     <message>
         <source>Restart Piirit.</source>
-        <translation>Piirit&apos;yi yeniden başlatın.</translation>
+        <translation>Piirit&apos;i yeniden başlatın.</translation>
     </message>
 </context>
 </TS>

@@ -2721,7 +2721,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Αν η άλλη συσκευή τρέχει το Piirit, πήγαινε στα «Προφίλ», πάτα παρατεταμένα το προφίλ και μετά «Προσθήκη δεύτερης συσκευής».</translation>
+        <translation>Αν η άλλη συσκευή τρέχει το Piirit, πηγαίνετε στα «Προφίλ», πατήστε παρατεταμένα το προφίλ και μετά «Προσθήκη δεύτερης συσκευής».</translation>
     </message>
 </context>
 <context>
@@ -4006,7 +4006,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Η εφαρμογή δεν μπόρεσε να στείλει την τελευταία σου αλλαγή.</translation>
+        <translation>Η εφαρμογή δεν μπόρεσε να στείλει την τελευταία σας αλλαγή.</translation>
     </message>
 </context>
 <context>

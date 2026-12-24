@@ -2735,7 +2735,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Ja otrā ierīcē darbojas Piirit, atver „Profili“, turi pirkstu uz profila un pieskaries „Pievienot otru ierīci“.</translation>
+        <translation>Ja otrā ierīcē darbojas Piirit, atveriet „Profili“, turiet pirkstu uz profila un pieskarieties „Pievienot otru ierīci“.</translation>
     </message>
 </context>
 <context>
@@ -4021,7 +4021,7 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Lietotne nevarēja nosūtīt tavas pēdējās izmaiņas.</translation>
+        <translation>Lietotne nevarēja nosūtīt jūsu pēdējās izmaiņas.</translation>
     </message>
 </context>
 <context>

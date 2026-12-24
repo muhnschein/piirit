@@ -375,7 +375,7 @@ const WRONG_ADDRESS: [(&str, &str); 11] = [
     (
         "cs",
         "tvůj tvoje tvá tvé tvého tvému tvým tvých tvou tebe tobě tě zkus vyber otevři použij \
-         přejdi klepni naskenuj zvol nastav přejeď udělej chceš můžeš",
+         přejdi klepni naskenuj zvol nastav přejeď udělej chceš můžeš budeš",
     ),
     (
         "el",
@@ -386,7 +386,8 @@ const WRONG_ADDRESS: [(&str, &str); 11] = [
     (
         "hu",
         "te téged neked tőled veled nálad rólad általad válassz nyisd használd állítsd húzd \
-         tartsd koppints olvasd ügyelj szeretnéd kapsz koppintasz használtál szeretnél próbálj",
+         tartsd koppints olvasd ügyelj szeretnéd kapsz koppintasz használtál szeretnél próbálj kilépsz indítsd módosításodat \
+         szükséged",
     ),
     (
         "lt",
@@ -403,10 +404,11 @@ const WRONG_ADDRESS: [(&str, &str); 11] = [
     (
         "sk",
         "tvoj tvoja tvoje tvoju tvojho tvojmu tvojich teba tebe ťa skús vyber otvor použi \
-         prejdi ťukni naskenuj zvoľ nastav potiahni urob chceš môžeš",
+         prejdi ťukni naskenuj zvoľ nastav potiahni urob chceš môžeš budeš",
     ),
-    ("sl", "tvoj tvoja tvoje tvojo tvojega tvojih tebe tebi"),
-    ("tr", "sen seni sana senin sende senden"),
+    ("sl", "tvoj tvoja tvoje tvojo tvojega tvojih tebe tebi potrebuješ pridrži \
+         dotakni"),
+    ("tr", "sen seni sana senin sende senden yaptığın ihtiyacın dokun"),
 ];
 
 #[test]

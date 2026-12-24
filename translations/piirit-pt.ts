@@ -511,7 +511,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Camera unavailable.</source>
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
-        <translation>Camera indisponivel.</translation>
+        <translation>Câmara indisponível.</translation>
     </message>
 </context>
 <context>

@@ -1656,7 +1656,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Leave %1? You need its invite to join again.</source>
         <extracomment>%1 is the channel&apos;s name.</extracomment>
-        <translation>Opustiť kanál %1? Na návrat budeš potrebovať pozvánku.</translation>
+        <translation>Opustiť kanál %1? Na návrat budete potrebovať pozvánku.</translation>
     </message>
 </context>
 <context>
@@ -2735,7 +2735,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Ak na druhom zariadení beží Piirit, otvor „Profily“, podrž prst na profile a ťukni na „Pridať druhé zariadenie“.</translation>
+        <translation>Ak na druhom zariadení beží Piirit, otvorte „Profily“, podržte prst na profile a ťuknite na „Pridať druhé zariadenie“.</translation>
     </message>
 </context>
 <context>
@@ -4021,7 +4021,7 @@ Ak ste predtým používali nešifrované čety, nestratili sa a zostávajú či
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Aplikácia nemohla odoslať tvoju poslednú zmenu.</translation>
+        <translation>Aplikácia nemohla odoslať vašu poslednú zmenu.</translation>
     </message>
 </context>
 <context>

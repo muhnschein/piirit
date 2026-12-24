@@ -2735,7 +2735,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Jei kitame įrenginyje veikia Piirit, atverk „Profiliai“, palaikyk pirštą ant profilio ir bakstelėk „Pridėti antrą įrenginį“.</translation>
+        <translation>Jei kitame įrenginyje veikia Piirit, atverkite „Profiliai“, palaikykite pirštą ant profilio ir bakstelėkite „Pridėti antrą įrenginį“.</translation>
     </message>
 </context>
 <context>
@@ -4021,7 +4021,7 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Programėlei nepavyko išsiųsti paskutinio tavo pakeitimo.</translation>
+        <translation>Programėlei nepavyko išsiųsti paskutinio jūsų pakeitimo.</translation>
     </message>
 </context>
 <context>

@@ -1640,7 +1640,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Leave %1? You need its invite to join again.</source>
         <extracomment>%1 is the channel&apos;s name.</extracomment>
-        <translation>Kilépsz innen: %1? Az újbóli csatlakozáshoz szükséged lesz a meghívójára.</translation>
+        <translation>Kilép innen: %1? Az újbóli csatlakozáshoz szüksége lesz a meghívójára.</translation>
     </message>
 </context>
 <context>
@@ -2707,7 +2707,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
         <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
-        <translation>Ha a másik eszközön Piirit fut, nyisd meg a „Profilok” oldalt, tartsd nyomva a profilt, és koppints a „Második eszköz hozzáadása” lehetőségre.</translation>
+        <translation>Ha a másik eszközön Piirit fut, nyissa meg a „Profilok” oldalt, tartsa nyomva a profilt, és koppintson a „Második eszköz hozzáadása” lehetőségre.</translation>
     </message>
 </context>
 <context>
@@ -3991,7 +3991,7 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
     <message>
         <source>The app could not send your last change.</source>
         <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
-        <translation>Az alkalmazás nem tudta elküldeni az utolsó módosításodat.</translation>
+        <translation>Az alkalmazás nem tudta elküldeni az utolsó módosítását.</translation>
     </message>
 </context>
 <context>
@@ -4031,7 +4031,7 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
     </message>
     <message>
         <source>Restart Piirit.</source>
-        <translation>Indítsd újra a Piiritet.</translation>
+        <translation>Indítsa újra a Piiritet.</translation>
     </message>
 </context>
 </TS>

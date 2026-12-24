@@ -2123,7 +2123,7 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>The picture could not be set.</source>
         <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
-        <translation>Das Bild konnte nicht gesetzt werden.</translation>
+        <translation>Das Bild konnte nicht festgelegt werden.</translation>
     </message>
 </context>
 <context>
