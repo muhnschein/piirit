@@ -374,8 +374,9 @@ Page {
         interval: 2000
         onTriggered: {
             if (page.stopping && !page.done) {
-                camera.stop()
+                // First: `stop` may report at once.
                 giveUp.restart()
+                camera.stop()
             }
         }
     }
