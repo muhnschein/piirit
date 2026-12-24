@@ -512,6 +512,9 @@ SilicaListView {
         || root.contentY + root.height
            >= root.contentHeight + root.originY - root.bottomSlack
 
+    // Last step of a coarse animation: `contentYChanged` comes before this has its new value.
+    onNearBottomChanged: if (root.nearBottom && !root.stickToBottom) atRest.restart()
+
     // Settle follow state on stop.
     onMovementEnded: {
         root.held = false
