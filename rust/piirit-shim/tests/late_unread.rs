@@ -21,7 +21,10 @@ const PROBE_QML: &str = r"
             onCore_event: messages.handle_event(context_id, kind, payload_json)
         }
         function open() { messages.chat_id = 1 }
-        function atEnd() { messages.hydrate(messages.count - 10, messages.count - 1) }
+        function atEnd() {
+            had = messages.count
+            messages.hydrate(messages.count - 10, messages.count - 1)
+        }
         function justBelow() { messages.hydrate(2, 11) }
         function onIt() { messages.hydrate(1, 10) }
         // Scrolled up from the end; page covered.
@@ -30,6 +33,9 @@ const PROBE_QML: &str = r"
         function reachEnd() { messages.mark_seen_all() }
         function down() { messages.reading_history = false }
         function drop() { messages.delete_message(messages.late_from) }
+        /// Row more than chat had on opening.
+        function arrived() { return messages.count > had }
+        property int had: 0
         function report() {
             return 'line=' + messages.unread_from + ' late=' + messages.late_from
                    + ' told=' + told
@@ -39,6 +45,7 @@ const PROBE_QML: &str = r"
 
 /// Chat of 30 on fake core. Reports after each of `steps`; journal's receipts beside it, as of
 /// then.
+/// ` badge gone`: chat marked noticed in that step.
 /// `arrive N`: message lands with N below it.
 fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> {
     let temp = common::temp_tree(name);
@@ -69,6 +76,7 @@ fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> 
     let engine_ptr = std::ptr::addr_of_mut!(engine);
     let reports: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
     let mut plan = common::Plan::default();
+    let before = std::rc::Rc::new(std::cell::Cell::new(0));
     for step in steps.iter().copied() {
         let arrival = arrival.clone();
         // SAFETY for both blocks: fire only inside `exec()` on this thread; engine outlives it.
@@ -82,16 +90,26 @@ fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> 
                 (*engine_ptr).invoke_method(step.into(), &[]);
             }
         });
-        let (journal, reports) = (journal.clone(), reports.clone());
-        let arrives = step.starts_with("arrive");
-        plan.after(if arrives { 2 } else { 1 }, move || unsafe {
+        if step.starts_with("arrive") {
+            // Core looks for the file on its own clock.
+            plan.until(1, 30, move |last| unsafe {
+                let there = (*engine_ptr).invoke_method("arrived".into(), &[]);
+                last || bool::from_qvariant(there).unwrap_or_default()
+            });
+        }
+        let (journal, reports, before) = (journal.clone(), reports.clone(), before.clone());
+        plan.after(1, move || unsafe {
             let report = (*engine_ptr).invoke_method("report".into(), &[]);
             let report = QString::from_qvariant(report).unwrap_or_default();
-            reports.borrow_mut().push(format!(
-                "{step}: {report}{}{}",
-                receipts(&journal),
-                noticed(&journal)
-            ));
+            let marks = noticed(&journal);
+            let badge = if marks > before.replace(marks) {
+                " badge gone"
+            } else {
+                ""
+            };
+            reports
+                .borrow_mut()
+                .push(format!("{step}: {report}{}{badge}", receipts(&journal)));
         });
     }
     plan.after(0, move || unsafe { (*engine_ptr).quit() });
@@ -117,16 +135,12 @@ fn receipts(journal: &std::path::Path) -> String {
     }
 }
 
-/// ` badge gone` once chat was marked noticed: then next opening finds nothing new.
-fn noticed(journal: &std::path::Path) -> &'static str {
-    let gone = common::methods(journal)
+/// Times chat was marked noticed: badge gone, next opening finds nothing new.
+fn noticed(journal: &std::path::Path) -> usize {
+    common::methods(journal)
         .iter()
-        .any(|method| method == "marknoticed_chat");
-    if gone {
-        " badge gone"
-    } else {
-        ""
-    }
+        .filter(|method| *method == "marknoticed_chat")
+        .count()
 }
 
 #[test]
@@ -172,6 +186,42 @@ fn a_late_message_on_screen_as_the_chat_opens_is_read() {
     );
 }
 
+/// 2 late; 101 to 140 unread at the end, as many as opening fills for sure.
+#[test]
+fn the_badge_waits_beside_other_unread_ones() {
+    let long = [("PIIRIT_FAKE_LONG_CHAT", "140")];
+    let reports = run("late-some", &long, &["open", "atEnd"]);
+    for report in &reports {
+        assert!(report.contains("line=2 late=2"), "{reports:?}");
+        assert!(!report.contains("badge gone"), "{reports:?}");
+    }
+}
+
+/// 101 to 150 unread on opening, none late: badge goes. One that comes late then keeps its own.
+#[test]
+fn a_late_message_in_a_busy_open_chat_keeps_its_badge() {
+    let long = [
+        ("PIIRIT_FAKE_LONG_CHAT", "150"),
+        ("PIIRIT_FAKE_READ_UP_TO", "100"),
+    ];
+    // View asks for its rows again once one landed above.
+    let steps = [
+        "open",
+        "atEnd",
+        "arrive 10",
+        "atEnd",
+        "away",
+        "back",
+        "down",
+    ];
+    let reports = run("late-busy", &long, &steps);
+    assert!(reports[0].ends_with(" badge gone"), "{reports:?}");
+    assert!(reports[2].contains("late=151"), "{reports:?}");
+    for report in &reports[2..] {
+        assert!(!report.contains("badge gone"), "{reports:?}");
+    }
+}
+
 /// 2 late; 101 to 150 unread at the end, more than opening fills.
 #[test]
 fn many_unread_do_not_stay_on_the_badge_for_a_late_one() {
@@ -194,8 +244,8 @@ fn a_message_landing_above_the_screen_is_late() {
         reports[2..],
         // Not counted below; line had no place yet. Row 20, still out of sight.
         [
-            "arrive 10: line=101 late=101 told=0 badge gone",
-            "onIt: line=101 late=101 told=0 badge gone"
+            "arrive 10: line=101 late=101 told=0",
+            "onIt: line=101 late=101 told=0"
         ]
     );
 }
@@ -203,16 +253,21 @@ fn a_message_landing_above_the_screen_is_late() {
 #[test]
 fn a_message_landing_on_the_screen_is_not_late() {
     let reports = run("late-within", &READ, &["open", "atEnd", "arrive 9"]);
-    assert_eq!(
-        reports[2],
-        "arrive 9: line=0 late=0 told=1 read={101} badge gone"
-    );
+    assert_eq!(reports[2], "arrive 9: line=0 late=0 told=1 read={101}");
 }
 
 #[test]
 fn a_late_message_that_is_deleted_is_no_longer_pointed_at() {
-    let reports = run("late-deleted", &[], &["open", "drop"]);
-    assert_eq!(reports[1], "drop: line=2 late=0 told=0 badge gone");
+    let reports = run("late-deleted", &[], &["open", "drop", "away", "down"]);
+    assert_eq!(
+        reports[1..],
+        [
+            "drop: line=2 late=0 told=0",
+            "away: line=2 late=0 told=0",
+            // Badge waits for nothing any more.
+            "down: line=2 late=0 told=0 badge gone"
+        ]
+    );
 }
 
 #[test]
@@ -228,6 +283,9 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+        // 101 to 125 unread; 101 to 105 filled only once the view asks.
+        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "125");
+        std::env::set_var("PIIRIT_FAKE_READ_UP_TO", "100");
     }
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
@@ -255,13 +313,22 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
     };
     let (asked, marked) = (journal.clone(), early.clone());
     let mut looks = 0;
-    plan.until(1, 30, move |last| {
-        // Second look: what went out beside the held call is in the journal too.
+    plan.until(1, 30, move |last| unsafe {
         looks += i32::from(has(&asked, "get_fresh_msg_cnt"));
-        if looks < 2 && !last {
+        // View fills its rows, reader reaches the end; last look: what that sent is in the journal.
+        match looks {
+            1 => {
+                (*engine_ptr).invoke_method("atEnd".into(), &[]);
+            }
+            2 => {
+                (*engine_ptr).invoke_method("reachEnd".into(), &[]);
+            }
+            _ => {}
+        }
+        if looks < 3 && !last {
             return false;
         }
-        marked.set(has(&asked, "marknoticed_chat"));
+        marked.set(has(&asked, "marknoticed_chat") || has(&asked, "markseen_msgs"));
         std::fs::remove_file(&hold).expect("let core answer");
         true
     });
