@@ -551,7 +551,8 @@ Page {
             if (pageStack.completeAnimation) {
                 pageStack.completeAnimation()
             }
-            pageStack.pop(page)
+            // `pop(page)` goes down to `page`: no-op with it on top.
+            pageStack.pop(pageStack.previousPage(page))
         }
     }
 
