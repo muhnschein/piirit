@@ -380,8 +380,11 @@ pub struct ChatMessages {
     pub edit_message: qt_method!(fn(&mut self, message_id: u32, text: QString)),
     /// Edit reached core; row shows new text.
     pub edited: qt_signal!(message_id: u32),
-    /// Text core refused, sent from this chat's page before it was left and opened again.
+    /// Text core refused, sent from this chat's page before it was left and opened again: goes
+    /// before what is there.
     pub given_back: qt_signal!(text: QString),
+    /// Core's draft, not seen before: goes after unsent words.
+    pub draft_more: qt_signal!(text: QString),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
     /// Pin or unpin for everyone in chat. Refusal: `error`.
@@ -969,7 +972,7 @@ impl ChatMessages {
                 match all.strip_prefix(&self.draft.to_string()) {
                     Some("") => self.store_draft(all),
                     // Page puts them after what it shows, and saves.
-                    Some(rest) => self.given_back(rest.trim_start_matches('\n').into()),
+                    Some(rest) => self.draft_more(rest.trim_start_matches('\n').into()),
                     None => {}
                 }
             }

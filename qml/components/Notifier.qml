@@ -54,6 +54,8 @@ Item {
     property bool adopted: false
     /// `adopt` found this profile's chat up.
     signal tookOver(int chatId)
+    /// Platform took it down (swiped away, tapped, expired): its messages are done with.
+    signal dismissed(int chatId)
 
     // Bindings from page come before own properties' values.
     property bool built: false
@@ -86,18 +88,14 @@ Item {
     readonly property string busPath: "/"
 
     // Read chat = seen: drop its notification.
-    /// Reader opened chat, or came back to it with it open. Not when a call's screen leaves it.
-    signal chatSeen(int chatId)
     onViewingChatIdChanged: {
         if (viewingChatId !== 0 && appActive) {
             notifier.clear(viewingChatId)
-            notifier.chatSeen(viewingChatId)
         }
     }
     onAppActiveChanged: {
         if (appActive && viewingChatId !== 0) {
             notifier.clear(viewingChatId)
-            notifier.chatSeen(viewingChatId)
         }
     }
 
@@ -147,9 +145,11 @@ Item {
     }
 
     function keep(chatId, note, count) {
-        // Platform took it down (swiped away, tapped, expired): edit must not raise it again.
-        // Own `close()` drops id first, so never signals here.
-        note.closed.connect(function () { notifier.counts[chatId] = 0 })
+        // Edit must not raise it again. Own `close()` drops id first, so never signals here.
+        note.closed.connect(function () {
+            notifier.counts[chatId] = 0
+            notifier.dismissed(chatId)
+        })
         notifier.notes[chatId] = note
         notifier.counts[chatId] = count
     }

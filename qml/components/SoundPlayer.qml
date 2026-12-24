@@ -12,6 +12,14 @@ Item {
     property int messageId: 0
     /// List it was started from; leaving that ends it.
     property Item owner: null
+    /// Nothing starts: recording would pick it up, call would talk over it.
+    property bool blocked: false
+    onBlockedChanged: {
+        if (root.blocked) {
+            root.stop()
+        }
+    }
+
     /// `Audio`; null none.
     readonly property QtObject player: output.item ? output.item.player : null
 
@@ -21,6 +29,9 @@ Item {
 
     /// Play from start, or pause, go on. Another message's ends.
     function toggle(accountId, messageId, source, owner) {
+        if (root.blocked) {
+            return
+        }
         var key = root.keyOf(accountId, messageId, source)
         root.owner = owner
         if (root.key !== key) {

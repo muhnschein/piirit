@@ -292,6 +292,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
             call!("stack", QString::from("backup,chats"), QString::from(""))
         );
         record!("play-paused", call!("playing"));
+        record!("play-while-paused", call!("play"));
         record!(
             "paused-below",
             call!(
@@ -425,8 +426,8 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         "one side's send-at-once reached the other side's action. {context}"
     );
     assert_eq!(
-        (value("play"), value("play-paused")),
-        ("true".to_string(), "false".to_string()),
+        ["play", "play-paused", "play-while-paused"].map(value),
+        ["true", "false", "false"],
         "a voice message plays on into a recording or a call. {context}"
     );
     assert_eq!(

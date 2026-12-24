@@ -117,6 +117,7 @@ const PROBE_QML: &str = r"
         function typeInNewPageOnceAway() { inNewPageOnceAway(['typed while away'], false) }
         function typeAndStayOnceAway() { inNewPageOnceAway(['typed while away'], true) }
         function typeAndClearOnceAway() { inNewPageOnceAway(['typed', ''], false) }
+        function typeOnLeaveAndOpen() { typeOnAndLeave(); open(url) }
         function editNow() { loader.item.beginEdit(1, 'first'); loader.item.storeDraft() }
         function typeOnAndLeave() { field().text = 'hello there and more'; leave() }
         function editAndLeave() {
@@ -151,6 +152,8 @@ const PROBE_QML: &str = r"
 enum Answer {
     Taken,
     Refused,
+    /// Refused; draft still being written, so page opened again has not read it.
+    RefusedBeforeDraft,
     /// Taken; then core fails to read message back.
     ReadBackFails,
     /// Core dies with it, on next request; a new one starts, without old drafts (fake's).
@@ -188,8 +191,12 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
     let gate = temp.join("hold");
     std::fs::write(&gate, case.held).expect("write hold");
     let fail = temp.join("fail-once");
-    if answer == Answer::Refused {
+    if matches!(answer, Answer::Refused | Answer::RefusedBeforeDraft) {
         std::fs::write(&fail, case.held).expect("write fail-once");
+    }
+    let draft_gate = temp.join("draft-gate");
+    if answer == Answer::RefusedBeforeDraft {
+        std::fs::write(&draft_gate, "").expect("write draft gate");
     }
     let exit = temp.join("exit-once");
     let slow = temp.join("slow-once");
@@ -204,6 +211,7 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
         std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
         std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
         std::env::set_var("PIIRIT_FAKE_DRAFT", &old);
+        std::env::set_var("PIIRIT_FAKE_DRAFT_GATE", &draft_gate);
     }
     let tree = common::qml_tree_without_enter_key();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
@@ -259,7 +267,7 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
                     std::fs::write(&old, "old words").expect("write a draft");
                     std::fs::write(&exit, "").expect("write exit-once");
                 }
-                Answer::Taken | Answer::Refused => {}
+                Answer::Taken | Answer::Refused | Answer::RefusedBeforeDraft => {}
             }
             for step in meanwhile {
                 call(step, &[]);
@@ -267,15 +275,6 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
         }
         asked || last
     });
-    // Chat opened again meanwhile: once it has read the draft.
-    let (seen, reads) = (
-        journal.clone(),
-        if meanwhile.contains(&"leaveAndOpen") {
-            2
-        } else {
-            0
-        },
-    );
     // Words typed after it with core, chat opened again: refusal overtakes the draft's read.
     if meanwhile == ["typeOnStored"] {
         let held = gate.clone();
@@ -289,14 +288,28 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
             std::fs::remove_file(&held).expect("let answer go");
         });
     }
+    // Chat opened again meanwhile: once it has read the draft, or its words are on their way.
+    let seen = journal.clone();
+    let opened = meanwhile.iter().any(|step| step.ends_with("AndOpen"));
+    let typed = meanwhile == ["typeOnLeaveAndOpen"];
     plan.until(1, 10, move |last| {
-        let read = asked(&common::calls(&seen), "get_draft") >= reads;
-        if read && answer != Answer::CoreDies {
+        let (method, times) = if typed {
+            ("misc_set_draft", 1)
+        } else {
+            ("get_draft", 2)
+        };
+        let ready = !opened || asked(&common::calls(&seen), method) >= times;
+        if ready && answer != Answer::CoreDies {
             // Gone already: step before let it go.
             std::fs::remove_file(&gate).ok();
         }
-        read || last
+        ready || last
     });
+    if answer == Answer::RefusedBeforeDraft {
+        plan.after_busy(1, move || {
+            std::fs::remove_file(&draft_gate).expect("let draft go");
+        });
+    }
     let after = case.after;
     plan.after(1, move || {
         for step in after {
@@ -407,27 +420,47 @@ fn a_text_refused_after_its_chat_was_left_is_the_draft_again() {
     assert_eq!(draft, "hello there");
 }
 
-/// Reopened page has read the empty draft: core's would be written over by what is typed next.
-#[test]
-fn a_text_refused_after_its_chat_was_left_and_opened_again_is_in_its_field() {
+/// Field and stored draft of a chat left and opened again before core refuses the text.
+fn opened_again(name: &'static str, meanwhile: &'static str, answer: Answer) -> (String, bool) {
     let (field, calls) = run(&Case {
-        name: "refused-open",
+        name,
         first: "sendText",
         held: "misc_send_msg",
-        meanwhile: &["leaveAndOpen"],
-        answer: Answer::Refused,
+        meanwhile: match meanwhile {
+            "leaveAndOpen" => &["leaveAndOpen"],
+            _ => &["typeOnLeaveAndOpen"],
+        },
+        answer,
         after: &[],
         reopened: false,
         state: "fieldText",
     });
-    assert_eq!(field, "hello there");
     let stored = last_stored(&calls);
-    assert!(
-        stored
-            .as_deref()
-            .is_some_and(|text| text.contains("hello there")),
-        "the draft: {stored:?}"
+    let same = stored.as_ref() == Some(&field);
+    (field, same)
+}
+
+/// Its page has read the draft: core's would be written over by what is typed next.
+#[test]
+fn a_text_refused_after_its_chat_was_opened_again_is_in_its_field() {
+    let (field, stored) = opened_again("open", "leaveAndOpen", Answer::Refused);
+    assert_eq!((field.as_str(), stored), ("hello there", true));
+}
+
+#[test]
+fn a_text_refused_after_its_chat_was_opened_again_goes_before_the_draft() {
+    let (field, stored) = opened_again("open-typed", "typeOnLeaveAndOpen", Answer::Refused);
+    assert_eq!((field.as_str(), stored), ("hello there\nand more", true));
+}
+
+#[test]
+fn a_text_refused_before_the_draft_is_read_goes_before_it() {
+    let (field, stored) = opened_again(
+        "open-slow",
+        "typeOnLeaveAndOpen",
+        Answer::RefusedBeforeDraft,
     );
+    assert_eq!((field.as_str(), stored), ("hello there\nand more", true));
 }
 
 #[test]

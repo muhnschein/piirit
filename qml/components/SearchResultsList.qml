@@ -37,7 +37,10 @@ SilicaListView {
     }
 
     delegate: ListItem {
+        objectName: "searchResult"
         contentHeight: resultBody.height
+        // Rows of the query before: not what the words say.
+        enabled: root.search.loaded
 
         SearchResultRow {
             id: resultBody

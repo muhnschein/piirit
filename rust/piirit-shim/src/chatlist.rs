@@ -87,6 +87,8 @@ pub struct ChatList {
     pub silent: qt_property!(bool),
     /// See `note_shown`.
     pub note_shown: qt_method!(fn(&mut self, chat_id: u32)),
+    /// Reader took chat's notification down: later ones never say its messages again.
+    pub note_dismissed: qt_method!(fn(&mut self, chat_id: u32)),
 
     /// Events only noted, no core reads; one refresh once false. Cover off screen.
     pub paused: qt_property!(bool; WRITE set_paused NOTIFY paused_changed),
@@ -126,7 +128,7 @@ pub struct ChatList {
 
     /// Messages changed without arrival (edit, delete, read), row read back; chat gone from list
     /// (deleted, archived, blocked): nothing unread. Words are announced message's while it is
-    /// there, else row's. Listener knows if a notification is up.
+    /// there, else row's (muted chat: silent then). Listener knows if a notification is up.
     pub message_restated: qt_signal!(
         chat_id: u32,
         chat_name: QString,
@@ -353,6 +355,11 @@ impl ChatList {
     pub fn note_shown(&mut self, chat_id: u32) {
         self.shown_before.insert(chat_id);
         self.refresh(Refresh::Order);
+    }
+
+    /// See `note_dismissed`.
+    pub fn note_dismissed(&mut self, chat_id: u32) {
+        self.told.remove(&chat_id);
     }
 
     /// Set query, reload if changed. Only order: held rows reused, only new ones read (else
@@ -783,9 +790,11 @@ impl ChatList {
         for (chat_id, messages) in &self.told {
             let row = Self::row_of(&self.all_rows, notices, *chat_id);
             let unread = row.map_or(0, |row| row.unread_count);
-            let none_left = waiting.contains(chat_id)
-                && !messages.contains(&0)
-                && !notices.standing.contains_key(chat_id);
+            // Taken over, words not known: stays. Muted: no later one deleted may leave its own.
+            let unknown = messages.contains(&0)
+                && (messages.len() == 1 || !row.is_some_and(|row| row.is_muted));
+            let none_left =
+                waiting.contains(chat_id) && !unknown && !notices.standing.contains_key(chat_id);
             if unread == 0 || none_left {
                 over.insert(*chat_id);
             }
@@ -804,8 +813,9 @@ impl ChatList {
             let Some(row) = row else { continue };
             let (sender, text) = match notices.standing.get(&chat_id) {
                 Some(words) => (words.sender.as_str().into(), words.text.as_str().into()),
-                // Message told of not known: row's, unless reader's own (draft, sent).
-                None if row.summary_state < OUTGOING => {
+                // Message told of not known: row's, unless reader's own (draft, sent), or chat is
+                // muted: only a reply to reader was told, row may be anybody's.
+                None if row.summary_state < OUTGOING && !row.is_muted => {
                     (row.preview_sender.clone(), Self::notice_of(row))
                 }
                 None => continue,
@@ -1485,15 +1495,16 @@ async fn listed_entries(
     .map_err(|err| err.to_string())
 }
 
-/// Leave if leavable, then delete. Not left: not deleted, or nobody could leave it any more.
+/// Leave if leavable, then delete. Not left, or not known: not deleted, or nobody could leave it
+/// any more.
 async fn leave_and_delete(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<(), String> {
     let chat = (account_id, chat_id);
-    // Asked now, not read off row: request may be accepted, group left since. Unreadable: delete.
-    let leavable = rpc
-        .call::<_, serde_json::Value>("get_full_chat_by_id", chat)
+    // Asked now, not read off row: request may be accepted, group left since.
+    let info: serde_json::Value = rpc
+        .call("get_full_chat_by_id", chat)
         .await
-        .is_ok_and(|info| is_leavable(&info));
-    if leavable {
+        .map_err(|err| err.to_string())?;
+    if is_leavable(&info) {
         rpc.call::<_, ()>("leave_group", chat)
             .await
             .map_err(|err| err.to_string())?;

@@ -88,6 +88,11 @@ Page {
         // Edit is not a send: field restored after.
         onEdited: page.finishEdit(message_id)
         onGiven_back: {
+            page.commitWord()
+            page.setUnsent(page.joined(text, page.unsentWords()))
+            page.storeDraft()
+        }
+        onDraft_more: {
             page.addShared("", text)
             page.storeDraft()
         }
@@ -159,14 +164,26 @@ Page {
             return
         }
         page.commitWord()
-        var unsent = page.editing ? page.stashedDraft : textField.text
-        var whole = unsent.trim().length > 0 ? unsent + "\n" + text : text
+        page.setUnsent(page.joined(page.unsentWords(), text))
+    }
+
+    /// Words not sent yet: field's, under an edit those kept for after it.
+    function unsentWords() {
+        return page.editing ? page.stashedDraft : textField.text
+    }
+
+    function setUnsent(text) {
         if (page.editing) {
-            page.stashedDraft = whole
-            messages.save_draft(whole)
+            page.stashedDraft = text
+            messages.save_draft(text)
         } else {
-            page.fillField(whole)
+            page.fillField(text)
         }
+    }
+
+    function joined(first, then) {
+        return first.trim().length === 0 ? then : then.trim().length === 0 ? first
+                                                                          : first + "\n" + then
     }
 
     /// Shared file sent once size limit known, shrink done (else full size),
@@ -179,6 +196,8 @@ Page {
     /// Field text and bar file that send took: field, bar stay usable meanwhile.
     property string sendText: ""
     property string sendFile: ""
+    /// Message that send answers; 0 none.
+    property int sendQuoted: 0
 
     // Noted before call: refusal's error, raised inside it, sees what was tried. No send began
     // (model's checks, video shrink started): nothing noted.
@@ -189,6 +208,7 @@ Page {
         page.sendCarries = carries
         page.sendText = carries === "field" ? textField.text : ""
         page.sendFile = carries !== "" ? page.attachmentPath : ""
+        page.sendQuoted = messages.quoted_message_id
         send()
         if (!messages.sending) {
             page.endSend()
@@ -199,6 +219,7 @@ Page {
         page.sendCarries = ""
         page.sendText = ""
         page.sendFile = ""
+        page.sendQuoted = 0
     }
 
     // What stays of `now` once `text` went: words typed after it, else all of it ("Ok" sent,
@@ -572,7 +593,7 @@ Page {
     }
 
     /// Reply and bar file outlive page in window, till chat is opened again or app closed (words:
-    /// core's draft). What a send has out goes with it; "bar" send has no reply.
+    /// core's draft). What a send has out goes with it.
     function leaveRest() {
         if (typeof appWindow === "undefined") {
             return
@@ -581,7 +602,7 @@ Page {
             return { file: file, quoted: 0, body: "", author: "" }
         })
         var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
-        var quoted = messages.sending && page.sendCarries !== "bar" ? 0 : messages.quoted_message_id
+        var quoted = messages.quoted_message_id !== page.sendQuoted ? messages.quoted_message_id : 0
         if (file.length > 0 || quoted !== 0) {
             left.push({
                 file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
