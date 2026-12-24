@@ -1307,10 +1307,8 @@ async fn newest_messages(
         .saturating_add(50)
         .min(500);
     let older = entries.len().saturating_sub(wanted);
-    Ok(entries[older..]
-        .iter()
-        .map(|entry| entry.message_id)
-        .collect())
+    let newest = entries.iter().skip(older);
+    Ok(newest.map(|entry| entry.message_id).collect())
 }
 
 /// Those of `messages` nobody has seen or marked read.
