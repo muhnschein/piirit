@@ -254,7 +254,8 @@ Item {
             }
         } else {
             startLimit.stop()
-            camera.stop()
+            // Not only stopped: see CapturePage `unloadCamera`.
+            camera.cameraState = Camera.UnloadedState
         }
     }
 
