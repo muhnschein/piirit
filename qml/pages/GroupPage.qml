@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/ChatStack.js" as ChatStack
 import "../js/Media.js" as Media
 import Piirit 1.0
 
@@ -58,11 +59,7 @@ Page {
         if (pageStack.completeAnimation) {
             pageStack.completeAnimation()
         }
-        var below = pageStack.previousPage(page)
-        if (below && below.chatId === page.chatId) {
-            below = pageStack.previousPage(below)
-        }
-        pageStack.pop(below)
+        ChatStack.leave(pageStack, page)
     }
 
     // Picture large, on chat picture page. None if no picture (initial disc).
