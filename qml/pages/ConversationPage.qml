@@ -88,7 +88,8 @@ Page {
         // Edit is not a send: field restored after.
         onEdited: page.finishEdit(message_id)
         onGiven_back: {
-            page.addShared("", text)
+            page.commitWord()
+            page.setUnsent(page.joined(text, page.unsentWords()))
             page.storeDraft()
         }
         onArrived: listView.noteArrivals(count)
@@ -159,14 +160,26 @@ Page {
             return
         }
         page.commitWord()
-        var unsent = page.editing ? page.stashedDraft : textField.text
-        var whole = unsent.trim().length > 0 ? unsent + "\n" + text : text
+        page.setUnsent(page.joined(page.unsentWords(), text))
+    }
+
+    /// Words not sent yet: field's, under an edit those kept for after it.
+    function unsentWords() {
+        return page.editing ? page.stashedDraft : textField.text
+    }
+
+    function setUnsent(text) {
         if (page.editing) {
-            page.stashedDraft = whole
-            messages.save_draft(whole)
+            page.stashedDraft = text
+            messages.save_draft(text)
         } else {
-            page.fillField(whole)
+            page.fillField(text)
         }
+    }
+
+    function joined(first, then) {
+        return first.trim().length === 0 ? then : then.trim().length === 0 ? first
+                                                                          : first + "\n" + then
     }
 
     /// Shared file sent once size limit known, shrink done (else full size),

@@ -24,7 +24,9 @@ const PROBE_QML: &str = r"
             function find(func) { return null }
             // Call screen, all a call's end needs of it.
             function push(page) {
-                return ('' + page).indexOf('CallPage') < 0 ? null : screen.createObject(probe)
+                if (('' + page).indexOf('CallPage') < 0) { return null }
+                currentPage = screen.createObject(probe)
+                return currentPage
             }
             function pop() {}
         }
@@ -63,7 +65,27 @@ const PROBE_QML: &str = r"
         function got() { return marked }
         function status() { return core.status }
         function front(on) { named(list, 'notifier').appActive = on === 1; return 'ok' }
-        function read(chatId) { list.chatOnScreen(chatId); return 'ok' }
+        function read(chatId) {
+            pageStack.currentPage = { holdsChat: true, accountId: 1, chatId: chatId }
+            list.chatOnScreen(chatId)
+            return 'ok'
+        }
+        // Contact page pushed over open chat.
+        function cover(chatId) {
+            pageStack.currentPage = { accountId: 1, chatId: chatId }
+            return 'ok'
+        }
+        // Chat of another profile, opened over it.
+        function otherProfile(chatId) {
+            pageStack.currentPage = { holdsChat: true, accountId: 2, chatId: chatId }
+            return 'ok'
+        }
+        function swipe(chatId) {
+            phone.notifications().forEach(function (note) {
+                if (note.remoteActions[0].arguments[1] === chatId) { note.closeOutside(1) }
+            })
+            return 'ok'
+        }
         function callBack(chatId) { loader.item.placeCall(1, chatId, false); return 'ok' }
         function answer() { center().call.answer(); return 'ok' }
         function decline() { center().call.hang_up(); return 'ok' }
@@ -91,11 +113,10 @@ const PROBE_QML: &str = r"
             StubBus.objects['/call'].callBack(1, 1)
             return before
         }
+        function startCore(path) { core.start(path); return core.status.split(':')[0] }
         // Phone takes a tapped one down, then hands tap on.
         function tapped(chatId, method) {
-            phone.notifications().forEach(function (note) {
-                if (note.remoteActions[0].arguments[1] === chatId) { note.closeOutside(1) }
-            })
+            swipe(chatId)
             StubBus.objects['/call'][method](1, chatId)
             return 'ok'
         }
@@ -142,7 +163,7 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let keep = std::rc::Rc::clone(&seen);
     let steps = steps.to_vec();
-    window(&tree, move |plan, call| {
+    window(&tree, SERVER, move |plan, call| {
         plan.until(1, 30, move |_| call("status", &[]) == "ready");
         plan.after(0, move || assert_eq!(call("openList", &[]), "ok"));
         plan.after(0, move || drop(call("front", &[0.into()])));
@@ -177,7 +198,7 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
 type Ask = &'static dyn Fn(&str, &[QVariant]) -> String;
 
 /// Real window over fake core, `steps` planned.
-fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
+fn window(tree: &std::path::Path, server: &str, steps: impl FnOnce(&mut common::Plan, Ask)) {
     piirit_shim::register_qml_types();
     common::register_cover_enum();
     common::register_dbus_enum();
@@ -186,10 +207,7 @@ fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     // Window starts core with it, as on the phone.
-    engine.set_property(
-        "rpcServerPath".into(),
-        QString::from(env!("CARGO_BIN_EXE_fake-core-server")).into(),
-    );
+    engine.set_property("rpcServerPath".into(), QString::from(server).into());
     let components = tree.join("components").display().to_string();
     let probe = PROBE_QML.replace("__COMPONENTS__", &components);
     engine.load_data(probe.as_str().into());
@@ -213,6 +231,8 @@ fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
     plan.run();
     engine.exec();
 }
+
+const SERVER: &str = env!("CARGO_BIN_EXE_fake-core-server");
 
 const NOTED: &str = ": 📞 Missed call";
 
@@ -293,6 +313,7 @@ fn the_notification_goes_once_the_chat_is_read_or_the_call_returned() {
             Do::Script("call 1\nmark 1\n"),
             Do::Script("giveup 101\nmark 2\n"),
             Do::Look,
+            Do::Call("leave", &[]),
             // Another chat; this one, app not in front; in front.
             Do::Call("read", &[2]),
             Do::Call("read", &[1]),
@@ -309,6 +330,79 @@ fn the_notification_goes_once_the_chat_is_read_or_the_call_returned() {
     );
     let noted = "1: chat 1/📞 Missed call";
     assert_eq!(seen, [noted, noted, "", noted, ""]);
+}
+
+#[test]
+fn a_call_missed_under_a_page_over_its_chat_is_announced_till_reader_is_back() {
+    let seen = looks(
+        "missed-covered",
+        &[
+            Do::Call("ringing", &[0]),
+            Do::Call("front", &[1]),
+            Do::Call("read", &[2]),
+            Do::Call("cover", &[2]),
+            Do::Script("call 2\ngiveup 101\nmark 1\n"),
+            Do::Look,
+            // Away and back: still covered.
+            Do::Call("front", &[0]),
+            Do::Call("front", &[1]),
+            Do::Look,
+            Do::Call("read", &[2]),
+            Do::Look,
+            // Another chat's, with this one open; same number in another profile.
+            Do::Script("call 4\ngiveup 102\nmark 2\n"),
+            Do::Call("otherProfile", &[2]),
+            Do::Script("call 2\ngiveup 103\nmark 3\n"),
+            Do::Look,
+        ],
+    );
+    let noted = "2: chat 2/📞 Missed call";
+    let both = "4: chat 4/📞 Missed call | 2: chat 2/📞 Missed call";
+    assert_eq!(seen, [noted, noted, "", both]);
+}
+
+#[test]
+fn a_call_missed_during_another_stays_announced_as_the_call_screen_leaves() {
+    let seen = looks(
+        "missed-call-leaves",
+        &[
+            Do::Call("front", &[1]),
+            Do::Script("call 1\ncall 2\nmark 1\n"),
+            Do::Script("giveup 102\nmark 2\n"),
+            Do::Call("decline", &[]),
+            // Chat below comes up, call screen not gone yet.
+            Do::Call("read", &[2]),
+            Do::Look,
+            Do::Call("leave", &[]),
+            Do::Call("read", &[2]),
+            Do::Look,
+        ],
+    );
+    assert_eq!(seen, ["2: chat 2/📞 Missed call", ""]);
+}
+
+#[test]
+fn no_details_leaves_a_swiped_away_one_down() {
+    let seen = looks(
+        "missed-swiped",
+        &[
+            Do::Script("call 1\nmark 1\n"),
+            Do::Script("giveup 101\nmark 2\n"),
+            Do::Script("call 2\nmark 3\n"),
+            Do::Script("giveup 102\nmark 4\n"),
+            Do::Call("swipe", &[1]),
+            Do::Look,
+            Do::Call("choose", &[1, 2]),
+            Do::Look,
+        ],
+    );
+    assert_eq!(
+        seen,
+        [
+            "2: chat 2/📞 Missed call".to_string(),
+            format!("2{NOTED}/ quiet")
+        ]
+    );
 }
 
 #[test]
@@ -371,20 +465,23 @@ fn call_back_places_the_call_when_the_tap_started_the_app() {
     }
     let seen = std::rc::Rc::new(std::cell::RefCell::new((String::new(), String::new())));
     let keep = std::rc::Rc::clone(&seen);
-    window(&tree, move |plan, call| {
+    // No core till the tap, however fast this machine starts one.
+    window(&tree, "/no/such/core", move |plan, call| {
         let tapped = std::rc::Rc::clone(&keep);
         plan.poll(std::time::Duration::from_millis(1), 20_000, move |_| {
             let status = call("tapOnceNamed", &[]);
             tapped.borrow_mut().0.clone_from(&status);
             !status.is_empty()
         });
+        // Asked till taken: window's own try has to fail first.
+        plan.poll(std::time::Duration::from_millis(10), 1_000, move |_| {
+            let server = QString::from(SERVER);
+            call("startCore", &[server.into()]) == "ready"
+        });
         plan.after(2, move || keep.borrow_mut().1 = call("call", &[]));
     });
     let (tapped, placed) = seen.take();
-    assert_ne!(
-        tapped, "ready",
-        "core was up before the tap: nothing tested"
-    );
+    assert_ne!(tapped, "ready");
     assert!(
         placed.ends_with(" 1") && !placed.starts_with("ended"),
         "tapped with core {tapped}; two seconds later: {placed}"
