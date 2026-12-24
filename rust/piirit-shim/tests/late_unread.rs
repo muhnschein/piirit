@@ -21,7 +21,10 @@ const PROBE_QML: &str = r"
             onCore_event: messages.handle_event(context_id, kind, payload_json)
         }
         function open() { messages.chat_id = 1 }
-        function atEnd() { messages.hydrate(messages.count - 10, messages.count - 1) }
+        function atEnd() {
+            had = messages.count
+            messages.hydrate(messages.count - 10, messages.count - 1)
+        }
         function justBelow() { messages.hydrate(2, 11) }
         function onIt() { messages.hydrate(1, 10) }
         // Scrolled up from the end; page covered.
@@ -30,6 +33,9 @@ const PROBE_QML: &str = r"
         function reachEnd() { messages.mark_seen_all() }
         function down() { messages.reading_history = false }
         function drop() { messages.delete_message(messages.late_from) }
+        /// Row more than chat had on opening.
+        function arrived() { return messages.count > had }
+        property int had: 0
         function report() {
             return 'line=' + messages.unread_from + ' late=' + messages.late_from
                    + ' told=' + told
@@ -84,9 +90,15 @@ fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> 
                 (*engine_ptr).invoke_method(step.into(), &[]);
             }
         });
+        if step.starts_with("arrive") {
+            // Core looks for the file on its own clock.
+            plan.until(1, 30, move |last| unsafe {
+                let there = (*engine_ptr).invoke_method("arrived".into(), &[]);
+                last || bool::from_qvariant(there).unwrap_or_default()
+            });
+        }
         let (journal, reports, before) = (journal.clone(), reports.clone(), before.clone());
-        let arrives = step.starts_with("arrive");
-        plan.after(if arrives { 2 } else { 1 }, move || unsafe {
+        plan.after(1, move || unsafe {
             let report = (*engine_ptr).invoke_method("report".into(), &[]);
             let report = QString::from_qvariant(report).unwrap_or_default();
             let marks = noticed(&journal);
@@ -271,6 +283,9 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+        // 101 to 125 unread; 101 to 105 filled only once the view asks.
+        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "125");
+        std::env::set_var("PIIRIT_FAKE_READ_UP_TO", "100");
     }
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
@@ -298,13 +313,22 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
     };
     let (asked, marked) = (journal.clone(), early.clone());
     let mut looks = 0;
-    plan.until(1, 30, move |last| {
-        // Second look: what went out beside the held call is in the journal too.
+    plan.until(1, 30, move |last| unsafe {
         looks += i32::from(has(&asked, "get_fresh_msg_cnt"));
-        if looks < 2 && !last {
+        // View fills its rows, reader reaches the end; last look: what that sent is in the journal.
+        match looks {
+            1 => {
+                (*engine_ptr).invoke_method("atEnd".into(), &[]);
+            }
+            2 => {
+                (*engine_ptr).invoke_method("reachEnd".into(), &[]);
+            }
+            _ => {}
+        }
+        if looks < 3 && !last {
             return false;
         }
-        marked.set(has(&asked, "marknoticed_chat"));
+        marked.set(has(&asked, "marknoticed_chat") || has(&asked, "markseen_msgs"));
         std::fs::remove_file(&hold).expect("let core answer");
         true
     });
