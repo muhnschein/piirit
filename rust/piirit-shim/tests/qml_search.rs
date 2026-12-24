@@ -90,11 +90,13 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
 
     let fail = temp.join("fail-once");
     let exit = temp.join("exit-once");
+    let hold = temp.join("hold");
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
         std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     }
 
@@ -228,6 +230,20 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         record!("miss-failed", get!("noResultsPlaceholder", "enabled"));
         type_in("a");
     });
+    // Answer held: rows of the query before stay in sight, but are not to be tapped.
+    let release = hold.clone();
+    plan.after(1, move || unsafe {
+        record!("rows-tappable", get!("searchResult", "enabled"));
+        std::fs::write(&hold, "search_messages").expect("drop hold file");
+        type_in("ch");
+    });
+    plan.after(1, move || unsafe {
+        record!("held-rows", call!("listed"));
+        record!("held-tappable", get!("searchResult", "enabled"));
+        record!("held-nothing", get!("noResultsPlaceholder", "enabled"));
+        std::fs::remove_file(&release).expect("let answer go");
+        type_in("a");
+    });
     // Core away: nothing searched, nothing left of the query before.
     plan.after(1, move || unsafe {
         record!("rows-before-away", call!("listed"));
@@ -358,6 +374,16 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         value("miss-failed"),
         "false",
         "a failed search after an empty one still says nothing was found. {context}"
+    );
+    assert_ne!(value("held-rows"), "", "{context}");
+    assert_eq!(
+        (
+            value("rows-tappable").as_str(),
+            value("held-tappable").as_str(),
+            value("held-nothing").as_str()
+        ),
+        ("true", "false", "false"),
+        "a result of the query before could be tapped under the new one. {context}"
     );
     assert_ne!(value("rows-before-away"), "", "{context}");
     assert_eq!(value("away"), "true", "the core did not go away. {context}");
