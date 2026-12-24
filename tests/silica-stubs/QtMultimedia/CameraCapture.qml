@@ -21,7 +21,7 @@ QtObject {
         }
         return asked
     }
-    /// Requested file written.
+    /// Requested file written. As camerabin: any answer carries newest id.
     function saved() { imageSaved(asked, requested) }
     /// Requested file not written.
     function failed() { captureFailed(asked, "failed") }
