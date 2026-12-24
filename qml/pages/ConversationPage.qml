@@ -87,7 +87,13 @@ Page {
         // Edit is not a send: field restored after.
         onEdited: page.finishEdit(message_id)
         onGiven_back: {
-            page.takeShared("", text)
+            page.commitWord()
+            if (page.editing) {
+                page.stashedDraft = page.joined(text, page.stashedDraft)
+                messages.save_draft(page.stashedDraft)
+                return
+            }
+            page.fillField(page.joined(text, textField.text))
             page.storeDraft()
         }
         onArrived: listView.noteArrivals(count)
@@ -162,8 +168,9 @@ Page {
         textField.cursorPosition = textField.text.length
     }
 
-    function joined(typed, text) {
-        return typed.trim().length > 0 ? typed + "\n" + text : text
+    function joined(first, then) {
+        return first.trim().length === 0 ? then : then.trim().length === 0 ? first
+                                                                          : first + "\n" + then
     }
 
     /// Shared file sent once size limit known, shrink done (else full size),

@@ -1495,15 +1495,16 @@ async fn listed_entries(
     .map_err(|err| err.to_string())
 }
 
-/// Leave if leavable, then delete. Not left: not deleted, or nobody could leave it any more.
+/// Leave if leavable, then delete. Not left, or not known: not deleted, or nobody could leave it
+/// any more.
 async fn leave_and_delete(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<(), String> {
     let chat = (account_id, chat_id);
-    // Asked now, not read off row: request may be accepted, group left since. Unreadable: delete.
-    let leavable = rpc
-        .call::<_, serde_json::Value>("get_full_chat_by_id", chat)
+    // Asked now, not read off row: request may be accepted, group left since.
+    let info: serde_json::Value = rpc
+        .call("get_full_chat_by_id", chat)
         .await
-        .is_ok_and(|info| is_leavable(&info));
-    if leavable {
+        .map_err(|err| err.to_string())?;
+    if is_leavable(&info) {
         rpc.call::<_, ()>("leave_group", chat)
             .await
             .map_err(|err| err.to_string())?;
