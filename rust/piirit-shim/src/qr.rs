@@ -118,16 +118,20 @@ pub(crate) fn decode_grey(grey: &Grey) -> Option<String> {
         .find_map(|grid| grid.decode().ok().map(|(_, content)| content))
 }
 
-/// File in app cache dir (sandbox grant): frames, shown codes, captures (`capture.rs`). `name`
-/// may have a directory, created too.
-pub(crate) fn cache_file(name: &str) -> Result<std::path::PathBuf, String> {
-    let base = std::env::var("XDG_CACHE_HOME")
+/// Cache dir all apps share.
+pub(crate) fn cache_home() -> Result<std::path::PathBuf, String> {
+    std::env::var("XDG_CACHE_HOME")
         .map(std::path::PathBuf::from)
         .or_else(|_| {
             std::env::var("HOME").map(|home| std::path::PathBuf::from(home).join(".cache"))
         })
-        .map_err(|err| format!("neither XDG_CACHE_HOME nor HOME is set: {err}"))?;
-    let path = base.join("piirit/piirit").join(name);
+        .map_err(|err| format!("neither XDG_CACHE_HOME nor HOME is set: {err}"))
+}
+
+/// File in app cache dir (sandbox grant): frames, shown codes, captures (`capture.rs`). `name`
+/// may have a directory, created too.
+pub(crate) fn cache_file(name: &str) -> Result<std::path::PathBuf, String> {
+    let path = cache_home()?.join("piirit/piirit").join(name);
     let dir = path.parent().unwrap_or(&path);
     std::fs::create_dir_all(dir)
         .map_err(|err| format!("cannot create cache dir {}: {err}", dir.display()))?;

@@ -4,7 +4,7 @@
 //! (`build.rs`): Harbour app may not link platform codecs deltachat-android uses.
 //!
 //! [`probe`] reads header, [`plan`] decides, [`recode`] does it: shim says what's coming.
-//! [`sound`] decodes voice files for `piirit-speech`, same FFmpeg.
+//! [`sound`] decodes voice files for `piirit-speech`, [`webp`] stickers, same FFmpeg.
 
 // Shipped code: stricter lints than tests; see piirit-shim/src/lib.rs.
 #![cfg_attr(
@@ -450,6 +450,96 @@ pub fn synth_tone(
     }
 }
 
+/// Width and height of the WebP picture `head` begins (30 bytes tell); `None` if not WebP.
+#[must_use]
+pub fn webp_size(head: &[u8]) -> Option<(u32, u32)> {
+    if head.get(..4)? != b"RIFF" || head.get(8..12)? != b"WEBP" {
+        return None;
+    }
+    let number = |from: usize, bytes: usize| {
+        let bytes = head.get(from..from.checked_add(bytes)?)?;
+        Some(
+            bytes
+                .iter()
+                .rev()
+                .fold(0_u32, |sum, byte| (sum << 8) | u32::from(*byte)),
+        )
+    };
+    let size = match head.get(12..16)? {
+        b"VP8X" => (
+            number(24, 3)?.saturating_add(1),
+            number(27, 3)?.saturating_add(1),
+        ),
+        b"VP8L" => {
+            let bits = number(21, 4)?;
+            (
+                (bits & 0x3fff).saturating_add(1),
+                ((bits >> 14) & 0x3fff).saturating_add(1),
+            )
+        }
+        b"VP8 " => (number(26, 2)? & 0x3fff, number(28, 2)? & 0x3fff),
+        _ => return None,
+    };
+    (size.0 > 0 && size.1 > 0).then_some(size)
+}
+
+/// Chunks a still picture needs. Not EXIF: FFmpeg reads it, and one that points at itself keeps
+/// it busy for days.
+fn picture_chunks(data: &[u8]) -> Option<Vec<u8>> {
+    let mut kept = data.get(..12)?.to_vec();
+    let mut rest = data.get(12..)?;
+    while let Some((name, size)) = rest.get(..4).zip(rest.get(4..8)) {
+        let size = usize::try_from(u32::from_le_bytes(size.try_into().ok()?)).ok()?;
+        // Padded to even.
+        let end = size.checked_add(size & 1)?.checked_add(8)?;
+        let Some(chunk) = rest.get(..end) else {
+            break;
+        };
+        // FFmpeg reads ten bytes of `VP8X` whatever it says, then takes the rest for a chunk.
+        if matches!(name, b"VP8 " | b"VP8L" | b"ALPH") || (name == b"VP8X" && size == 10) {
+            kept.extend_from_slice(chunk);
+        }
+        rest = rest.get(end..)?;
+    }
+    let size = u32::try_from(kept.len().checked_sub(8)?).ok()?;
+    kept.get_mut(4..8)?.copy_from_slice(&size.to_le_bytes());
+    Some(kept)
+}
+
+/// Draw still WebP `data` into `pixels`: 32-bit ARGB, alpha straight, `stride` pixels a line,
+/// `width` by `height` as [`webp_size`] tells. False if it can't be decoded (animated too).
+#[must_use]
+pub fn webp(data: &[u8], pixels: &mut [u32], width: u32, height: u32, stride: u32) -> bool {
+    let room = u64::from(stride).saturating_mul(u64::from(height));
+    if stride < width || usize::try_from(room).map_or(true, |room| pixels.len() < room) {
+        return false;
+    }
+    let (Ok(width), Ok(height), Ok(line)) = (
+        i32::try_from(width),
+        i32::try_from(height),
+        i32::try_from(stride.saturating_mul(4)),
+    ) else {
+        return false;
+    };
+    let Some(data) = picture_chunks(data) else {
+        return false;
+    };
+    // SAFETY: C reads `data.len()` bytes, writes `height` lines of `line` bytes, which `pixels`
+    // holds (checked above); keeps neither.
+    #[allow(unsafe_code)]
+    let result = unsafe {
+        ffi::piirit_webp(
+            data.as_ptr(),
+            data.len(),
+            pixels.as_mut_ptr().cast(),
+            width,
+            height,
+            line,
+        )
+    };
+    result == ffi::OK
+}
+
 /// Error buffer size for C messages.
 const ERROR_LEN: usize = 256;
 
@@ -573,6 +663,15 @@ mod ffi {
             context: *mut c_void,
             error: *mut c_char,
             error_len: usize,
+        ) -> c_int;
+
+        pub fn piirit_webp(
+            data: *const u8,
+            len: usize,
+            pixels: *mut u8,
+            width: i32,
+            height: i32,
+            stride: i32,
         ) -> c_int;
 
         pub fn piirit_video_synth_tone(

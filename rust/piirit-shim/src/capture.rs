@@ -142,6 +142,7 @@ impl Captures {
             if let Err(err) = std::fs::remove_file(&path) {
                 eprintln!("piirit: removing capture {path}: {err}");
             }
+            crate::thumbnails::forget(&path);
         }
     }
 }

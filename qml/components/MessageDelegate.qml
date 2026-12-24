@@ -153,6 +153,8 @@ Item {
     /// App-wide `Transcriber`; see AttachmentPreview.
     property QtObject transcriber: null
     property Component transcriptMaker: null
+    /// Kind file opens as (row menu reads it); see AttachmentPreview.
+    readonly property string openAs: attachment.item ? attachment.item.openAs : root.viewType
     /// Voice message's `Transcript`, or null (row menu reads it).
     readonly property QtObject transcript: attachment.item ? attachment.item.transcript : null
 

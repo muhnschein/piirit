@@ -68,6 +68,7 @@ mod saver;
 mod search;
 mod second_device;
 mod signup;
+mod thumbnails;
 mod transcripts;
 mod transports;
 mod update;
@@ -75,6 +76,7 @@ mod video;
 mod video_sizes;
 mod voice;
 mod web_profile;
+mod webp;
 mod webxdc;
 mod webxdc_host;
 
@@ -121,6 +123,7 @@ pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.
 pub fn register_qml_types() {
+    webp::install();
     // `c"..."` literals need Rust 1.77; Sailfish floor is 1.75.
     let (Ok(uri), Ok(messages), Ok(list)) = (
         std::ffi::CStr::from_bytes_with_nul(b"Piirit\0"),

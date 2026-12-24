@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -107,6 +108,56 @@ const UNREAD_EVENT_KINDS: &[&str] = &[
 
 /// Kinds `relay` turns into typed signals. Keep in step by hand.
 const SIGNALLED_EVENT_KINDS: &[&str] = &["ConfigureProgress", "Error", "ImexProgress"];
+
+/// Remove thumbnails of files `events` say are gone. Core keeps a deleted message's file for a day
+/// if written or read in the last hour, and doesn't say which: thumbnails of all such files go,
+/// one still needed is made again.
+fn forget_thumbnails(rpc: &Arc<RpcClient>, events: &[CoreEvent]) {
+    let mut gone: Vec<String> = Vec::new();
+    let mut accounts: BTreeSet<u32> = BTreeSet::new();
+    for event in events {
+        match json::str_at(&event.event, "kind") {
+            "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_string()),
+            "MsgDeleted" | "ChatDeleted" => {
+                accounts.insert(event.context_id);
+            }
+            _ => {}
+        }
+    }
+    if gone.is_empty() && accounts.is_empty() {
+        return;
+    }
+    let rpc = rpc.clone();
+    tokio::spawn(async move {
+        for account in accounts {
+            let mut files = blob_files(&rpc, account).await;
+            files.retain(|file| crate::thumbnails::is_recent(file));
+            gone.append(&mut files);
+        }
+        tokio::task::spawn_blocking(move || {
+            for file in &gone {
+                crate::thumbnails::forget(file);
+            }
+        });
+    });
+}
+
+/// Files in `account_id`'s blob dir; none if unreadable.
+async fn blob_files(rpc: &RpcClient, account_id: u32) -> Vec<String> {
+    let dir = rpc
+        .call::<_, Option<String>>("get_blob_dir", (account_id,))
+        .await
+        .ok()
+        .flatten();
+    let Some(Ok(mut entries)) = dir.map(std::fs::read_dir) else {
+        return Vec::new();
+    };
+    let mut files = Vec::new();
+    while let Some(Ok(entry)) = entries.next() {
+        files.push(entry.path().to_string_lossy().into_owned());
+    }
+    files
+}
 
 /// Cross to Qt thread only if `core_event` or `relay` reads it.
 fn is_relayed(kind: &str) -> bool {
@@ -690,7 +741,7 @@ impl DeltaChatCore {
 
     /// Move profile from old app name, once. Best effort: confined app can't see old dir. Never
     /// overwrites.
-    fn adopt_legacy_accounts(legacy: &std::path::Path, wanted: &std::path::Path) {
+    fn adopt_legacy_accounts(legacy: &Path, wanted: &Path) {
         if wanted.exists() || !legacy.is_dir() {
             return;
         }
@@ -734,6 +785,7 @@ impl DeltaChatCore {
             let (mut events, _handle) = spawn_event_loop(rpc.clone());
             let mut arrived = Vec::new();
             while events.recv_many(&mut arrived, EVENT_BATCH_LIMIT).await > 0 {
+                forget_thumbnails(&rpc, &arrived);
                 let batch: Vec<CoreEvent> = arrived
                     .drain(..)
                     .filter(|event| {
@@ -880,11 +932,18 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
+            // Core drops whole dir, naming no file: listed while there.
+            let files = blob_files(&rpc, account_id).await;
             let result = rpc
                 .call::<_, ()>("remove_account", (account_id,))
                 .await
                 .map_err(|err| err.to_string());
             done(result);
+            tokio::task::spawn_blocking(move || {
+                for file in files.iter().filter(|file| !Path::new(file).exists()) {
+                    crate::thumbnails::forget(file);
+                }
+            });
         });
     }
 
