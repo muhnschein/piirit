@@ -91,6 +91,7 @@ const PROBE_QML: &str = r"
             StubBus.objects['/call'].callBack(1, 1)
             return before
         }
+        function startCore(path) { core.start(path); return core.status.split(':')[0] }
         // Phone takes a tapped one down, then hands tap on.
         function tapped(chatId, method) {
             phone.notifications().forEach(function (note) {
@@ -142,7 +143,7 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let keep = std::rc::Rc::clone(&seen);
     let steps = steps.to_vec();
-    window(&tree, move |plan, call| {
+    window(&tree, SERVER, move |plan, call| {
         plan.until(1, 30, move |_| call("status", &[]) == "ready");
         plan.after(0, move || assert_eq!(call("openList", &[]), "ok"));
         plan.after(0, move || drop(call("front", &[0.into()])));
@@ -177,7 +178,7 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
 type Ask = &'static dyn Fn(&str, &[QVariant]) -> String;
 
 /// Real window over fake core, `steps` planned.
-fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
+fn window(tree: &std::path::Path, server: &str, steps: impl FnOnce(&mut common::Plan, Ask)) {
     piirit_shim::register_qml_types();
     common::register_cover_enum();
     common::register_dbus_enum();
@@ -186,10 +187,7 @@ fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     // Window starts core with it, as on the phone.
-    engine.set_property(
-        "rpcServerPath".into(),
-        QString::from(env!("CARGO_BIN_EXE_fake-core-server")).into(),
-    );
+    engine.set_property("rpcServerPath".into(), QString::from(server).into());
     let components = tree.join("components").display().to_string();
     let probe = PROBE_QML.replace("__COMPONENTS__", &components);
     engine.load_data(probe.as_str().into());
@@ -213,6 +211,8 @@ fn window(tree: &std::path::Path, steps: impl FnOnce(&mut common::Plan, Ask)) {
     plan.run();
     engine.exec();
 }
+
+const SERVER: &str = env!("CARGO_BIN_EXE_fake-core-server");
 
 const NOTED: &str = ": 📞 Missed call";
 
@@ -371,20 +371,23 @@ fn call_back_places_the_call_when_the_tap_started_the_app() {
     }
     let seen = std::rc::Rc::new(std::cell::RefCell::new((String::new(), String::new())));
     let keep = std::rc::Rc::clone(&seen);
-    window(&tree, move |plan, call| {
+    // No core till the tap, however fast this machine starts one.
+    window(&tree, "/no/such/core", move |plan, call| {
         let tapped = std::rc::Rc::clone(&keep);
         plan.poll(std::time::Duration::from_millis(1), 20_000, move |_| {
             let status = call("tapOnceNamed", &[]);
             tapped.borrow_mut().0.clone_from(&status);
             !status.is_empty()
         });
+        // Asked till taken: window's own try has to fail first.
+        plan.poll(std::time::Duration::from_millis(10), 1_000, move |_| {
+            let server = QString::from(SERVER);
+            call("startCore", &[server.into()]) == "ready"
+        });
         plan.after(2, move || keep.borrow_mut().1 = call("call", &[]));
     });
     let (tapped, placed) = seen.take();
-    assert_ne!(
-        tapped, "ready",
-        "core was up before the tap: nothing tested"
-    );
+    assert_ne!(tapped, "ready");
     assert!(
         placed.ends_with(" 1") && !placed.starts_with("ended"),
         "tapped with core {tapped}; two seconds later: {placed}"
