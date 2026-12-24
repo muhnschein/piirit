@@ -1233,8 +1233,8 @@ impl ChatMessages {
         }
     }
 
-    /// Contact changed: name on their rows here, and on quotes of them. Not a reread of rows: core
-    /// says this for every message a contact writes too (last seen).
+    /// Contact changed: name on their rows here, and on quotes of them. Not a reread of rows (but
+    /// see `renamed`): core says this for every message a contact writes too (last seen).
     fn refresh_sender(&mut self, contact_id: u32) {
         let account_id = self.account_id;
         if !self
@@ -1255,11 +1255,18 @@ impl ChatMessages {
             if this.borrow().account_id != account_id || name.to_string().is_empty() {
                 return;
             }
-            let this_ref = this.borrow();
-            let mut rows = this_ref.rows.borrow_mut();
-            let changed = renamed(&rows.iter().collect::<Vec<_>>(), contact_id, &name);
-            for (index, row) in changed {
-                rows.change_line(index, row);
+            let unsure = {
+                let this_ref = this.borrow();
+                let mut rows = this_ref.rows.borrow_mut();
+                let (changed, unsure) =
+                    renamed(&rows.iter().collect::<Vec<_>>(), contact_id, &name);
+                for (index, row) in changed {
+                    rows.change_line(index, row);
+                }
+                unsure
+            };
+            for message_id in unsure {
+                this.borrow_mut().refresh_one(message_id);
             }
         });
         runtime.spawn(async move {
@@ -2919,12 +2926,13 @@ fn named_by(row: &MessageListItem, contact_id: u32) -> bool {
         && !row.sender_name.to_string().starts_with('~')
 }
 
-/// Rows that change, by index, when contact is called `name` now: theirs, and quotes of them.
+/// Rows that change, by index, when contact is called `name` now: theirs, and quotes of them. Then
+/// messages whose quote may be of them: original is not loaded, core has to say.
 fn renamed(
     rows: &[&MessageListItem],
     contact_id: u32,
     name: &QString,
-) -> Vec<(usize, MessageListItem)> {
+) -> (Vec<(usize, MessageListItem)>, Vec<u32>) {
     let stale = |row: &MessageListItem| named_by(row, contact_id) && row.sender_name != *name;
     let old: Vec<&QString> = rows
         .iter()
@@ -2932,25 +2940,25 @@ fn renamed(
         .map(|row| &row.sender_name)
         .collect();
     if old.is_empty() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
-    // Quote carries its author's name only. Whose: original says; not loaded, name does unless
-    // somebody else here has it.
-    let loaded = rows.iter().filter(|row| row.loaded);
-    let authors: HashMap<u32, u32> = loaded
-        .clone()
+    // Quote carries its author's name only, and two may share it: original says whose.
+    let authors: HashMap<u32, u32> = rows
+        .iter()
+        .filter(|row| row.loaded)
         .map(|row| (row.message_id, row.sender_id))
         .collect();
-    let namesake = loaded
-        .clone()
-        .any(|row| row.sender_id != contact_id && old.contains(&&row.sender_name));
+    let named = |row: &MessageListItem| old.contains(&&row.quote_author);
     let quotes = |row: &MessageListItem| {
-        old.contains(&&row.quote_author)
-            && authors
-                .get(&row.quote_message_id)
-                .map_or(!namesake, |author| *author == contact_id)
+        named(row) && authors.get(&row.quote_message_id) == Some(&contact_id)
     };
-    rows.iter()
+    let unsure = rows
+        .iter()
+        .filter(|row| named(row) && !authors.contains_key(&row.quote_message_id))
+        .map(|row| row.message_id)
+        .collect();
+    let changed = rows
+        .iter()
         .enumerate()
         .filter(|(_, row)| stale(row) || quotes(row))
         .map(|(index, row)| {
@@ -2963,7 +2971,8 @@ fn renamed(
             }
             (index, new)
         })
-        .collect()
+        .collect();
+    (changed, unsure)
 }
 
 /// Name a message or quote stands under. `overridden`: set for a sender not in the group; core
@@ -3482,7 +3491,9 @@ mod tests {
         // 1 by 10, 2 by 11, who quotes 1, 2, then one not loaded.
         let rows = [row(1, 10, 2), row(2, 11, 1), row(3, 11, 2), row(4, 11, 99)];
         let rows: Vec<_> = rows.iter().collect();
-        let changed: Vec<_> = renamed(&rows, 10, &"Anna Work".into())
+        let (changed, unsure) = renamed(&rows, 10, &"Anna Work".into());
+        assert_eq!(unsure, [4]);
+        let changed: Vec<_> = changed
             .into_iter()
             .map(|(index, row)| {
                 (
@@ -3511,7 +3522,8 @@ mod tests {
         );
         assert_eq!(row.sender_name.to_string(), "~Bob");
         assert_eq!(row.quote_author.to_string(), "~Bob");
-        assert!(renamed(&[&row], 10, &"Robert".into()).is_empty());
+        let (changed, unsure) = renamed(&[&row], 10, &"Robert".into());
+        assert!(changed.is_empty() && unsure.is_empty());
     }
 
     #[test]

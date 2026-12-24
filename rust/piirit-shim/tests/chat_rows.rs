@@ -148,7 +148,8 @@ fn a_saved_copy_stays_under_the_day_it_was_saved() {
 
 #[test]
 fn a_rename_reaches_the_messages_and_quotes_on_screen() {
-    let sed = r#"s/"quote":null/"quote":{"text":"earlier","authorDisplayName":"Ada Lovelace"}/g"#;
+    // Quote of message 10, which is here.
+    let sed = r#"s/"quote":null/"quote":{"kind":"WithMessage","messageId":10,"text":"earlier","authorDisplayName":"Ada Lovelace"}/g"#;
     let (names, calls) = run("renamed", 2, sed, &["rename", "names"]);
     assert!(names.contains("Countess<Countess"), "{names}");
     assert!(
@@ -162,5 +163,25 @@ fn a_rename_reaches_the_messages_and_quotes_on_screen() {
         after.filter(|name| *name == "get_messages").count(),
         0,
         "messages were fetched again for a name: {calls:?}"
+    );
+}
+
+#[test]
+fn a_quote_of_a_message_not_loaded_gets_the_name_core_gives_it() {
+    // 99 is far up: its author may be another Ada Lovelace. Asked after the rename, core gives a
+    // name nobody could guess.
+    let sed = r#"s/"quote":null/"quote":{"kind":"WithMessage","messageId":99,"text":"earlier","authorDisplayName":"Ada Lovelace"}/g; /"displayName":"Countess"/s/"authorDisplayName":"Ada Lovelace"/"authorDisplayName":"Ada King"/g"#;
+    let (names, calls) = run("namesake", 2, sed, &["rename", "names"]);
+    assert_eq!(
+        names, "Countess<Ada King",
+        "the quote's name was guessed, or core's answer lost"
+    );
+    let after = calls
+        .iter()
+        .skip_while(|name| *name != "change_contact_name");
+    assert_eq!(
+        after.filter(|name| *name == "get_messages").count(),
+        1,
+        "core was not asked whose quote it is: {calls:?}"
     );
 }
