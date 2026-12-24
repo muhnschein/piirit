@@ -89,7 +89,11 @@ Page {
         onEdited: page.finishEdit(message_id)
         onGiven_back: {
             page.commitWord()
-            page.setUnsent(page.joined(text, page.unsentWords()))
+            var words = page.unsentWords()
+            var rest = page.unsent(words, page.sendText)
+            // Text a send has out stays first: only from there `onSent` takes it off.
+            page.setUnsent(page.joined(rest !== words ? page.sendText : "",
+                                       page.joined(text, rest)))
             page.storeDraft()
         }
         onDraft_more: {

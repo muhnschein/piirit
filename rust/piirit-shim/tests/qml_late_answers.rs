@@ -66,6 +66,7 @@ const PROBE_QML: &str = r"
         function leaveNow() { leave() }
         property string url: ''
         function leaveAndOpen() { leave(); open(url) }
+        function refuseEarlierOne() { messages().given_back('refused before') }
         function typeOnStored() {
             field().text = 'hello there and more'
             loader.item.storeDraft()
@@ -152,7 +153,7 @@ const PROBE_QML: &str = r"
 enum Answer {
     Taken,
     Refused,
-    /// Refused; draft still being written, so page opened again has not read it.
+    /// Refused while core still writes the words typed after it.
     RefusedBeforeDraft,
     /// Taken; then core fails to read message back.
     ReadBackFails,
@@ -469,6 +470,22 @@ fn a_text_refused_after_its_chat_was_left_goes_before_what_was_typed_after_it() 
     assert_eq!(draft, "hello there\nand more");
 }
 
+/// Text sent by the page itself is out as the one from before is refused.
+#[test]
+fn a_text_refused_while_another_goes_does_not_keep_that_one_in_the_field() {
+    let (field, _) = run(&Case {
+        name: "refused-other",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["refuseEarlierOne"],
+        answer: Answer::Taken,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(field, "refused before");
+}
+
 #[test]
 fn a_text_refused_during_an_edit_is_the_draft_again() {
     let draft = draft_after("refused-edit", &["editNow"], Answer::Refused, &["leaveNow"]);
@@ -504,7 +521,6 @@ fn a_chat_left_and_opened_again_while_core_is_away_shows_its_words() {
         reopened: false,
         state: "fieldText",
     });
-    // Refused text comes after them if page was open by then.
     assert!(
         field.contains("hello there") && field.contains("and more"),
         "{field:?}"
