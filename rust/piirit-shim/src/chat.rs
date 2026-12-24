@@ -2807,13 +2807,23 @@ fn placeholder(entry: Entry) -> MessageListItem {
     }
 }
 
+/// Name a message or quote stands under. `overridden`: set for a sender not in the group; core
+/// leaves the mark to the app.
+fn signed(overridden: &str, contact: QString) -> QString {
+    if overridden.is_empty() {
+        contact
+    } else {
+        format!("~{overridden}").into()
+    }
+}
+
 /// One row from core's message object.
 fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
     let timestamp = json::i64_at(message, "timestamp");
-    let sender_name = match json::str_at(message, "overrideSenderName") {
-        "" => json::text(message, "/sender/displayName"),
-        name => name.into(),
-    };
+    let sender_name = signed(
+        json::str_at(message, "overrideSenderName"),
+        json::text(message, "/sender/displayName"),
+    );
     let text = json::str_at(message, "text");
     let is_outgoing = json::u32_opt(message, "fromId") == Some(1);
     let state = json::u32_at(message, "state");
@@ -2856,7 +2866,10 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // forwards via `get_messages`.
         is_forwarded: json::flag(message, "isForwarded"),
         quote_text: json::text(message, "/quote/text"),
-        quote_author: json::text(message, "/quote/authorDisplayName"),
+        quote_author: signed(
+            json::str_at(message, "/quote/overrideSenderName"),
+            json::text(message, "/quote/authorDisplayName"),
+        ),
         // `JustText` quote has none.
         quote_message_id: json::u32_at(message, "/quote/messageId"),
         quote_is_voice: json::str_at(message, "/quote/viewType") == "Voice",
@@ -3280,6 +3293,18 @@ mod tests {
             None
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_outsider_is_marked_in_quotes_too() {
+        let row = row_from(
+            5,
+            &json!({"fromId": 10, "sender": {"displayName": "Bob"}, "overrideSenderName": "Bob",
+                "quote": {"kind": "WithMessage", "messageId": 4, "authorDisplayName": "Bob",
+                          "overrideSenderName": "Bob"}}),
+        );
+        assert_eq!(row.sender_name.to_string(), "~Bob");
+        assert_eq!(row.quote_author.to_string(), "~Bob");
     }
 
     #[test]
