@@ -464,8 +464,14 @@ mod tests {
     #[test]
     fn an_apostrophe_is_part_of_a_link_and_a_quote_around_it_is_not() {
         for (text, link) in [
-            ("https://example.org/Joe's_Pizza", "https://example.org/Joe's_Pizza"),
-            ("https://example.org/Joe’s?a=1", "https://example.org/Joe’s?a=1"),
+            (
+                "https://example.org/Joe's_Pizza",
+                "https://example.org/Joe's_Pizza",
+            ),
+            (
+                "https://example.org/Joe’s?a=1",
+                "https://example.org/Joe’s?a=1",
+            ),
             ("'https://example.org/foo'.", "https://example.org/foo"),
             ("‘https://example.org/foo’", "https://example.org/foo"),
             ("“https://example.org/foo”", "https://example.org/foo"),
@@ -482,7 +488,10 @@ mod tests {
             ),
             ("«https://example.org/foo»", "https://example.org/foo"),
             ("»https://example.org/foo«,", "https://example.org/foo"),
-            ("“(https://example.org/foo_(bar)).”", "https://example.org/foo_(bar)"),
+            (
+                "“(https://example.org/foo_(bar)).”",
+                "https://example.org/foo_(bar)",
+            ),
         ] {
             let found: Vec<&str> = url_spans(text)
                 .into_iter()

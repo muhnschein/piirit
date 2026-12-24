@@ -89,7 +89,7 @@ fn shown(styled: &str, input: &str) -> String {
                     fail("tag inside code or a link label");
                 }
                 match tag {
-                    "b" | "i" | "s" | "tt" => open.push(tag),
+                    "b" | "i" | "tt" => open.push(tag),
                     "br" | "pre" => {
                         if !open.is_empty() {
                             fail("styling runs over a line end");
@@ -598,13 +598,16 @@ mod tests {
                 ("2 * 3 * 4", "2 * 3 * 4"),
                 ("a ** b", "a ** b"),
                 ("~~", "~~"),
+                ("~~no~~", "~~no~~"),
+                ("2*3", "2*3"),
+                ("Freund*innen", "Freund*innen"),
+                ("*.*", "*.*"),
                 ("[x](javascript:alert(1))", "[x](javascript:alert(1))"),
                 ("[x](file:///etc/passwd)", "[x](file:///etc/passwd)"),
             ])
             .prop_map(|(source, rendered)| (source.to_string(), rendered.to_string(), false)),
             1 => wrapped("**", "b"),
             1 => wrapped("__", "b"),
-            1 => wrapped("~~", "s"),
             1 => wrapped("*", "i"),
             1 => wrapped("_", "i"),
             1 => wrapped("`", "tt"),

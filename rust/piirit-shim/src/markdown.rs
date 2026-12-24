@@ -1,7 +1,8 @@
 //! Markdown in messages, rendered to `Text.StyledText`.
 //!
 //! Sailfish Qt 5.6 has no Markdown (`Text` got it in 5.14); other clients send it. Typed subset:
-//! emphasis, strikethrough, code, headings, links; no block model.
+//! emphasis, code, headings, links; no block model. `~~struck~~` stays as typed: `StyledText`
+//! has no tag for it before Qt 5.12, skips unknown ones without a trace.
 //!
 //! Safe: text escaped, hrefs percent-encoded (`push_href`); only tags are ours.
 //! `<img src="https://tracker/p.gif">` stays text (hence plain labels, `tests/qml_syntax.rs`).
@@ -322,16 +323,11 @@ fn has_userinfo(url: &str) -> bool {
 }
 
 /// Emphasis markers and tags; doubled first, so `**` beats `*`.
-const MARKERS: [(&str, &str); 5] = [
-    ("**", "b"),
-    ("__", "b"),
-    ("~~", "s"),
-    ("*", "i"),
-    ("_", "i"),
-];
+const MARKERS: [(&str, &str); 4] = [("**", "b"), ("__", "b"), ("*", "i"), ("_", "i")];
 
-/// `**bold**`, `__bold__`, `*italic*`, `_italic_`, `~~struck~~`. Underscores only at word edges:
-/// `snake_case_names` stays.
+/// `**bold**`, `__bold__`, `*italic*`, `_italic_`. Only around whole words, and only if there
+/// is one: `2*3 + 4*5`, `Kolleg*innen`, `snake_case_names`, `*_*` stay. `**` looser, rare in
+/// other text: may end inside a word (`**Note:**text`), hold a lone sign (`**+**`).
 fn emphasis_span(
     line: &str,
     at: usize,
@@ -344,12 +340,15 @@ fn emphasis_span(
         .enumerate()
         .find(|(_, (marker, _))| rest.starts_with(marker))?;
     let underscore = marker.starts_with('_');
-    if underscore && is_word(line.get(..at)?.chars().next_back()) {
-        return None;
-    }
+    let loose = marker == "**";
     let inner = rest.strip_prefix(marker)?;
     // Text hugs markers: `a * b * c` is arithmetic.
-    if inner.starts_with(char::is_whitespace) || inner.is_empty() {
+    let first = inner.chars().next().filter(|c| !c.is_whitespace())?;
+    let before = line.get(..at)?.chars().next_back();
+    // `(1+2)*3`, `*#*#4636#*#*`, `src/**/*.rs`.
+    let sign = matches!(before, Some(')' | ']'))
+        || (matches!(before, Some('#' | '/')) && first.is_ascii_punctuation());
+    if sign || glued(before, first, underscore) {
         return None;
     }
     let start = at.saturating_add(marker.len());
@@ -359,11 +358,28 @@ fn emphasis_span(
             .get_mut(kind)?
             .closer(line.as_bytes(), start, marker.as_bytes())?;
     let text = line.get(start..close)?;
-    if text.ends_with(char::is_whitespace) {
+    let last = text.chars().next_back().filter(|c| !c.is_whitespace())?;
+    let end = close.saturating_add(marker.len());
+    let mut after = line.get(end..)?.chars();
+    let next = after.next();
+    if !loose && glued(next, last, underscore) {
         return None;
     }
-    let end = close.saturating_add(marker.len());
-    if underscore && is_word(line.get(end..)?.chars().next()) {
+    // `*.jpg,*.png`: second star opens next word, closes nothing.
+    if first.is_ascii_punctuation()
+        && last.is_ascii_punctuation()
+        && next.is_some_and(|c| c.is_ascii_punctuation())
+        && is_word(after.next())
+    {
+        return None;
+    }
+    // Remembered: rereading punctuation per opener would be quadratic.
+    let word = searches.word.find(start, |from| {
+        next_char(line, from, |c| {
+            !c.is_whitespace() && !c.is_ascii_punctuation()
+        })
+    });
+    if !loose && !word.is_some_and(|word| word < close) {
         return None;
     }
     out.push('<');
@@ -374,6 +390,30 @@ fn emphasis_span(
     out.push_str(tag);
     out.push('>');
     Some(end.saturating_sub(at))
+}
+
+/// Marker between `outside` and `inside` stands in a word, so is a character of it. Stars work
+/// inside a line of a script written without spaces: `这是**重点**内容`.
+fn glued(outside: Option<char>, inside: char, underscore: bool) -> bool {
+    let spaced = |c: char| underscore || !is_unspaced(c);
+    is_word(outside.filter(|c| spaced(*c))) && spaced(inside)
+}
+
+/// Scripts without spaces between words, or where particles hug the word: Hebrew and Arabic,
+/// Thai to Myanmar, Jamo, Khmer, Chinese and Japanese, Hangul syllables, half-width kana.
+fn is_unspaced(c: char) -> bool {
+    matches!(
+        c,
+        '\u{590}'..='\u{8ff}'
+            | '\u{e00}'..='\u{109f}'
+            | '\u{1100}'..='\u{11ff}'
+            | '\u{1780}'..='\u{17ff}'
+            | '\u{2e80}'..='\u{a4cf}'
+            | '\u{ac00}'..='\u{d7ff}'
+            | '\u{f900}'..='\u{faff}'
+            | '\u{ff66}'..='\u{ff9f}'
+            | '\u{20000}'..='\u{3ffff}'
+    )
 }
 
 /// Where `marker` closes text at `start`, skipping one leaving text empty. Single never matches
@@ -399,7 +439,7 @@ fn find_closer(line: &[u8], start: usize, marker: &[u8]) -> Option<usize> {
     }
 }
 
-/// Word char: underscore beside it joins the word.
+/// Word char: marker beside it joins the word.
 fn is_word(c: Option<char>) -> bool {
     c.is_some_and(char::is_alphanumeric)
 }
@@ -420,7 +460,9 @@ fn next_char(line: &str, from: usize, wanted: impl Fn(char) -> bool) -> Option<u
 #[derive(Default)]
 struct Searches {
     /// Closer for each emphasis kind, in `MARKERS` order.
-    closers: [Seek; 5],
+    closers: [Seek; 4],
+    /// Next char neither space nor punctuation: something to emphasise.
+    word: Seek,
     /// Next `]`: end of link text.
     bracket: Seek,
     /// Next `)`: end of URL.
@@ -481,10 +523,7 @@ mod tests {
 
     #[test]
     fn emphasis_code_and_headings_become_tags() {
-        assert_eq!(
-            render("**bold** and *it* and ~~no~~"),
-            "<b>bold</b> and <i>it</i> and <s>no</s>"
-        );
+        assert_eq!(render("**bold** and *it*"), "<b>bold</b> and <i>it</i>");
         assert_eq!(render("__bold__ _it_"), "<b>bold</b> <i>it</i>");
         assert_eq!(render("say `a < b` here"), "say <tt>a &lt; b</tt> here");
         // `<br>`, not newline: see `join_styled`.
@@ -522,10 +561,7 @@ mod tests {
         // Spaces alone are code only between single marks.
         assert_eq!(styled("` `"), "<tt> </tt>");
         assert_eq!(styled("``` ```"), "``<tt> </tt>``");
-        assert_eq!(
-            styled("~~~struck, no fence~~~"),
-            "<s>~struck, no fence</s>~"
-        );
+        assert_eq!(styled("~~~no fence~~~"), "~~~no fence~~~");
     }
 
     #[test]
@@ -568,8 +604,73 @@ mod tests {
         assert_eq!(styled("a ** b"), "a ** b");
         assert_eq!(styled("*unclosed"), "*unclosed");
         assert_eq!(styled("**"), "**");
+        // Qt 5.6 draws no line through text.
+        assert_eq!(
+            styled("Meeting ~~Monday~~ Tuesday"),
+            "Meeting ~~Monday~~ Tuesday"
+        );
         assert_eq!(render(r"\*not\*"), "*not*");
         assert_eq!(render(""), "");
+    }
+
+    #[test]
+    fn marks_in_a_word_or_around_no_word_are_text() {
+        for text in [
+            "2*3 + 4*5",
+            "5*3*2=30",
+            "2*milk, 3*bread",
+            "2*(3+4)*5",
+            "Liebe Kolleg*innen, liebe Freund*innen",
+            "*100*1#",
+            "f**k this s**t",
+            "*_*",
+            "*** ***",
+            "*.jpg,*.png",
+            "(a+b)*(c+d) = 2*(e+f)",
+            "(1+2)*3 + 4*(5+6)",
+            "*#*#4636#*#*",
+            "src/**/*.rs tests/**/*.rs",
+            "/usr/*/lib/*/x",
+            "def f(*args, **kwargs)",
+            "a_b*c_d*e",
+        ] {
+            assert_eq!(styled(text), text);
+        }
+    }
+
+    #[test]
+    fn marks_at_the_edge_of_a_word_still_work() {
+        for (text, rendered) in [
+            ("*Hello!*", "<i>Hello!</i>"),
+            (
+                "(*so*), \u{201e}**so**\u{201c}!",
+                "(<i>so</i>), \u{201e}<b>so</b>\u{201c}!",
+            ),
+            ("**Note:** x", "<b>Note:</b> x"),
+            ("(*really?*).", "(<i>really?</i>)."),
+            ("- **a**: *b*/**c**", "- <b>a</b>: <i>b</i>/<b>c</b>"),
+            ("**😀**", "<b>😀</b>"),
+            ("*_so_*", "<i><i>so</i></i>"),
+            // No spaces between words, or an ending that hugs the word.
+            ("这是**重点**内容", "这是<b>重点</b>内容"),
+            ("使用**重点**GPT", "使用<b>重点</b>GPT"),
+            ("これは*大事*です", "これは<i>大事</i>です"),
+            ("คำ**เน้น**คำ", "คำ<b>เน้น</b>คำ"),
+            ("*Seoul*은", "<i>Seoul</i>은"),
+            ("API**注意**", "API<b>注意</b>"),
+            ("**注意:**内容", "<b>注意:</b>内容"),
+            ("וה**API**", "וה<b>API</b>"),
+            // Bold may end in a word, or before a sign and a word.
+            ("**Note:**text", "<b>Note:</b>text"),
+            ("**K**ünstliche", "<b>K</b>ünstliche"),
+            ("**5%.**[1]", "<b>5%.</b>[1]"),
+            ("**Preis:**$5", "<b>Preis:</b>$5"),
+            ("press **+**", "press <b>+</b>"),
+        ] {
+            assert_eq!(render(text), rendered);
+        }
+        // Underscore: not even there.
+        assert_eq!(styled("中_文_字"), "中_文_字");
     }
 
     #[test]
@@ -605,6 +706,9 @@ mod tests {
         assert_eq!(styled(&brackets), brackets);
         let spaced = format!("{}a]({})", "[".repeat(5000), " ".repeat(5000));
         assert_eq!(styled(&spaced), spaced);
+        // Nothing to emphasise up to a far closer.
+        let marks = format!("{}_", "__!".repeat(20_000));
+        assert_eq!(styled(&marks), marks);
     }
 
     #[test]
