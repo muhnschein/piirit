@@ -2,9 +2,11 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "."
 import "../js/Media.js" as Media
-import "../js/Format.js" as Format
+// Not `Format`: Silica's, which knows phone's 12/24-hour setting.
+import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
+import "../js/Links.js" as Links
 
 /*
  * One message: loads and measures alone, no page.
@@ -25,6 +27,8 @@ Item {
                          real previewWidth)
     /// Read message on own page.
     signal fullTextRequested()
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Fetch rest of header-only message.
     signal downloadRequested()
     /// Webxdc app tapped; page runs it.
@@ -79,9 +83,12 @@ Item {
 
     /// Labelled link shows its address first (OpenLinkDialog).
     function followLink(link) {
-        if (link.indexOf("piirit-ask:") === 0) {
-            pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
-                           { url: link.substring("piirit-ask:".length) })
+        var asks = link.indexOf("piirit-ask:") === 0
+        var address = asks ? link.substring("piirit-ask:".length) : link
+        if (Links.isInvite(address)) {
+            root.inviteRequested(address)
+        } else if (asks) {
+            pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"), { url: address })
         } else {
             Qt.openUrlExternally(link)
         }
@@ -249,9 +256,10 @@ Item {
                                          + (root.sentOtherDay
                                             ? Qt.formatDate(new Date(root.sentAt * 1000),
                                                             Qt.DefaultLocaleShortDate) + " " : "")
-                                         + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
+                                         + Format.formatDate(new Date(root.sentAt * 1000),
+                                                             Formatter.TimeValue)
                                          + (root.isOutgoing
-                                            ? " " + Format.stateMark(root.deliveryState) : "")
+                                            ? " " + AppFormat.stateMark(root.deliveryState) : "")
 
     /// Body lines before page takes over (a paragraph). Not lifted in place: open body made row
     /// taller than view, unscrollable.

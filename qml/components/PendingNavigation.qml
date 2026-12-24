@@ -45,6 +45,11 @@ QtObject {
         root._hold({ kind: "replace", page: page, properties: properties })
     }
 
+    /// Push `page` over owner, once owner on top.
+    function push(page, properties) {
+        root._hold({ kind: "push", page: page, properties: properties })
+    }
+
     /// Pop owner, once on top.
     function pop() {
         root._hold({ kind: "pop" })
@@ -90,6 +95,8 @@ QtObject {
             root.stack.pop()
         } else if (move.kind === "popTo") {
             root.stack.pop(move.target, PageStackAction.Immediate)
+        } else if (move.kind === "push") {
+            root.stack.push(move.page, move.properties)
         } else if (move.kind === "replace") {
             root.stack.replace(move.page, move.properties)
         } else {

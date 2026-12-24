@@ -489,7 +489,8 @@ Page {
             textFormat: Text.PlainText
             // Message-time form; over pictures, duration.
             text: page.video && page.connected ? page.elapsed()
-                                               : Qt.formatTime(new Date(page.now), "hh:mm")
+                                               : Format.formatDate(new Date(page.now),
+                                                                   Formatter.TimeValue)
         }
     }
 

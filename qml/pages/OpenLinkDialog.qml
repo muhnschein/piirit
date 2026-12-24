@@ -2,8 +2,9 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Message link whose label is not its address (markdown.rs `ASK_FIRST`): real address shown,
- * opened on accept. Label can name another site (#401); Delta Chat Desktop asks too.
+ * Message link whose label is not its address, or whose host may not show (markdown.rs
+ * `ASK_FIRST`): real address shown, opened on accept. Label can name another site (#401);
+ * Delta Chat Desktop asks too.
  */
 Dialog {
     id: dialog
@@ -14,7 +15,9 @@ Dialog {
     /// Host address opens, from what Qt hands over (`openUrlExternally` builds same string):
     /// host Qt finds decoded, `\` as `%5C`; empty for mail or none. Own line: `user:password@` before it can
     /// fill screen (#452).
-    readonly property string host: dialog.hostOf("" + Qt.resolvedUrl(dialog.url))
+    /// Lower case last: folds some letters into ones Qt's IDNA refuses.
+    readonly property string host: dialog.inAscii(dialog.hostOf("" + Qt.resolvedUrl(dialog.url)))
+                                         .toLowerCase()
     readonly property bool mail: dialog.url.indexOf("mailto:") === 0
 
     // Web address without host Qt can name: opens nothing, or not what is shown.
@@ -30,7 +33,21 @@ Dialog {
         }
         var host = match[1].substring(match[1].lastIndexOf("@") + 1)
         var port = host.charAt(0) === "[" ? host.indexOf("]") + 1 : host.indexOf(":")
-        return (port > 0 ? host.substring(0, port) : host).toLowerCase()
+        var name = port > 0 ? host.substring(0, port) : host
+        // Qt 5.6 leaves label it refuses empty: no host.
+        return /^\.|\.\./.test(name) ? "" : name
+    }
+
+    // Host as DNS is asked for it (`xn--…`): letters of other scripts, slash lookalikes else
+    // read as another site (#464). Qt keeps Unicode only under top domains it lists; `.invalid` is none.
+    function inAscii(host) {
+        if (/^[\x00-\x7f]*$/.test(host)) {
+            return host
+        }
+        var suffix = ".invalid"
+        var name = host.replace(/\.$/, "") + suffix
+        var ascii = dialog.hostOf("" + Qt.resolvedUrl("https://" + name + "/"))
+        return ascii.substring(0, ascii.length - suffix.length)
     }
 
     // Long address scrolls; host above it stays on first screen.

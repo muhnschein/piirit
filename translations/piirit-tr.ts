@@ -1557,6 +1557,31 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>“%1” grubuna katılmak istiyor musunuz?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>“%1” kanalına katılmak istiyor musunuz?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 ile sohbet edilsin mi?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Bu sizin kendi davet bağlantınız.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2344,6 +2369,10 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>“%1” grubuna katılmak için tarayın</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Bu sizin kendi davet bağlantınız.</translation>
     </message>
 </context>
 <context>
@@ -3728,6 +3757,16 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <source>The battery level must be at least 50%.</source>
         <translation>Pil düzeyi en az yüzde 50 olmalıdır.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Seçili bir dilde yazıya dök</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1 dilinde yazıya dök</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3868,10 +3907,6 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <translation>Şimdi yazıya dök</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Yine de yazıya dök</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Yeniden dene</translation>
     </message>
@@ -3883,6 +3918,15 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Pil düzeyi en az yüzde 50 olmalıdır.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Yazıya dökülüyor…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Konuşma modeli indirilemedi.</translation>
     </message>
 </context>
 <context>

@@ -369,7 +369,7 @@ Page {
                 }
 
                 // Their own name, under the one given here; only when it differs.
-                Label {
+                NameLabel {
                     objectName: "ownNameLabel"
                     visible: page.isPerson
                              && page.givenName.length > 0 && page.ownName.length > 0
@@ -378,10 +378,9 @@ Page {
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryHighlightColor
-                    textFormat: Text.PlainText
                     //: Under a nickname on a contact's page. %1 is the name
                     //: the contact chose for themselves.
-                    text: qsTr("Calls themselves %1").arg(page.ownName)
+                    name: qsTr("Calls themselves %1").arg(page.ownName)
                 }
 
                 // Tap: keys to compare.

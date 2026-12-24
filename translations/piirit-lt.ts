@@ -1569,6 +1569,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Ar norite prisijungti prie grupės „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Ar norite prisijungti prie kanalo „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Pradėti pokalbį su %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tai jūsų pačių kvietimo nuoroda.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2368,6 +2393,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Nuskenuokite, kad prisijungtumėte prie grupės „%1“</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tai jūsų pačių kvietimo nuoroda.</translation>
     </message>
 </context>
 <context>
@@ -3758,6 +3787,16 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <source>The battery level must be at least 50%.</source>
         <translation>Akumuliatoriaus įkrova turi būti bent 50 %.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transkribuoti pasirinkta kalba</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transkribuoti (%1)</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3898,10 +3937,6 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <translation>Transkribuoti dabar</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Vis tiek transkribuoti</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Bandyti dar kartą</translation>
     </message>
@@ -3913,6 +3948,15 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Akumuliatoriaus įkrova turi būti bent 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Transkribuojama…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Nepavyko atsisiųsti kalbos modelio.</translation>
     </message>
 </context>
 <context>

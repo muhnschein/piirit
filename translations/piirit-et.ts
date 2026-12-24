@@ -1565,6 +1565,31 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Kas soovid liituda grupiga „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kas soovid liituda kanaliga „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Kas soovid vestelda kasutajaga %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>See on sinu enda kutselink.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2358,6 +2383,10 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Skanni, et liituda grupiga „%1“</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>See on sinu enda kutselink.</translation>
     </message>
 </context>
 <context>
@@ -3743,6 +3772,16 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <source>The battery level must be at least 50%.</source>
         <translation>Aku laetus peab olema vähemalt 50%.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transkribeeri valitud keeles</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transkribeeri (%1)</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3883,10 +3922,6 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <translation>Transkribeeri kohe</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Transkribeeri ikkagi</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Proovi uuesti</translation>
     </message>
@@ -3898,6 +3933,15 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Aku laetus peab olema vähemalt 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Transkribeerimine…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Kõnemudelit ei õnnestunud alla laadida.</translation>
     </message>
 </context>
 <context>

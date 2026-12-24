@@ -1553,6 +1553,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Szeretne csatlakozni a(z) „%1” nevű csoporthoz?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Szeretne csatlakozni a(z) „%1” nevű csatornához?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Cseveg vele: %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Ez az Ön saját meghívó hivatkozása.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2340,6 +2365,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Olvassa be a(z) „%1” csoporthoz való csatlakozáshoz</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Ez az Ön saját meghívó hivatkozása.</translation>
     </message>
 </context>
 <context>
@@ -3724,6 +3753,16 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
         <source>The battery level must be at least 50%.</source>
         <translation>Az akkumulátor töltöttségének legalább 50%-nak kell lennie.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Átírás egy kiválasztott nyelven</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Átírás (%1)</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3864,10 +3903,6 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
         <translation>Átírás most</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Átírás mégis</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Újra</translation>
     </message>
@@ -3879,6 +3914,15 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Az akkumulátor töltöttségének legalább 50%-nak kell lennie.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Átírás…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>A beszédmodellt nem sikerült letölteni.</translation>
     </message>
 </context>
 <context>

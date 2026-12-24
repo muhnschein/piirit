@@ -3,7 +3,10 @@ import QtQuick 2.5
 import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import "../js/Media.js" as Media
-import "../js/Format.js" as Format
+// Not `Format`: Silica's, which knows phone's 12/24-hour setting.
+import "../js/Format.js" as AppFormat
+import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 import Piirit 1.0
 
 /*
@@ -52,6 +55,13 @@ Item {
                                         && view.transcriber.enabled === true
     /// Chat's voice messages without transcript, as `count_chat` last answered.
     property int untranscribed: 0
+    /// Last count but 0: pulley's words while it closes.
+    property int offered: 0
+    onUntranscribedChanged: {
+        if (view.untranscribed > 0) {
+            view.offered = view.untranscribed
+        }
+    }
 
     /// Ask count again; answer by `chat_counted`.
     function countUntranscribed() {
@@ -73,7 +83,7 @@ Item {
                 view.untranscribed = count
             }
         }
-        // Transcript made or deleted: count moved.
+        // Voice message queued, dropped or transcribed: count moved.
         onStore_changed: view.countUntranscribed()
     }
 
@@ -400,7 +410,7 @@ Item {
                             font.pixelSize: Theme.fontSizeExtraSmall
                             truncationMode: TruncationMode.Fade
                             textFormat: Text.PlainText
-                            text: tile.held ? Format.readableSize(model.file_bytes) : ""
+                            text: tile.held ? AppFormat.readableSize(model.file_bytes) : ""
                         }
                     }
                 }
@@ -436,18 +446,18 @@ Item {
 
             // Audio, transcription on, something left to do.
             PullDownMenu {
+                id: pulley
                 objectName: "transcribePulley"
-                visible: view.transcribes && view.untranscribed > 0
+                // Hidden while still open: list jumps.
+                visible: view.transcribes && (view.untranscribed > 0 || pulley.active)
 
                 MenuItem {
                     objectName: "transcribeChatItem"
                     //: Pulley on a chat's Audio view. %n is how many voice
                     //: messages have no transcript yet.
-                    text: qsTr("Transcribe %n voice message(s)", "", view.untranscribed)
-                    onClicked: {
-                        view.transcriber.transcribe_chat(view.accountId, view.chatId)
-                        view.countUntranscribed()
-                    }
+                    text: qsTr("Transcribe %n voice message(s)", "", view.offered)
+                    // Counted again on `store_changed`, once they are queued.
+                    onClicked: view.transcriber.transcribe_chat(view.accountId, view.chatId)
                 }
             }
 
@@ -520,14 +530,22 @@ Item {
                         MenuItem {
                             objectName: "transcribeItem"
                             // As conversation's row menu.
+                            readonly property var again: preview.transcript !== null
+                                ? Speech.readAgainIn(preview.transcript.state,
+                                                     preview.transcript.language,
+                                                     view.transcriber.languages) : []
                             visible: preview.transcript !== null
                                      && (preview.transcript.state === 0
                                          || preview.transcript.state === 6
                                          || (preview.transcript.state === 1
-                                             && !preview.transcript.manual))
+                                             && !preview.transcript.manual)
+                                         || again.length > 0)
                             //: Turns a voice message into text on the phone.
-                            text: qsTr("Transcribe")
-                            onClicked: preview.transcript.transcribe(false)
+                            text: again.length > 0 ? Transcription.transcribeIn(again)
+                                                   : qsTr("Transcribe")
+                            onClicked: again.length > 0
+                                       ? preview.transcript.transcribe_selected()
+                                       : preview.transcript.transcribe(false)
                         }
                         MenuItem {
                             objectName: "openItem"
@@ -573,7 +591,7 @@ Item {
                     enabled: !row.doomed
 
                     // Sender and time. Name is theirs.
-                    Label {
+                    NameLabel {
                         id: caption
                         objectName: "rowCaption"
                         x: Theme.horizontalPageMargin
@@ -582,14 +600,13 @@ Item {
                         truncationMode: TruncationMode.Fade
                         font.pixelSize: Theme.fontSizeExtraSmall
                         color: Theme.secondaryHighlightColor
-                        textFormat: Text.PlainText
                         // Today, yesterday: section says day, row time. Older: date.
-                        text: model.loaded
+                        name: model.loaded
                               ? model.sender_name + " · "
                                 + (model.date_group <= 2
-                                   && Format.sentOnDay(model.timestamp, model.day_number)
-                                   ? Qt.formatTime(new Date(model.timestamp * 1000),
-                                                   Qt.DefaultLocaleShortDate)
+                                   && AppFormat.sentOnDay(model.timestamp, model.day_number)
+                                   ? Format.formatDate(new Date(model.timestamp * 1000),
+                                                       Formatter.TimeValue)
                                    : Qt.formatDate(new Date(model.timestamp * 1000),
                                                    Qt.DefaultLocaleShortDate))
                               : ""
@@ -649,7 +666,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 color: Theme.secondaryColor
                                 textFormat: Text.PlainText
-                                text: Format.readableSize(model.file_bytes)
+                                text: AppFormat.readableSize(model.file_bytes)
                             }
                         }
 

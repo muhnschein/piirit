@@ -391,7 +391,12 @@ ApplicationWindow {
         id: networkWatch
         objectName: "networkWatch"
 
-        onNetworkChanged: appWindow.resumeIo()
+        onNetworkChanged: {
+            appWindow.resumeIo()
+            if (appWindow.transcriber !== null) {
+                appWindow.transcriber.network_returned()
+            }
+        }
 
         // Gone past a handover. Stopping costs nothing; reconnects wake radio.
         onNetworkLost: appWindow.pauseIo()

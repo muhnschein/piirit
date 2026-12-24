@@ -242,8 +242,8 @@ fn code_span(rest: &str, out: &mut String) -> Option<usize> {
     Some(typed.len().saturating_add(marks.len().saturating_mul(2)))
 }
 
-/// Href mark of link whose label is not its address: tap shows address first
-/// (`OpenLinkDialog.qml`).
+/// Href mark of link whose label is not its address, or whose host may not show: tap shows
+/// address first (`OpenLinkDialog.qml`).
 const ASK_FIRST: &str = "piirit-ask:";
 
 /// `[text](https://...)`: text shown, link on tap. Web and mail only; no `file:`, `javascript:`.
@@ -302,10 +302,23 @@ fn link_span(line: &str, at: usize, searches: &mut Searches, out: &mut String) -
 
 fn push_link(out: &mut String, url: &str, text: &str) {
     out.push_str("<a href=\"");
+    if has_userinfo(url) {
+        out.push_str(ASK_FIRST);
+    }
     push_href(out, url);
     out.push_str("\">");
     push_escaped(out, text);
     out.push_str("</a>");
+}
+
+/// Web address with `user:password@`: long one pushes host past bubble's cut (#463).
+/// Slashes after scheme skipped, as browser does.
+fn has_userinfo(url: &str) -> bool {
+    ["https://", "http://"]
+        .into_iter()
+        .find_map(|scheme| url.strip_prefix(scheme))
+        .and_then(|rest| rest.trim_start_matches('/').split(['/', '?', '#']).next())
+        .is_some_and(|authority| authority.contains('@'))
 }
 
 /// Emphasis markers and tags; doubled first, so `**` beats `*`.
@@ -658,6 +671,37 @@ mod tests {
         assert_eq!(
             render("go to https://example.org/a"),
             "go to <a href=\"https://example.org/a\">https://example.org/a</a>"
+        );
+    }
+
+    #[test]
+    fn an_address_with_userinfo_asks_first() {
+        // Host stands after `@`: past bubble's cut, if what comes before is long (#463).
+        for address in [
+            "https://bank.example:aaa@evil.example/",
+            "http://bank.example@evil.example",
+            "https:///bank.example:a@evil.example/",
+        ] {
+            let asked = format!("<a href=\"piirit-ask:{address}\">{address}</a>");
+            assert_eq!(render(address), asked);
+            // Label the address, marked once.
+            assert_eq!(render(&format!("[{address}]({address})")), asked);
+        }
+        // `@` past host is no userinfo.
+        for address in [
+            "https://example.org/@ada",
+            "https://example.org?to=a@b.example",
+            "https://example.org#a@b.example",
+        ] {
+            assert_eq!(
+                render(address),
+                format!("<a href=\"{address}\">{address}</a>")
+            );
+        }
+        // Labelled one: mark not doubled.
+        assert_eq!(
+            render("[x](https://a@b.example/)"),
+            "<a href=\"piirit-ask:https://a@b.example/\">x</a>"
         );
     }
 

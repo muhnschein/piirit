@@ -15,7 +15,7 @@ use qmetaobject::*;
 
 use download::{Fetch, FetchEvent, Hasher};
 use files::ModelSpec;
-use hub::Shown;
+use hub::{Reading, Shown};
 use schedule::Conditions;
 
 pub(crate) use hub::{connected, epoch, follow, matching, previews, Change, Previews};
@@ -45,6 +45,10 @@ pub const MODEL_DOWNLOADING: u32 = 1;
 pub const MODEL_READY: u32 = 2;
 /// Download or check failed; `model_error` set.
 pub const MODEL_FAILED: u32 = 3;
+
+/// Downloads in a row ended by a silent host, none further than one before, until it counts
+/// as failed.
+const SILENT_TRIES: u32 = 3;
 
 /// App-wide side: settings in, model state out. One instance (`qml/piirit.qml`).
 ///
@@ -96,8 +100,11 @@ pub struct Transcriber {
     pub model_error: qt_property!(QString; NOTIFY model_changed),
     /// Emitted when model state changes.
     pub model_changed: qt_signal!(),
-    /// Fetch model (resumes partial file). Starts on its own when enabled with none on phone.
+    /// Fetch model (resumes partial file). Starts on its own when enabled with none on phone;
+    /// a tap on a voice message starts a failed one again.
     pub download_model: qt_method!(fn(&mut self)),
+    /// Network is back: download that failed for want of it starts again.
+    pub network_returned: qt_method!(fn(&mut self)),
     /// Stop download; partial file kept for resume.
     pub cancel_download: qt_method!(fn(&mut self)),
 
@@ -107,6 +114,8 @@ pub struct Transcriber {
     pub chat_counted: qt_signal!(account_id: u32, chat_id: u32, count: u32),
     /// Queue every voice message in chat without transcript, as if tapped.
     pub transcribe_chat: qt_method!(fn(&mut self, account_id: u32, chat_id: u32)),
+    /// Voice message queued, dropped from queue, or its outcome stored: `count_chat` moved.
+    pub store_changed: qt_signal!(),
 
     /// Core event, wired from QML like other models.
     pub handle_event:
@@ -122,6 +131,11 @@ pub struct Transcriber {
     generation: u64,
     /// Download started by itself since switched on.
     auto_started: bool,
+    /// Download failed on network, not on file or disk.
+    offline: bool,
+    /// Most bytes a silent host left, and downloads since that got no further.
+    furthest: u64,
+    silent: u32,
 }
 
 impl Transcriber {
@@ -254,6 +268,20 @@ impl Transcriber {
         {
             return;
         }
+        self.furthest = 0;
+        self.silent = 0;
+        self.fetch_rest();
+    }
+
+    /// Network is back.
+    pub fn network_returned(&mut self) {
+        if self.model_state == MODEL_FAILED && self.offline {
+            self.download_model();
+        }
+    }
+
+    /// Request what part lacks.
+    fn fetch_rest(&mut self) {
         let spec = ModelSpec::current();
         let model = match files::make_speech_dir() {
             Ok(dir) => dir.join(files::MODEL_FILE),
@@ -307,6 +335,7 @@ impl Transcriber {
     }
 
     fn begin(&mut self, spec: &ModelSpec, part: &Path, hash: Option<Hasher>) {
+        self.furthest = self.furthest.max(hash.as_ref().map_or(0, Hasher::bytes));
         let generation = self.generation;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let report = queued_callback(move |event: FetchEvent| {
@@ -315,7 +344,7 @@ impl Transcriber {
                 this.borrow_mut().fetched(event);
             }
         });
-        match Fetch::start(&spec.url, part, spec.bytes, hash, report) {
+        match Fetch::start(&spec.url, part, spec.bytes, files::stall(), hash, report) {
             Ok(fetch) => self.fetch = Some(fetch),
             Err(err) => self.fail_model(err),
         }
@@ -339,6 +368,26 @@ impl Transcriber {
                     (Ok(hex), Some(model)) => self.verify(&spec, &model, &hex),
                     (Ok(_), None) => self.fail_model("no place for the model".to_owned()),
                     (Err(err), _) => self.fail_model(err),
+                }
+            }
+            FetchEvent::Lost(err) => {
+                self.fetch = None;
+                self.fail_model(err);
+                self.offline = true;
+            }
+            FetchEvent::Stalled(bytes) => {
+                self.fetch = None;
+                if bytes > self.furthest {
+                    self.furthest = bytes;
+                    self.silent = 0;
+                } else {
+                    self.silent = self.silent.saturating_add(1);
+                }
+                if self.silent < SILENT_TRIES {
+                    self.fetch_rest();
+                } else {
+                    self.fail_model("the server went silent".to_owned());
+                    self.offline = true;
                 }
             }
         }
@@ -365,6 +414,7 @@ impl Transcriber {
 
     fn fail_model(&mut self, error: String) {
         eprintln!("piirit: speech model: {error}");
+        self.offline = false;
         self.set_model(MODEL_FAILED, self.model_permille, error);
     }
 
@@ -462,6 +512,8 @@ pub struct Transcript {
     pub state: qt_property!(u32; NOTIFY changed),
     /// Queued or run by a tap: charger and battery saving don't hold it back.
     pub manual: qt_property!(bool; NOTIFY changed),
+    /// Queued: runs only once `Transcriber.charger_ready`.
+    pub needs_charger: qt_property!(bool; NOTIFY changed),
     /// Running: 0..=1000.
     pub permille: qt_property!(u32; NOTIFY changed),
     /// Done: transcript. Running: text so far.
@@ -475,6 +527,8 @@ pub struct Transcript {
 
     /// Queue now, ahead of automatic jobs. `any_language`: skip language check.
     pub transcribe: qt_method!(fn(&mut self, any_language: bool)),
+    /// Queue now, as spoken in a selected language, whatever is detected: likeliest of them.
+    pub transcribe_selected: qt_method!(fn(&mut self)),
     /// Drop from queue or stop run.
     pub cancel: qt_method!(fn(&mut self)),
 
@@ -511,7 +565,17 @@ impl Transcript {
 
     /// Queue now.
     pub fn transcribe(&mut self, any_language: bool) {
-        hub::transcribe((self.account_id, self.message_id), any_language);
+        let reading = if any_language {
+            Reading::Detected
+        } else {
+            Reading::Checked
+        };
+        hub::transcribe((self.account_id, self.message_id), reading);
+    }
+
+    /// Queue now, in a selected language.
+    pub fn transcribe_selected(&mut self) {
+        hub::transcribe((self.account_id, self.message_id), Reading::Selected);
     }
 
     /// Drop or stop.
@@ -528,6 +592,7 @@ impl Transcript {
         );
         if self.state == shown.state
             && self.manual == shown.manual
+            && self.needs_charger == shown.needs_charger
             && self.permille == shown.permille
             && self.text == text
             && self.language == language
@@ -537,6 +602,7 @@ impl Transcript {
         }
         self.state = shown.state;
         self.manual = shown.manual;
+        self.needs_charger = shown.needs_charger;
         self.permille = shown.permille;
         self.text = text;
         self.language = language;

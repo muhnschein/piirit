@@ -1,6 +1,8 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
-import "../js/Format.js" as Format
+import "../js/Format.js" as AppFormat
+import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -118,6 +120,8 @@ SilicaListView {
     signal saveRequested(url fileUrl, string fileName)
     /// Author travels: row may be gone by build.
     signal fullTextRequested(int messageId, string author)
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Rest of a message held back by the download limit.
     signal downloadRequested(int messageId)
     /// Webxdc app tapped; page runs it.
@@ -659,15 +663,24 @@ SilicaListView {
                 }
                 MenuItem {
                     objectName: "transcribeItem"
+                    /// Names, if refused or read in a language not selected; else none.
+                    readonly property var again: messageRow.transcript !== null
+                        ? Speech.readAgainIn(messageRow.transcript.state,
+                                             messageRow.transcript.language,
+                                             root.transcriber.languages) : []
                     // Not done, not under way; failed tries again.
                     visible: messageRow.transcript !== null
                              && (messageRow.transcript.state === 0
                                  || messageRow.transcript.state === 6
                                  || (messageRow.transcript.state === 1
-                                     && !messageRow.transcript.manual))
+                                     && !messageRow.transcript.manual)
+                                 || again.length > 0)
                     //: Turns a voice message into text on the phone.
-                    text: qsTr("Transcribe")
-                    onClicked: messageRow.transcript.transcribe(false)
+                    text: again.length > 0 ? Transcription.transcribeIn(again)
+                                           : qsTr("Transcribe")
+                    onClicked: again.length > 0
+                               ? messageRow.transcript.transcribe_selected()
+                               : messageRow.transcript.transcribe(false)
                 }
                 MenuItem {
                     objectName: "openItem"
@@ -945,7 +958,7 @@ SilicaListView {
                 deliveryState: model.state
                 sentAt: model.timestamp
                 sentOtherDay: model.day_number > 0
-                              && !Format.sentOnDay(model.timestamp, model.day_number)
+                              && !AppFormat.sentOnDay(model.timestamp, model.day_number)
                 senderName: model.sender_name
                 senderColor: model.sender_color
                 showSender: root.showSender
@@ -987,6 +1000,7 @@ SilicaListView {
                                                     previewWidth, model.message_id)
                 onFullTextRequested: root.fullTextRequested(model.message_id,
                                                            model.sender_name)
+                onInviteRequested: root.inviteRequested(link)
                 onAppRequested: root.appRequested(model.message_id)
                 onCallRequested: root.callRequested(model.message_id,
                                                     model.is_outgoing,

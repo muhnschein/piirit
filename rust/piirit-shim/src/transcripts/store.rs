@@ -225,6 +225,32 @@ impl Store {
         Ok(gone)
     }
 
+    /// Delete `state` rows in `languages`; whose they were, as (account, message).
+    pub(crate) fn take(
+        &self,
+        state: u32,
+        languages: &[String],
+    ) -> rusqlite::Result<Vec<(u32, u32)>> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut taken = Vec::new();
+        for language in languages {
+            let mut statement = transaction.prepare(
+                "SELECT account, msg FROM transcripts WHERE state = ?1 AND language = ?2",
+            )?;
+            let rows = statement.query_map(params![state, language], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?;
+            for row in rows {
+                taken.push(row?);
+            }
+        }
+        for (account, msg) in &taken {
+            self.delete(*account, *msg)?;
+        }
+        transaction.commit()?;
+        Ok(taken)
+    }
+
     /// Profile's `state` rows whose text holds `query`, any case: core's message search
     /// (`LIKE '%query%'` on lowercased text), not index's whole words. Newest message first.
     pub(crate) fn matching(

@@ -627,8 +627,9 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
 #[test]
 fn text_from_the_other_end_is_pinned_to_plain() {
     // Bindings core fills from message, contact or chat: remote input.
-    const REMOTE: [&str; 30] = [
+    const REMOTE: [&str; 31] = [
         "model.",
+        "root.caption",
         "root.messageText",
         // Search-marked name, preview (Marks.js).
         "root.marked",
@@ -778,7 +779,7 @@ fn uncompared(value: &str) -> String {
 #[test]
 fn every_name_draws_its_emoji_as_pictures() {
     // Bindings naming a peer, chat or contact.
-    const NAMES: [&str; 7] = [
+    const NAMES: [&str; 11] = [
         "peer_name",
         "senderName",
         "quoteAuthor",
@@ -786,6 +787,11 @@ fn every_name_draws_its_emoji_as_pictures() {
         "displayName",
         "contactName",
         "vcardName",
+        "sender_name",
+        "groupName",
+        "ownName",
+        // Viewer's top line: sender, day.
+        "caption",
     ];
     let mut names = 0;
     let mut offenders = Vec::new();
@@ -843,7 +849,8 @@ fn every_name_draws_its_emoji_as_pictures() {
                 .filter_map(|above| above.trim().strip_suffix('{').map(str::trim))
                 .find(|name| name.starts_with(char::is_uppercase))
                 .unwrap_or_default();
-            if element != "Label" && element != "Text" {
+            // `NameLabel` takes `name:`; `text:` on it skips its pictures.
+            if !matches!(element, "Label" | "Text" | "NameLabel") {
                 continue;
             }
             names += 1;
@@ -3198,6 +3205,48 @@ fn console_writes(source: &str) -> Vec<(usize, &str)> {
         .chain(own_word(&code, "print", &['(']).filter(|at| !code[..*at].trim_end().ends_with('.')))
         .map(|at| line_of(&code, at));
     lines_at(source, found)
+}
+
+/// Time of day comes from Silica's `Format.formatDate(when, Formatter.TimeValue)`: only it
+/// reads phone's 12/24-hour setting (#572). `Format.js` under Silica's name hides it.
+#[test]
+fn a_time_of_day_follows_the_phones_clock_setting() {
+    const OWN_FORMAT: [&str; 6] = [
+        "formatTime(",
+        "formatDateTime(",
+        "toLocaleTimeString(",
+        "toLocaleString(",
+        "h:mm",
+        "getHours(",
+    ];
+    let mut asked = 0;
+    let mut offenders = Vec::new();
+    for file in qml_and_scripts() {
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
+        let silicas = code.contains("Formatter.TimeValue");
+        asked += usize::from(silicas);
+        for (number, line) in code.lines().enumerate() {
+            if OWN_FORMAT.iter().any(|own| line.contains(own))
+                || (silicas && line.trim_end().ends_with("as Format"))
+            {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+    assert!(
+        asked >= 4,
+        "only {asked} files show a time of day; scan lost them"
+    );
+    assert!(
+        offenders.is_empty(),
+        "these write a time of day their own way, or hide Silica's `Format`:\n  {}",
+        offenders.join("\n  ")
+    );
 }
 
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").

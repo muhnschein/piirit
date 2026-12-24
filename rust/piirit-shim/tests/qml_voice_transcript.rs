@@ -1,6 +1,7 @@
 //! Voice message transcript under its player: every state the States board draws, from the
 //! transcript's state plus app-wide model, power and timing. Each shows its line and its one
-//! button; button asks for a transcription with or without the language check; a running one
+//! button; button asks for a transcription with or without the language check; a refused one
+//! has a second, in the selected languages; a running one
 //! stops on tap; a long one folds (six lines and "Show all" in chat, three and tap in Audio
 //! list); a voice file not yet on phone shows nothing.
 //!
@@ -28,6 +29,10 @@ const PROBE_QML: &str = r"
             loader.item.transcribeRequested.connect(function (anyLanguage) {
                 asked += 'transcribe:' + anyLanguage + ';'
             })
+            loader.item.transcribeSelectedRequested.connect(function () {
+                asked += 'selected;'
+            })
+            loader.item.modelRequested.connect(function () { asked += 'model;' })
             loader.item.stopRequested.connect(function () { asked += 'stop;' })
             return 'ok'
         }
@@ -35,9 +40,9 @@ const PROBE_QML: &str = r"
         function show(json) {
             var item = loader.item
             var base = {
-                transcriptState: 0, manual: false, permille: 0, text: '',
+                transcriptState: 0, manual: false, needsCharger: false, permille: 0, text: '',
                 language: '', hasFile: true, modelState: 2, modelPermille: 0,
-                powerSaving: false, charging: false, mode: 0,
+                powerSaving: false, charging: false, selected: 'de',
                 compact: false, unfolded: false
             }
             var own = JSON.parse(json)
@@ -96,6 +101,13 @@ const PROBE_QML: &str = r"
             if (!node) { return 'missing:' + name }
             node.clicked()
             return 'ok'
+        }
+        // Item as high as its last button's end, that one below state line.
+        function buttonsInside() {
+            var button = findIn(loader.item, 'transcriptSelectedButton')
+            var line = findIn(loader.item, 'transcriptStatusArea')
+            return '' + (button.y >= line.y + line.height
+                         && button.y + button.height === loader.item.height)
         }
         function busy() { return '' + findIn(loader.item, 'transcriptBusy').running }
         function tappable(name) { return '' + findIn(loader.item, name).enabled }
@@ -162,7 +174,7 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "1-asked", call!("heard"));
 
-        show!(r#"{"transcriptState": 1, "mode": 1, "charging": false}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "charging": false}"#);
         common::record(&s, "2-charger", call!("drawn"));
         common::record(
             &s,
@@ -171,13 +183,10 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "2-asked", call!("heard"));
         // Charger in: queued behind others, not waiting for it.
-        show!(r#"{"transcriptState": 1, "mode": 1, "charging": true}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "charging": true}"#);
         common::record(&s, "2-charging", call!("drawn"));
-        // Only backlog queues on its own under "Never"; backlog waits for charger.
-        show!(r#"{"transcriptState": 1, "mode": 0, "charging": false}"#);
-        common::record(&s, "2-backlog", call!("drawn"));
 
-        show!(r#"{"transcriptState": 1, "mode": 2, "powerSaving": true, "charging": true}"#);
+        show!(r#"{"transcriptState": 1, "needsCharger": true, "powerSaving": true}"#);
         common::record(&s, "3-saving", call!("drawn"));
         common::record(
             &s,
@@ -186,15 +195,32 @@ fn each_state_shows_its_line_and_its_button() {
         );
         common::record(&s, "3-asked", call!("heard"));
 
-        show!(r#"{"transcriptState": 1, "mode": 2}"#);
+        show!(r#"{"transcriptState": 1}"#);
         common::record(&s, "4-waiting", call!("drawn"));
         // Tapped: charger and battery saving hold it back no more.
-        show!(r#"{"transcriptState": 1, "mode": 1, "manual": true, "powerSaving": true}"#);
+        show!(r#"{"transcriptState": 1, "manual": true, "powerSaving": true}"#);
         common::record(&s, "4-manual", call!("drawn"));
 
         show!(r#"{"transcriptState": 1, "manual": true, "modelState": 1, "modelPermille": 345}"#);
         common::record(&s, "5-model", call!("drawn"));
 
+        show!(r#"{"transcriptState": 1, "modelState": 3, "modelPermille": 345}"#);
+        common::record(&s, "5-nomodel", call!("drawn"));
+        common::record(
+            &s,
+            "5-tap",
+            call!("click", QString::from("transcriptButton")),
+        );
+        common::record(&s, "5-asked", call!("heard"));
+
+        show!(r#"{"transcriptState": 2, "permille": 0}"#);
+        common::record(&s, "6-starting", call!("drawn"));
+        common::record(&s, "6-starting-busy", call!("busy"));
+        // Engine's encoder steps before first words.
+        show!(r#"{"transcriptState": 2, "permille": 9}"#);
+        common::record(&s, "6-under-one", call!("drawn"));
+        show!(r#"{"transcriptState": 2, "permille": 10}"#);
+        common::record(&s, "6-one", call!("drawn"));
         show!(r#"{"transcriptState": 2, "permille": 404, "text": "Okay so about Saturday"}"#);
         common::record(&s, "6-running", call!("drawn"));
         common::record(&s, "6-busy", call!("busy"));
@@ -236,9 +262,20 @@ fn each_state_shows_its_line_and_its_button() {
             call!("click", QString::from("transcriptButton")),
         );
         common::record(&s, "9-asked", call!("heard"));
-        // Greyed language: nothing to pick, so no button.
+        common::record(
+            &s,
+            "9-selected-tap",
+            call!("click", QString::from("transcriptSelectedButton")),
+        );
+        common::record(&s, "9-selected-asked", call!("heard"));
+        show!(r#"{"transcriptState": 5, "language": "es", "selected": "en,de"}"#);
+        common::record(&s, "9-several", call!("drawn"));
+        show!(r#"{"transcriptState": 5, "language": "es", "selected": "en,de,fi"}"#);
+        common::record(&s, "9-many", call!("drawn"));
+        // Greyed language: read badly, so only in selected one.
         show!(r#"{"transcriptState": 5, "language": "lt"}"#);
         common::record(&s, "9-greyed", call!("drawn"));
+        common::record(&s, "9-greyed-inside", call!("buttonsInside"));
 
         show!(r#"{"transcriptState": 4}"#);
         common::record(&s, "10-nospeech", call!("drawn"));
@@ -300,11 +337,6 @@ fn each_state_shows_its_line_and_its_button() {
             "waiting|Waiting for other voice messages to be transcribed.|-|-|-|no|no|visible",
         ),
         (
-            "2-backlog",
-            "charger|This voice message is transcribed when the phone is charging. \
-             The battery level must be at least 50%.|Transcribe now|-|-|no|no|visible",
-        ),
-        (
             "3-saving",
             "saving|Transcription is paused while battery saving mode is on.|\
              Transcribe now|-|-|no|no|visible",
@@ -321,6 +353,15 @@ fn each_state_shows_its_line_and_its_button() {
             "5-model",
             "model|Downloading the speech model… 34%|-|-|-|yes|no|visible",
         ),
+        // #592: failed download, tapped or not.
+        (
+            "5-nomodel",
+            "nomodel|The speech model could not be downloaded.|Try again|-|-|no|no|visible",
+        ),
+        // #325: up to 30 s of sound, engine says 0 till it is done.
+        ("6-starting", "running|Transcribing…|-|-|-|no|no|visible"),
+        ("6-under-one", "running|Transcribing…|-|-|-|no|no|visible"),
+        ("6-one", "running|Transcribing… 1%|-|-|-|no|no|visible"),
         (
             "6-running",
             "running|Transcribing… 40%|-|Okay so about Saturday|-|no|no|visible",
@@ -330,12 +371,22 @@ fn each_state_shows_its_line_and_its_button() {
         (
             "9-other",
             "other|This voice message seems to be in Español, which is not selected.|\
-             Transcribe anyway|-|-|no|no|visible",
+             Transcribe in Español|-|Transcribe in Deutsch;|no|no|visible",
+        ),
+        (
+            "9-several",
+            "other|This voice message seems to be in Español, which is not selected.|\
+             Transcribe in Español|-|Transcribe in English, Deutsch;|no|no|visible",
+        ),
+        (
+            "9-many",
+            "other|This voice message seems to be in Español, which is not selected.|\
+             Transcribe in Español|-|Transcribe in a selected language;|no|no|visible",
         ),
         (
             "9-greyed",
             "other|This voice message seems to be in Lietuvių, which is not selected.|\
-             -|-|-|no|no|visible",
+             -|-|Transcribe in Deutsch;|no|no|visible",
         ),
         (
             "10-nospeech",
@@ -370,8 +421,14 @@ fn each_state_shows_its_line_and_its_button() {
         "Transcribe now did not ask to run it ahead of the charger or battery saving. {context}"
     );
     assert_eq!(
-        value("6-busy"),
-        "true",
+        value("5-asked"),
+        "model;",
+        "Try again on a queued one did not ask for the model, or moved it ahead as if tapped. \
+         {context}"
+    );
+    assert_eq!(
+        (value("6-starting-busy"), value("6-busy")),
+        ("true".to_string(), "true".to_string()),
         "nothing turns while transcribing. {context}"
     );
     assert_eq!(
@@ -387,7 +444,17 @@ fn each_state_shows_its_line_and_its_button() {
     assert_eq!(
         value("9-asked"),
         "transcribe:true;",
-        "Transcribe anyway did not skip the language check. {context}"
+        "the first button did not skip the language check. {context}"
+    );
+    assert_eq!(
+        value("9-selected-asked"),
+        "transcribe:true;selected;",
+        "the second button did not ask for the selected language. {context}"
+    );
+    assert_eq!(
+        value("9-greyed-inside"),
+        "true",
+        "the second button covers the line above, or sticks out of the bubble. {context}"
     );
     assert_eq!(
         value("11-asked"),

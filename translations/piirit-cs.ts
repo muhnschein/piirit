@@ -1573,6 +1573,31 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Přejete si přidat se ke skupině „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Chcete se připojit ke kanálu „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Přejete si chatovat s uživatelem %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Toto je váš vlastní odkaz pozvánky.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2372,6 +2397,10 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Naskenujte pro připojení ke skupině „%1“</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Toto je váš vlastní odkaz pozvánky.</translation>
     </message>
 </context>
 <context>
@@ -3758,6 +3787,16 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <source>The battery level must be at least 50%.</source>
         <translation>Baterie musí být nabitá alespoň na 50 %.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Přepsat ve vybraném jazyce</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Přepsat (%1)</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3898,10 +3937,6 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <translation>Přepsat nyní</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Přesto přepsat</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Zkusit znovu</translation>
     </message>
@@ -3913,6 +3948,15 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Baterie musí být nabitá alespoň na 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Přepisování…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Řečový model se nepodařilo stáhnout.</translation>
     </message>
 </context>
 <context>

@@ -31,6 +31,8 @@ const PROBE_QML: &str = r"
             property bool charging: false
             property bool charger_ready: false
             property int mode: 0
+            property string languages: 'en,de'
+            function download_model() { calls += 'model;' }
         }
 
         // One message's Transcript; test sets state.
@@ -41,6 +43,7 @@ const PROBE_QML: &str = r"
                 property int message_id
                 property int state: 0
                 property bool manual: false
+                property bool needs_charger: false
                 property int permille: 0
                 property string text: ''
                 property string language: ''
@@ -48,6 +51,7 @@ const PROBE_QML: &str = r"
                 function transcribe(anyLanguage) {
                     calls += 'transcribe:' + message_id + ':' + anyLanguage + ';'
                 }
+                function transcribe_selected() { calls += 'selected:' + message_id + ';' }
                 function cancel() { calls += 'cancel:' + message_id + ';' }
             }
         }
@@ -136,6 +140,14 @@ const PROBE_QML: &str = r"
             findIn(rowsInOrder()[index], 'transcriptButton').clicked()
             return 'ok'
         }
+        function tapSelected(index) {
+            var button = findIn(rowsInOrder()[index], 'transcriptSelectedButton')
+            button.clicked()
+            return button.visible ? button.text : 'hidden'
+        }
+        function itemText(index, name) {
+            return findIn(rowsInOrder()[index].menu, name).text
+        }
         function offered(index, name) {
             var item = findIn(rowsInOrder()[index].menu, name)
             return item ? '' + item.visible : 'missing:' + name
@@ -147,8 +159,8 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
+        function setModel(state) { transcriber.model_state = state; return 'ok' }
         function setCharger(charging, ready) {
-            transcriber.mode = 1
             transcriber.charging = charging
             transcriber.charger_ready = ready
             return 'ok'
@@ -238,11 +250,18 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         call!(
             "setState",
             0,
-            QString::from(r#"{"state": 1, "manual": false}"#)
+            QString::from(r#"{"state": 1, "manual": false, "needs_charger": true}"#)
         );
         common::record(&s, "low-bubble", call!("bubble", 0));
         call!("setCharger", true, true);
         common::record(&s, "ready-bubble", call!("bubble", 0));
+
+        // Queued on its own, model not there: "Try again" fetches it, leaves message as is.
+        call!("setModel", 3);
+        common::record(&s, "nomodel-bubble", call!("bubble", 0));
+        call!("tapButton", 0);
+        common::record(&s, "nomodel-asked", call!("heard"));
+        call!("setModel", 2);
 
         // Other language: bubble skips language check on its button.
         call!(
@@ -254,6 +273,28 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         call!("tapButton", 0);
         common::record(&s, "other-asked", call!("heard"));
         common::record(&s, "other-copy", menu!(0, "copyTranscriptItem"));
+        // In a selected language: second button, and row menu.
+        common::record(&s, "other-selected", call!("tapSelected", 0));
+        common::record(&s, "other-selected-asked", call!("heard"));
+        common::record(&s, "other-transcribe", menu!(0, "transcribeItem"));
+        common::record(
+            &s,
+            "other-item",
+            call!("itemText", 0, QString::from("transcribeItem")),
+        );
+        call!("pick", 0, QString::from("transcribeItem"));
+        common::record(&s, "other-item-asked", call!("heard"));
+
+        // Read in that language: menu still offers selected ones.
+        call!(
+            "setState",
+            0,
+            QString::from(r#"{"state": 3, "text": "This slide choose", "language": "es"}"#)
+        );
+        common::record(&s, "misread-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "misread-transcribe", menu!(0, "transcribeItem"));
+        call!("pick", 0, QString::from("transcribeItem"));
+        common::record(&s, "misread-asked", call!("heard"));
 
         // Failed: transcribe offered again, nothing to copy.
         call!("setState", 0, QString::from(r#"{"state": 6}"#));
@@ -353,19 +394,62 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         "a bubble still waits for the charger once the battery lets it run. {context}"
     );
     assert_eq!(
+        (value("nomodel-bubble"), value("nomodel-asked")),
+        (
+            "The speech model could not be downloaded.|Try again".to_string(),
+            "model;".to_string()
+        ),
+        "Try again does not fetch the model, or takes the message for tapped. {context}"
+    );
+    assert_eq!(
         value("other-bubble"),
-        "This voice message seems to be in Español, which is not selected.|Transcribe anyway",
+        "This voice message seems to be in Español, which is not selected.|Transcribe in Español",
         "another language is not said, or not offered anyway. {context}"
     );
     assert_eq!(
         value("other-asked"),
         "transcribe:21:true;",
-        "Transcribe anyway kept the language check. {context}"
+        "the first button kept the language check. {context}"
     );
     assert_eq!(
         value("other-copy"),
         "false",
         "a voice message in another language offers Copy transcript. {context}"
+    );
+    assert_eq!(
+        (value("other-selected"), value("other-selected-asked")),
+        (
+            "Transcribe in English, Deutsch".to_string(),
+            "selected:21;".to_string()
+        ),
+        "a refused voice message's bubble does not offer the selected languages. {context}"
+    );
+    assert_eq!(
+        (
+            value("other-transcribe"),
+            value("other-item"),
+            value("other-item-asked")
+        ),
+        (
+            "true".to_string(),
+            "Transcribe in English, Deutsch".to_string(),
+            "selected:21;".to_string()
+        ),
+        "a refused voice message's menu does not offer the selected languages. {context}"
+    );
+    assert_eq!(
+        (
+            value("misread-copy"),
+            value("misread-transcribe"),
+            value("misread-asked")
+        ),
+        (
+            "true".to_string(),
+            "true".to_string(),
+            "selected:21;".to_string()
+        ),
+        "a voice message read in a language not selected cannot be read again in a selected \
+         one. {context}"
     );
     assert_eq!(
         (value("failed-copy"), value("failed-transcribe")),

@@ -1569,6 +1569,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Vrei să intri în grupul „%1”?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Vrei să intri în canalul „%1”?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Chat cu %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Acesta este propriul tău link de invitație.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2368,6 +2393,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Scanează pentru a intra în grupul „%1”</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Acesta este propriul tău link de invitație.</translation>
     </message>
 </context>
 <context>
@@ -3754,6 +3783,16 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
         <source>The battery level must be at least 50%.</source>
         <translation>Nivelul bateriei trebuie să fie de cel puțin 50%.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transcrie într-o limbă selectată</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transcrie în %1</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3894,10 +3933,6 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
         <translation>Transcrie acum</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Transcrie oricum</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Încearcă din nou</translation>
     </message>
@@ -3909,6 +3944,15 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Nivelul bateriei trebuie să fie de cel puțin 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Se transcrie…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Modelul de vorbire nu a putut fi descărcat.</translation>
     </message>
 </context>
 <context>
