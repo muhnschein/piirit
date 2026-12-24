@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Noch keine Kontakte</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Niemand passt</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -797,6 +801,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Benachrichtigungen</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Verlassen und löschen</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1112,6 +1121,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Originalnachricht nicht gefunden</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1467,6 +1481,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Kanal verlassen</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1558,6 +1577,15 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 verlassen? Nur ein Mitglied kann dich wieder hinzufügen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Kanal verlassen</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 verlassen? Für den Wiederbeitritt brauchst du die Einladung.</translation>
     </message>
 </context>
 <context>
@@ -1921,6 +1949,10 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Nutze „QR-Code“ in der Chatliste, um einen Kontakt hinzuzufügen.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Niemand passt</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2019,6 +2051,16 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Alle im Kanal sehen den Namen</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Die Gruppe wurde ohne %1 erstellt.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Das Bild konnte nicht gesetzt werden.</translation>
     </message>
 </context>
 <context>
@@ -2608,6 +2650,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Transferring…</source>
         <translation>Transfer…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Läuft auf dem anderen Gerät Piirit, geh zu „Profile“, halte das Profil gedrückt und tippe auf „Zweitgerät hinzufügen“.</translation>
     </message>
 </context>
 <context>

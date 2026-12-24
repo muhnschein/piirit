@@ -260,6 +260,8 @@ Page {
             right: parent.right
             bottom: errorBanner.top
         }
+        // Blank page paints white, reason over it does not show.
+        opacity: page.blocked ? 0 : 1
         url: page.address
         onUrlChanged: page.keepInside()
         onLoadedChanged: {

@@ -86,6 +86,19 @@ Page {
         }
     }
 
+    // Asked first, as in the chat. Id, not row: as `askMute`.
+    function askBlock(chatId, chatName) {
+        var dialog = pageStack.push(Qt.resolvedUrl("BlockContactDialog.qml"), {
+            contactName: chatName,
+            blocking: true
+        })
+        if (dialog) {
+            dialog.accepted.connect(function() {
+                chats.block_chat(chatId)
+            })
+        }
+    }
+
     function openLoadedChat(chatId) {
         // Only on screen: Profiles visit during load cancels chat.
         if (page.status !== PageStatus.Active) {
@@ -132,8 +145,7 @@ Page {
     /// Core answered. Empty = no chats or no answer yet (on resume): no "No chats yet" till set.
     property bool chatsLoaded: false
 
-    /// Placeholder words follow rows, not the filter flag: flag flips before rows, and the
-    /// placeholder fades out over them.
+    /// Placeholder words follow rows, not the filter flag: flag flips before rows.
     property bool emptyUnreadOnly: false
     /// Same for kind filter: "chats", "channels", or "".
     property string emptyKind: ""
@@ -961,11 +973,13 @@ Page {
                             text: qsTr("Accept")
                             onClicked: chats.accept_chat(model.chat_id)
                         }
+                        // Person only: core can't block a group, it deletes it; Delete below is for that.
                         MenuItem {
                             objectName: "blockItem"
                             visible: !model.is_archived && model.is_contact_request
+                                     && !model.is_group
                             text: qsTr("Block")
-                            onClicked: chats.block_chat(model.chat_id)
+                            onClicked: page.askBlock(model.chat_id, model.name)
                         }
                         MenuItem {
                             objectName: "archiveItem"
@@ -982,7 +996,10 @@ Page {
                         }
                         MenuItem {
                             objectName: "deleteItem"
-                            text: qsTr("Delete")
+                            text: model.is_member
+                                  //: Row menu in the chat list, on a group or channel the reader is
+                                  //: in: leaves it, then deletes it from this device.
+                                  ? qsTr("Leave and delete") : qsTr("Delete")
                             // Page told, not row: arrivals recreate rows, killing waits.
                             onClicked: {
                                 doomedChats.ask(model.chat_id)
@@ -1000,6 +1017,8 @@ Page {
                 objectName: "chatListPlaceholder"
                 // Not until core answered: see `chatsLoaded`.
                 enabled: page.chatsLoaded && chats.count === 0
+                // Silica fades it out over the rows that are back.
+                visible: enabled
                 // Channels alone never empty: its pill shows only beside a channel.
                 //: The unread and channels filters are on and every
                 //: channel has been read.

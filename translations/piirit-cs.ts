@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Zatím žádné kontakty</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -799,6 +803,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Oznámení</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Opustit a smazat</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1117,6 +1126,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Původní zpráva nenalezena</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanál</translation>
     </message>
 </context>
 <context>
@@ -1475,6 +1489,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Settings</source>
         <translation>Nastavení</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Opustit kanál</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1566,6 +1585,15 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Opustit %1? Zpátky tě může přidat jen člen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Opustit kanál</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Opustit kanál %1? K návratu budeš potřebovat pozvánku.</translation>
     </message>
 </context>
 <context>
@@ -1933,6 +1961,10 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Kontakt přidáš pomocí „QR kód“ v seznamu chatů.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2032,6 +2064,16 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Jméno vidí všichni v kanálu</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Skupina byla vytvořena, ale nepodařilo se přidat: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Obrázek se nepodařilo nastavit.</translation>
     </message>
 </context>
 <context>
@@ -2622,6 +2664,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Transferring…</source>
         <translation>Přenášení...</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Pokud na druhém zařízení běží Piirit, otevři „Profily“, podrž prst na profilu a klepni na „Přidat druhé zařízení“.</translation>
     </message>
 </context>
 <context>

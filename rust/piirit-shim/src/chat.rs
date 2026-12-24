@@ -2828,6 +2828,16 @@ pub(crate) fn takes_calls(info: &serde_json::Value, is_group: bool, can_send: bo
     !is_group && can_send && !json::flag(info, "isSelfTalk") && !json::flag(info, "isDeviceChat")
 }
 
+/// Leavable, from full chat info: group that takes messages, followed channel. Group in a request
+/// not: core takes account out here, then sends nothing, so others keep it in.
+pub(crate) fn is_leavable(info: &serde_json::Value) -> bool {
+    match json::str_at(info, "chatType") {
+        "Group" => json::flag(info, "canSend"),
+        "InBroadcast" => json::flag(info, "selfInGroup"),
+        _ => false,
+    }
+}
+
 /// Member count, 0 if unlisted (`get_chat_contacts` ids; members are `chat_info.rs`'s).
 pub(crate) async fn member_count(rpc: &RpcClient, account_id: u32, chat_id: u32) -> u32 {
     rpc.call::<_, Vec<u32>>("get_chat_contacts", (account_id, chat_id))

@@ -28,7 +28,7 @@ Page {
     /// Relay chosen: scanned, else typed, else picked.
     property string domain: page.scanned ? page.scannedRelay
                             : customField.text.trim().length > 0
-                            ? customField.text.trim()
+                            ? Relays.typed(customField.text)
                             : (relayCombo.currentIndex >= 0 && relayCombo.currentIndex < relays.length
                                ? relays[relayCombo.currentIndex].domain : "")
     /// `dcaccount:` + relay; empty until chosen.
@@ -250,7 +250,8 @@ Page {
                 objectName: "errorBanner"
                 width: parent.width
                 text: page.errorMessage
-                onDismissed: page.errorMessage = ""
+                // Kept: page's only trace of the failure.
+                timeout: 0
             }
         }
     }

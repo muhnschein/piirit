@@ -244,6 +244,9 @@ Page {
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryHighlightColor
                     text: qsTr("On the other device, go to Settings and tap \"Add second device\". Both devices must be on the same network.")
+                          //: Follows "On the other device, go to Settings ...", which is the way in
+                          //: Delta Chat. Names Piirit's own page and menu entry.
+                          + " " + qsTr("If the other device runs Piirit, go to Profiles, press and hold the profile and tap \"Add a second device\".")
                 }
             }
         }

@@ -479,6 +479,11 @@ impl State {
             || env_ids("PIIRIT_FAKE_OWN_CHANNELS").contains(&u64::from(chat))
     }
 
+    /// Core's `selfInGroup`: own channel's owner is not in it, a followed one's reader is.
+    fn in_group(&self, chat: u32) -> bool {
+        self.is_group(chat) && !self.is_own_channel(chat) && !self.left_groups.contains(&chat)
+    }
+
     /// Core's `chatType`.
     fn chat_type(&self, chat: u32) -> &'static str {
         if self.is_channel(chat) {
@@ -2636,8 +2641,7 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let is_group = state.is_group(chat);
-                    // Channel subscriber: no writing, as left group.
-                    let left = state.left_groups.contains(&chat) || state.is_channel(chat);
+                    let left = state.left_groups.contains(&chat);
                     // Old classic-email chat after core 2.71's migration: nobody in, nothing sent.
                     let stub = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat));
                     let device = env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat));
@@ -2663,8 +2667,9 @@ async fn serve() {
                                 "color": "#0071c7",
                                 "contactIds": members,
                                 // Both false once left, as core; 1:1 no group to be "in".
-                                "selfInGroup": is_group && !left && !stub,
-                                "canSend": !left && !stub && !device && !state.is_request(chat),
+                                "selfInGroup": state.in_group(chat) && !stub,
+                                "canSend": !left && !stub && !device && !state.is_request(chat)
+                                    && !state.is_channel(chat),
                                 "isContactRequest": state.is_request(chat),
                                 "isSelfTalk": false,
                                 "isDeviceChat": device,
@@ -2832,7 +2837,8 @@ async fn serve() {
                     }));
                     ok(&id, &Value::Null)
                 }
-                "leave_group" => {
+                // Refused: still in.
+                "leave_group" if !failing => {
                     let account = account_id();
                     let chat = positional(1)
                         .as_u64()
@@ -3421,6 +3427,9 @@ async fn serve() {
                                 "isPinned": chat == 1,
                                 "isContactRequest": u32::try_from(chat)
                                     .is_ok_and(|chat| state.is_request(chat)),
+                                // Core's list: true for any chat but one left.
+                                "isSelfInGroup": u32::try_from(chat)
+                                    .is_ok_and(|chat| !state.left_groups.contains(&chat)),
                             }),
                         );
                     }

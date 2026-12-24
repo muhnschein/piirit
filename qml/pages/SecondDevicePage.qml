@@ -294,7 +294,7 @@ Page {
             bottom: parent.bottom
         }
         text: page.errorMessage
-        timeout: 8
-        onDismissed: page.errorMessage = ""
+        // Kept: page's only trace of the failure.
+        timeout: 0
     }
 }

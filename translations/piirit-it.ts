@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ancora nessun contatto</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nessuno corrisponde</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -797,6 +801,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Notifiche</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Abbandona ed elimina</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1112,6 +1121,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Messaggio originale non trovato</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Canale</translation>
     </message>
 </context>
 <context>
@@ -1467,6 +1481,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Settings</source>
         <translation>Impostazioni</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Abbandona il canale</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1558,6 +1577,15 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Uscire da %1? Solo un membro può riaggiungerti.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Abbandona il canale</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Uscire da %1? Per rientrare ti servirà il suo invito.</translation>
     </message>
 </context>
 <context>
@@ -1921,6 +1949,10 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Usa «Codice QR» nella lista chat per aggiungere un contatto.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nessuno corrisponde</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2019,6 +2051,16 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Tutti nel canale vedono il nome</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Il gruppo è stato creato senza %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Non è stato possibile impostare l&apos;immagine.</translation>
     </message>
 </context>
 <context>
@@ -2608,6 +2650,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Transferring…</source>
         <translation>Trasferimento…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Se l&apos;altro dispositivo usa Piirit, vai in Profili, tieni premuto il profilo e tocca «Aggiungi un secondo dispositivo».</translation>
     </message>
 </context>
 <context>

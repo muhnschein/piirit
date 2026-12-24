@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>હજી કોઈ સંપર્ક નથી</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>કોઈ મેળ ખાતું નથી</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -797,6 +801,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>સૂચનાઓ</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>છોડો અને કાઢી નાખો</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1112,6 +1121,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>મૂળ સંદેશ મળ્યો નથી</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>ચેનલ</translation>
     </message>
 </context>
 <context>
@@ -1467,6 +1481,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>સેટિંગ્સ</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>ચેનલ છોડો</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1558,6 +1577,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 છોડવું? તમને પાછા ફક્ત સભ્ય જ ઉમેરી શકે.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>ચેનલ છોડો</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 છોડવું? ફરી જોડાવા તેનું આમંત્રણ જોઈશે.</translation>
     </message>
 </context>
 <context>
@@ -1921,6 +1949,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>સંપર્ક ઉમેરવા માટે વાતચીત યાદીમાં &quot;QR કોડ&quot; વાપરો.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>કોઈ મેળ ખાતું નથી</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2019,6 +2051,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>ચેનલમાં બધા નામ જુએ છે</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>%1 વિના જૂથ બનાવાયું.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>ચિત્ર સેટ થઈ શક્યું નહીં.</translation>
     </message>
 </context>
 <context>
@@ -2608,6 +2650,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>સ્થાનાંતરણ થઈ રહ્યું છે…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>બીજા ઉપકરણ પર Piirit ચાલતું હોય તો &quot;પ્રોફાઇલ&quot; માં જાઓ, પ્રોફાઇલને દબાવી રાખો અને &quot;બીજું ઉપકરણ ઉમેરો&quot; પર ટૅપ કરો.</translation>
     </message>
 </context>
 <context>

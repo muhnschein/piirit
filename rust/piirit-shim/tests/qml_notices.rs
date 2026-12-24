@@ -67,6 +67,7 @@ const PROBE_QML: &str = r"
         function problem(url, properties, name) {
             if (!load(url, properties)) { return 'load-failed' }
             var page = loader.item
+            if (page.drew === false) { page.drew = true }
             var text = findIn(page, name)
             if (!text) { return 'missing:' + name }
             page.errorMessage = ''
@@ -132,6 +133,7 @@ const PROBE_QML: &str = r"
         function says(url, properties, name, what, first, second) {
             if (!load(url, properties)) { return 'load-failed' }
             var page = loader.item
+            if (page.drew === false) { page.drew = true }
             page.errorMessage = 'not started'
             var teller = name.length > 0 ? findIn(page, name) : page
             if (!teller) { return 'missing:' + name }

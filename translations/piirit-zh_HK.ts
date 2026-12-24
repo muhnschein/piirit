@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>還沒有聯絡人</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>沒有相符的聯絡人</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -791,6 +795,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>通知</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>離開並刪除</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1103,6 +1112,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>找不到原始訊息</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>頻道</translation>
     </message>
 </context>
 <context>
@@ -1455,6 +1469,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>設定</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>離開頻道</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1546,6 +1565,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>離開 %1？只有成員才能把你加回來。</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>離開頻道</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>離開 %1？再次加入需要它的邀請。</translation>
     </message>
 </context>
 <context>
@@ -1905,6 +1933,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>在聊天清單中使用「QR code」來新增聯絡人。</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>沒有相符的聯絡人</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2002,6 +2034,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>頻道中的每個人都看得到名稱</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>群組已建立，但未能加入：%1。</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>無法設定圖片。</translation>
     </message>
 </context>
 <context>
@@ -2590,6 +2632,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>轉移中…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>如果另一部裝置用的是 Piirit，請進入「個人檔案」，長按該個人檔案，然後輕按「新增第二部裝置」。</translation>
     </message>
 </context>
 <context>

@@ -27,6 +27,11 @@ const PROBE_QML: &str = r"
                 return name(page) === 'BlockContactDialog.qml' ? probe.dialog : null
             }
             function completeAnimation() {}
+            function find(matches) {
+                return [loader.item, probe.conversation, probe.list].filter(function (page) {
+                    return matches(page)
+                })[0] || null
+            }
             function previousPage(page) {
                 return page === loader.item ? probe.conversation
                      : page === probe.conversation ? probe.list : null

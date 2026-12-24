@@ -27,7 +27,7 @@ Dialog {
     readonly property bool automatic: relayCombo.currentIndex === 0
     /// Typed or picked relay; empty for "Automatic".
     property string domain: relayCombo.currentIndex === otherIndex
-                            ? customField.text.trim()
+                            ? Relays.typed(customField.text)
                             : (relayCombo.currentIndex >= firstRelayIndex
                                && relayCombo.currentIndex - firstRelayIndex < relays.length
                                ? relays[relayCombo.currentIndex - firstRelayIndex].domain : "")
