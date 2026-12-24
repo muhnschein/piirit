@@ -283,7 +283,7 @@ Page {
             return
         }
         camera.picked.connect(function (path) {
-            // Finished after camera left (backed out, call over it): discard; page in its place
+            // Finished after camera left (backed out): discard; page in its place
             // isn't camera's to replace.
             if (pageStack.currentPage !== camera || pageStack.busy) {
                 captures.discard(path)
