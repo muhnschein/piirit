@@ -68,6 +68,7 @@ mod saver;
 mod search;
 mod second_device;
 mod signup;
+mod thumbnails;
 mod transcripts;
 mod transports;
 mod video;

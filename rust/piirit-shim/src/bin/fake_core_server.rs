@@ -1650,6 +1650,13 @@ async fn serve() {
         }
         drop(state);
     }
+    // Housekeeping removed a file no message uses any more.
+    if let Ok(file) = std::env::var("PIIRIT_FAKE_DELETED_BLOB") {
+        state.lock().await.events.push_back(json!({
+            "contextId": 1,
+            "event": {"kind": "DeletedBlobFile", "file": file},
+        }));
+    }
     // Server dies under client.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_EXIT_AFTER_MS") {
         if let Ok(millis) = after.parse() {
@@ -1984,11 +1991,15 @@ async fn serve() {
                     }
                     ok(&id, &json!(found))
                 }
+                "get_blob_dir" => ok(&id, &json!(std::env::var("PIIRIT_FAKE_BLOB_DIR").ok())),
                 "remove_account" => {
                     let mut state = state.lock().await;
                     let gone = positional(0).as_u64().unwrap_or(0);
                     let gone = u32::try_from(gone).unwrap_or(0);
                     state.accounts.retain(|account| account.id != gone);
+                    if let Some(dir) = std::env::var_os("PIIRIT_FAKE_BLOB_DIR") {
+                        std::fs::remove_dir_all(dir).ok();
+                    }
                     // Core deletes account dir with transports, config.
                     state.transports.remove(&gone);
                     state.config.retain(|(account, _), _| *account != gone);
