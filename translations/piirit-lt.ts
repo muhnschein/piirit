@@ -375,11 +375,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Užblokuoti šį adresatą? Jūs daugiau nebegausite žinučių nuo šio adresato.</translation>
+        <translation>Užblokuoti šį adresatą?
+
+Užblokuotų adresatų tiesioginės žinutės ir jų sukurtos grupės nebus rodomos.
+
+Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Atblokuoti šį adresatą? Jūs ir vėl galėsite gauti žinutes nuo šio adresato.</translation>
+        <translation>Atblokuoti šį adresatą?</translation>
     </message>
 </context>
 <context>
@@ -3176,7 +3180,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s patvirtintas.</translation>
+        <translation>%1$s pristatytas.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3219,9 +3223,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Užmegzkite ryšį!
 
-🙌 Abiejų įrenginių pagrindiniame ekrane bakstelėkite „QR kodas“. Viename įrenginyje pasirinkite „Nuskenuoti QR kodą“ ir nukreipkite jį į kitą
+🙌 Abiejų įrenginių pagrindiniame ekrane bakstelėkite „QR kodas“. Viename įrenginyje pasirinkite „Nuskaityti QR kodą“ ir nukreipkite jį į kitą
 
-🌍 Jei nesate toje pačioje patalpoje, nuskenuokite per vaizdo skambutį arba bendrinkite pakvietimo nuorodą iš „Nuskenuoti QR kodą“
+🌍 Jei nesate toje pačioje patalpoje, nuskenuokite per vaizdo skambutį arba bendrinkite pakvietimo nuorodą iš „Nuskaityti QR kodą“
 
 Tada: mėgaukitės decentralizuota susirašinėjimo patirtimi. Skirtingai nei kitos populiarios programėlės, be centrinės kontrolės, be sekimo ir be jūsų, jūsų draugų, kolegų ar šeimos pardavimo didelėms organizacijoms.</translation>
     </message>
@@ -3546,11 +3550,7 @@ Laukiama, kol atsakys naudotojo %2$s įrenginys…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Rašykite pirmąją žinutę, taip leisdami kitiems atsakyti šioje grupėje..
-
-• Nieko tokio, jei ne visi dalyviai naudoja Delta Chat.
-
-• Pirmosios žinutės pristatymas gali šiek tiek užtrukti.</translation>
+        <translation>Kiti matys šią grupę tik tada, kai išsiųsite pirmąją žinutę.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>

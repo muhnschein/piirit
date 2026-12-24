@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Vill du blockera den här kontakten? Du kommer inte att få fler meddelanden från den här kontakten.</translation>
+        <translation>Vill du blockera den här kontakten?
+
+Direktmeddelanden och grupper som skapats av blockerade kontakter visas inte.
+
+I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Vill du avblockera den här kontakten? Du kommer återigen att kunna ta emot meddelanden från den här kontakten.</translation>
+        <translation>Vill du avblockera den här kontakten?</translation>
     </message>
 </context>
 <context>
@@ -1056,7 +1060,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Spara inte</translation>
+        <translation>Ta bort från sparade</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s verifierad.</translation>
+        <translation>%1$s introducerad.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3208,7 +3212,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Om du inte är i samma rum kan du skanna via videosamtal eller dela en inbjudningslänk från &quot;Skanna QR-kod&quot;
 
-Efter det: Njut av din meddelandeupplevelse via det största decentraliserade nätverket som någonsin har funnits. E-post! Och i motsats till andra populära appar, utan central kontroll eller spårning eller att sälja ut dig, vänner, kollegor eller familj till stora organisationer.</translation>
+Sedan: Njut av en decentraliserad meddelandeupplevelse. Till skillnad från andra populära appar, utan central kontroll, utan spårning och utan att sälja dig, dina vänner, kollegor eller din familj till stora organisationer.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3326,7 +3330,7 @@ Väntar på att enheten hos %2$s ska svara...</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s svarade och väntar på att bli tillagd i gruppen...</translation>
+        <translation>%1$s svarade. Väntar på att du läggs till i gruppen…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3531,11 +3535,7 @@ Väntar på att enheten hos %2$s ska svara...</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Komponera det första meddelandet, så att andra kan svara inom denna grupp.
-
-• Det är okej om inte alla medlemmar använder Delta Chat.
-
-• Det kan ta en stund innan det första meddelandet levereras.</translation>
+        <translation>Andra ser den här gruppen först när du har skickat ett första meddelande.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3580,7 +3580,7 @@ Väntar på att enheten hos %2$s ska svara...</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Upprättar garanterad totalsträckskryptering, vänligen vänta...</translation>
+        <translation>Upprättar anslutning, vänta…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3602,17 +3602,17 @@ https://delta.chat/donate</translation>
     <message>
         <source>Declined call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;declined_call&quot;.</extracomment>
-        <translation>Nekade samtal</translation>
+        <translation>Nekat samtal</translation>
     </message>
     <message>
         <source>Canceled call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;canceled_call&quot;.</extracomment>
-        <translation>Avbrutna samtal</translation>
+        <translation>Avbrutet samtal</translation>
     </message>
     <message>
         <source>Missed call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;missed_call&quot;.</extracomment>
-        <translation>Missade samtal</translation>
+        <translation>Missat samtal</translation>
     </message>
     <message>
         <source>You left the channel.</source>

@@ -3360,7 +3360,7 @@ En attente de la réponse de l’appareil de %2$s…</translation>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>Image du groupe modifié par vous.</translation>
+        <translation>Image du groupe modifiée par vous.</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3634,19 +3634,19 @@ https://delta.chat/fr/donate</translation>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$svous a envoyé une invitation à rejoindre ce canal.
+        <translation>%1$s vous a envoyé une invitation à rejoindre ce canal.
 
 En attente de réponse de l&apos;appareil de %2$s...</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_name_changed&quot;.</extracomment>
-        <translation>Le nom du groupe &quot;%1$s&quot; a été changé pour &quot;%2$s&quot;.</translation>
+        <translation>Le nom du canal &quot;%1$s&quot; a été changé pour &quot;%2$s&quot;.</translation>
     </message>
     <message>
         <source>Channel image changed.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_image_changed&quot;.</extracomment>
-        <translation>L’icône du groupe a été changé.</translation>
+        <translation>L’image du canal a été changée.</translation>
     </message>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>

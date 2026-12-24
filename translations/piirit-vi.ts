@@ -373,11 +373,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Chặn liên hệ này? Bạn sẽ không còn nhận được tin nhắn từ họ nữa.</translation>
+        <translation>Chặn liên hệ này?
+
+Tin nhắn trực tiếp hoặc nhóm do liên hệ bị chặn tạo sẽ không hiển thị.
+
+Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn của họ.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Bỏ chặn liên hệ này? Sau đó bạn sẽ có thể nhận tin nhắn từ họ.</translation>
+        <translation>Bỏ chặn liên hệ này?</translation>
     </message>
 </context>
 <context>
@@ -3311,7 +3315,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s đã trả lời, đang chờ được thêm vào nhóm…</translation>
+        <translation>%1$s đã trả lời, đang chờ bạn được thêm vào nhóm…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>

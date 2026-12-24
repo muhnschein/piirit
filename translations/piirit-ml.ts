@@ -3330,7 +3330,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s മറുപടി നൽകി, ഗ്രൂപ്പിൽ ചേർക്കപ്പെടാൻ കാത്തിരിക്കുന്നു…</translation>
+        <translation>%1$s മറുപടി നൽകി, നിങ്ങളെ ഗ്രൂപ്പിൽ ചേർക്കാൻ കാത്തിരിക്കുന്നു…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>

@@ -375,11 +375,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Să blochez acest contact? Nu veți mai primi mesaje de la această persoană.</translation>
+        <translation>Blocați acest contact?
+
+Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
+
+În alte grupuri cu contacte blocate, mesajele acestora vor fi afișate în continuare.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Deblocați acest contact? Astfel, veți putea primi mesaje de la această persoană.</translation>
+        <translation>Deblochezi acest contact?</translation>
     </message>
 </context>
 <context>
@@ -2242,7 +2246,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Dacă sunt dezactivate chitanțele de citire, nu veți putea vedea chitanțele de citire de la alte persoane.</translation>
+        <translation>Dacă confirmările de citire sunt dezactivate, nu vei putea vedea nici confirmările de citire ale altora.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2686,7 +2690,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Transferul...</translation>
+        <translation>Transferul…</translation>
     </message>
 </context>
 <context>
@@ -2764,7 +2768,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Transferul...</translation>
+        <translation>Transferul…</translation>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
@@ -3297,12 +3301,12 @@ Verificați https://get.delta.chat sau magazinul de aplicații pentru actualiză
     <message>
         <source>Connecting…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_connecting&quot;.</extracomment>
-        <translation>Conectare...</translation>
+        <translation>Conectare…</translation>
     </message>
     <message>
         <source>Updating…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_updating&quot;.</extracomment>
-        <translation>Actualizare...</translation>
+        <translation>Actualizare…</translation>
     </message>
     <message>
         <source>Sending…</source>
@@ -3431,102 +3435,102 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You disabled disappearing messages timer.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_disabled_by_you&quot;.</extracomment>
-        <translation>Ați dezactivat temporizatorul mesajelor dispărute.</translation>
+        <translation>Ați dezactivat temporizatorul mesajelor care dispar.</translation>
     </message>
     <message>
         <source>Disappearing messages timer disabled by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_disabled_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost dezactivat de %1$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost dezactivat de %1$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la %1$s secunde</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s secunde</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la %1$s secunde de %2$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la %1$s secunde de %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la 1 oră.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la 1 oră.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la 1 oră de %1$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la 1 oră de %1$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la 1 zi.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la 1 zi.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la 1 zi de %1$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la 1 zi de %1$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la 1 săptămână.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la 1 săptămână.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la 1 săptămână de %1$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la 1 săptămână de %1$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la %1$s minute.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s minute.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s minutes by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la %1$s minute de %2$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la %1$s minute de %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la %1$s ore.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s ore.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la %1$s ore de %2$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la %1$s ore de %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la %1$s zile.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s zile.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la %1$s zile de %2$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la %1$s zile de %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la %1$s săptămâni.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s săptămâni.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la %1$s săptămâni de %2$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la %1$s săptămâni de %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor dispărute la 1 an.</translation>
+        <translation>Ați setat temporizatorul mesajelor care dispar la 1 an.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_other&quot;.</extracomment>
-        <translation>Temporizatorul mesajelor dispărute a fost setat la 1 an de %1$s.</translation>
+        <translation>Temporizatorul mesajelor care dispar a fost setat la 1 an de %1$s.</translation>
     </message>
     <message>
         <source>Scan to set up second device for %1$s</source>

@@ -3315,7 +3315,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s җавап бирде, төркемгә өстәлүне көтә…</translation>
+        <translation>%1$s җавап бирде, төркемгә өстәлүегез көтелә…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>

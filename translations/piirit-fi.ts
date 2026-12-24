@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Estä tämä yhteystieto? Et enää saa viestejä tästä osoitteesta.</translation>
+        <translation>Estetäänkö tämä yhteystieto?
+
+Estettyjen yhteystietojen suoria viestejä ja heidän luomiaan ryhmiä ei näytetä.
+
+Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Poista yhteystiedon esto? Saat taas viestejä tältä yhteystiedolta.</translation>
+        <translation>Poista yhteystiedon esto?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s varmistettu.</translation>
+        <translation>%1$s esitelty.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3204,11 +3208,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Aloita keskustelu!
 
-🙌 Täppää &quot;QR koodi&quot; päänäkymässä molemmilla laitteilla. Valitse &quot;Skannaa QR koodi&quot; toisella laitteella, ja osoita sillä toista
+🙌 Täppää &quot;QR-koodi&quot; päänäkymässä molemmilla laitteilla. Valitse &quot;Lue QR-koodi&quot; toisella laitteella, ja osoita sillä toista
 
-🌍 Jos ette ole samassa huoneessa, skannaa vaikkapa videopuhelun yli tai jaa kutsulinkki &quot;Skannaa QR koodi&quot; -sivulta
+🌍 Jos ette ole samassa huoneessa, skannaa vaikkapa videopuhelun yli tai jaa kutsulinkki &quot;Lue QR-koodi&quot; -sivulta
 
-Sitten voit nauttia pikaviestittelystä suurimmassa hajautetussa sosiaalisessa verkostossa mitä on koskaan ollut olemassa: eli sähköpostissa. Kontrastina toisiin suosittuihin sovelluksiin, ilman keskitettyä tahoa kontrolloimassa, keräämässä massadataa tai myymässä sinua, ystäviäsi, kollegojasi tai perhettäsi suurille organisaatioille.</translation>
+Sitten: nauti hajautetusta viestinnästä. Toisin kuin muissa suosituissa sovelluksissa, täällä ei ole keskitettyä valvontaa eikä seurantaa, eikä sinua, ystäviäsi, kollegojasi tai perhettäsi myydä suurille organisaatioille.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3576,7 +3580,7 @@ Odotetaan vastausta yhteystiedon %2$s laitteelta...</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Otetaan taattua päästä-päähän salausta käyttöön, odota...</translation>
+        <translation>Muodostetaan yhteyttä, odota…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!

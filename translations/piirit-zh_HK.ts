@@ -373,11 +373,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>要封鎖這個人嗎？你之後不會再收到這個人的訊息。</translation>
+        <translation>要封鎖這個聯絡人嗎？
+
+被封鎖的聯絡人傳送的私人訊息和建立的群組將不會顯示。
+
+在其他有被封鎖聯絡人的群組中，仍會顯示他們的訊息。</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>要解除封鎖嗎？你之後可以繼續收到這個人的訊息。</translation>
+        <translation>要解除封鎖嗎？</translation>
     </message>
 </context>
 <context>
@@ -439,7 +443,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Incoming video call</source>
-        <translation>視訊通話來電</translation>
+        <translation>視像通話來電</translation>
     </message>
 </context>
 <context>
@@ -497,7 +501,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Incoming video call</source>
-        <translation>視訊通話來電</translation>
+        <translation>視像通話來電</translation>
     </message>
 </context>
 <context>
@@ -566,7 +570,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Video call %1</source>
         <extracomment>Places a video call. %1 is the name of whoever is called.</extracomment>
-        <translation>視訊致電 %1</translation>
+        <translation>視像致電 %1</translation>
     </message>
 </context>
 <context>
@@ -2974,7 +2978,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Show notifications for replies to your messages in muted groups</source>
-        <translation>在勿擾的群組中顯示回覆您訊息的通知</translation>
+        <translation>在已靜音的群組中顯示回覆你訊息的通知</translation>
     </message>
 </context>
 <context>
@@ -3187,13 +3191,13 @@ Other groups with blocked contacts will still show their messages.</source>
 
 Then: Enjoy your decentralized messenger experience. In contrast to other popular apps, without central control or tracking or selling you, friends, colleagues or family out to large organizations.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
-        <translation>聯繫我們！
+        <translation>取得聯繫！
 
-🙌 點擊兩台裝置主螢幕上的「QR碼」。在一台裝置上選擇「掃描二維碼」，然後將其指向另一台裝置
+🙌 在兩部裝置的主畫面上輕按「QR code」。在一部裝置上選擇「掃描 QR code」，然後將它對準另一部裝置
 
-🌍如果不在同一個房間，通過視訊通話掃描或從「掃描QR碼」中分享邀請連結
+🌍 如果不在同一個房間，可透過視像通話掃描，或從「掃描 QR code」分享邀請連結
 
-，然後通過有史以來最大的去中心化網络享受您的信使體驗：電子郵件。與其他流行的應用程式相比，它沒有中央控制或跟蹤，也沒有將您、朋友、同事或家人出售給大型組織。</translation>
+然後：享受去中心化的即時通訊體驗。與其他熱門應用程式不同，這裡沒有中央控制，不會追蹤你，也不會把你、你的朋友、同事或家人出賣給大型組織。</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3240,9 +3244,9 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 ℹ️ To use the &quot;Saved messages&quot; feature again, create a new chat with yourself.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_self_deleted&quot;.</extracomment>
-        <translation>您刪除了「已保存的訊息」聊天。
+        <translation>你刪除了「已儲存的訊息」聊天。
 
-ℹ️要再次使用「已保存的訊息」功能，請與自己創建新聊天。</translation>
+ℹ️ 要再次使用「已儲存的訊息」功能，請與自己建立新聊天。</translation>
     </message>
     <message>
         <source>Forwarded</source>
@@ -3311,7 +3315,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s已回覆，等待被添加到群組中...</translation>
+        <translation>%1$s已回覆，等待你被加入群組…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3426,7 +3430,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_other&quot;.</extracomment>
-        <translation>%1$s將自動刪除訊息計時器設置為 1 分鐘。</translation>
+        <translation>%1$s將自動刪除訊息計時器設置為 1 小時。</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
@@ -3476,7 +3480,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_other&quot;.</extracomment>
-        <translation>%2$s將自動刪除訊息計時器設置為%1$s小時。</translation>
+        <translation>%2$s將自動刪除訊息計時器設置為%1$s天。</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
@@ -3506,7 +3510,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️已將賬戶傳輸到您的第二台裝置。</translation>
+        <translation>ℹ️ 個人檔案已傳輸到你的第二部裝置。</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3561,7 +3565,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>正在建立有保證的端到端加密，請稍候...</translation>
+        <translation>正在建立連接，請稍候…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3574,7 +3578,9 @@ https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
         <translation>❤️ 您似乎很喜歡 Delta Chat！
 
-請考慮捐款以幫助Delta Chat確保對每個人保持免費。/n/n雖然 Delta Chat 可以免費使用並且是開源的，但開發需要資金。幫助我們保持 Delta Chat 的獨立性，並在未來讓它更棒。
+請考慮捐款以幫助Delta Chat確保對每個人保持免費。
+
+雖然 Delta Chat 可以免費使用並且是開源的，但開發需要資金。幫助我們保持 Delta Chat 的獨立性，並在未來讓它更棒。
 
 https://delta.chat/donate</translation>
     </message>
@@ -3650,7 +3656,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Outgoing video call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;outgoing_video_call&quot;.</extracomment>
-        <translation>撥出視訊通話</translation>
+        <translation>撥出視像通話</translation>
     </message>
     <message>
         <source>Incoming audio call</source>
@@ -3660,7 +3666,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Incoming video call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;incoming_video_call&quot;.</extracomment>
-        <translation>撥出視訊通話</translation>
+        <translation>撥入視像通話</translation>
     </message>
     <message>
         <source>You changed the chat description.</source>

@@ -374,7 +374,11 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>మీరు ఈ పరిచయాన్ని రద్దుచేయాలని నిర్ణయించుకున్నారా?</translation>
+        <translation>ఈ పరిచయాన్ని నిరోధించాలా?
+
+నిరోధించిన పరిచయాల నుండి వచ్చే నేరు సందేశాలు, వారు సృష్టించిన గుంపులు కనిపించవు.
+
+నిరోధించిన పరిచయాలు ఉన్న ఇతర గుంపుల్లో వారి సందేశాలు కనిపిస్తూనే ఉంటాయి.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>

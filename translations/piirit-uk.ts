@@ -3223,11 +3223,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Виходьте на зв&apos;язок!
 
-🙌 Торкніться &quot;QR-код&quot; на головному екрані обох пристроїв. Виберіть &quot;Відсканувати QR-код&quot; на одному пристрої та наведіть його на інший
+🙌 Торкніться &quot;QR-код&quot; на головному екрані обох пристроїв. Виберіть &quot;Сканувати QR-код&quot; на одному пристрої та наведіть його на інший
 
-🌍 Якщо ви не перебуваєте в одній кімнаті, відскануйте за допомогою відеодзвінка або поділіться посиланням-запрошенням зі сторінки &quot;Відсканувати QR-код&quot;
+🌍 Якщо ви не перебуваєте в одній кімнаті, відскануйте за допомогою відеодзвінка або поділіться посиланням-запрошенням зі сторінки &quot;Сканувати QR-код&quot;
 
-Потім: Насолоджуйтесь спілкуванням у найбільшій децентралізованій мережі, яка коли-небудь існувала -- електронній пошті. І, на відміну від інших популярних додатків, без централізованого контролю, відстеження або продажу вас, друзів, колег чи сім&apos;ї великим організаціям.</translation>
+Потім: насолоджуйтесь децентралізованим месенджером. На відміну від інших популярних додатків, без централізованого контролю, стеження та продажу вас, друзів, колег чи сім&apos;ї великим організаціям.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3595,7 +3595,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Встановлення гарантованого наскрізного шифрування, будь ласка, зачекайте...</translation>
+        <translation>Встановлення з&apos;єднання, будь ласка, зачекайте…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3666,7 +3666,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>У вкладенні міститься анонімна статистика використання, яка допомагає нам покращити Delta Chat. Дивіться https://delta.чат/help#statssending для отримання додаткової інформації. Дякуємо!</translation>
+        <translation>У вкладенні міститься анонімна статистика використання, яка допомагає нам покращити Delta Chat. Дивіться https://delta.chat/help#statssending для отримання додаткової інформації. Дякуємо!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

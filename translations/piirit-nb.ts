@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Blokkere denne kontakten? Du vil ikke lenger motta meldinger fra kontakten.</translation>
+        <translation>Blokkere denne kontakten?
+
+Direktemeldinger og grupper opprettet av blokkerte kontakter vises ikke.
+
+I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Fjern blokkering av denne kontakten? Du vil igjen kunne motta meldinger fra kontakten.</translation>
+        <translation>Fjern blokkering av denne kontakten?</translation>
     </message>
 </context>
 <context>
@@ -440,7 +444,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Incoming video call</source>
-        <translation>Inkommende videosamtale</translation>
+        <translation>Innkommende videosamtale</translation>
     </message>
 </context>
 <context>
@@ -498,7 +502,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Incoming video call</source>
-        <translation>Inkommende videosamtale</translation>
+        <translation>Innkommende videosamtale</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s bekreftet.</translation>
+        <translation>%1$s er introdusert.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3204,11 +3208,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Ta kontakt!
 
-🙌 Trykk &quot;QR-kode&quot; begge enhetenes hovedskjerm. Velg &quot;Skann QR-kode&quot; på den ene enheten, og pek med kameraet på den andre
+🙌 Trykk på &quot;QR-kode&quot; på hovedskjermen på begge enhetene. Velg &quot;Skann QR-kode&quot; på den ene enheten, og pek med kameraet på den andre
 
 🌍 Hvis enhetene ikke er i samme rom, skann i en videosamtale eller del en invitasjonslenke fra &quot;Skann QR-kode&quot;
 
-Så kan du ta del i en meldingstjeneste som er bygget på det største desentraliserte nettverket som noen gang er laget: e-post. Og, i motsetning til andre populære apper, uten sentral kontroll, sporing, og salg av data om deg, dine venner, dine kolleger, eller din familie til store selskaper.</translation>
+Deretter: Nyt en desentralisert meldingsopplevelse. I motsetning til andre populære apper, uten sentral kontroll, uten sporing og uten å selge deg, venner, kolleger eller familie til store organisasjoner.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3326,7 +3330,7 @@ Venter på svar fra enheten til %2$s…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s svarte, venter på å bli lagt til i gruppen…</translation>
+        <translation>%1$s svarte. Venter på at du blir lagt til i gruppen…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3531,11 +3535,7 @@ Venter på svar fra enheten til %2$s…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Forfatt den første meldingen, noe som lar andre svare i gruppen.
-
-• Det er greit at ikke alle medlemmer bruker Delta Chat.
-
-• Levering av den første meldingen kan ta sin tid.</translation>
+        <translation>Andre ser ikke denne gruppen før du har sendt den første meldingen.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3676,12 +3676,12 @@ Venter på svar fra enheten til %2$s…</translation>
     <message>
         <source>Incoming audio call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;incoming_audio_call&quot;.</extracomment>
-        <translation>Inkommende lydsamtale</translation>
+        <translation>Innkommende lydsamtale</translation>
     </message>
     <message>
         <source>Incoming video call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;incoming_video_call&quot;.</extracomment>
-        <translation>Inkommende videosamtale</translation>
+        <translation>Innkommende videosamtale</translation>
     </message>
     <message>
         <source>You changed the chat description.</source>

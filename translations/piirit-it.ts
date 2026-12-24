@@ -1060,7 +1060,7 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Non salvare</translation>
+        <translation>Rimuovi dai salvati</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -3212,7 +3212,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Se non siete nella stessa stanza, esegui la scansione tramite videochiamata o condividi un collegamento di invito da &quot;Scansiona codice QR&quot;
 
-Quindi: goditi la ​​tua esperienza di messaggistica sulla più grande rete decentralizzata mai esistita: l&apos;E-mail. E a differenza di altre app popolari, senza controllo centrale né monitoraggio o vendita dei tuoi dati, ne dei tuoi amici, colleghi o familiari a grandi organizzazioni.</translation>
+Quindi: goditi la tua esperienza di messaggistica decentralizzata. A differenza di altre app popolari, senza controllo centrale, senza tracciamento e senza vendere te, i tuoi amici, i colleghi o la famiglia a grandi organizzazioni.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3330,7 +3330,7 @@ In attesa che il dispositivo di %2$s risponda…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s ha risposto, in attesa di essere aggiunto al gruppo…</translation>
+        <translation>%1$s ha risposto. In attesa che ti aggiungano al gruppo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3580,7 +3580,7 @@ In attesa che il dispositivo di %2$s risponda…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Impostazione della crittografia end-to-end, attendere...</translation>
+        <translation>Connessione in corso, attendere…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3651,7 +3651,7 @@ In attesa del dispositivo di %2$s che risponda…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>L&apos;allegato contiene statistiche di utilizzo anonime, che ci aiutano a migliorare Delta Chat. Grazie!</translation>
+        <translation>L&apos;allegato contiene statistiche di utilizzo anonime, che ci aiutano a migliorare Delta Chat. Per maggiori informazioni vedi https://delta.chat/help#statssending. Grazie!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

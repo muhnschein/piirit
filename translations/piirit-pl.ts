@@ -1064,7 +1064,7 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Przywróć</translation>
+        <translation>Usuń z zapisanych</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -3180,7 +3180,7 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>Kontakt %1$s zweryfikowany.</translation>
+        <translation>Kontakt %1$s został przedstawiony.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3223,9 +3223,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Skontaktuj się!
 
-🙌 Dotknij „Kod QR” na ekranie głównym obu urządzeń. Wybierz opcję „Zeskanuj kod QR” na jednym urządzeniu i skieruj go na drugie
+🙌 Dotknij „Kod QR” na ekranie głównym obu urządzeń. Wybierz opcję „Skanuj kod QR” na jednym urządzeniu i skieruj go na drugie
 
-🌍 Jeśli nie znajdujesz się w tym samym pomieszczeniu, zeskanuj kod podczas rozmowy wideo lub udostępnij link z zaproszeniem w sekcji „Zeskanuj kod QR”
+🌍 Jeśli nie znajdujesz się w tym samym pomieszczeniu, zeskanuj kod podczas rozmowy wideo lub udostępnij link z zaproszeniem w sekcji „Skanuj kod QR”
 
 Następnie: korzystaj ze zdecentralizowanego komunikatora. W przeciwieństwie do innych popularnych aplikacji bez centralnej kontroli, śledzenia lub sprzedawania Ciebie, znajomych, współpracowników lub rodziny dużym organizacjom.</translation>
     </message>
@@ -3345,7 +3345,7 @@ Czekam na odpowiedź urządzenia %2$s…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>Użytkownik %1$s odpowiedział, czekając na dodanie do grupy…</translation>
+        <translation>Użytkownik %1$s odpowiedział. Czekam na dodanie do grupy…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3627,7 +3627,7 @@ https://delta.chat/pl/donate</translation>
     <message>
         <source>Missed call</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;missed_call&quot;.</extracomment>
-        <translation>Połączenie anulowane</translation>
+        <translation>Nieodebrane połączenie</translation>
     </message>
     <message>
         <source>You left the channel.</source>

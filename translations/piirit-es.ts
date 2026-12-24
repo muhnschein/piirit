@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>¿Bloquear este contacto? Ya no recibirás mensajes ni se mostrarán grupos creados por contactos bloqueados. En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</translation>
+        <translation>¿Bloquear este contacto?
+
+No se mostrarán los mensajes directos ni los grupos creados por contactos bloqueados.
+
+En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>¿Desbloquear este contacto? Una vez más podrá recibir mensajes de este contacto.</translation>
+        <translation>¿Desbloquear este contacto?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s verificado.</translation>
+        <translation>%1$s presentado.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3204,11 +3208,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>¡Ponte en contacto!
 
-🙌 Toca &quot;Código QR&quot; en la pantalla principal de ambos dispositivos. Elija &quot;Escanear código QR&quot; en un dispositivo y apúntelo al otro
+🙌 Toca &quot;Código QR&quot; en la pantalla principal de ambos dispositivos. Elige &quot;Escanear código QR&quot; en uno y apúntalo al otro
 
-🌍 Si no está en la misma habitación, escanee mediante videollamada o comparta un enlace de invitación desde &quot;Escanear código QR&quot;
+🌍 Si no estáis en la misma habitación, escanea por videollamada o comparte un enlace de invitación desde &quot;Escanear código QR&quot;
 
-Entonces: disfrute de su experiencia de mensajería a través de la red descentralizada más grande que jamás haya existido: el correo electrónico. Y a diferencia de otras aplicaciones populares, sin control central ni seguimiento ni venta de usted, amigos, colegas o familiares a grandes organizaciones.</translation>
+Después: disfruta de una mensajería descentralizada. A diferencia de otras aplicaciones populares, sin control central, sin rastreo y sin venderte a ti ni a tus amigos, colegas o familiares a grandes organizaciones.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3326,7 +3330,7 @@ Esperando que el dispositivo de %2$s responda…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s respondió, esperando ser agregado al grupo…</translation>
+        <translation>%1$s respondió. Esperando a que te añadan al grupo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3576,7 +3580,7 @@ Esperando que el dispositivo de %2$s responda…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Estableciendo cifrado de extremo a extremo garantizado, por favor, espere...</translation>
+        <translation>Estableciendo conexión, espera…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!

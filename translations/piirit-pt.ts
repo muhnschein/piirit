@@ -382,7 +382,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Desbloquear esse contacto? Poderá mais uma vez receber mensagens deste contacto.</translation>
+        <translation>Desbloquear este contacto?</translation>
     </message>
 </context>
 <context>
@@ -413,7 +413,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     </message>
     <message>
         <source>Blocked contacts</source>
-        <translation>Bloquear contactos</translation>
+        <translation>Contactos bloqueados</translation>
     </message>
     <message>
         <source>Blocked contacts will appear here.</source>
@@ -3165,7 +3165,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s verificado.</translation>
+        <translation>%1$s apresentado.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3330,7 +3330,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s respondeu, a aguardar ser adicionado ao grupo…</translation>
+        <translation>%1$s respondeu. A aguardar que te adicionem ao grupo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3340,7 +3340,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>Scan to join group %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;.</extracomment>
-        <translation>Digitalize para se juntar ao geupo %1$s.</translation>
+        <translation>Digitalize para se juntar ao grupo %1$s</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -3535,11 +3535,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Componha a primeira mensagem, permitindo que outras pessoas respondam dentro deste grupo.
-
-• Tudo bem se nem todos os membros usarem o Delta Chat.
-
-• A entrega da primeira mensagem pode demorar um pouco.</translation>
+        <translation>Os outros só verão este grupo depois de enviares uma primeira mensagem.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3584,7 +3580,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>A estabelecer ligação cifrada de ponta-a-ponta, por favor aguarde…</translation>
+        <translation>A estabelecer ligação, aguarde…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!

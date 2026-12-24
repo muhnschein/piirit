@@ -3580,7 +3580,7 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Panen aluse läbivale krüptimisele…</translation>
+        <translation>Loon ühendust, palun oota…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3651,7 +3651,7 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>Selles manuses leidub anonüümne statistika rakenduse kasutuse kohta ja see aitab meil Delta Chatti paremaks muuta. Suur tänu!</translation>
+        <translation>Selles manuses leidub anonüümne statistika rakenduse kasutuse kohta ja see aitab meil Delta Chatti paremaks muuta. Lisateavet leiad aadressilt https://delta.chat/help#statssending. Suur tänu!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

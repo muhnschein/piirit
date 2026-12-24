@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Blokér kontakt? Du vil ikke modtage beskeder fra denne kontakt mere.</translation>
+        <translation>Bloker denne kontakt?
+
+Direkte beskeder og grupper oprettet af blokerede kontakter vises ikke.
+
+I andre grupper med blokerede kontakter vises deres beskeder stadig.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Fjern blokering af kontakt? Du vil igen kunne modtage beskeder fra denne kontakt.</translation>
+        <translation>Fjern blokering af kontakt?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s bekræftet.</translation>
+        <translation>%1$s er introduceret.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3326,7 +3330,7 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s har svaret, venter på at blive tilføjet til gruppen…</translation>
+        <translation>%1$s har svaret. Venter på, at du bliver tilføjet til gruppen…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3531,11 +3535,7 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Skriv første besked, tillader andre at svare i denne gruppe.
-
-• Det er o.k hvis ikke alle medlemmer bruger Delta Chat.
-
-• Levering af første besked kan tage nogen tid.</translation>
+        <translation>Andre ser først denne gruppe, når du har sendt den første besked.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>

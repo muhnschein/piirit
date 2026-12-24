@@ -375,9 +375,9 @@ Direct messages or groups created by blocked contacts will not show up.
 Other groups with blocked contacts will still show their messages.</source>
         <translation>屏蔽此联系人？
 
-被屏蔽的联系人所创建的直接消息或群组将不会显示。
+被屏蔽的联系人发送的私信和创建的群组将不会显示。
 
-被屏蔽的联系人所创建的其他群组仍将显示他们的消息。</translation>
+在其他有被屏蔽联系人的群组中，仍会显示他们的消息。</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
@@ -3150,7 +3150,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s 已验证。</translation>
+        <translation>%1$s 已介绍。</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3315,7 +3315,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s 已回复，等待被加入群组…</translation>
+        <translation>%1$s 已回复，等待你被加入群组…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3450,7 +3450,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_other&quot;.</extracomment>
-        <translation>%1$s 将消息定时销毁计时器设为 1 天</translation>
+        <translation>%1$s 将消息定时销毁计时器设为 1 周</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
@@ -3495,12 +3495,12 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>您将消失消息计时器设置为 1 年。</translation>
+        <translation>你将消息定时销毁计时器设为 1 年</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_other&quot;.</extracomment>
-        <translation>%1$s 将消失消息计时器设置为 1 年。</translation>
+        <translation>%1$s 将消息定时销毁计时器设为 1 年</translation>
     </message>
     <message>
         <source>Scan to set up second device for %1$s</source>

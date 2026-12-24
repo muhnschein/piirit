@@ -3575,12 +3575,12 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You reacted %1$s to &quot;%2$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;reaction_by_you&quot;.</extracomment>
-        <translation>Reagiral si %1$s na &quot;%2$s&quot;</translation>
+        <translation>Reagirali ste z %1$s na &quot;%2$s&quot;</translation>
     </message>
     <message>
         <source>%1$s reacted %2$s to &quot;%3$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;reaction_by_other&quot;.</extracomment>
-        <translation>%1$s je reagiral %2$s na &quot;%3$s&quot;</translation>
+        <translation>%1$s je reagiral(a) z %2$s na &quot;%3$s&quot;</translation>
     </message>
     <message>
         <source>Member %1$s removed.</source>
@@ -3610,7 +3610,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Vzpostavljanje povezave, prosimo počakajte...</translation>
+        <translation>Vzpostavljanje povezave, prosimo počakajte…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!

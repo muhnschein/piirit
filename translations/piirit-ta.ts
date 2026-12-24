@@ -374,7 +374,11 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>இந்த தொடர்பை முடக்கவா ?</translation>
+        <translation>இந்தத் தொடர்பைத் தடுக்கவா?
+
+தடுக்கப்பட்ட தொடர்புகளின் நேரடிச் செய்திகளும் அவர்கள் உருவாக்கிய குழுக்களும் காட்டப்படாது.
+
+தடுக்கப்பட்ட தொடர்புகள் உள்ள மற்ற குழுக்களில் அவர்களின் செய்திகள் தொடர்ந்து காட்டப்படும்.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
@@ -409,7 +413,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Blocked contacts</source>
-        <translation>தடுக்கபட்ட தொடர்புகள்</translation>
+        <translation>தடுக்கப்பட்ட தொடர்புகள்</translation>
     </message>
     <message>
         <source>Blocked contacts will appear here.</source>
@@ -3050,7 +3054,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Blocked contacts</source>
-        <translation>தடுக்கபட்ட தொடர்புகள்</translation>
+        <translation>தடுக்கப்பட்ட தொடர்புகள்</translation>
     </message>
     <message numerus="yes">
         <source>%n contact(s)</source>

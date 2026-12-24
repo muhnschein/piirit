@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Да бъде ли блокиран този контакт? Повече няма да получавате съобщения от него.</translation>
+        <translation>Да бъде ли блокиран този контакт?
+
+Директните съобщения и групите, създадени от блокирани контакти, няма да се показват.
+
+В други групи с блокирани контакти техните съобщения ще продължат да се показват.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Да бъде ли отблокиран този контакт? Ще можете отново да получавате съобщения от него.</translation>
+        <translation>Да бъде ли отблокиран този контакт?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s е проверен.</translation>
+        <translation>%1$s е представен.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3208,7 +3212,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Ако двете устройства не се намират в една и съща стая, сканирайте посредством видео обаждане или споделете връзка с покана от &quot;Сканиране на QR код&quot;
 
-След това: Насладете се на изживяването да обменяте съобщения през най-голямата децентрализирана мрежа, която някога е съществувала: електронната поща. And in contrast to other popular apps, without central control or tracking or selling you, friends, colleagues or family out to large organizations.</translation>
+След това: насладете се на децентрализирания месинджър. За разлика от други популярни приложения – без централен контрол, без проследяване и без Вие, приятелите, колегите или семейството Ви да бъдете продавани на големи организации.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3302,7 +3306,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
     <message>
         <source>Error: %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;error_x&quot;.</extracomment>
-        <translation>Грешка:%1$s</translation>
+        <translation>Грешка: %1$s</translation>
     </message>
     <message>
         <source>Messages</source>
@@ -3416,7 +3420,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You disabled disappearing messages timer.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_disabled_by_you&quot;.</extracomment>
-        <translation>Таймерът на изчезващите съобщения е деактивиран от мен</translation>
+        <translation>Деактивирахте таймера на изчезващите съобщения.</translation>
     </message>
     <message>
         <source>Disappearing messages timer disabled by %1$s.</source>
@@ -3426,12 +3430,12 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>Установихте таймера на изчезващите съобщения на %1$s</translation>
+        <translation>Установихте таймера на изчезващите съобщения на %1$s секунди</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_other&quot;.</extracomment>
-        <translation>Таймерът на изчезващите съобщение е установен на %1$sсек. от %2$s.</translation>
+        <translation>Таймерът на изчезващите съобщения е установен на %1$s сек. от %2$s.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
@@ -3576,7 +3580,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Установява се гарантирано криптиране от край до край, моля изчакайте…</translation>
+        <translation>Установява се връзка, моля, изчакайте…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!

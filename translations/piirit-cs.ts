@@ -2246,7 +2246,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Při vypnutém čtení potvrzení se nezobrazí potvrzení o příjetí od ostatních.</translation>
+        <translation>Pokud jsou potvrzení o přečtení vypnutá, neuvidíte ani potvrzení o přečtení od ostatních.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2690,7 +2690,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Přenášení...</translation>
+        <translation>Přenášení…</translation>
     </message>
 </context>
 <context>
@@ -2768,7 +2768,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Přenášení...</translation>
+        <translation>Přenášení…</translation>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
@@ -3180,7 +3180,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>Uživatel %1$s ověřen.</translation>
+        <translation>Uživatel %1$s byl představen.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3223,11 +3223,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Spojte se!
 
-🙌 Stiskněte &quot;QR kód&quot; na hlavní obrazovcé obou zařízení. Vyberte &quot;Naskenovat QR kód&quot; na jednom zařízení a namiřte jej na druhé
+🙌 Na hlavní obrazovce obou zařízení klepněte na „QR kód“. Na jednom zařízení zvolte „Skenovat QR kód“ a namiřte ho na druhé
 
-🌍 Nejste-li ve stejné místnosti, naskenujte kód přes videohovor nebo nasdílejte odkaz z obrazovky &quot;Naskenovat QR kód&quot;
+🌍 Nejste-li ve stejné místnosti, naskenujte kód přes videohovor nebo nasdílejte odkaz pozvánky přes „Skenovat QR kód“
 
-Poté už si jen užívejte posílání zpráv na největší decentralizované síti všech dob: e-mailu. A navíc - narozdíl od jiných populárních aplikací - bez centralizované kontroly, sledování, či zaprodávání vás a vašich přátel, kolegů či rodin velkým organizacím.</translation>
+A pak si užívejte decentralizované posílání zpráv. Na rozdíl od jiných populárních aplikací bez centrální kontroly, bez sledování a bez prodávání vás, přátel, kolegů či rodiny velkým organizacím.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3301,17 +3301,17 @@ Aktualizace najdete na https://get.delta.chat nebo v obchodě s aplikacemi.</tra
     <message>
         <source>Connecting…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_connecting&quot;.</extracomment>
-        <translation>Připojování...</translation>
+        <translation>Připojování…</translation>
     </message>
     <message>
         <source>Updating…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_updating&quot;.</extracomment>
-        <translation>Aktualizace...</translation>
+        <translation>Aktualizace…</translation>
     </message>
     <message>
         <source>Sending…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;sending&quot;.</extracomment>
-        <translation>Odesílání...</translation>
+        <translation>Odesílání…</translation>
     </message>
     <message>
         <source>Last message sent successfully.</source>
@@ -3340,12 +3340,12 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
         <translation>Uživatel %1$s vás pozval do této skupiny.
 
-Čekání na odpověď od zařízení uživatele %2$s...</translation>
+Čekání na odpověď od zařízení uživatele %2$s…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>Uživatel %1$s odpověděl, čekání na přidání do skupiny...</translation>
+        <translation>Uživatel %1$s odpověděl, čekání na přidání do skupiny…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3495,7 +3495,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s hodinách ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s hodin.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3505,7 +3505,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s dnech ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s dní.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3515,7 +3515,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s týdnech ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s týdnů.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3530,7 +3530,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_other&quot;.</extracomment>
-        <translation>Časovač zmizení zpráv nastavený na 1 rok pomocí %1$s.</translation>
+        <translation>Uživatel %1$s změnil časovač mizejících zpráv na 1 rok.</translation>
     </message>
     <message>
         <source>Scan to set up second device for %1$s</source>
@@ -3595,7 +3595,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Navazování koncově šifrovaného spojení, prosím, čekejte...</translation>
+        <translation>Navazuje se spojení, čekejte prosím…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3649,9 +3649,9 @@ https://delta.chat/donate</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s vás pozval, abyste se připojili k tomuto kanálu. 
+        <translation>Uživatel %1$s vás pozval do tohoto kanálu.
 
- Čekáme na zařízení %2$s odpovědět...</translation>
+Čekání na odpověď od zařízení uživatele %2$s…</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
@@ -3666,7 +3666,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>Příloha obsahuje anonymní statistiky používání, které nám pomáhají zlepšovat službu Delta Chat. Děkujeme vám!</translation>
+        <translation>Příloha obsahuje anonymní statistiky používání, které nám pomáhají zlepšovat Delta Chat. Více informací najdete na https://delta.chat/help#statssending. Děkujeme!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

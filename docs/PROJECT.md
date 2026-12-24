@@ -35,7 +35,7 @@ One finished sentence per string:
 
 - One clause, subject + verb. No fragment coda, epigram, rule of three.
 - Literal verbs ("formats" not "draws", "stores" not "holds"); plain over phrasal ("copy" not "take over").
-- Delta Chat's noun where it has one; better, its whole string verbatim: `values-<lang>/strings.xml` translation comes along, community-proofread.
+- Delta Chat's noun where it has one; better, its whole string verbatim: `values-<lang>/strings.xml` translation comes along, community-proofread. Some are wrong or translate older English (#584): read each against source, correct here.
 - Sentence case; `…`, not three dots.
 
 Changed source string orphans translation in every catalog; `tests/translation_catalogs.rs` fails until all refilled. Wrong English costs 39×.

@@ -373,11 +373,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Letiltja ezt a partnerét? Többé nem fog üzeneteket kapni tőle.</translation>
+        <translation>Letiltja ezt a névjegyet?
+
+A letiltott névjegyek közvetlen üzenetei és az általuk létrehozott csoportok nem jelennek meg.
+
+Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Feloldja ennek a partnerének a letiltását? Ezután képes lesz üzeneteket fogadni tőle.</translation>
+        <translation>Feloldja ennek a névjegynek a letiltását?</translation>
     </message>
 </context>
 <context>
@@ -643,7 +647,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ChatListPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Piiritet.</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -1064,7 +1068,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ConversationPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Piiritet.</translation>
     </message>
     <message>
         <source>No messages yet</source>
@@ -1984,7 +1988,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>You write to one person.</source>
-        <translation>Egy emberrel ír.</translation>
+        <translation>Egy embernek ír.</translation>
     </message>
     <message>
         <source>New group</source>
@@ -3106,7 +3110,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Me</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;self&quot;.</extracomment>
-        <translation>Ön</translation>
+        <translation>Én</translation>
     </message>
     <message>
         <source>Draft</source>
@@ -3193,7 +3197,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Ha nincsenek egy helyiségben, olvassa be egy videohívás segítségével, vagy küldjön egy meghívási hivatkozást a „QR-kód beolvasása” menüpontból
 
-Élvezze az üzenetküldési élményt a valaha létezett legnagyobb decentralizált hálózaton: az e-mailen. És más népszerű alkalmazásokkal ellentétben központi kiszolgáló vagy nyomon követés nélkül, illetve anélkül, hogy Önt, partnereit, kollégáit vagy családját nagy szervezeteknek adná el.</translation>
+Ezután élvezze a decentralizált üzenetküldést. Más népszerű alkalmazásokkal ellentétben központi irányítás és nyomon követés nélkül, és anélkül, hogy Önt, barátait, kollégáit vagy családját nagy szervezeteknek adnák el.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3304,14 +3308,14 @@ Ellenőrizze a https://get.delta.chat oldalon vagy az alkalmazásboltban a friss
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s meghívta önt, hogy csatlakozzon ehhez a csoporthoz.
+        <translation>%1$s meghívta Önt, hogy csatlakozzon ehhez a csoporthoz.
 
-%2$s eszközére várakozás a válaszhoz…</translation>
+Várakozás %2$s eszközének válaszára…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s válaszolt, várakozik, hogy fölvegyék a csoportba…</translation>
+        <translation>%1$s válaszolt. Várakozás a csoportba való felvételre…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3486,7 +3490,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_other&quot;.</extracomment>
-        <translation>%2$s az eltűnő üzenetek időzítőjét%1$s hétre állította be.</translation>
+        <translation>%2$s az eltűnő üzenetek időzítőjét %1$s hétre állította be.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
@@ -3506,7 +3510,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️ A profil átkerül az Ön második eszközére.</translation>
+        <translation>ℹ️ A profil átkerült az Ön második eszközére.</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3561,7 +3565,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Garantált végpontok közötti titkosítás létrehozása, várjon…</translation>
+        <translation>Kapcsolat létrehozása, kérjük, várjon…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3617,7 +3621,7 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
         <translation>%1$s meghívta Önt, hogy csatlakozzon ehhez a csatornához.
 
-%2$s eszközének válaszára várakozás…</translation>
+Várakozás %2$s eszközének válaszára…</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>

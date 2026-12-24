@@ -377,9 +377,9 @@ Direct messages or groups created by blocked contacts will not show up.
 Other groups with blocked contacts will still show their messages.</source>
         <translation>Заблокировать этот контакт?
 
-Заблокированные контакты не будут показаны в личных сообщениях или группах, созданных ими.
+Личные сообщения от заблокированных контактов и созданные ими группы не будут показаны.
 
-В других группах сообщения заблокированных контактов, по-прежнему будут видны.</translation>
+В других группах сообщения заблокированных контактов по-прежнему будут видны.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
@@ -1064,7 +1064,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Не сохранять</translation>
+        <translation>Удалить из сохранённых</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -3180,7 +3180,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s подтверждён.</translation>
+        <translation>%1$s представлен(а).</translation>
     </message>
     <message>
         <source>Archived</source>

@@ -361,7 +361,7 @@
     </message>
     <message>
         <source>Unblock contact</source>
-        <translation>Kişiyi Engelleme</translation>
+        <translation>Kişinin engelini kaldır</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -381,7 +381,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Bu kişi engellenmesin mi?</translation>
+        <translation>Bu kişinin engeli kaldırılsın mı?</translation>
     </message>
 </context>
 <context>
@@ -647,7 +647,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <name>ChatListPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;yi yeniden başlatın.</translation>
+        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;i yeniden başlatın.</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -1056,7 +1056,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Kaydetme</translation>
+        <translation>Kaydedilenlerden çıkar</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -1068,7 +1068,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <name>ConversationPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;yi yeniden başlatın.</translation>
+        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;i yeniden başlatın.</translation>
     </message>
     <message>
         <source>No messages yet</source>
@@ -3193,11 +3193,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>İletişime geçin!
 
-🙌 Her iki aygıtın ana ekranındaki “QR Kodu”na dokunun. Bir aygıtta “QR Kodunu Tara”yı seçin ve onu diğerine doğrultun
+🙌 Her iki cihazın ana ekranında &quot;QR kodu&quot; öğesine dokunun. Bir cihazda &quot;QR kodu tara&quot; öğesini seçin ve onu diğerine doğrultun
 
-🌍 Aynı odada değilse, video araması aracılığıyla tarayın ya da “QR Kodu”ndan bir çağırma bağlantısı paylaşın
+🌍 Aynı odada değilseniz görüntülü arama üzerinden tarayın ya da &quot;QR kodu tara&quot; bölümünden bir davet bağlantısı paylaşın
 
-Daha sonra: Şimdiye kadar varolan en büyük merkezi olmayan ağ üzerinden ulak deneyiminizin keyfini çıkarın: E-posta. Ve diğer yaygın uygulamaların tersine, merkezi denetim ya da izleme olmayan ya da sizi, arkadaşlarınızı, iş arkadaşlarınızı ya da ailenizi büyük kuruluşlara satmayan.</translation>
+Sonra: Merkeziyetsiz mesajlaşmanın keyfini çıkarın. Diğer popüler uygulamaların aksine merkezi denetim ve izleme yoktur; siz, arkadaşlarınız, iş arkadaşlarınız ve aileniz büyük kuruluşlara satılmazsınız.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3315,7 +3315,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s yanıtladı; gruba eklenmesi bekleniyor…</translation>
+        <translation>%1$s yanıtladı; gruba eklenmeniz bekleniyor…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3636,7 +3636,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>İlişik, Delta Chat&apos;i geliştirmemize yardımcı olan belirsiz kullanım istatistikleri içerir. Daha fazla bilgi için https://delta.chat/help#statssending adresine bakın. Teşekkür ederiz!</translation>
+        <translation>Ek, Delta Chat&apos;i geliştirmemize yardımcı olan anonim kullanım istatistikleri içerir. Daha fazla bilgi için https://delta.chat/help#statssending adresine bakın. Teşekkür ederiz!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

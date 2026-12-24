@@ -1996,7 +1996,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Lai pievienotu kontaktu, sarakstu sarakstā izmanto „QR kods“.</translation>
+        <translation>Lai pievienotu kontaktu, sarunu sarakstā izmantojiet „QR kods“.</translation>
     </message>
 </context>
 <context>
@@ -3345,7 +3345,7 @@ Gaida %2$s ierīces atbildi…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s atbildēja, gaida pievienošanu grupai…</translation>
+        <translation>%1$s atbildēja. Tiek gaidīts, kad jūs pievienos grupai…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3610,7 +3610,7 @@ https://delta.chat/donate</source>
 
 Lūdzu, apsveriet iespēju ziedot, lai Delta Chat paliktu bezmaksas visiem.
 
-Taču Delta Chat ir bezmaksas un atvērtā koda, attīstība maksā naudu. Palīdziet mums saglabāt Delta Chat neatkarīgu un padarīt to vēl lieliskāku nākotnē.
+Lai gan Delta Chat ir bezmaksas un atvērtā koda, izstrāde maksā naudu. Palīdziet mums saglabāt Delta Chat neatkarīgu un padarīt to vēl lieliskāku nākotnē.
 
 https://delta.chat/donate</translation>
     </message>

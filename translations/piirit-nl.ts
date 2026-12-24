@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Wil je deze contactpersoon blokkeren? Hij/zij kan je geen berichten meer sturen.</translation>
+        <translation>Wil je deze contactpersoon blokkeren?
+
+Directe berichten en groepen die door geblokkeerde contactpersonen zijn gemaakt, worden niet getoond.
+
+In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtbaar.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Wil je deze contactpersoon deblokkeren? Hij/zij kan je wederom berichten sturen.</translation>
+        <translation>Wil je deze contactpersoon deblokkeren?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s is goedgekeurd.</translation>
+        <translation>%1$s is geïntroduceerd.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3206,9 +3210,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🙌 Druk op beide apparaten op het hoofdscherm op ‘QR-code’. Kies vervolgens ‘QR-code scannen’ op het ene apparaat en houd hem boven het andere.
 
-🌍 Als jullie niet ter plaatse zijn, scan de code dan via een videogesprek of deel de code via een uitnodigingslink (‘QR-code delen’).
+🌍 Als jullie niet ter plaatse zijn, scan de code dan via een videogesprek of deel de code via een uitnodigingslink (‘QR-code scannen’).
 
-Daarna kunnen jullie beide vertrouwen op het voeren van gesprekken via het grootste gedecentraliseerde netwerk ooit: e-mail. En in tegenstelling tot andere populaire apps, is er geen centraal beheer, word je niet gevolgd en worden de gegevens van jou, je vrienden, collega&apos;s en familieleden niet verkocht.</translation>
+Daarna: geniet van je gedecentraliseerde berichtenapp. In tegenstelling tot andere populaire apps is er geen centraal beheer, word je niet gevolgd en worden jij, je vrienden, collega&apos;s en familie niet verkocht aan grote organisaties.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3326,7 +3330,7 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s heeft geantwoord en wacht op toelating tot de groep…</translation>
+        <translation>%1$s heeft geantwoord. Er wordt gewacht tot je aan de groep wordt toegevoegd…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3401,7 +3405,7 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
     <message>
         <source>Group image deleted by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_other&quot;.</extracomment>
-        <translation>De groepfoto is verwijderd door %1$s.</translation>
+        <translation>De groepsfoto is verwijderd door %1$s.</translation>
     </message>
     <message>
         <source>You enabled location streaming.</source>
@@ -3531,7 +3535,7 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Stel het eerste bericht op zodat anderen binnen deze groep kunnen reageren.</translation>
+        <translation>Anderen zien deze groep pas nadat je een eerste bericht hebt verstuurd.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3576,7 +3580,7 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Bezig met opzetten van eind-tot-eindversleuteling…</translation>
+        <translation>Verbinding wordt gemaakt, even geduld…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3647,7 +3651,7 @@ Er wordt gewacht op antwoord van het apparaat van %2$s…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>De bijlage bevat anonieme gebruiksstatistieken die ons helpen Delta Chat te verbeteren. Bij voorbaat dank!</translation>
+        <translation>De bijlage bevat anonieme gebruiksstatistieken die ons helpen Delta Chat te verbeteren. Zie https://delta.chat/help#statssending voor meer informatie. Bij voorbaat dank!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>

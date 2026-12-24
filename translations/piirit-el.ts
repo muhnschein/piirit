@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Αποκλεισμός αυτής της επαφής; Δεν θα λαμβάνετε πλέον μηνύματα από αυτούς.</translation>
+        <translation>Αποκλεισμός αυτής της επαφής;
+
+Τα άμεσα μηνύματα και οι ομάδες που δημιουργούν αποκλεισμένες επαφές δεν θα εμφανίζονται.
+
+Σε άλλες ομάδες με αποκλεισμένες επαφές, τα μηνύματά τους θα εξακολουθούν να εμφανίζονται.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Κατάργηση αποκλεισμού αυτής της επαφής; Θα μπορείτε να λαμβάνετε μηνύματα από αυτούς.</translation>
+        <translation>Κατάργηση αποκλεισμού αυτής της επαφής;</translation>
     </message>
 </context>
 <context>
@@ -2119,7 +2123,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Do you want to open this link?</source>
-        <translation>Θέλετε να ανοίξετε αυτό τον σύνδεσμό;</translation>
+        <translation>Θέλετε να ανοίξετε αυτό τον σύνδεσμο;</translation>
     </message>
 </context>
 <context>
@@ -2228,7 +2232,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Αν τα αποδεικτικά ανάγνωσης είναι απενεργοποιημένα, δε θα μπορείς να δεις αποδεικτικά ανάγνωσης από άλλους/ες.</translation>
+        <translation>Αν οι αποδείξεις ανάγνωσης είναι απενεργοποιημένες, δεν θα μπορείτε να δείτε ούτε τις αποδείξεις ανάγνωσης των άλλων.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2579,7 +2583,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Someone who isn&apos;t in your contacts added you to this group. Accept to reply, or delete the group.</source>
         <extracomment>Over the buttons of a group the account was added to by someone it has never written to.</extracomment>
-        <translation>Κάποιος που δεν είναι στις επαφές σας σας πρόσθεσε σε αυτή την ομάδα. Αποδεχτείτε για να απαντήσετε ή διαγράψτε την ομάδα.</translation>
+        <translation>Κάποιος που δεν είναι στις επαφές σας σάς πρόσθεσε σε αυτή την ομάδα. Αποδεχτείτε για να απαντήσετε ή διαγράψτε την ομάδα.</translation>
     </message>
     <message>
         <source>%1 isn&apos;t in your contacts yet. Accept to reply. They won&apos;t be told that you&apos;ve read their messages.</source>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s επαληθεύτηκε.</translation>
+        <translation>Έγινε σύσταση: %1$s.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3230,7 +3234,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 Adjust your clock ⏰🔧 to ensure your messages are received correctly.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_bad_time&quot;.</extracomment>
-        <translation>⚠️ Η ημερομηνία ή η ώρα στη συσκευή σας φαίνεται να είναι μην είναι ακριβής (%1$s).
+        <translation>⚠️ Η ημερομηνία ή η ώρα στη συσκευή σας φαίνεται να μην είναι ακριβής (%1$s).
 
 Προσαρμόστε το ρολόι σας ⏰🔧 για να βεβαιωθείτε ότι τα μηνύματά σας λαμβάνονται σωστά.</translation>
     </message>
@@ -3326,7 +3330,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s απάντησε, αναμονή για να προστεθεί στην ομάδα…</translation>
+        <translation>%1$s απάντησε, αναμονή για να προστεθείτε στην ομάδα…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3391,7 +3395,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Group left by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_left_by_other&quot;.</extracomment>
-        <translation>Ο/Η %1$s έφυγε απ&apos; την ομαδα.</translation>
+        <translation>Ο/Η %1$s έφυγε απ&apos; την ομάδα.</translation>
     </message>
     <message>
         <source>You deleted the group image.</source>

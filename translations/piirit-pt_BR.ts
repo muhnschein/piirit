@@ -374,11 +374,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Bloquear este contato? Você não receberá mais mensagens dele.</translation>
+        <translation>Bloquear este contato?
+
+Mensagens diretas e grupos criados por contatos bloqueados não serão mostrados.
+
+Em outros grupos com contatos bloqueados, as mensagens deles continuarão aparecendo.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Desbloquear este contato? Você voltará a receber mensagens dele.</translation>
+        <translation>Desbloquear este contato?</translation>
     </message>
 </context>
 <context>
@@ -3161,7 +3165,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s verificado.</translation>
+        <translation>%1$s apresentado.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3319,14 +3323,14 @@ Entre em https://get.delta.chat ou seu verifique com seu provedor de aplicativos
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$ste convidou para entrar neste grupo.
+        <translation>%1$s convidou você para entrar neste grupo.
 
-Esperando o dispositivo de %2$s responder...</translation>
+Aguardando resposta do aparelho de %2$s…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$srespondeu, esperando para ser adicionado ao grupo...</translation>
+        <translation>%1$s respondeu. Aguardando sua inclusão no grupo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3531,11 +3535,7 @@ Esperando o dispositivo de %2$s responder...</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Compor a primeira mensagem habilitará os participantes a ingressar no grupo.
-
-• Não tem problema se nem todos usarem o Delta Chat.
-
-• O envio da primeira mensagem pode demorar.</translation>
+        <translation>Os outros só verão este grupo depois que você enviar a primeira mensagem.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>

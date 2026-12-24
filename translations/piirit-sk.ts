@@ -3180,7 +3180,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s overený.</translation>
+        <translation>Používateľ %1$s bol predstavený.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3210,7 +3210,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Messages in this chat are generated on your device to inform about app updates and problems during usage.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_explain&quot;.</extracomment>
-        <translation>Správy v tejto konverzácií sú generované lokálne vašou aplikáciou Delta Chat. Jeho tvorcovia ho používajú na informovanie o aktualizáciách aplikácií a problémoch počas používania.</translation>
+        <translation>Správy v tejto konverzácii sa vytvárajú vo vašom zariadení a informujú vás o aktualizáciách aplikácie a problémoch pri používaní.</translation>
     </message>
     <message>
         <source>Get in contact!
@@ -3225,7 +3225,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🙌 Na hlavnej obrazovke oboch zariadení klepnite na tlačidlo „QR kód“. Na jednom zariadení vyberte možnosť „Skenovať QR kód“ a nasmerujte ho na druhé zariadenie
 
-🌍 Ak nie ste v tej istej miestnosti, naskenujte kód prostredníctvom videohovoru alebo zdieľajte odkaz z obrazovky „QR pozývací kód“
+🌍 Ak nie ste v tej istej miestnosti, naskenujte kód prostredníctvom videohovoru alebo zdieľajte odkaz z obrazovky „Skenovať QR kód“
 
 Potom: Vychutnajte si decentralizovaný zážitok z komunikácie. Na rozdiel od iných populárnych aplikácií tu neexistuje žiadna centrálna kontrola, sledovanie ani predaj vašich údajov, údajov vašich priateľov, kolegov či rodiny veľkým organizáciám.</translation>
     </message>
@@ -3261,7 +3261,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
         <translation>⚠️ Vaša verzia aplikácie Delta Chat môže byť zastaraná.
 
-Môže to spôsobiť problémy, pretože vaši konverzačný partneri používajú novšie verzie – a vám chýbajú najnovšie funkcie 😳
+Môže to spôsobiť problémy, pretože vaši konverzační partneri používajú novšie verzie – a vám chýbajú najnovšie funkcie 😳
 Aktualizácie nájdete na https://get.delta.chat alebo v obchode s aplikáciami.</translation>
     </message>
     <message>
@@ -3331,7 +3331,7 @@ Aktualizácie nájdete na https://get.delta.chat alebo v obchode s aplikáciami.
     <message>
         <source>%1$s of %2$s used</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;part_of_total_used&quot;.</extracomment>
-        <translation>%1$s z %2$svyužitých</translation>
+        <translation>%1$s z %2$s využitých</translation>
     </message>
     <message>
         <source>%1$s invited you to join this group.
@@ -3445,7 +3445,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>Nastavili ste Časovač zmiznutia správ na %1$s sekúnd.</translation>
+        <translation>Nastavili ste časovač zmiznutia správ na %1$s sekúnd.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
@@ -3470,7 +3470,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_other&quot;.</extracomment>
-        <translation>%1$s nastavil(a) Časovač zmiznutia správ na 1 deň.</translation>
+        <translation>%1$s nastavil(a) časovač zmiznutia správ na 1 deň.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
@@ -3520,7 +3520,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_other&quot;.</extracomment>
-        <translation>%2$s nastavil(a) Časovač zmiznutia správ na %1$s týždňov.</translation>
+        <translation>%2$s nastavil(a) časovač zmiznutia správ na %1$s týždňov.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
@@ -3595,7 +3595,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Nadväzovanie šifrovaného spojenia, čakajte prosím…</translation>
+        <translation>Nadväzuje sa spojenie, čakajte prosím…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3649,9 +3649,9 @@ https://delta.chat/donate</translation>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s Vás pozval do tohto kanála.
+        <translation>%1$s vás pozval do tohto kanála.
 
-Čaká sa na odpoveď zariadenia s adresou %2$s …</translation>
+Čakanie na odpoveď zo zariadenia používateľa %2$s…</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>

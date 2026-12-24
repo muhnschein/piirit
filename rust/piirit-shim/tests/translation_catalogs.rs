@@ -8,7 +8,7 @@
 //! `piirit.ts` is untranslated source; `piirit-en.ts` exists only for plural
 //! forms: both held to different rules.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -215,4 +215,156 @@ fn every_translation_keeps_its_placeholders() {
          raw marker, or the wrong name in the wrong place:\n  {}",
         problems.join("\n  ")
     );
+}
+
+struct Entry {
+    catalog: String,
+    context: String,
+    source: String,
+    translation: String,
+}
+
+/// Every plain translation of every language but English; plural forms left out.
+fn entries() -> Vec<Entry> {
+    let mut entries = Vec::new();
+    for entry in fs::read_dir(translations_dir())
+        .unwrap_or_else(|err| panic!("read translations/: {err}"))
+        .flatten()
+    {
+        let catalog = entry.file_name().to_string_lossy().into_owned();
+        if !(catalog.starts_with("piirit-")
+            && entry.path().extension().is_some_and(|ext| ext == "ts"))
+            || catalog == "piirit-en.ts"
+        {
+            continue;
+        }
+        let text =
+            fs::read_to_string(entry.path()).unwrap_or_else(|err| panic!("read {catalog}: {err}"));
+        for chunk in text.split("<context>").skip(1) {
+            let context = chunk
+                .split("<name>")
+                .nth(1)
+                .and_then(|rest| rest.split("</name>").next())
+                .unwrap_or_default();
+            for (source, translation) in messages(chunk) {
+                if translation.is_empty() || translation.contains("<numerusform>") {
+                    continue;
+                }
+                entries.push(Entry {
+                    catalog: catalog.clone(),
+                    context: context.to_string(),
+                    source,
+                    translation,
+                });
+            }
+        }
+    }
+    entries.sort_by(|a, b| (&a.catalog, &a.source).cmp(&(&b.catalog, &b.source)));
+    assert!(
+        entries.len() > 20_000,
+        "only {} translations read; did the catalog format change?",
+        entries.len()
+    );
+    entries
+}
+
+/// Chat list shows only these words: "missed" that says "cancelled", or one
+/// week that says one day, is a wrong fact.
+#[test]
+fn different_calls_and_timers_read_differently() {
+    let mut seen: BTreeMap<(String, String), String> = BTreeMap::new();
+    let mut problems = Vec::new();
+    for entry in entries() {
+        let source = &entry.source;
+        if entry.context != "StockStrings"
+            || !(source.ends_with(" call")
+                || source.starts_with("Disappearing messages timer set to")
+                || source.starts_with("You set disappearing messages timer to"))
+        {
+            continue;
+        }
+        let key = (entry.catalog.clone(), entry.translation.clone());
+        if let Some(other) = seen.insert(key, source.clone()) {
+            problems.push(format!(
+                "{}: {source:?} and {other:?} are both {:?}",
+                entry.catalog, entry.translation
+            ));
+        }
+    }
+    assert!(
+        seen.len() > 700,
+        "only {} calls and timers found",
+        seen.len()
+    );
+    assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
+}
+
+/// Letter of a script written with spaces: Latin, Greek, Cyrillic.
+fn spaced_letter(c: Option<char>) -> bool {
+    c.is_some_and(|c| c.is_alphabetic() && c < '\u{530}')
+}
+
+#[test]
+fn a_placeholder_is_not_glued_to_a_word() {
+    let mut problems = Vec::new();
+    for entry in entries() {
+        let text = &entry.translation;
+        for (at, _) in text.match_indices('%') {
+            let rest = text[at + 1..].trim_start_matches(|c: char| c.is_ascii_digit());
+            if rest.len() == text.len() - at - 1 {
+                continue; // A percent sign.
+            }
+            let after = rest.strip_prefix("$s").unwrap_or(rest);
+            if spaced_letter(text[..at].chars().next_back()) || spaced_letter(after.chars().next())
+            {
+                problems.push(format!("{}: {text:?}", entry.catalog));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
+}
+
+/// Translation of an older source text shows here: other paragraphs.
+#[test]
+fn every_translation_has_the_paragraphs_of_its_source() {
+    let mut problems = Vec::new();
+    for entry in entries() {
+        let paragraphs = |text: &str| text.split("\n\n").count();
+        let (wanted, found) = (paragraphs(&entry.source), paragraphs(&entry.translation));
+        if wanted != found || entry.source.contains('\n') != entry.translation.contains('\n') {
+            problems.push(format!(
+                "{}: {:?} has {wanted} paragraphs, its translation {found}",
+                entry.catalog, entry.source
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
+}
+
+/// Site a text points to: gone or misspelt, reader finds nothing. Path may name the language.
+#[test]
+fn every_translation_keeps_the_sites_of_its_source() {
+    let sites = |text: &str| -> BTreeSet<String> {
+        text.split("https://")
+            .skip(1)
+            .map(|rest| {
+                rest.chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '-')
+                    .collect::<String>()
+                    .trim_end_matches('.')
+                    .to_string()
+            })
+            .collect()
+    };
+    let mut problems = Vec::new();
+    for entry in entries() {
+        let (wanted, found) = (sites(&entry.source), sites(&entry.translation));
+        if wanted != found {
+            problems.push(format!(
+                "{}: {:?} names {wanted:?}, its translation {found:?}",
+                entry.catalog, entry.source
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
 }
