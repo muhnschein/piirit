@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::RpcError;
+use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 
 use crate::core::{connection, reconcile_rows};
@@ -256,16 +256,14 @@ impl ContactList {
             }
         });
 
-        let method = if blocked {
-            "block_contact"
-        } else {
-            "unblock_contact"
-        };
         runtime.spawn(async move {
-            let result = rpc
-                .call::<_, ()>(method, (account_id, contact_id))
-                .await
-                .map_err(|err| err.to_string());
+            let result = if blocked {
+                block_contact(&rpc, account_id, contact_id).await
+            } else {
+                rpc.call::<_, ()>("unblock_contact", (account_id, contact_id))
+                    .await
+                    .map_err(|err| err.to_string())
+            };
             done(result);
         });
     }
@@ -543,6 +541,27 @@ enum Followed {
     Chat(u32),
     /// Code and its relay.
     Relay(String, String),
+}
+
+/// Block contact. Live location to their chat stopped first: core goes on sending it, and finds
+/// no blocked chat by contact.
+pub(crate) async fn block_contact(
+    rpc: &RpcClient,
+    account_id: u32,
+    contact_id: u32,
+) -> Result<(), String> {
+    let block = async {
+        let chat: Option<u32> = rpc
+            .call("get_chat_id_by_contact_id", (account_id, contact_id))
+            .await?;
+        if let Some(chat_id) = chat {
+            rpc.call::<_, ()>("send_locations_to_chat", (account_id, chat_id, 0))
+                .await?;
+        }
+        rpc.call::<_, ()>("block_contact", (account_id, contact_id))
+            .await
+    };
+    block.await.map_err(|err| err.to_string())
 }
 
 /// Payload not followed: not an invite. Core's word in brackets.
