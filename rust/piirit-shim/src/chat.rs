@@ -26,7 +26,8 @@ static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
 
 /// One draft call's place in its chat's line. Core answers calls concurrently and each call is
 /// its own task: page left writes, page reopened reads, read could win and find nothing.
-struct DraftTurn {
+/// Profile's name and bio line up as chat 0 (`profile.rs`).
+pub(crate) struct DraftTurn {
     chat: (u32, u32),
     id: u64,
     before: Option<oneshot::Receiver<()>>,
@@ -36,7 +37,7 @@ struct DraftTurn {
 
 impl DraftTurn {
     /// Line up behind chat's last draft call. On Qt thread: asked order is line order.
-    fn take(account_id: u32, chat_id: u32) -> Self {
+    pub(crate) fn take(account_id: u32, chat_id: u32) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let chat = (account_id, chat_id);
@@ -55,7 +56,7 @@ impl DraftTurn {
     }
 
     /// Until call before is answered (or given up).
-    async fn reached(&mut self) {
+    pub(crate) async fn reached(&mut self) {
         if let Some(before) = self.before.take() {
             before.await.ok();
         }
