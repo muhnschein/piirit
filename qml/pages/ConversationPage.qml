@@ -339,6 +339,15 @@ Page {
         }
     }
 
+    InviteFollower {
+        id: invites
+        accountId: page.accountId
+        chatId: page.chatId
+        stack: pageStack
+        ready: page.status === PageStatus.Active
+        onFailed: page.errorMessage = message
+    }
+
     // Flash, then gone.
     Timer {
         id: foundFlash
@@ -704,10 +713,15 @@ Page {
         onSaveRequested: attachmentSaver.keep(fileUrl, fileName)
         onFullTextRequested: pageStack.push(Qt.resolvedUrl("MessagePage.qml"), {
             accountId: page.accountId,
+            chatId: page.chatId,
             messageId: messageId,
             senderName: author,
             markdownMode: Settings.markdownMode
         })
+        onInviteRequested: {
+            page.errorMessage = ""
+            invites.ask(link)
+        }
         onAppRequested: page.openApp(messageId)
         onCallRequested: page.callFromRow(messageId, outgoing, callState, hasVideo)
         onDownloadRequested: messages.download_full(messageId)

@@ -119,6 +119,8 @@ SilicaListView {
     signal saveRequested(url fileUrl, string fileName)
     /// Author travels: row may be gone by build.
     signal fullTextRequested(int messageId, string author)
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Rest of a message held back by the download limit.
     signal downloadRequested(int messageId)
     /// Webxdc app tapped; page runs it.
@@ -966,6 +968,7 @@ SilicaListView {
                                                     previewWidth, model.message_id)
                 onFullTextRequested: root.fullTextRequested(model.message_id,
                                                            model.sender_name)
+                onInviteRequested: root.inviteRequested(link)
                 onAppRequested: root.appRequested(model.message_id)
                 onCallRequested: root.callRequested(model.message_id,
                                                     model.is_outgoing,

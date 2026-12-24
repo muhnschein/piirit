@@ -6,6 +6,7 @@ import "../js/Media.js" as Media
 import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
+import "../js/Links.js" as Links
 
 /*
  * One message: loads and measures alone, no page.
@@ -26,6 +27,8 @@ Item {
                          real previewWidth)
     /// Read message on own page.
     signal fullTextRequested()
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Fetch rest of header-only message.
     signal downloadRequested()
     /// Webxdc app tapped; page runs it.
@@ -753,9 +756,12 @@ Item {
             text: root.bodyText
             // Link followed on tap only; labelled one shows its address first (OpenLinkDialog).
             onLinkActivated: {
-                if (link.indexOf("piirit-ask:") === 0) {
-                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
-                                   { url: link.substring("piirit-ask:".length) })
+                var asks = link.indexOf("piirit-ask:") === 0
+                var address = asks ? link.substring("piirit-ask:".length) : link
+                if (Links.isInvite(address)) {
+                    root.inviteRequested(address)
+                } else if (asks) {
+                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"), { url: address })
                 } else {
                     Qt.openUrlExternally(link)
                 }

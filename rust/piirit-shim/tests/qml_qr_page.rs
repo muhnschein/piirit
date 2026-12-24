@@ -123,6 +123,8 @@ const TYPED: &str = "https://i.delta.chat/#FEDCBA9876543210&a=typed%40example.or
 /// What the fake core's `check_qr` calls plain text: no invite.
 const REFUSED: &str = "milk, eggs";
 
+const OWN: &str = "https://i.delta.chat/#ABCDEF&a=me%40example.org&n=Me";
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
@@ -347,6 +349,19 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
         record!("grabbing-after", get!("grabber", "running"));
         record!("panel-after", get!("linkPanel", "visible"));
         record!("field-after", get!("linkField", "text"));
+        // This profile's own invite.
+        call!("setText", QString::from("linkField"), QString::from(OWN));
+        call!("click", QString::from("followButton"));
+    });
+    plan.until(1, 30, move |_| unsafe {
+        !call!("pageProperty", QString::from("errorMessage")).is_empty()
+    });
+    plan.after(0, move || unsafe {
+        record!("own", call!("pageProperty", QString::from("errorMessage")));
+        record!(
+            "own-joining",
+            call!("pageProperty", QString::from("joining"))
+        );
         record!("navigation", (*stack_ptr).pinned().borrow().log.to_string());
         (*engine_ptr).quit();
     });
@@ -388,6 +403,11 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
         [value("panel-after"), value("field-after")],
         ["true", REFUSED],
         "the refused link is not back in its panel to be corrected. {context}"
+    );
+    assert_eq!(
+        [value("own"), value("own-joining")],
+        ["This is your own invite link.", "false"],
+        "an own invite was not named as such. {context}"
     );
     assert_eq!(
         value("navigation"),

@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::RpcError;
+use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 
 use crate::core::{connection, reconcile_rows};
@@ -69,6 +69,12 @@ pub struct ContactList {
     /// bare address can't be encrypted to (docs/PROJECT.md); groups, channels joined same way.
     /// Answers `chat_ready`, or `relay_offered` for relay code.
     pub join_by_invite: qt_method!(fn(&mut self, qr_content: QString)),
+    /// What invite leads to, nothing joined. Answers `invite_checked`.
+    pub check_invite: qt_method!(fn(&mut self, link: QString)),
+    /// `kind`: `contact`, `group`, `channel`. `name`: its name.
+    pub invite_checked: qt_signal!(kind: QString, name: QString),
+    /// `join_by_invite`, `check_invite` got this profile's own invite.
+    pub own_invite: qt_signal!(),
     /// `join_by_invite` got relay code (`dcaccount:`, `dclogin:`): add to this profile, as
     /// reference clients since 2.61. `relay`: core's relay name or address.
     pub relay_offered: qt_signal!(qr_content: QString, relay: QString),
@@ -435,6 +441,7 @@ impl ContactList {
                 Ok(Followed::Relay(qr, relay)) => {
                     this.borrow().relay_offered(qr.into(), relay.into());
                 }
+                Ok(Followed::Own) => this.borrow().own_invite(),
                 Err(err) => this.borrow().error(err.into()),
             }
         });
@@ -442,16 +449,7 @@ impl ContactList {
         let qr_content = qr_content.to_string();
         runtime.spawn(async move {
             let result = async {
-                // Core decides payload kind; guessing is protocol work (docs/PROJECT.md).
-                // Unreadable: "not an invite" (since 2.61 incl. fingerprint without invite,
-                // unknown key). Lost connection passed on.
-                let qr: serde_json::Value = rpc
-                    .call("check_qr", (account_id, qr_content.clone()))
-                    .await
-                    .map_err(|err| match err {
-                        RpcError::Remote(refusal) => not_an_invite(&refusal.message),
-                        err => err.to_string(),
-                    })?;
+                let qr = check_qr(&rpc, account_id, &qr_content).await?;
                 let kind = json::str_at(&qr, "kind");
                 // Relay code goes to page, which asks before adding.
                 let relay = match kind {
@@ -462,11 +460,11 @@ impl ContactList {
                 if let Some(relay) = relay {
                     return Ok(Followed::Relay(qr_content, relay.to_string()));
                 }
+                if is_own(kind) {
+                    return Ok(Followed::Own);
+                }
                 // Channel: only way in, owner can't add subscribers.
-                if !matches!(
-                    kind,
-                    "askVerifyContact" | "askVerifyGroup" | "askJoinBroadcast"
-                ) {
+                if invited_to(kind).is_none() {
                     return Err(not_an_invite(kind));
                 }
                 // Returns once chat exists; handshake in background.
@@ -474,6 +472,59 @@ impl ContactList {
                     .await
                     .map(Followed::Chat)
                     .map_err(|err| err.to_string())
+            }
+            .await;
+            done(result);
+        });
+    }
+
+    /// Read invite, join nothing.
+    pub fn check_invite(&mut self, link: QString) {
+        let account_id = self.account_id;
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(
+            move |result: Result<Option<(&'static str, String)>, String>| {
+                let Some(this) = ptr.as_pinned() else { return };
+                match result {
+                    Ok(Some((kind, name))) => {
+                        this.borrow().invite_checked(kind.into(), name.into());
+                    }
+                    Ok(None) => this.borrow().own_invite(),
+                    Err(err) => this.borrow().error(err.into()),
+                }
+            },
+        );
+
+        let link = link.to_string();
+        runtime.spawn(async move {
+            let result = async {
+                let qr = check_qr(&rpc, account_id, &link).await?;
+                let kind = json::str_at(&qr, "kind");
+                if is_own(kind) {
+                    return Ok(None);
+                }
+                let Some(what) = invited_to(kind) else {
+                    return Err(not_an_invite(kind));
+                };
+                let name = match what {
+                    "group" => json::str_at(&qr, "grpname").to_string(),
+                    "channel" => json::str_at(&qr, "name").to_string(),
+                    _ => {
+                        let contact = rpc
+                            .call::<_, serde_json::Value>(
+                                "get_contact",
+                                (account_id, json::u32_at(&qr, "contact_id")),
+                            )
+                            .await
+                            .map_err(|err| err.to_string())?;
+                        json::str_at(&contact, "displayName").to_string()
+                    }
+                };
+                Ok(Some((what, name)))
             }
             .await;
             done(result);
@@ -543,6 +594,39 @@ enum Followed {
     Chat(u32),
     /// Code and its relay.
     Relay(String, String),
+    /// This profile's own invite.
+    Own,
+}
+
+/// Core decides payload kind; guessing is protocol work (docs/PROJECT.md). Unreadable: "not an
+/// invite" (since 2.61 incl. fingerprint without invite, unknown key). Lost connection passed on.
+async fn check_qr(
+    rpc: &RpcClient,
+    account_id: u32,
+    content: &str,
+) -> Result<serde_json::Value, String> {
+    rpc.call("check_qr", (account_id, content))
+        .await
+        .map_err(|err| match err {
+            RpcError::Remote(refusal) => not_an_invite(&refusal.message),
+            err => err.to_string(),
+        })
+}
+
+/// What invite of this kind leads to; `None`: no invite.
+fn invited_to(kind: &str) -> Option<&'static str> {
+    match kind {
+        "askVerifyContact" => Some("contact"),
+        "askVerifyGroup" => Some("group"),
+        "askJoinBroadcast" => Some("channel"),
+        _ => None,
+    }
+}
+
+/// Invite this profile made: reference clients offer to switch it off (`withdraw…`) or on
+/// (`revive…`).
+fn is_own(kind: &str) -> bool {
+    kind.starts_with("withdraw") || kind.starts_with("revive")
 }
 
 /// Payload not followed: not an invite. Core's word in brackets.

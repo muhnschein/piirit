@@ -1326,8 +1326,8 @@ async fn add_transport_from_qr(
     ok(id, &Value::Null)
 }
 
-/// `check_qr`: invite (contact, channel), relay code, other (shim's distinctions). Relay as core
-/// reads it: `dcaccount:` domain, `dclogin:` address.
+/// `check_qr`: invite (contact, group, channel; own: `withdraw…`), relay code, other (shim's
+/// distinctions). Relay as core reads it: `dcaccount:` domain, `dclogin:` address.
 fn qr_kind(content: &str) -> Value {
     let lower = content.to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("dcaccount:") {
@@ -1346,13 +1346,34 @@ fn qr_kind(content: &str) -> Value {
             .unwrap_or_default();
         return json!({"kind": "login", "address": address});
     }
-    // Channel link names channel in `b=`, as core writes it.
-    if content.contains("i.delta.chat") && content.contains("&b=") {
-        return json!({"kind": "askJoinBroadcast", "name": "News"});
+    // Group link names group in `g=`, channel link channel in `b=`, as core writes them.
+    let invite = content.contains("i.delta.chat") || content.starts_with("OPENPGP4FPR:");
+    let own = content.contains("a=me%40example.org");
+    if invite && content.contains("&b=") {
+        let kind = if own {
+            "withdrawJoinBroadcast"
+        } else {
+            "askJoinBroadcast"
+        };
+        return json!({"kind": kind, "name": "News"});
     }
-    let kind = if content.contains("i.delta.chat") || content.starts_with("OPENPGP4FPR:") {
-        "askVerifyContact"
-    } else if content.starts_with("DCBACKUP2:") {
+    if invite && content.contains("&g=") {
+        let kind = if own {
+            "withdrawVerifyGroup"
+        } else {
+            "askVerifyGroup"
+        };
+        return json!({"kind": kind, "grpname": "Boat 🌻", "contact_id": 10});
+    }
+    if invite {
+        let kind = if own {
+            "withdrawVerifyContact"
+        } else {
+            "askVerifyContact"
+        };
+        return json!({"kind": kind, "contact_id": 10});
+    }
+    let kind = if content.starts_with("DCBACKUP2:") {
         // Device offering itself; `toonew` = newer backup.
         if content.contains("toonew") {
             "backupTooNew"
@@ -2831,6 +2852,13 @@ async fn serve() {
                         "failed to decode OPENPGP4FPR QR code: \
                          Contact matching the fingerprint is not found",
                     )
+                }
+                "check_qr"
+                    if positional(1)
+                        .as_str()
+                        .is_some_and(|content| content.ends_with("#broken")) =>
+                {
+                    err(&id, "failed to decode")
                 }
                 "check_qr" => {
                     let content = positional(1).as_str().unwrap_or_default().to_string();
