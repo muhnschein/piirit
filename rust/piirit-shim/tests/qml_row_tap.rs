@@ -23,7 +23,7 @@ const PROBE_QML: &str = r"
 
         function row(viewType, path, downloadState) {
             return {
-                message_id: 7, text: '', is_outgoing: false,
+                message_id: 7, text: '', styled_text: '', is_outgoing: false,
                 is_info: false, state: 16,
                 timestamp: 1700000000, day_number: 19675,
                 sender_name: 'Ada', sender_color: '#00875a',
@@ -86,6 +86,33 @@ const PROBE_QML: &str = r"
                 return findIn(node.contentItem, name)
             }
             return null
+        }
+        // Two lines: labelled link, then words.
+        function showLink(notice) {
+            var linked = row('Text', '', 'Done')
+            linked.text = 'here\nwords'
+            linked.styled_text = '<a href=\'piirit-ask:https://a.example\'>here</a><br>words'
+            linked.is_info = notice
+            rows.set(0, linked)
+            list.item.markdownMode = 0
+            raised = ''
+            return 'ok'
+        }
+        // Silica's `pageStack`: dialog that asks about a labelled link.
+        property QtObject pageStack: QtObject {
+            function push(page, properties) { raised = 'ask:' + properties.url }
+        }
+        // Finger on first letter of body line `line`.
+        function tapLine(line) {
+            var row = findIn(list.item, 'messageRow')
+            var label = findIn(row, 'messageLabel')
+            var at = row.mapFromItem(label, 2, label.height / 2 * line + 5)
+            row.mouseX = at.x
+            row.mouseY = at.y
+            row.clicked()
+            var was = raised
+            raised = ''
+            return was
         }
         // The row's own tap, as Silica raises it for a press anywhere on
         // the row.
@@ -219,6 +246,18 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         show!("Text", "", "Done");
     });
     plan.after(1, move || unsafe {
+        call!("showLink", false);
+    });
+    plan.after(1, move || unsafe {
+        record!("link-tap", call!("tapLine", 0));
+        record!("words-tap", call!("tapLine", 1));
+        call!("showLink", true);
+    });
+    plan.after(1, move || unsafe {
+        record!("notice-link-tap", call!("tapLine", 0));
+        show!("Text", "", "Done");
+    });
+    plan.after(1, move || unsafe {
         record!("text-tap", call!("tapRow"));
         // Webxdc app, apps off: nothing to run, so row hands the .xdc on like any file. Every
         // probe row is called holiday.png, this one too.
@@ -304,6 +343,26 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         value("held-tap"),
         "download:7",
         "a tap on a held-back message did not ask for the rest of it. {context}"
+    );
+    assert_eq!(
+        (value("link-tap"), value("words-tap")),
+        ("ask:https://a.example".to_string(), String::new()),
+        "a tap on a link did not follow it, or one beside it did. {context}"
+    );
+    assert_eq!(
+        value("notice-link-tap"),
+        "",
+        "a tap on a core notice opened a link nobody sees. {context}"
+    );
+    // Text with a link handler keeps a press on a link to itself: row hears no long press.
+    let bubble = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../qml/components/MessageDelegate.qml"),
+    )
+    .expect("read the bubble");
+    assert!(
+        !bubble.contains("onLinkActivated"),
+        "holding a link opens it instead of the message's menu"
     );
     assert_eq!(
         value("text-tap"),

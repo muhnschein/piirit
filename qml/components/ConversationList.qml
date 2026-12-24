@@ -819,7 +819,8 @@ SilicaListView {
         // pending; placeholder opens nothing.
         onClicked: {
             if (body.item) {
-                body.item.tapped()
+                var at = messageRow.mapToItem(body.item, messageRow.mouseX, messageRow.mouseY)
+                body.item.tapped(at.x, at.y)
             }
         }
 

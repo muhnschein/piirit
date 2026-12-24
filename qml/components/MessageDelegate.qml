@@ -40,8 +40,14 @@ Item {
     /// Location tapped: page shows map.
     signal locationRequested()
 
-    /// One surface: tap opens, long press menu. Attachments take no tap of own.
-    function tapped() {
+    /// One surface: tap opens, long press menu. Attachments and links take no tap of own: Text
+    /// with a link handler keeps the press on a link, so holding it opened no menu.
+    function tapped(x, y) {
+        var link = root.linkAt(x, y)
+        if (link.length > 0) {
+            root.followLink(link)
+            return
+        }
         if (root.isCall) {
             root.callRequested()
             return
@@ -58,6 +64,26 @@ Item {
             root.locationRequested()
         } else if (root.canDownload) {
             root.downloadRequested()
+        }
+    }
+
+    /// Link of body at point of this item; "" none.
+    function linkAt(x, y) {
+        // Core notice: label laid out unseen, name in it may hold a URL.
+        if (root.isInfo || !messageLabel.shown || !root.bodyStyled) {
+            return ""
+        }
+        var at = root.mapToItem(messageLabel, x, y)
+        return messageLabel.linkAt(at.x, at.y)
+    }
+
+    /// Labelled link shows its address first (OpenLinkDialog).
+    function followLink(link) {
+        if (link.indexOf("piirit-ask:") === 0) {
+            pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
+                           { url: link.substring("piirit-ask:".length) })
+        } else {
+            Qt.openUrlExternally(link)
         }
     }
 
@@ -758,15 +784,6 @@ Item {
             // Plain unless shim rendered: see top.
             textFormat: root.bodyStyled ? Text.StyledText : Text.PlainText
             text: root.bodyText
-            // Link followed on tap only; labelled one shows its address first (OpenLinkDialog).
-            onLinkActivated: {
-                if (link.indexOf("piirit-ask:") === 0) {
-                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
-                                   { url: link.substring("piirit-ask:".length) })
-                } else {
-                    Qt.openUrlExternally(link)
-                }
-            }
 
             // Big emoji in place of text.
             Repeater {

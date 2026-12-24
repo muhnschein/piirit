@@ -1863,7 +1863,7 @@ fn qml_reads_no_name_that_is_not_there() {
         "pinch",
         // MouseEvent to MouseArea handlers.
         "mouse",
-        // Text `linkActivated` argument; message bubble, message page.
+        // Text `linkActivated` argument; message page.
         "link",
         // Delegate scope.
         "model",
