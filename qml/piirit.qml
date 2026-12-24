@@ -9,6 +9,9 @@ import "js/StockStrings.js" as StockStrings
 ApplicationWindow {
     id: appWindow
 
+    /// Label naming no format: plain. Silica's AutoText default loads an `<img>` in someone's name.
+    _defaultLabelFormat: Text.PlainText
+
     /// Profile to open on; 0: none yet. Read once: later dconf writes must not reach screen.
     property int resumeAccountId: appWindow.rememberedProfile()
 

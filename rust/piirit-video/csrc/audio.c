@@ -161,7 +161,7 @@ static int drain(struct sound_in *job)
 static int open_sound(struct sound_in *job, const char *path)
 {
     const AVCodec *codec = NULL;
-    int ret = avformat_open_input(&job->in, path, NULL, NULL);
+    int ret = piirit_open(&job->in, path);
     if (ret < 0) {
         fail(job, "open", ret);
         return PIIRIT_FAILED;
@@ -257,6 +257,10 @@ int piirit_video_sound(const char *path, int32_t rate, int64_t max_samples,
         fail(&job, "bad rate or length", 0);
     } else if (open_sound(&job, path) == PIIRIT_OK) {
         result = read_sound(&job);
+    }
+    if (piirit_opened() < 0 && result == PIIRIT_OK) {
+        fail(&job, "read the file", AVERROR(ENOMEM));
+        result = PIIRIT_FAILED;
     }
     sound_in_free(&job);
     return result;
