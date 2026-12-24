@@ -370,11 +370,30 @@ fn a_muted_groups_reply_taken_over_never_says_another_message() {
             // Reply since, deleted again.
             Do::Script("answer 2 10\n"),
             Do::Script("delete 103\n"),
+            Do::Script("delete 101\n"),
         ],
     );
     let left = "1:2 x3 Ada/  loud";
-    let next = "1:2 x4 chat 2/Ada Lovelace: message 103  loud";
-    assert_eq!(seen, [left, left, next, ""]);
+    // The one of two unread messages which is a reply.
+    let own = "1:2 x2 chat 2/Ada Lovelace: message 101 ";
+    let next = "1:2 x3 chat 2/Ada Lovelace: message 103  loud";
+    assert_eq!(seen, [left, own, next, own, ""]);
+}
+
+#[test]
+fn a_deleted_reply_taken_over_in_a_muted_group_leaves_though_others_are_unread() {
+    let seen = left_behind(
+        "notifications-left-deleted",
+        false,
+        &[(2, "Ada")],
+        "mute 2\narrive 2 Before\nanswer 2 10\n",
+        &[
+            Do::Script("arrive 2 Not for you\n"),
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let left = "1:2 x3 Ada/  loud";
+    assert_eq!(seen, [left, left, ""]);
 }
 
 #[test]
