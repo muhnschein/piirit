@@ -77,6 +77,8 @@ const PROBE_QML: &str = r"
             var row = rowOf(loader.item)
             return row && row.visible && row.enabled ? 'chat' : 'none'
         }
+        // As after a core restart: same status, said again.
+        function coreBack() { core.status_changed(); return core.status }
         function readProfiles() { core.refresh_accounts(); return 'ok' }
     }
 ";
@@ -238,10 +240,14 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         std::fs::write(&fail, chats_of(1)).expect("fail profile 1");
         call!("click", QString::from("pickerProfile1"));
     });
-    let holding = hold.clone();
     plan.after(1, move || unsafe {
         record!("tap-failed", call!("tappable"));
         record!("failed-says", call!("page", QString::from("errorMessage")));
+        record!("core-back", call!("coreBack"));
+    });
+    let holding = hold.clone();
+    plan.after(1, move || unsafe {
+        record!("tap-back", call!("tappable"));
         // Next: profile 1's answer on its way as reader turns to 2.
         std::fs::write(&holding, chats_of(1)).expect("hold profile 1");
         load!(r#"{"accountId": 1, "profileChoice": true}"#);
@@ -364,6 +370,11 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         value("tap-failed"),
         "none",
         "the other profile's list failed and the old one stayed. {context}"
+    );
+    assert_eq!(
+        (value("core-back").as_str(), value("tap-back").as_str()),
+        ("ready", "chat"),
+        "the list stays empty after the core came back. {context}"
     );
     assert_eq!(
         value("late-loaded"),
