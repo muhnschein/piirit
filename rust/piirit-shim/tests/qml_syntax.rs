@@ -368,6 +368,38 @@ fn every_searchable_list_marks_what_was_found() {
     );
 }
 
+/// Silica's `ValueButton` (`ComboBox` is one) has no height while a page covers its own: page
+/// measured by its column comes back at the top (#113). See components/PageColumn.qml.
+#[test]
+fn a_page_of_value_buttons_keeps_its_place_under_another_page() {
+    let holds = |text: &str| {
+        [
+            "ComboBox {",
+            "ValueButton {",
+            "QuickActionSetting {",
+            "TranscriptionWhen {",
+            "ChatNotifications {",
+            "DisappearingMessages {",
+        ]
+        .iter()
+        .any(|kind| text.lines().any(|line| line.trim() == *kind))
+    };
+    let mut kept = 0;
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read QML");
+        if !holds(&text) {
+            continue;
+        }
+        assert!(
+            !text.contains("contentHeight: column.height"),
+            "{}: use PageColumn and its pageHeight",
+            file.display()
+        );
+        kept += usize::from(text.contains("contentHeight: column.pageHeight"));
+    }
+    assert!(kept >= 9, "rule found only {kept} pages; names changed?");
+}
+
 /// Time label positions off row, not off label its width decides.
 /// `SearchResultRow` had a cycle (title width minus time label's; time label anchored to
 /// title): on device title kept natural width, long names ran off edge.

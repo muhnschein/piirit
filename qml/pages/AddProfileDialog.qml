@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components"
 import "../js/Relays.js" as Relays
 
 /*
@@ -50,9 +51,9 @@ Dialog {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: column.height
+        contentHeight: column.pageHeight
 
-        Column {
+        PageColumn {
             id: column
             width: dialog.width
             spacing: Theme.paddingLarge
