@@ -128,7 +128,8 @@ Item {
             right: parent.right
             verticalCenter: parent.verticalCenter
         }
-        icon.source: "image://theme/icon-m-clear"
+        icon.source: "image://theme/icon-m-input-remove"
+        icon.color: Theme.secondaryColor
         onClicked: root.cancel()
     }
 }

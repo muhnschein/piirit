@@ -204,7 +204,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
         // Refused record: backend's English is not shown.
         call!("tap", QString::from("modeOption1"));
         call!("tap", QString::from("shutter"));
-        probe!("banner-before", "errorBanner", "visible");
+        probe!("notice-before", "notice", "shown");
         record!(
             "refused",
             call!(
@@ -212,10 +212,12 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
                 QString::from("Service has not been started")
             )
         );
-        probe!("banner", "errorBanner", "visible");
-        probe!("banner-text", "errorBanner", "text");
-        probe!("banner-y", "errorBanner", "y");
+        probe!("notice", "notice", "shown");
+        probe!("notice-text", "notice", "shownText");
+        probe!("notice-anchor", "notice", "anchor");
+        probe!("notice-offset", "notice", "shownOffset");
         probe!("row-height", "settingsRow", "height");
+        probe!("error-dark", "errorBanner", "overPicture");
         film!(
             "matroska-asked",
             "matroska-picked",
@@ -254,22 +256,29 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
         "the recorder is not told to write MP4 with H.264 and AAC. {context}"
     );
     assert_eq!(
-        [value("banner-before"), value("refused"), value("banner")],
-        ["false", "ok", "true"],
+        [value("notice-before"), value("refused"), value("notice")],
+        ["0", "ok", "1"],
         "a refused recording is not said. {context}"
     );
     assert_eq!(
-        value("banner-text"),
+        value("notice-text"),
         "The video could not be saved",
         "a refused recording is said in the backend's words. {context}"
     );
-    let (banner_y, row_height): (f64, f64) = (
-        value("banner-y").parse().unwrap_or(-1.0),
+    assert_eq!(
+        value("error-dark"),
+        "true",
+        "an error's text lies bare on the camera picture. {context}"
+    );
+    // Silica's Notice.Top: offset is from the top.
+    assert_eq!(value("notice-anchor"), "4", "{context}");
+    let (offset, row_height): (f64, f64) = (
+        value("notice-offset").parse().unwrap_or(-1.0),
         value("row-height").parse().unwrap_or(0.0),
     );
     assert!(
-        row_height > 0.0 && banner_y >= row_height,
-        "the banner lies over the settings row at the top. {context}"
+        row_height > 0.0 && offset >= row_height,
+        "the notice lies over the settings row at the top. {context}"
     );
     assert!(
         std::path::Path::new(&matroska_asked)
@@ -375,10 +384,10 @@ fn an_empty_recording_is_said_and_not_handed_on() {
             call!("load", QString::from(common::page_url("CapturePage.qml")))
         );
         call!("tap", QString::from("modeOption1"));
-        probe!("banner-before", "errorBanner", "visible");
+        probe!("notice-before", "notice", "shown");
         film!("empty-asked", "empty-kept", "empty-picked", b"");
-        probe!("banner", "errorBanner", "visible");
-        probe!("banner-text", "errorBanner", "text");
+        probe!("notice", "notice", "shown");
+        probe!("notice-text", "notice", "shownText");
         record!("running-after", call!("running"));
         record!(
             "empty-pops",
@@ -407,12 +416,12 @@ fn an_empty_recording_is_said_and_not_handed_on() {
         "the camera page did not load. {context}"
     );
     assert_eq!(
-        [value("banner-before"), value("banner")],
-        ["false", "true"],
+        [value("notice-before"), value("notice")],
+        ["0", "1"],
         "a recording that wrote nothing is not said. {context}"
     );
     assert_eq!(
-        value("banner-text"),
+        value("notice-text"),
         "The video could not be saved",
         "a recording that wrote nothing is said in other words. {context}"
     );

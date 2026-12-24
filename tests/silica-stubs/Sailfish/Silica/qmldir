@@ -13,12 +13,14 @@ ContextMenu 1.0 ContextMenu.qml
 CoverAction 1.0 CoverAction.qml
 CoverActionList 1.0 CoverActionList.qml
 CoverBackground 1.0 CoverBackground.qml
+HighlightImage 1.0 HighlightImage.qml
 IconButton 1.0 IconButton.qml
 Label 1.0 Label.qml
 ListItem 1.0 ListItem.qml
 MenuItem 1.0 MenuItem.qml
 Orientation 1.0 Orientation.qml
 Page 1.0 Page.qml
+Notice 1.0 Notice.qml
 PageHeader 1.0 PageHeader.qml
 PageNavigation 1.0 PageNavigation.qml
 Palette 1.0 Palette.qml

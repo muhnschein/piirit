@@ -493,7 +493,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
     });
 
     plan.after(1, move || unsafe {
-        record!("saved", call!("get", s!("viewerNoticeLabel"), s!("text")));
+        record!("saved", call!("get", s!("notice"), s!("shownText")));
         // Share: sheet gets Downloads copy (saved one reused), not chat's own file.
         record!("share-picture", call!("click", s!("shareButton"), false));
     });

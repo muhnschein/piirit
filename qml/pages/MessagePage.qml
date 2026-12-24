@@ -58,7 +58,14 @@ Page {
     SilicaFlickable {
         id: flickable
         objectName: "messageFlickable"
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: column.height + Theme.paddingLarge
 
         PullDownMenu {
@@ -80,7 +87,7 @@ Page {
                 onClicked: {
                     // As written, not rendered.
                     Clipboard.text = whole.text
-                    notice.show(qsTr("Copied"))
+                    notice.show()
                 }
             }
         }
@@ -163,7 +170,7 @@ Page {
                 onSelectedTextChanged: {
                     if (selectableBody.selectedText.length > 0) {
                         Clipboard.text = selectableBody.selectedText
-                        notice.show(qsTr("Copied"))
+                        selectionCopied.restart()
                     }
                 }
             }
@@ -184,23 +191,26 @@ Page {
         }
     }
 
-    // Why nothing to read, or copied.
-    Banner {
-        id: notice
-        objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-        onDismissed: notice.text = ""
+    // Selection handles report every step: said once they rest.
+    Timer {
+        id: selectionCopied
+        objectName: "selectionCopied"
+        interval: 400
+        onTriggered: notice.show()
     }
 
-    // Failure stays: 4 s toast can't explain empty page.
+    Notice {
+        id: notice
+        objectName: "notice"
+        duration: Notice.Short
+        // Drawn over window: clear of error text.
+        verticalOffset: -errorBanner.height
+        text: qsTr("Copied")
+    }
+
+    // Failure stays: a passing notice can't explain empty page.
     Banner {
+        id: errorBanner
         objectName: "failure"
         labelObjectName: "errorLabel"
         tone: "error"
@@ -209,7 +219,7 @@ Page {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: notice.top
+            bottom: parent.bottom
         }
     }
 }

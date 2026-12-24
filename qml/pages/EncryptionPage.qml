@@ -44,7 +44,14 @@ Page {
     SilicaListView {
         id: list
         objectName: "keyList"
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         model: info.parsed ? info.keys : []
 
         /// Reader scrolled: header changes leave place alone.
@@ -69,7 +76,7 @@ Page {
                 text: qsTr("Copy fingerprints")
                 onClicked: {
                     Clipboard.text = info.copy_text
-                    notice.show(qsTr("Copied to clipboard"))
+                    notice.show()
                 }
             }
         }
@@ -209,28 +216,24 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left
             right: parent.right
-            bottom: notice.top
+            bottom: parent.bottom
         }
         text: page.errorMessage
         timeout: 8
         onDismissed: page.errorMessage = ""
     }
 
-    Banner {
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 2
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-        onDismissed: notice.text = ""
+        duration: Notice.Short
+        // Drawn over window: clear of error text.
+        verticalOffset: -errorBanner.height
+        text: qsTr("Copied to clipboard")
     }
 }

@@ -162,7 +162,7 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         record!("contact-menu", get!("encryptionMenu", "visible"));
         record!("copy", call!("click", QString::from("copyFingerprints")));
         record!("clipboard", call!("clip"));
-        record!("copied", get!("noticeLabel", "text"));
+        record!("copied", get!("notice", "shownText"));
         record!(
             "load-group",
             call!("load", QString::from(url.clone()), 0, 2)

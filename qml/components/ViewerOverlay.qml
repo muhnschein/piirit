@@ -25,6 +25,8 @@ Item {
     /// Copy running: Save off (second press, second copy).
     property bool saving: false
 
+    /// Below sender and close button.
+    readonly property real headEnd: dismiss.y + dismiss.height
     readonly property bool isVideo: root.video !== null
     /// Seek bar held: page keeps overlay up meanwhile.
     readonly property bool seeking: seek.down

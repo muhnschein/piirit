@@ -221,24 +221,49 @@
 <context>
     <name>AttachmentBar</name>
     <message>
-        <source>Sending %1</source>
-        <extracomment>Shown above the message field once a file has been picked. %1 is the file name.</extracomment>
-        <translation>Sender %1</translation>
-    </message>
-    <message>
-        <source>Making video smaller for sending: %1%</source>
-        <extracomment>Shown above the message field while a picked video is made smaller, which happens before it is sent so that relays take it. %1 is how much of it is done, as a number from 0 to 100. Keep it short: it shares a line with a button on a phone.</extracomment>
-        <translation>Gør video mindre til afsendelse: %1 %</translation>
-    </message>
-    <message>
         <source>%1 → ~%2</source>
-        <extracomment>Under the line saying a picked video is being made smaller: %1 is what the video weighs as picked, %2 what it is planned to come out at, each such as &quot;24 MB&quot;. The second is a guess until it is made, hence the tilde.</extracomment>
+        <extracomment>Under &quot;Making video smaller&quot;: %1 is what the video weighs as picked, %2 what it is planned to come out at, each such as &quot;24 MB&quot;. The second is a guess until it is made, hence the tilde.</extracomment>
         <translation>%1 → ~%2</translation>
     </message>
     <message>
         <source>%1 → %2</source>
-        <extracomment>Under the line saying a picked video is sent, once it has been made smaller: %1 is what the video weighed as picked, %2 what is sent, each such as &quot;24 MB&quot;.</extracomment>
+        <extracomment>Under a picked video&apos;s name, once it has been made smaller: %1 is what it weighed as picked, %2 what is sent, each such as &quot;24 MB&quot;.</extracomment>
         <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <extracomment>Type of a file about to be sent, before its size: &quot;Picture · 2.4 MB&quot;.</extracomment>
+        <translation>Billede</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <extracomment>Type of a file about to be sent, before its size: &quot;Video · 9 MB&quot;.</extracomment>
+        <translation>Video</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <extracomment>Type of a file about to be sent, a song or recording: &quot;Audio · 3.1 MB&quot;.</extracomment>
+        <translation>Lyd</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <extracomment>Type of a file about to be sent, a webxdc app: &quot;App · 86 kB&quot;.</extracomment>
+        <translation>App</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <extracomment>Type of a file about to be sent, none of picture, video, audio: &quot;File · 18 MB&quot;.</extracomment>
+        <translation>Fil</translation>
+    </message>
+    <message>
+        <source>Making video smaller</source>
+        <extracomment>On the file above the message field, while a picked video is made smaller so that relays take it. A bar behind it shows how far along it is.</extracomment>
+        <translation>Gør video mindre</translation>
+    </message>
+    <message>
+        <source>%1. Over %2, sending may fail.</source>
+        <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
+        <translation>%1. Over %2 kan afsendelse mislykkes.</translation>
     </message>
 </context>
 <context>
@@ -1073,16 +1098,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Lost the connection to the Delta Chat core. Reconnecting…</source>
         <translation>Forbindelsen til Delta Chat-kernen gik tabt. Forbinder igen…</translation>
-    </message>
-    <message>
-        <source>Even made smaller, this file is bigger than the %1 most relays accept. Sending may fail.</source>
-        <extracomment>Shown above the message field when a video is being made smaller for sending and is still bigger than Delta Chat recommends. The file is still sent. %1 is the recommended largest size, such as &quot;24 MB&quot;.</extracomment>
-        <translation>Selv gjort mindre er denne fil større end de %1, de fleste relæer tager imod. Afsendelse kan mislykkes.</translation>
-    </message>
-    <message>
-        <source>At %1, this file is bigger than the %2 most relays accept. Sending may fail.</source>
-        <extracomment>Shown above the message field when the attached file is bigger than Delta Chat recommends. The file is still sent. %1 is the file&apos;s size and %2 the recommended largest size, each such as &quot;24 MB&quot;.</extracomment>
-        <translation>Med %1 er denne fil større end de %2, de fleste relæer tager imod. Afsendelse kan mislykkes.</translation>
     </message>
     <message>
         <source>Contact request</source>
@@ -2476,11 +2491,12 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ReplyBar</name>
     <message>
         <source>Replying to %1</source>
+        <extracomment>Above the message field while answering a message; its text is under it. %1 is who wrote it.</extracomment>
         <translation>Svarer %1</translation>
     </message>
     <message>
         <source>Editing message</source>
-        <extracomment>Above the message field while a sent message&apos;s text is being changed; the message&apos;s text follows.</extracomment>
+        <extracomment>Above the message field while a sent message&apos;s text is being changed; the message&apos;s text is under it.</extracomment>
         <translation>Redigerer besked</translation>
     </message>
 </context>
@@ -2986,29 +3002,39 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>SharingBar</name>
     <message>
-        <source>You are sharing your location</source>
-        <translation>Du deler din placering</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n minute(s) left</source>
-        <extracomment>Time until live location sharing ends, under an hour.</extracomment>
-        <translation>
-            <numerusform>%n minut tilbage</numerusform>
-            <numerusform>%n minutter tilbage</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n hour(s) left</source>
-        <extracomment>Time until live location sharing ends, an hour or more.</extracomment>
-        <translation>
-            <numerusform>%n time tilbage</numerusform>
-            <numerusform>%n timer tilbage</numerusform>
-        </translation>
+        <source>%1 min</source>
+        <extracomment>Time until live location sharing ends, under an hour, beside a pin: shortest form for minutes.</extracomment>
+        <translation>%1 min</translation>
     </message>
     <message>
-        <source>Your location is not being sent. Is location turned on in Settings?</source>
+        <source>%1 min left</source>
+        <extracomment>Time until live location sharing ends, under an hour, after &quot;Sharing location · &quot;. Shortest form for minutes: it shares one line on a phone.</extracomment>
+        <translation>%1 min tilbage</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <extracomment>Time until live location sharing ends, an hour or more, beside a pin: shortest form for hours.</extracomment>
+        <translation>%1 t</translation>
+    </message>
+    <message>
+        <source>%1 h left</source>
+        <extracomment>Time until live location sharing ends, an hour or more, after &quot;Sharing location · &quot;. Shortest form for hours: it shares one line on a phone.</extracomment>
+        <translation>%1 t tilbage</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
+        <translation>Sendes ikke</translation>
+    </message>
+    <message>
+        <source>Location is not being sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out.</extracomment>
-        <translation>Din placering bliver ikke sendt. Er placering slået til i Indstillinger?</translation>
+        <translation>Placering bliver ikke sendt</translation>
+    </message>
+    <message>
+        <source>Sharing location</source>
+        <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
+        <translation>Deler placering</translation>
     </message>
 </context>
 <context>

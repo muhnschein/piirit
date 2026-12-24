@@ -165,7 +165,14 @@ Page {
     }
 
     SilicaFlickable {
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: column.height + Theme.paddingLarge
 
         Column {
@@ -277,6 +284,7 @@ Page {
 
     // Core refusal or failed deletion count.
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

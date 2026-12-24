@@ -28,6 +28,7 @@
 // cpp! macro recursion: default 128 too low for pictures.rs; mic_watch.rs needs >1024.
 #![recursion_limit = "2048"]
 
+mod attached_file;
 mod backup;
 mod call_host;
 mod calls;
@@ -76,6 +77,7 @@ mod web_profile;
 mod webxdc;
 mod webxdc_host;
 
+pub use crate::attached_file::AttachedFile;
 pub use crate::backup::Backup;
 pub use crate::call_host::prepare_media_plugins;
 pub use crate::calls::Call;
@@ -181,6 +183,9 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
+    let Ok(attached_file) = std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0") else {
+        return;
+    };
     qmetaobject::qml_register_type::<ChatMessages>(uri, 1, 0, messages);
     qmetaobject::qml_register_type::<ChatList>(uri, 1, 0, list);
     qmetaobject::qml_register_type::<ContactList>(uri, 1, 0, contacts);
@@ -211,6 +216,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<PinnedMessages>(uri, 1, 0, pinned);
     qmetaobject::qml_register_type::<VideoTurn>(uri, 1, 0, video_turn);
     qmetaobject::qml_register_type::<ContactCard>(uri, 1, 0, contact_card);
+    qmetaobject::qml_register_type::<AttachedFile>(uri, 1, 0, attached_file);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

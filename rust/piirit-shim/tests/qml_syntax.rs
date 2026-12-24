@@ -509,14 +509,21 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/pages/ConversationPage.qml");
     let text = fs::read_to_string(&path).expect("read ConversationPage.qml");
 
-    for piece in ["ReplyBar {", "JumpButton {", "Banner {", "PinnedBar {"] {
+    for piece in [
+        "ReplyBar {",
+        "JumpButton {",
+        "Banner {",
+        "PinnedBar {",
+        "SharingBar {",
+        "AttachmentBar {",
+    ] {
         assert!(
             text.contains(piece),
             "the page does not use {piece} -- what a test measures is then not what runs"
         );
     }
     assert!(
-        text.contains("Clipboard.text = body") && text.contains("notice.show("),
+        text.contains("Clipboard.text = body") && text.contains("page.say("),
         "copying a message does not say that it happened"
     );
     // Right inset must match left, or send sits nearer edge. Scoped to row: jump button has
@@ -1212,6 +1219,24 @@ fn every_web_view_file_sets_the_scale() {
         );
     }
     assert_eq!(views, 3, "web view files changed: count them here");
+}
+
+/// Web view page swiped away over its view stays in memory unless engine hears touch ended (#493).
+/// Call view is not under a finger: call page's controls lie over it.
+#[test]
+fn every_web_view_page_reports_the_touch_end() {
+    for file in qml_files() {
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
+        if file.ends_with("CallView.qml") || !code.contains("import Sailfish.WebView") {
+            continue;
+        }
+        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            code.contains(" WebTouchEnd { host: page web: view } "),
+            "{} has a web view but no WebTouchEnd",
+            file.display()
+        );
+    }
 }
 
 /// Web view QML loaded only after `core.prepare_web_engine()`: first engine init picks profile;

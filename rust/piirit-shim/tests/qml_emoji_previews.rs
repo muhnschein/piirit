@@ -317,9 +317,9 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         );
         record!(
             "reply-emoji",
-            call!("label", QString::from("reply"), QString::from("replyLabel"))
+            call!("label", QString::from("reply"), QString::from("replyQuote"))
         );
-        record!("reply-emoji-cut", call!("cut", QString::from("replyLabel")));
+        record!("reply-emoji-cut", call!("cut", QString::from("replyQuote")));
         call!(
             "set",
             QString::from("reply"),
@@ -328,9 +328,9 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         );
         record!(
             "reply-plain",
-            call!("label", QString::from("reply"), QString::from("replyLabel"))
+            call!("label", QString::from("reply"), QString::from("replyQuote"))
         );
-        record!("reply-plain-cut", call!("cut", QString::from("replyLabel")));
+        record!("reply-plain-cut", call!("cut", QString::from("replyQuote")));
 
         // Pin and core's summary, type emoji first; pressed: shaded toward highlight as text.
         record!(
@@ -475,7 +475,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
     );
     assert_eq!(
         value("reply-emoji"),
-        format!("styled:Replying to Ada: on my way&nbsp;{}", grey("1f6b2")),
+        format!("styled:on my way&nbsp;{}", grey("1f6b2")),
         "the reply bar's emoji is not a grey picture. {context}"
     );
     // Bar: stub 12 px font, toward its text colour (stub primary, white; pressed, highlight).
@@ -493,19 +493,14 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
     }
     assert_eq!(
         value("reply-plain"),
-        "plain:Replying to Ada: on my way",
+        "plain:on my way",
         "the reply bar without emoji is no longer plain text. {context}"
     );
-    // Stub: TruncationMode.None = 0, Elide = 2; Text.ElideNone = 3, ElideRight = 1.
+    // One line fading out, pictures or not. Stub: TruncationMode.Fade = 1, drawn as ElideRight = 1.
     assert_eq!(
-        value("reply-emoji-cut"),
-        "0|3",
-        "the reply bar elides with pictures in it: they land on the wrong line. {context}"
-    );
-    assert_eq!(
-        value("reply-plain-cut"),
-        "2|1",
-        "the reply bar without pictures lost its ellipsis. {context}"
+        (value("reply-emoji-cut"), value("reply-plain-cut")),
+        ("1|1".into(), "1|1".into()),
+        "the reply bar's line does not fade: elided, pictures land in the wrong place. {context}"
     );
 
     assert_eq!(

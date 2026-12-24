@@ -128,7 +128,14 @@ Page {
 
     SilicaFlickable {
         id: flickable
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: Math.max(height, column.height + Theme.paddingLarge)
 
         Column {
@@ -322,6 +329,7 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left

@@ -206,8 +206,8 @@ SilicaListView {
         }
     }
 
-    /// View resized by a bar over it (PinnedBar): Flickable keeps its top, so newest would
-    /// slide under the edge. Following view returns to end.
+    /// View resized by a bar beside it (pinned message, picked file): Flickable keeps its top, so
+    /// newest would slide under the edge. Following view returns to end.
     function keepEnd() {
         if (root.following && !root.menuOpen) {
             toEnd.restart()

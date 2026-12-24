@@ -543,7 +543,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     // after tap. Before next list loads, which takes down page that would show it.
     let page = media_page.clone();
     plan.after(1, move || unsafe {
-        record!("saved-notice", get!("noticeLabel", "text"));
+        record!("saved-notice", get!("notice", "shownText"));
         record!("files-after-leave", get!("media", "count"));
         record!(
             "load-audio",

@@ -1,7 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
-import "../js/Format.js" as Format
 import "../js/Emoji.js" as Emoji
 import Piirit 1.0
 
@@ -239,6 +238,12 @@ Page {
     //: Shown when a reply's quoted message was tapped but is no longer there.
     readonly property string quoteMissingText: qsTr("Original message not found")
 
+    /// Short notice, by itself gone.
+    function say(message) {
+        notice.text = message
+        notice.show()
+    }
+
     /// Ask model where message is, once rows in; answer in `onRevealed`.
     function revealIfAsked() {
         if (page.findMessageId !== 0 && messages.loaded) {
@@ -319,7 +324,7 @@ Page {
         }
         // Page at a time; asks again on finish until nothing left.
         onHydrating_changed: if (!messages.hydrating) listView.askForRows()
-        onQuote_missing: notice.show(page.quoteMissingText)
+        onQuote_missing: page.say(page.quoteMissingText)
         // Answer after reader left: not pushed over another page.
         onQuote_elsewhere: {
             if (page.status !== PageStatus.Active) {
@@ -463,7 +468,7 @@ Page {
     }
 
     HeaderBand {
-        lastBottom: pinnedBar.y + pinnedBar.height
+        lastBottom: topRow.y + topRow.height
     }
 
     PinnedMessages {
@@ -610,19 +615,41 @@ Page {
         }
     }
 
-    // Under name, over messages (would scroll off inside list).
-    PinnedBar {
-        id: pinnedBar
-        objectName: "pinnedBar"
+    // Under name, over messages (would scroll off inside list). Pinned message and location
+    // sharing share one row: list keeps the room.
+    Item {
+        id: topRow
+        objectName: "topRow"
         anchors.top: conversationHeader.bottom
-        count: pins.count
-        position: pins.position
-        text: pins.text
+        width: parent.width
+        height: Math.max(pinnedBar.height, sharingBar.height)
         onHeightChanged: listView.keepEnd()
-        // Lit as search hit, older rows filled on the way (`showMessage`); next tap: next older.
-        onClicked: {
-            page.showMessage(pins.message_id)
-            pins.show_next()
+
+        PinnedBar {
+            id: pinnedBar
+            objectName: "pinnedBar"
+            width: parent.width - (sharingBar.shown ? sharingBar.width : 0)
+            count: pins.count
+            position: pins.position
+            text: pins.text
+            // Lit as search hit, older rows filled on the way (`showMessage`); next tap: next
+            // older.
+            onClicked: {
+                page.showMessage(pins.message_id)
+                pins.show_next()
+            }
+        }
+
+        SharingBar {
+            id: sharingBar
+            objectName: "sharingBar"
+            compact: pinnedBar.shown
+            rowWidth: parent.width
+            sharing: messages.sharing_location
+            until: messages.sharing_until
+            stalled: typeof appWindow !== "undefined" && appWindow.locationStalled === true
+            // Dialog has the stop.
+            onClicked: page.pickLocation()
         }
     }
 
@@ -631,7 +658,7 @@ Page {
         id: listView
         objectName: "messageList"
         anchors {
-            top: pinnedBar.bottom
+            top: topRow.bottom
             left: parent.left
             right: parent.right
             bottom: banner.top
@@ -670,7 +697,7 @@ Page {
         onEditRequested: page.beginEdit(messageId, body)
         onCopyRequested: {
             Clipboard.text = body
-            notice.show(qsTr("Copied to clipboard"))
+            page.say(qsTr("Copied to clipboard"))
         }
         onOpenRequested: page.openAttachment(fileUrl, fileName, viewType,
                                              previewWidth, messageId)
@@ -751,6 +778,7 @@ Page {
 
     // Only when scrolled from newest with arrivals below.
     JumpButton {
+        id: jumpButton
         objectName: "jumpButton"
         visible: !listView.stickToBottom && listView.missedCount > 0
         count: listView.missedCount
@@ -770,7 +798,7 @@ Page {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: sharingBar.top
+            bottom: replyBar.top
         }
         // Core state outranks earlier failure: read now, don't wait for change.
         text: page.coreStatusMessage.length > 0
@@ -778,21 +806,6 @@ Page {
         // Reconnect ends when status says; stopped never does.
         timeout: page.coreStatusMessage.length > 0 ? 0 : 8
         onDismissed: page.errorMessage = ""
-    }
-
-    // Live location under way: says so, stop beside.
-    SharingBar {
-        id: sharingBar
-        objectName: "sharingBar"
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: notice.top
-        }
-        sharing: messages.sharing_location
-        until: messages.sharing_until
-        stalled: typeof appWindow !== "undefined" && appWindow.locationStalled === true
-        onStopRequested: messages.share_location(0)
     }
 
     // Reply or edit bar, one for both (edit isn't a send); reply returns after.
@@ -823,18 +836,31 @@ Page {
         anchors {
             left: parent.left
             right: parent.right
-            bottom: largeFileBar.top
+            bottom: inputRow.top
         }
+        onHeightChanged: listView.keepEnd()
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
         fileName: page.attachmentName
+        appsEnabled: Settings.webxdcEnabled === true
         // Video shrinks as picked; button stops shrink, keeps file; again drops it.
         preparing: messages.preparing
         progress: messages.preparing_progress
         // How much smaller.
         originalBytes: page.editing ? 0 : messages.original_bytes
         bytes: messages.attachment_bytes
+        tooLarge: messages.attachment_large
+        limitBytes: messages.attachment_limit
         onCancelled: page.dropAttachment()
+        onOpenRequested: {
+            if (viewType.length > 0) {
+                page.openAttachment(attachmentSaver.urlOf(path), page.attachmentName,
+                                    viewType, 0, 0)
+            } else {
+                // Reader's own file: no copy, unlike a received one.
+                attachmentSaver.handOn(path)
+            }
+        }
         // Stopped video goes as is, even if set to send at once.
         onStopped: {
             page.sendWhenReady = false
@@ -842,52 +868,13 @@ Page {
         }
     }
 
-    // Over core's recommended size (some relays refuse): warning, send on (one
-    // size for all relays, many take more; issue #101). Never pictures (core
-    // shrinks); videos at shrink size. See rust/piirit-shim/src/media.rs, video.rs.
-    Banner {
-        id: largeFileBar
-        objectName: "largeFileBar"
-        labelObjectName: "largeFileLabel"
-        tone: "info"
-        // Not transient: true while file on bar.
-        timeout: 0
-        // Video sent smaller: picked size irrelevant; bar says both.
-        text: !messages.attachment_large ? ""
-              : messages.original_bytes > 0
-              //: Shown above the message field when a video is being
-              //: made smaller for sending and is still bigger than Delta
-              //: Chat recommends. The file is still sent. %1 is the
-              //: recommended largest size, such as "24 MB".
-              ? qsTr("Even made smaller, this file is bigger than the %1 most relays accept. Sending may fail.")
-                .arg(Format.readableSize(messages.attachment_limit))
-              //: Shown above the message field when the attached file is
-              //: bigger than Delta Chat recommends. The file is still
-              //: sent. %1 is the file's size and %2 the recommended
-              //: largest size, each such as "24 MB".
-              : qsTr("At %1, this file is bigger than the %2 most relays accept. Sending may fail.")
-                .arg(Format.readableSize(messages.attachment_bytes))
-                .arg(Format.readableSize(messages.attachment_limit))
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: inputRow.top
-        }
-    }
-
     // What happened where page has no state (clipboard).
-    Banner {
+    // Drawn over window: lifted above field, bars, error text, jump button.
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 4
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: replyBar.top
-        }
-        onDismissed: notice.text = ""
+        duration: Notice.Short
+        verticalOffset: (jumpButton.visible ? jumpButton.y : banner.y) - page.height
     }
 
     /// File on bar still shrinking: holds send. Not while editing.
@@ -1050,7 +1037,8 @@ Page {
         if (viewType === "Image" || viewType === "Gif" || viewType === "Video") {
             pageStack.push(Qt.resolvedUrl("GalleryPage.qml"), {
                 accountId: page.accountId,
-                chatId: page.chatId,
+                // File not sent yet: shown alone, chat's others not read.
+                chatId: messageId > 0 ? page.chatId : 0,
                 messageId: messageId > 0 ? messageId : 0,
                 fileUrl: fileUrl,
                 fileName: fileName,
@@ -1075,7 +1063,7 @@ Page {
     AttachmentSaver {
         id: attachmentSaver
         objectName: "attachmentSaver"
-        onSaved: notice.show(attachmentSaver.savedText)
+        onSaved: page.say(attachmentSaver.savedText)
         onError: page.errorMessage = message
     }
 

@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 
+mod allocator;
 mod memory_log;
 mod translations;
 
@@ -50,6 +51,8 @@ fn translations_dir() -> PathBuf {
 }
 
 fn main() {
+    allocator::pin_thresholds();
+
     // First, single-threaded: env for engine and H.264 encoder (iPhone calls).
     piirit_shim::prepare_media_plugins();
 
