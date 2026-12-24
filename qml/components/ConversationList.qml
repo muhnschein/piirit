@@ -37,6 +37,9 @@ SilicaListView {
     property bool selfTalk: false
     /// Chat's profile, for voice transcripts.
     property int accountId: 0
+    /// App's `SoundPlayer`; null (tests, loaded alone): nothing plays.
+    property QtObject sounds: typeof appWindow !== "undefined" ? appWindow.sounds : null
+    Component.onDestruction: if (root.sounds) root.sounds.release(root)
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
     property QtObject transcriber: typeof appWindow !== "undefined" ? appWindow.transcriber : null
     /// See AttachmentPreview.
@@ -979,6 +982,8 @@ SilicaListView {
                 accountId: root.accountId
                 messageId: model.message_id
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root
                 transcriptMaker: root.transcriptMaker
                 callState: model.call_state
                 callHasVideo: model.call_has_video

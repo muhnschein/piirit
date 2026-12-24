@@ -180,6 +180,9 @@ Item {
     property int messageId: 0
     /// App-wide `Transcriber`; see AttachmentPreview.
     property QtObject transcriber: null
+    /// See AttachmentPreview.
+    property QtObject sounds: null
+    property Item soundOwner: null
     property Component transcriptMaker: null
     /// Voice message's `Transcript`, or null (row menu reads it).
     readonly property QtObject transcript: attachment.item ? attachment.item.transcript : null
@@ -630,6 +633,8 @@ Item {
                 accountId: root.accountId
                 messageId: root.messageId
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root.soundOwner
                 transcriptMaker: root.transcriptMaker
                 // Long press on own control: row menu.
                 onMenuRequested: root.menuRequested()

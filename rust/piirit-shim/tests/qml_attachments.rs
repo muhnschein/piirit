@@ -35,8 +35,10 @@ const PROBE_QML: &str = r"
     import QtQuick 2.0
     Item {
         Loader { id: loader }
+        Loader { id: sounds }
         function load(url) {
-            loader.setSource(url, { contentWidth: 540 })
+            sounds.setSource(('' + url).replace('AttachmentPreview', 'SoundPlayer'))
+            loader.setSource(url, { contentWidth: 540, sounds: sounds.item })
             return loader.status === Loader.Ready ? 'ok' : 'load-failed'
         }
         // One kind at a time, the way a row is handed one message.
@@ -80,7 +82,9 @@ const PROBE_QML: &str = r"
                          'attachmentVcard', 'attachmentApp', 'audioPlayer']
             var out = []
             for (var i = 0; i < names.length; i++) {
-                if (findIn(loader.item, names[i])) { out.push(names[i]) }
+                if (findIn(loader.item, names[i]) || findIn(sounds.item, names[i])) {
+                    out.push(names[i])
+                }
             }
             return out.join(',')
         }
@@ -92,7 +96,7 @@ const PROBE_QML: &str = r"
         }
         // The sound player, once there is one.
         function playerOf(property) {
-            var holder = findIn(loader.item, 'audioPlayer')
+            var holder = findIn(sounds.item, 'audioPlayer')
             return holder ? '' + holder.player[property] : 'missing:audioPlayer'
         }
         function textOf(name, property) {

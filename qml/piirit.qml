@@ -129,6 +129,11 @@ ApplicationWindow {
         value: Settings.callsRing === false ? 2 : 1
     }
 
+    /// One sound at a time, app-wide. Lists read `appWindow.sounds`.
+    readonly property QtObject sounds: soundPlayer
+
+    SoundPlayer { id: soundPlayer }
+
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not
     /// loaded. Pages read `appWindow.transcriber`.
     readonly property QtObject transcriber: transcription.item

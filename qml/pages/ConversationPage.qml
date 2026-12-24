@@ -367,6 +367,13 @@ Page {
             // Once: later reload mustn't pull reader back.
             page.findMessageId = 0
         }
+        // Message playing was deleted, here or by its sender.
+        onRows_changed: {
+            var sounds = listView.sounds
+            if (sounds && sounds.owner === listView && messages.row_of(sounds.messageId) < 0) {
+                sounds.stop()
+            }
+        }
         // Page at a time; asks again on finish until nothing left.
         onHydrating_changed: if (!messages.hydrating) listView.askForRows()
         onQuote_missing: page.say(page.quoteMissingText)
