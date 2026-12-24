@@ -166,10 +166,7 @@ Page {
             messages.save_draft(page.stashedDraft)
             return
         }
-        // Word being typed, else lost with field change.
-        if (textField.activeFocus) {
-            Qt.inputMethod.commit()
-        }
+        page.commitWord()
         var rest = page.unsent(textField.text, text)
         if (rest !== textField.text) {
             textField.text = rest
@@ -280,7 +277,15 @@ Page {
     property string stashedDraft: ""
     readonly property bool editing: page.editingMessageId !== 0
 
+    /// Word being typed is in keyboard, not in `text`: lost with a field change.
+    function commitWord() {
+        if (textField.activeFocus) {
+            Qt.inputMethod.commit()
+        }
+    }
+
     function beginEdit(messageId, body) {
+        page.commitWord()
         // Second Edit keeps first stash: field holds first message's text.
         if (!page.editing) {
             page.stashedDraft = textField.text
@@ -292,6 +297,7 @@ Page {
     }
 
     function cancelEdit() {
+        page.commitWord()
         page.editingMessageId = 0
         page.editingBody = ""
         textField.text = page.stashedDraft
@@ -887,6 +893,8 @@ Page {
     /// What send sends. Editing: text only.
     readonly property bool hasSomethingToSend:
         textField.text.trim().length > 0
+        // Word still being typed: send commits it.
+        || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)
 
     // Tap outside tray closes it, as Silica menus. Declared here: over list and
@@ -912,6 +920,14 @@ Page {
         chatName: page.chatName
         onAcceptClicked: messages.accept_chat()
         onDeclineClicked: page.declineRequest()
+    }
+
+    // Tap off input row takes keyboard down, as stock Messages. Tap still reaches what is there.
+    InverseMouseArea {
+        objectName: "keyboardDismiss"
+        anchors.fill: inputRow
+        enabled: textField.activeFocus
+        onClickedOutside: textField.focus = false
     }
 
     Row {
@@ -980,6 +996,8 @@ Page {
                              ? qsTr("Caption") : qsTr("Message")
             // Label as placeholder.
             labelVisible: false
+            // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
+            focusOutBehavior: FocusBehavior.KeepFocus
             // Grows to a third of screen, then scrolls.
             height: Math.min(implicitHeight, page.height / 3)
             // Kept in core across restarts; chat list shows it.
@@ -1006,6 +1024,8 @@ Page {
             onContactRequested: page.pickContact()
             // `.xdc` sent as file; core makes it an app.
             onAppRequested: page.pickApp()
+            // Tray and keyboard take turns: field keeps focus over a tap outside it.
+            onOpenChanged: if (attachButton.open) textField.focus = false
         }
 
         IconButton {
@@ -1139,6 +1159,7 @@ Page {
         if (page.videoPreparing) {
             return
         }
+        page.commitWord()
         // Editing: change to core, field restored after; no reply or file.
         if (page.editing) {
             var changed = textField.text.trim()
