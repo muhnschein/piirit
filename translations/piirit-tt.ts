@@ -3868,4 +3868,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Профилегезне көйләгез</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit яңартылды</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit&apos;ны яңадан җибәрегез.</translation>
+    </message>
+</context>
 </TS>

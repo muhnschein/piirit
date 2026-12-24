@@ -3868,4 +3868,16 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <translation>Profilini ayarla</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit güncellendi</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit&apos;yi yeniden başlatın.</translation>
+    </message>
+</context>
 </TS>

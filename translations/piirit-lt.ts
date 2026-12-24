@@ -3898,4 +3898,16 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <translation>Nustatyk savo profilį</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit atnaujinta</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Paleiskite Piirit iš naujo.</translation>
+    </message>
+</context>
 </TS>

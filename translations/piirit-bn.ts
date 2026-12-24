@@ -3883,4 +3883,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>আপনার প্রোফাইল সেট করুন</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit আপডেট করা হয়েছে</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit আবার চালু করুন।</translation>
+    </message>
+</context>
 </TS>

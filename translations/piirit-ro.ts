@@ -3894,4 +3894,16 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
         <translation>Configurează-ți profilul</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit a fost actualizat</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Repornește Piirit.</translation>
+    </message>
+</context>
 </TS>

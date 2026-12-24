@@ -3883,4 +3883,16 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
         <translation>Opsæt din profil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit blev opdateret</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Genstart Piirit.</translation>
+    </message>
+</context>
 </TS>

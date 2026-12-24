@@ -3883,4 +3883,16 @@ Wenn du früher unverschlüsselte Chats verwendet hast, sind sie nicht verloren 
         <translation>Profil einrichten</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit wurde aktualisiert</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Starte Piirit neu.</translation>
+    </message>
+</context>
 </TS>

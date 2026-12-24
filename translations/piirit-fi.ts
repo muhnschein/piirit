@@ -3879,4 +3879,16 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
         <translation>Määritä profiilisi</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit päivitettiin</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Käynnistä Piirit uudelleen.</translation>
+    </message>
+</context>
 </TS>

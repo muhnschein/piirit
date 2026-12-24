@@ -3883,4 +3883,16 @@ Om du tidigare använde okrypterade chattar är de inte förlorade och går fort
         <translation>Ställ in din profil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit har uppdaterats</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Starta om Piirit.</translation>
+    </message>
+</context>
 </TS>

@@ -3879,4 +3879,16 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
         <translation>Stel je profiel in</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit is bijgewerkt</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Start Piirit opnieuw.</translation>
+    </message>
+</context>
 </TS>

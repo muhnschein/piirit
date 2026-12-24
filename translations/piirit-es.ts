@@ -3879,4 +3879,16 @@ Si usabas chats sin cifrar, no se han perdido y siguen siendo legibles. Para seg
         <translation>Configura tu perfil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit se ha actualizado</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Reinicia Piirit.</translation>
+    </message>
+</context>
 </TS>
