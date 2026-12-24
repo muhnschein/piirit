@@ -1384,6 +1384,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Nothing was recorded.</source>
         <translation>没有录到任何内容。</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>存储空间已满。</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

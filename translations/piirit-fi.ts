@@ -1390,6 +1390,10 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Nothing was recorded.</source>
         <translation>Mitään ei tallentunut.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Tallennustila on täynnä.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

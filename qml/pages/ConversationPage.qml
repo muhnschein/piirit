@@ -97,24 +97,19 @@ Page {
             page.storeDraft()
         }
         onDraft_more: {
-            page.addShared("", text)
+            page.commitWord()
+            var typed = !page.editing && textField.text.trim().length > 0
+            var cursor = textField.cursorPosition
+            page.setUnsent(page.joined(page.unsentWords(), text))
+            if (typed) {
+                // Typing goes on where it was, not after the old words.
+                textField.cursorPosition = cursor
+            }
             page.storeDraft()
         }
         onArrived: listView.noteArrivals(count)
-        // Unsent text, once core answers. `draftApplied` only when text lands:
-        // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
-        onDraft_changed: {
-            if (!page.draftApplied && !page.editing && messages.draft.length > 0
-                    && textField.text.length === 0) {
-                page.fillField(messages.draft)
-                page.draftApplied = true
-            }
-        }
         // Shared text goes after what waits here unsent.
-        onDraft_read: {
-            page.addShared("", page.sharedText)
-            page.sharedText = ""
-        }
+        onDraft_read: page.takeSharedText()
     }
 
     // Handed over as page is built, not on Active: one page of fifty, usually
@@ -169,6 +164,13 @@ Page {
         }
         page.commitWord()
         page.setUnsent(page.joined(page.unsentWords(), text))
+    }
+
+    function takeSharedText() {
+        if (page.sharedText.length > 0) {
+            page.addShared("", page.sharedText)
+            page.sharedText = ""
+        }
     }
 
     /// Words not sent yet: field's, under an edit those kept for after it.
@@ -295,6 +297,8 @@ Page {
         if (page.status === PageStatus.Deactivating) {
             listView.rememberPlace()
             // Now: debounce may not have fired.
+            page.commitWord()
+            page.takeSharedText()
             page.storeDraft()
             // Close tray, else it reopens on return over picked file.
             attachButton.close()
@@ -345,19 +349,11 @@ Page {
         }
     }
 
-    /// Chat's draft in field yet. Core answers late; mustn't overwrite typing.
-    property bool draftApplied: false
-
     function storeDraft() {
         draftDebounce.stop()
         // Text a send has out is no draft: page may be gone by its answer (refused: model puts it
         // back). `sendText` is "" otherwise.
-        // Not while field holds sent message: core's copy is unsent words.
-        if (!page.editing) {
-            messages.save_draft(page.unsent(textField.text, page.sendText))
-        } else if (page.sendText.length > 0) {
-            messages.save_draft(page.unsent(page.stashedDraft, page.sendText))
-        }
+        messages.save_draft(page.unsent(page.unsentWords(), page.sendText))
     }
 
     // Not per keystroke: one core call per character.

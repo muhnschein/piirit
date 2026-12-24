@@ -1402,6 +1402,10 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Nothing was recorded.</source>
         <translation>Nič ni bilo posneto.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Shramba je polna.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

@@ -1390,6 +1390,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Nothing was recorded.</source>
         <translation>काहीही रेकॉर्ड झाले नाही.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>स्टोरेज भरले आहे.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

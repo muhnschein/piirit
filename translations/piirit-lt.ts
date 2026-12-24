@@ -1396,6 +1396,10 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <source>Nothing was recorded.</source>
         <translation>Nieko neįrašyta.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Saugykla pilna.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

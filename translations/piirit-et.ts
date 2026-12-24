@@ -1390,6 +1390,10 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Nothing was recorded.</source>
         <translation>Midagi ei salvestatud.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Salvestusruum on täis.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

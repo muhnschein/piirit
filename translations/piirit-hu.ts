@@ -1384,6 +1384,10 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Nothing was recorded.</source>
         <translation>Nem készült felvétel.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>A tárhely megtelt.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

@@ -47,7 +47,7 @@ const PROBE_QML: &str = r"
         function draft(url) {
             open(url, '')
             var messages = findIn(loader.item, 'messages')
-            messages.save_draft('unsent')
+            messages.draft_more('unsent')
             return cursor()
         }
         function keyboard(url) {

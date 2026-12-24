@@ -1396,6 +1396,10 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <source>Nothing was recorded.</source>
         <translation>Nic nie zostało nagrane.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Pamięć jest pełna.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

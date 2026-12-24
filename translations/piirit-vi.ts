@@ -1384,6 +1384,10 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Nothing was recorded.</source>
         <translation>Không ghi được gì.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Bộ nhớ đã đầy.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

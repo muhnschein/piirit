@@ -1390,6 +1390,10 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Nothing was recorded.</source>
         <translation>Non è stato registrato nulla.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>La memoria è piena.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

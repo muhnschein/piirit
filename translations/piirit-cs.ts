@@ -1396,6 +1396,10 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Nothing was recorded.</source>
         <translation>Nic se nenahrálo.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Úložiště je plné.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

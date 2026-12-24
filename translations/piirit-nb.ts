@@ -1390,6 +1390,10 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>Nothing was recorded.</source>
         <translation>Ingenting ble tatt opp.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Lagringsplassen er full.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

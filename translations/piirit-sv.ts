@@ -1390,6 +1390,10 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>Nothing was recorded.</source>
         <translation>Inget spelades in.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Lagringsutrymmet är fullt.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

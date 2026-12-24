@@ -1390,6 +1390,10 @@ Em outros grupos com contatos bloqueados, as mensagens deles continuarão aparec
         <source>Nothing was recorded.</source>
         <translation>Nada foi gravado.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>O armazenamento está cheio.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

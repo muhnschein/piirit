@@ -282,7 +282,7 @@ pub struct ChatMessages {
     pub draft: qt_property!(QString; NOTIFY draft_changed),
     /// Emitted on draft load or write.
     pub draft_changed: qt_signal!(),
-    /// Core said what chat's draft is, or can't: `draft` has it, none if empty.
+    /// Core said what chat's draft is, or can't: page has it by `draft_more`, none if empty.
     pub draft_read: qt_signal!(),
     /// Set draft; empty clears.
     pub save_draft: qt_method!(fn(&mut self, text: QString)),
@@ -383,7 +383,7 @@ pub struct ChatMessages {
     /// Text core refused, sent from this chat's page before it was left and opened again: goes
     /// before what is there.
     pub given_back: qt_signal!(text: QString),
-    /// Core's draft, not seen before: goes after unsent words.
+    /// Chat's draft, or part of it page has not got: goes after what is typed meanwhile.
     pub draft_more: qt_signal!(text: QString),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
@@ -923,6 +923,10 @@ impl ChatMessages {
             return;
         };
         self.draft_reading = true;
+        // Words another page left: shown now, else next save drops them.
+        if let Some(kept) = kept.filter(|kept| !kept.sending) {
+            self.show_draft(kept.text);
+        }
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |text: Option<String>| {
@@ -951,11 +955,12 @@ impl ChatMessages {
         });
     }
 
-    /// Typed meanwhile: keep newer.
+    /// Page saved words of its own meanwhile: keep those.
     fn show_draft(&mut self, text: String) {
         if self.draft.to_string().is_empty() && !text.is_empty() {
-            self.draft = text.into();
+            self.draft = QString::from(text.clone());
             self.draft_changed();
+            self.draft_more(text.into());
         }
     }
 

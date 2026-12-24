@@ -3,6 +3,10 @@
 
 /// Words for `reason`; anything else (core's message, page's own words) as is.
 function words(reason) {
+    // Core (2.73) has system's and SQLite's words for a full storage: ENOSPC, EDQUOT, SQLITE_FULL.
+    if (/\(os error (28|122)\)|database or disk is full/.test(reason)) {
+        return qsTr("The storage is full.")
+    }
     switch (reason) {
     case "not started":
         return qsTr("Piirit is not ready. Please try again, or restart Piirit.")

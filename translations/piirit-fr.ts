@@ -1390,6 +1390,10 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <source>Nothing was recorded.</source>
         <translation>Rien n&apos;a été enregistré.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Le stockage est plein.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

@@ -38,6 +38,14 @@ const PROBE_QML: &str = r"
             scanned.join_by_invite('just some text')
             info.add_members([99])
             saver.save('/nowhere/at/all.jpg', '/proc/nowhere')
+            // As core 2.73 says it, disk full.
+            failed('core backup', 'Exporting backup to file failed: '
+                   + 'No space left on device (os error 28)')
+            failed('core database', 'database or disk is full: Error code 13: '
+                   + 'database or disk is full')
+            failed('core quota', 'Disk quota exceeded (os error 122)')
+            failed('core other', 'Exporting backup to file failed: '
+                   + 'Permission denied (os error 13)')
         }
         // Pages that show it outside the banner.
         function onPage(url, name) {
@@ -102,7 +110,7 @@ fn the_reader_is_told_in_plain_words() {
     });
     plan.until(1, 20, move |last| unsafe {
         let now = (call("profileSaid", &[]), call("said", &[]));
-        let done = (!now.0.is_empty() && now.1.matches('|').count() == 2) || last;
+        let done = (!now.0.is_empty() && now.1.matches('|').count() == 6) || last;
         if done {
             *told_ptr = now;
             for (page, label) in [
@@ -129,6 +137,10 @@ fn the_reader_is_told_in_plain_words() {
         [
             "add: Some people could not be added.",
             "code: This is not an invite code or invite link.",
+            "core backup: The storage is full.",
+            "core database: The storage is full.",
+            "core other: Exporting backup to file failed: Permission denied (os error 13)",
+            "core quota: The storage is full.",
             "save: The file could not be saved.",
         ]
     );

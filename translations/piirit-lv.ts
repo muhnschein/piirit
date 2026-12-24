@@ -1396,6 +1396,10 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Nothing was recorded.</source>
         <translation>Nekas netika ierakstīts.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Krātuve ir pilna.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

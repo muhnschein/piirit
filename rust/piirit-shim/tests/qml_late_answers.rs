@@ -88,6 +88,32 @@ const PROBE_QML: &str = r"
             field().text = 'typed at once'
             leave()
         }
+        function reopenTypeTwice() {
+            leaveAndOpen()
+            field().text = 'typed at once'
+            leaveAndOpen()
+            field().text += ' and more'
+            loader.item.storeDraft()
+        }
+        function shareAndLeave() {
+            leave()
+            loader.setSource('', {})
+            loader.setSource(url, { accountId: 1, chatId: 1, sharedText: 'a shared note',
+                                    status: PageStatus.Active })
+            leave()
+        }
+        // Not stored: answer comes first.
+        function reopenAndType() {
+            leaveAndOpen()
+            field().text = 'typed at once'
+            field().cursorPosition = 5
+        }
+        function fieldAndCursor() { return field().text + '|' + field().cursorPosition }
+        function typeEditAndLeave() {
+            field().text = 'hello there'
+            loader.item.beginEdit(1, 'first')
+            leave()
+        }
         function leaveOnceAway() {
             onceAway = leave
             typeOnStored()
@@ -113,6 +139,10 @@ const PROBE_QML: &str = r"
                 })
                 if (!stay) { leave() }
             }
+            messages().reload()
+        }
+        function typeUnsavedOnceAway() {
+            onceAway = function () { leaveAndOpen(); field().text = 'typed at once' }
             messages().reload()
         }
         function typeInNewPageOnceAway() { inNewPageOnceAway(['typed while away'], false) }
@@ -579,6 +609,14 @@ fn typed_while_away(name: &'static str, step: &'static [&'static str], reopened:
     .0
 }
 
+#[test]
+fn words_not_saved_yet_when_core_comes_back_are_joined_by_its_draft() {
+    assert_eq!(
+        typed_while_away("away-unsaved", &["typeUnsavedOnceAway"], false),
+        "typed at once\nold words"
+    );
+}
+
 /// Core's draft was not on screen: not written over.
 #[test]
 fn words_typed_in_a_chat_opened_while_core_is_away_leave_its_draft() {
@@ -640,22 +678,80 @@ fn a_draft_core_did_not_take_is_stored_on_leaving() {
     assert_eq!(asked(&calls, "misc_set_draft"), 2);
 }
 
-#[test]
-fn words_typed_before_the_draft_is_read_leave_it() {
+/// Draft "hello there" stored; `after` runs while its read is out.
+fn stored_before_the_draft_is_read(
+    name: &'static str,
+    after: &'static [&'static str],
+) -> Option<String> {
     let (_, calls) = run(&Case {
-        name: "draft-overtaken",
+        name,
         first: "typeDraft",
         held: "misc_set_draft",
         meanwhile: &[],
         answer: Answer::Taken,
-        after: &["reopenTypeAndLeave"],
+        after,
         reopened: false,
         state: "fieldText",
     });
+    last_stored(&calls)
+}
+
+#[test]
+fn words_typed_before_the_draft_is_read_leave_it() {
+    assert_eq!(
+        stored_before_the_draft_is_read("draft-overtaken", &["reopenTypeAndLeave"]).as_deref(),
+        Some("typed at once\nhello there")
+    );
+}
+
+#[test]
+fn words_left_before_the_draft_is_read_are_there_when_the_chat_opens_again() {
+    assert_eq!(
+        stored_before_the_draft_is_read("draft-overtaken-twice", &["reopenTypeTwice"]).as_deref(),
+        Some("typed at once and more\nhello there")
+    );
+}
+
+#[test]
+fn text_shared_into_a_chat_left_before_the_draft_is_read_stays() {
+    assert_eq!(
+        stored_before_the_draft_is_read("shared-left", &["shareAndLeave"]).as_deref(),
+        Some("a shared note\nhello there")
+    );
+}
+
+#[test]
+fn words_typed_as_the_draft_is_read_are_joined_by_it() {
+    let (field, calls) = run(&Case {
+        name: "draft-late",
+        first: "typeDraft",
+        held: "misc_set_draft",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after: &["reopenAndType"],
+        reopened: false,
+        state: "fieldAndCursor",
+    });
+    assert_eq!(field, "typed at once\nhello there|5");
     assert_eq!(
         last_stored(&calls).as_deref(),
         Some("typed at once\nhello there")
     );
+}
+
+#[test]
+fn a_chat_left_in_an_edit_keeps_what_was_typed_before_it() {
+    let (draft, _) = run(&Case {
+        name: "edit-left",
+        first: "fieldText",
+        held: "get_fresh_msg_cnt",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after: &["typeEditAndLeave"],
+        reopened: true,
+        state: "fieldText",
+    });
+    assert_eq!(draft, "hello there");
 }
 
 fn edit_after(

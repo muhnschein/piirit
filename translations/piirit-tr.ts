@@ -1384,6 +1384,10 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>Nothing was recorded.</source>
         <translation>Hiçbir şey kaydedilmedi.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Depolama alanı dolu.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

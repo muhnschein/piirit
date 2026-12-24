@@ -1390,6 +1390,10 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>Nothing was recorded.</source>
         <translation>Es wurde nichts aufgenommen.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Der Speicher ist voll.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

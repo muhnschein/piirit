@@ -1390,6 +1390,10 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>Nothing was recorded.</source>
         <translation>Er is niets opgenomen.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>De opslag is vol.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

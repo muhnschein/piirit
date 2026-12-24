@@ -1396,6 +1396,10 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Nothing was recorded.</source>
         <translation>Nu s-a înregistrat nimic.</translation>
     </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Spațiul de stocare este plin.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
