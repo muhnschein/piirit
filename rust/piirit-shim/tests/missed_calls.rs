@@ -362,6 +362,33 @@ fn a_call_missed_under_a_page_over_its_chat_is_announced_till_reader_is_back() {
 }
 
 #[test]
+fn a_call_from_while_offline_is_announced_under_a_page_over_its_chat() {
+    let seen = looks(
+        "missed-late-covered",
+        &[
+            Do::Call("ringing", &[1]),
+            Do::Call("front", &[1]),
+            Do::Call("read", &[2]),
+            // In sight: its row says it.
+            Do::Script("late 2\ngiveup 101\nmark 1\n"),
+            Do::Look,
+            // Core's message is held back from this chat.
+            Do::Call("cover", &[2]),
+            Do::Script("late 2\ngiveup 102\nmark 2\n"),
+            Do::Look,
+            Do::Call("read", &[2]),
+            // Not from any other, nor in background: told by message.
+            Do::Call("cover", &[2]),
+            Do::Script("late 4\ngiveup 103\nmark 3\n"),
+            Do::Call("front", &[0]),
+            Do::Script("late 2\ngiveup 104\nmark 4\n"),
+            Do::Look,
+        ],
+    );
+    assert_eq!(seen, ["", "2: chat 2/📞 Missed call", ""]);
+}
+
+#[test]
 fn a_call_missed_during_another_stays_announced_as_the_call_screen_leaves() {
     let seen = looks(
         "missed-call-leaves",

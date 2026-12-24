@@ -108,7 +108,7 @@ Item {
         var list = center.chatList
         // Chat before reader, no call screen over it: row says it.
         var seen = center.page === null && list !== null && list.viewing(accountId, chatId)
-        if (!muted && !seen && !(told && list !== null && list.accountId === accountId)) {
+        if (!muted && !seen && !(told && list !== null && list.announces(accountId, chatId))) {
             missedCalls.missed(accountId, chatId, name)
         }
     }
