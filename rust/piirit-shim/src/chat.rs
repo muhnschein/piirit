@@ -418,6 +418,8 @@ pub struct ChatMessages {
     refreshing: HashSet<u32>,
     /// See [`Self::refreshing`].
     refresh_again: HashSet<u32>,
+    /// Contacts' names as last heard: tells a rename from core's other words on a contact.
+    contact_names: HashMap<u32, QString>,
 }
 
 impl ChatMessages {
@@ -848,6 +850,7 @@ impl ChatMessages {
         self.sync_again = false;
         self.refreshing.clear();
         self.refresh_again.clear();
+        self.contact_names.clear();
         // Name: own small fetch (prefetch lacks it; page shows list's).
         self.refresh_name();
         // Read-mark asked before rows marked read.
@@ -1237,12 +1240,12 @@ impl ChatMessages {
     /// see `renamed`): core says this for every message a contact writes too (last seen).
     fn refresh_sender(&mut self, contact_id: u32) {
         let account_id = self.account_id;
-        if !self
-            .rows
-            .borrow()
-            .iter()
-            .any(|row| named_by(row, contact_id))
-        {
+        let concerned = {
+            let rows = self.rows.borrow();
+            let rows: Vec<_> = rows.iter().collect();
+            rows.iter().any(|row| named_by(row, contact_id)) || !foreign_quotes(&rows).is_empty()
+        };
+        if !concerned {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
@@ -1255,11 +1258,17 @@ impl ChatMessages {
             if this.borrow().account_id != account_id || name.to_string().is_empty() {
                 return;
             }
+            let before = this
+                .borrow_mut()
+                .contact_names
+                .insert(contact_id, name.clone());
             let unsure = {
                 let this_ref = this.borrow();
                 let mut rows = this_ref.rows.borrow_mut();
-                let (changed, unsure) =
-                    renamed(&rows.iter().collect::<Vec<_>>(), contact_id, &name);
+                let (changed, unsure) = {
+                    let rows: Vec<_> = rows.iter().collect();
+                    renamed(&rows, contact_id, before.as_ref(), &name)
+                };
                 for (index, row) in changed {
                     rows.change_line(index, row);
                 }
@@ -2933,22 +2942,42 @@ fn named_by(row: &MessageListItem, contact_id: u32) -> bool {
         && !row.sender_name.to_string().starts_with('~')
 }
 
+/// Messages, with quote's author, quoting one not among `rows`: whose it is, only core knows.
+fn foreign_quotes<'a>(rows: &[&'a MessageListItem]) -> Vec<(u32, &'a QString)> {
+    let here: HashSet<u32> = rows
+        .iter()
+        .filter(|row| row.loaded)
+        .map(|row| row.message_id)
+        .collect();
+    rows.iter()
+        .filter(|row| row.quote_message_id != 0 && !here.contains(&row.quote_message_id))
+        .filter(|row| !row.quote_author.to_string().starts_with('~'))
+        .map(|row| (row.message_id, &row.quote_author))
+        .collect()
+}
+
 /// Rows that change, by index, when contact is called `name` now: theirs, and quotes of them. Then
-/// messages whose quote may be of them: original is not loaded, core has to say.
+/// messages whose quote may be of them: core has to say. `before`: name last heard; without it or
+/// a row of theirs, any other name may have been theirs.
 fn renamed(
     rows: &[&MessageListItem],
     contact_id: u32,
+    before: Option<&QString>,
     name: &QString,
 ) -> (Vec<(usize, MessageListItem)>, Vec<u32>) {
     let stale = |row: &MessageListItem| named_by(row, contact_id) && row.sender_name != *name;
-    let old: Vec<&QString> = rows
+    let mut old: Vec<&QString> = rows
         .iter()
         .filter(|row| stale(row))
         .map(|row| &row.sender_name)
         .collect();
-    if old.is_empty() {
-        return (Vec::new(), Vec::new());
-    }
+    old.extend(before.filter(|before| *before != name));
+    let unknown = before.is_none() && !rows.iter().any(|row| named_by(row, contact_id));
+    let unsure = foreign_quotes(rows)
+        .into_iter()
+        .filter(|(_, author)| old.contains(author) || (unknown && *author != name))
+        .map(|(message_id, _)| message_id)
+        .collect();
     // Quote carries its author's name only, and two may share it: original says whose.
     let authors: HashMap<u32, u32> = rows
         .iter()
@@ -2959,11 +2988,6 @@ fn renamed(
     let quotes = |row: &MessageListItem| {
         named(row) && authors.get(&row.quote_message_id) == Some(&contact_id)
     };
-    let unsure = rows
-        .iter()
-        .filter(|row| named(row) && !authors.contains_key(&row.quote_message_id))
-        .map(|row| row.message_id)
-        .collect();
     let changed = rows
         .iter()
         .enumerate()
@@ -3498,7 +3522,7 @@ mod tests {
         // 1 by 10, 2 by 11, who quotes 1, 2, then one not loaded.
         let rows = [row(1, 10, 2), row(2, 11, 1), row(3, 11, 2), row(4, 11, 99)];
         let rows: Vec<_> = rows.iter().collect();
-        let (changed, unsure) = renamed(&rows, 10, &"Anna Work".into());
+        let (changed, unsure) = renamed(&rows, 10, None, &"Anna Work".into());
         assert_eq!(unsure, [4]);
         let changed: Vec<_> = changed
             .into_iter()
@@ -3520,6 +3544,36 @@ mod tests {
     }
 
     #[test]
+    fn a_rename_asks_for_quotes_of_someone_with_no_message_here() {
+        let row = |id: u32, author: &str| {
+            row_from(
+                id,
+                &json!({"fromId": 11, "sender": {"displayName": "Bob"},
+                    "quote": {"kind": "WithMessage", "messageId": 99,
+                              "authorDisplayName": author}}),
+            )
+        };
+        let rows = [row(1, "Anna"), row(2, "Bea"), row(3, "Anna Work")];
+        let rows: Vec<_> = rows.iter().collect();
+        let asked = |before: Option<&str>| {
+            let before = before.map(Into::into);
+            let (changed, unsure) = renamed(&rows, 10, before.as_ref(), &"Anna Work".into());
+            assert!(changed.is_empty());
+            unsure
+        };
+        assert_eq!(asked(Some("Anna")), [1]);
+        assert_eq!(asked(None), [1, 2], "old name not known");
+        // Core says the contact changed for every message they write.
+        assert!(
+            asked(Some("Anna Work")).is_empty(),
+            "asked without a rename"
+        );
+        // Bob's own rows tell his name.
+        let (_, unsure) = renamed(&rows, 11, None, &"Bob".into());
+        assert!(unsure.is_empty(), "asked without a rename");
+    }
+
+    #[test]
     fn an_outsider_is_marked_in_quotes_too_and_kept_through_a_rename() {
         let row = row_from(
             5,
@@ -3529,7 +3583,7 @@ mod tests {
         );
         assert_eq!(row.sender_name.to_string(), "~Bob");
         assert_eq!(row.quote_author.to_string(), "~Bob");
-        let (changed, unsure) = renamed(&[&row], 10, &"Robert".into());
+        let (changed, unsure) = renamed(&[&row], 10, Some(&"Bob".into()), &"Robert".into());
         assert!(changed.is_empty() && unsure.is_empty());
     }
 
