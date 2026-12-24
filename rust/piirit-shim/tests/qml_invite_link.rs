@@ -75,8 +75,12 @@ const PROBE_QML: &str = r"
             return null
         }
         function has(name) { return '' + (findIn(loader.item, name) !== null) }
-        // Tap on link in label, as Qt reports it.
-        function tap(name, link) { findIn(loader.item, name).linkActivated(link); return 'ok' }
+        // Tap on link: message page's label reports it, bubble finds it under finger.
+        function tap(name, link) {
+            var item = findIn(loader.item, name)
+            if (item.followLink) { item.followLink(link) } else { item.linkActivated(link) }
+            return 'ok'
+        }
         // Page under dialog; accepted, back on screen.
         function accept() {
             loader.item.status = PageStatus.Inactive
@@ -175,7 +179,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         (
             1,
             "chat",
-            "messageLabel",
+            "messageDelegate",
             common::page_url_in(&tree, "ConversationPage.qml"),
             r#"{"accountId": 1, "chatId": 1, "chatName": "chat 1"}"#,
         ),
@@ -266,7 +270,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         (
             3,
             "chat",
-            "messageLabel",
+            "messageDelegate",
             common::page_url_in(&tree, "ConversationPage.qml"),
             r#"{"accountId": 1, "chatId": 1, "chatName": "chat 1"}"#,
         ),
