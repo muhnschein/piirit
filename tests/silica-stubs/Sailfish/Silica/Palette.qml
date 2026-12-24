@@ -4,4 +4,7 @@ import QtQuick 2.0
 QtObject {
     // -1: ambience's (no Theme value), so tests see a page's choice.
     property int colorScheme: -1
+    property color primaryColor: Theme.primaryColor
+    property color secondaryColor: Theme.secondaryColor
+    property color highlightColor: Theme.highlightColor
 }

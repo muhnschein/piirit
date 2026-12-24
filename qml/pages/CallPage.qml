@@ -60,6 +60,9 @@ Page {
 
     backNavigation: !page.busy
 
+    // Over pictures (black, shaded): light, whatever ambience.
+    palette.colorScheme: page.video ? Theme.LightOnDark : Theme.colorScheme
+
     /// Connected; clock running.
     readonly property bool connected: page.call !== null && page.call.state === "connected"
 
@@ -453,7 +456,7 @@ Page {
             width: parent.width - clock.width - Theme.paddingLarge
             truncationMode: TruncationMode.Fade
             font.pixelSize: Theme.fontSizeLarge
-            color: Theme.primaryColor
+            color: page.palette.primaryColor
             // Their own name for themselves; emoji as Twemoji (Emoji.js).
             readonly property string plain: page.call ? page.call.peer_name : ""
             readonly property string pictured: Emoji.inText(name.plain, false, font.pixelSize,
@@ -467,7 +470,7 @@ Page {
             objectName: "callClock"
             anchors.right: parent.right
             font.pixelSize: Theme.fontSizeLarge
-            color: Theme.secondaryColor
+            color: page.palette.secondaryColor
             textFormat: Text.PlainText
             // Message-time form; over pictures, duration.
             text: page.video && page.connected ? page.elapsed()
@@ -504,7 +507,7 @@ Page {
             wrapMode: Text.Wrap
             font.family: Theme.fontFamilyHeading
             font.pixelSize: page.connected ? Theme.fontSizeHuge : Theme.fontSizeLarge
-            color: Theme.highlightColor
+            color: page.palette.highlightColor
             // Markup only for own clock digits.
             textFormat: page.connected ? Text.StyledText : Text.PlainText
             text: page.connected ? page.elapsedMarkup() : page.describe()

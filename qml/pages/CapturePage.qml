@@ -490,6 +490,9 @@ Page {
         return Math.floor(seconds / 60) + ":" + (rest < 10 ? "0" : "") + rest
     }
 
+    // Black page: see GalleryPage.
+    palette.colorScheme: Theme.LightOnDark
+
     // Lit while video records (no touch while filming), app in front.
     DisplayBlanking {
         objectName: "captureDisplay"

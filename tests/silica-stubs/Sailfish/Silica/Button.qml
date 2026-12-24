@@ -7,6 +7,7 @@ Item {
     property bool highlighted: false
     // Colour of label and outline.
     property color color
+    property Palette palette: Palette {}
     signal clicked()
     implicitWidth: 200
     implicitHeight: 60
