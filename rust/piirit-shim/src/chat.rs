@@ -467,6 +467,15 @@ impl ChatMessages {
         });
 
         runtime.spawn(async move {
+            // Core's own notices in a new chat stay unread till seen, but nobody wrote: not fresh.
+            let fresh: u32 = rpc
+                .call("get_fresh_msg_cnt", (account_id, chat_id))
+                .await
+                .unwrap_or_default();
+            if fresh == 0 {
+                done(None);
+                return;
+            }
             let first = rpc
                 .call::<_, Option<u32>>("get_first_unread_message_of_chat", (account_id, chat_id))
                 .await

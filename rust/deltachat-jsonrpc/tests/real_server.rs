@@ -866,6 +866,12 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("get_first_unread_message_of_chat on a new chat");
     let notice = notice.expect("a new keyless chat has no e2ee notice");
+    // Notice isn't fresh: no line for it.
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, chat_id))
+        .await
+        .expect("get_fresh_msg_cnt on a new chat");
+    assert_eq!(fresh, 0, "core counts its own notice as a new message");
     client
         .call::<_, ()>("markseen_msgs", (account_id, vec![notice]))
         .await
@@ -912,6 +918,11 @@ async fn offline_round_trip_against_real_core() {
         Some(device_message),
         "the core did not name the first unseen message of the chat"
     );
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, device_chat))
+        .await
+        .expect("get_fresh_msg_cnt on an unread chat");
+    assert!(fresh > 0, "a message nobody opened is not counted as fresh");
 
     // Message as conversation reads it. Saved Messages: only chat sending offline.
     //

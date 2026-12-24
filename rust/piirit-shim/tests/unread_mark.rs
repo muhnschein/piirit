@@ -139,11 +139,55 @@ fn the_line_is_read_once_when_a_chat_opens_and_stays_where_it_was() {
     let calls = common::calls(&journal);
     let asked = calls
         .iter()
-        .filter(|(name, _)| name == "get_first_unread_message_of_chat")
+        .filter(|(name, _)| name == "get_fresh_msg_cnt")
         .count();
     assert_eq!(
         asked, 3,
         "the core was asked where the reader left off {asked} times for \
          three openings: {calls:?}"
+    );
+}
+
+/// Core's own notices of a new chat: unseen, but nobody wrote.
+#[test]
+fn a_chat_holding_only_core_notices_has_no_line() {
+    let temp = common::temp_tree("unread-notice");
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // SAFETY: single-threaded; set before Qt.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("PIIRIT_FAKE_NOTICE_ONLY", "1");
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.set_object_property("core".into(), core_box.pinned());
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let mark: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
+    let mut plan = common::Plan::default();
+    plan.after(1, move || unsafe {
+        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    });
+    let seen = mark.clone();
+    plan.after(1, move || unsafe {
+        let answer = (*engine_ptr).invoke_method("mark".into(), &[]);
+        *seen.borrow_mut() = QString::from_qvariant(answer)
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        (*engine_ptr).quit();
+    });
+    plan.run();
+    engine.exec();
+    assert_eq!(
+        *mark.borrow(),
+        "0",
+        "new chat opens with a line above core's notice"
     );
 }
