@@ -41,7 +41,7 @@ test-group = "speech-engine"
 
 # Same app (acc 1, msg 5) in each: one stopping, other starting would answer its probe.
 [[profile.default.overrides]]
-filter = "binary_id(piirit-shim::webxdc_app) | binary_id(piirit-shim::webxdc_map) | binary_id(piirit-shim::qml_webxdc_page)"
+filter = "binary_id(piirit-shim::webxdc_app) | binary_id(piirit-shim::webxdc_big_update) | binary_id(piirit-shim::webxdc_map) | binary_id(piirit-shim::qml_webxdc_page)"
 test-group = "webxdc-host"
 
 [profile.ci]
