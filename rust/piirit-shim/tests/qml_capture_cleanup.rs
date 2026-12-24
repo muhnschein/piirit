@@ -45,6 +45,7 @@ const PROBE_QML: &str = r"
         // The page going, the way a page popped off the stack goes.
         function close() { loader.setSource('', {}); return 'ok' }
         function attach(path) { loader.item.attach(path); return '' + loader.item.attachmentPath }
+        function share(path) { loader.item.addShared(path, ''); return bar() }
         function dropBar() { loader.item.dropAttachment(); return 'ok' }
         function bar() { return '' + loader.item.attachmentPath }
         function reply(id) {
@@ -238,6 +239,13 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (*steps_ptr).push(("load-again", call!("load", QString::from(url.clone()))));
         (*steps_ptr).push(("bar-again", call!("bar")));
         (*steps_ptr).push(("replying-again", call!("replying")));
+        // Shared file over it, chat left and opened again: under it still.
+        call!("share", QString::from("/tmp/over.pdf"));
+        call!("close");
+        call!("load", QString::from(url.clone()));
+        (*steps_ptr).push(("bar-over", call!("bar")));
+        call!("dropBar");
+        (*steps_ptr).push(("bar-under", call!("bar")));
         (*steps_ptr).push((
             "attached-again",
             call!("attach", QString::from(path.to_string_lossy().as_ref())),
@@ -313,6 +321,14 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
             "1 Bob: the question".to_string()
         ),
         "the file on the bar or the reply did not survive leaving the chat. {context}"
+    );
+    assert_eq!(
+        (value("bar-over"), value("bar-under")),
+        (
+            "/tmp/over.pdf".to_string(),
+            closed.to_string_lossy().into_owned()
+        ),
+        "a photo under a shared file did not survive leaving the chat. {context}"
     );
     assert_eq!(
         (value("bar-last"), value("replying-last")),

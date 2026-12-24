@@ -23,6 +23,11 @@ use crate::unread::{self, Mark};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
 
+thread_local! {
+    /// Models of open chats: refused text finds its chat opened again. Gone ones swept on add.
+    static OPEN_CHATS: RefCell<Vec<QPointer<ChatMessages>>> = const { RefCell::new(Vec::new()) };
+}
+
 /// Last draft call asked per (account, chat): its turn id, and what ends when it is answered.
 static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
     Mutex::new(BTreeMap::new());
@@ -351,6 +356,8 @@ pub struct ChatMessages {
     pub edit_message: qt_method!(fn(&mut self, message_id: u32, text: QString)),
     /// Edit reached core; row shows new text.
     pub edited: qt_signal!(message_id: u32),
+    /// Text core refused, sent from this chat's page before it was left and opened again.
+    pub given_back: qt_signal!(text: QString),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
     /// Pin or unpin for everyone in chat. Refusal: `error`.
@@ -854,6 +861,11 @@ impl ChatMessages {
     pub fn set_chat_id(&mut self, chat_id: u32) {
         if self.chat_id != chat_id {
             self.chat_id = chat_id;
+            OPEN_CHATS.with(|open| {
+                let mut open = open.borrow_mut();
+                open.retain(|chat| chat.as_pinned().is_some());
+                open.push(QPointer::from(&*self));
+            });
             self.loaded = false;
             // Old chat's draft is not this one's.
             self.draft = QString::default();
@@ -2268,8 +2280,14 @@ impl ChatMessages {
             if let Some(this) = ptr.as_pinned() {
                 this.borrow_mut().sent_or_not(quoted, result);
             } else if result.is_err() && !typed.is_empty() {
-                // Page left it out of its draft; nobody else has it.
-                give_back(&ended, account_id, chat_id, typed.clone());
+                // Page left it out of its draft; nobody else has it. Chat opened again since: its
+                // page has read the draft already and would write over it.
+                let again = opened_again(account_id, chat_id);
+                if let Some(again) = again.as_ref().and_then(QPointer::as_pinned) {
+                    again.borrow().given_back(typed.clone().into());
+                } else {
+                    give_back(&ended, account_id, chat_id, typed.clone());
+                }
             }
         });
 
@@ -2377,6 +2395,20 @@ struct Outgoing {
     location: Option<(f64, f64)>,
     /// Message replied to, or 0.
     quoted: u32,
+}
+
+/// Model of that chat's page, if open; topmost.
+fn opened_again(account_id: u32, chat_id: u32) -> Option<QPointer<ChatMessages>> {
+    OPEN_CHATS.with(|open| {
+        let open = open.borrow();
+        let found = open.iter().rev().find(|chat| {
+            chat.as_pinned().is_some_and(|chat| {
+                let chat = chat.borrow();
+                chat.account_id == account_id && chat.chat_id == chat_id
+            })
+        });
+        found.cloned()
+    })
 }
 
 /// Refused text whose page is gone, back in chat's draft, before words typed after it. Tried

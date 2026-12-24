@@ -87,6 +87,10 @@ Page {
         onLoaded_changed: sharedSend.restart()
         // Edit is not a send: field restored after.
         onEdited: page.finishEdit(message_id)
+        onGiven_back: {
+            page.addShared("", text)
+            page.storeDraft()
+        }
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
         // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
@@ -128,10 +132,29 @@ Page {
         }
     }
 
+    /// Captures a share pushed off bar, back once it is free, last first: they are nowhere else.
+    property var filesBelow: []
+    onAttachmentPathChanged: {
+        if (page.attachmentPath.length === 0 && page.filesBelow.length > 0) {
+            var below = page.filesBelow
+            var next = below.pop()
+            page.filesBelow = below
+            page.attachmentPath = next
+        }
+    }
+
     /// Share onto what is here: file on bar, text after unsent words (under an edit: those kept
     /// for after it).
-    function addShared(file, text) {
-        page.attach(file)
+    function addShared(filePath, text) {
+        var held = page.attachmentPath
+        if (filePath.length > 0 && held !== filePath && held !== page.sendFile
+                && captures.holds(held)) {
+            page.filesBelow = page.filesBelow.concat(held)
+            page.sendWhenReady = false
+            page.attachmentPath = filePath
+        } else {
+            page.attach(filePath)
+        }
         if (text.length === 0) {
             return
         }
@@ -551,7 +574,8 @@ Page {
     /// Reply and bar file outlive page in window, till chat is opened again or app closed (words:
     /// core's draft). What a send has out goes with it; "bar" send has no reply.
     function leaveRest() {
-        var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
+        var below = page.filesBelow.slice()
+        var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : below.pop() || ""
         var quoted = messages.sending && page.sendCarries !== "bar" ? 0 : messages.quoted_message_id
         if (typeof appWindow === "undefined" || (file.length === 0 && quoted === 0)) {
             return
@@ -559,7 +583,7 @@ Page {
         // Opened by a share, page did not take what waits here: kept for a later opening.
         var key = page.accountId + "/" + page.chatId
         appWindow.leftInChats[key] = (appWindow.leftInChats[key] || []).concat({
-            file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
+            file: file, below: below, quoted: quoted, body: page.replyBody, author: page.replyAuthor
         })
     }
 
@@ -570,6 +594,7 @@ Page {
             return
         }
         var left = kept.pop()
+        page.filesBelow = left.below
         page.attachmentPath = left.file
         messages.quoted_message_id = left.quoted
         page.replyBody = left.body
