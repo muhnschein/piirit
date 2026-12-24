@@ -273,8 +273,32 @@ fn own_messages_on_the_screen_do_not_hide_a_late_one() {
 #[test]
 fn a_message_above_own_ones_only_is_late() {
     let own = [READ[0], ("PIIRIT_FAKE_OWN_MESSAGES", OWN_FROM_20)];
-    let reports = run("late-own-only", &own, &["open", "atEnd", "arrive 11"]);
-    assert_eq!(reports[2], "arrive 11: line=101 late=101 told=0");
+    let steps = ["open", "atEnd", "arrive 11", "again", "atEnd"];
+    let reports = run("late-own-only", &own, &steps);
+    assert_eq!(
+        reports[2..],
+        [
+            "arrive 11: line=101 late=101 told=0",
+            "again: line=101 late=101 told=0",
+            "atEnd: line=101 late=101 told=0"
+        ]
+    );
+}
+
+/// 101 to 120 unread, answered below from elsewhere.
+#[test]
+fn unread_messages_above_an_answer_are_not_late() {
+    let own = [
+        ("PIIRIT_FAKE_LONG_CHAT", "125"),
+        ("PIIRIT_FAKE_READ_UP_TO", "100"),
+        ("PIIRIT_FAKE_OWN_MESSAGES", "121,122,123,124,125"),
+    ];
+    let reports = run("late-answered", &own, &["open"]);
+    assert!(
+        reports[0].starts_with("open: line=101 late=0 told=0"),
+        "{reports:?}"
+    );
+    assert!(reports[0].ends_with(" badge gone"), "{reports:?}");
 }
 
 /// View still past the end, as after deletions.

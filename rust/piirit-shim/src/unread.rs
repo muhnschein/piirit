@@ -20,7 +20,9 @@ pub(crate) enum Kind {
     Fresh,
     /// Somebody's, read.
     Read,
-    /// Own, or core's notice: says nothing of what reader has read.
+    /// Own: sent after what stands above came, unless that one's id is higher (ids go by arrival).
+    Own,
+    /// Core's notice: says nothing of what reader has read.
     Other,
 }
 
@@ -30,6 +32,7 @@ impl Kind {
         match row.state {
             10 if !row.is_outgoing => Self::Fresh,
             16 if !row.is_outgoing && !row.is_info => Self::Read,
+            _ if row.is_outgoing && !row.is_info => Self::Own,
             _ => Self::Other,
         }
     }
@@ -39,7 +42,7 @@ impl Kind {
 pub(crate) struct Mark {
     /// Oldest unread; 0 none. Line stands above it.
     pub first: u32,
-    /// Unread above somebody's read one, oldest first.
+    /// Unread above somebody's read one, or above an own one that was here before; oldest first.
     pub late: Vec<u32>,
     /// Unread besides those.
     pub others: usize,
@@ -50,11 +53,12 @@ impl Mark {
     fn from(newest_first: &[(u32, Kind)], fresh: usize) -> Option<Self> {
         let mut mark = Self::default();
         let (mut left, mut read_below) = (fresh, false);
+        let mut own_below = u32::MAX;
         for (id, kind) in newest_first {
             match kind {
                 Kind::Fresh => {
                     mark.first = *id;
-                    if read_below {
+                    if read_below || *id > own_below {
                         mark.late.insert(0, *id);
                     }
                     left = left.saturating_sub(1);
@@ -64,6 +68,7 @@ impl Mark {
                     }
                 }
                 Kind::Read => read_below = true,
+                Kind::Own => own_below = own_below.min(*id),
                 Kind::Other => {}
             }
         }
@@ -147,6 +152,25 @@ mod tests {
             of(&[Fresh, Read, Other, Fresh, Read, Fresh], 3),
             Some((5, vec![5, 7], 1))
         );
+    }
+
+    #[test]
+    fn unread_above_an_own_one_is_late_if_it_came_after_it() {
+        use Kind::{Fresh, Other, Own};
+        // Answered from a notification, another device, by a forward: 9 came, then own 10.
+        assert_eq!(of(&[Own, Fresh, Fresh], 2), Some((8, vec![], 2)));
+        let mark = |rows: &[(u32, Kind)], fresh| {
+            Mark::from(rows, fresh).map(|mark| (mark.first, mark.late, mark.others))
+        };
+        // 11 landed above own 9 and 10; 8 was unread before both.
+        let rows = [(10, Own), (9, Own), (11, Fresh), (8, Fresh)];
+        assert_eq!(mark(&rows, 2), Some((8, vec![11], 1)));
+        // Own ones out of order: 10 came after own 9.
+        let rows = [(9, Own), (12, Own), (10, Fresh)];
+        assert_eq!(mark(&rows, 1), Some((10, vec![10], 0)));
+        // Two unread out of order, a notice below: nothing came late.
+        let rows = [(9, Other), (10, Fresh), (11, Fresh)];
+        assert_eq!(mark(&rows, 2), Some((11, vec![], 2)));
     }
 
     #[test]
