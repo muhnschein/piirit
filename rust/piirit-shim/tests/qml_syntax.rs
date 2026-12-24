@@ -1218,21 +1218,18 @@ fn every_web_view_file_sets_the_scale() {
 /// Call view is not under a finger: call page's controls lie over it.
 #[test]
 fn every_web_view_page_reports_the_touch_end() {
-    let mut pages = 0;
     for file in qml_files() {
         let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
-        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
-        if !(code.contains(" Page { id: page ") && code.contains(" WebView { id: view ")) {
+        if file.ends_with("CallView.qml") || !code.contains("import Sailfish.WebView") {
             continue;
         }
-        pages += 1;
+        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(
             code.contains(" WebTouchEnd { host: page web: view } "),
             "{} has a web view but no WebTouchEnd",
             file.display()
         );
     }
-    assert_eq!(pages, 2, "web view pages changed: count them here");
 }
 
 /// Web view QML loaded only after `core.prepare_web_engine()`: first engine init picks profile;

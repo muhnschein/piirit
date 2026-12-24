@@ -16,16 +16,16 @@ const PROBE_QML: &str = r"
         Page { id: page }
         WebView { id: view; width: 540; height: 800 }
         Loader { id: holder }
-        // Touch ends after each status, `|` between.
+        // Touches after each status, `|` between.
         function ends(url) {
             holder.setSource(url, { host: page, web: view })
             if (holder.status !== Loader.Ready) { return 'load-failed' }
             return [PageStatus.Activating, PageStatus.Active, PageStatus.Deactivating,
                     PageStatus.Inactive, PageStatus.Activating, PageStatus.Active,
                     PageStatus.Deactivating].map(function (status) {
-                view.touchEnds = ''
+                view.touches = ''
                 page.status = status
-                return view.touchEnds
+                return view.touches
             }).join('|')
         }
     }
@@ -53,6 +53,6 @@ fn the_engine_hears_the_touch_end_as_the_page_leaves() {
         QString::from_qvariant(got)
             .map(|got| got.to_string())
             .as_deref(),
-        Some("||270,400;||||270,400;")
+        Some("||move 5400,400;end 5400,400;||||move 5400,400;end 5400,400;")
     );
 }

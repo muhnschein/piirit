@@ -40,10 +40,12 @@ Item {
         }
     }
 
-    // Touch ends app itself reported: each call's points, `x,y;`.
-    property string touchEnds: ""
-    function synthTouchEnd(touches) {
-        touchEnds += touches.map(function (at) { return at.x + "," + at.y }).join(" ") + ";"
+    // Touches app itself reported: `move x,y;`, `end x,y;`.
+    property string touches: ""
+    function synthTouchMove(points) { touches += "move " + _written(points) }
+    function synthTouchEnd(points) { touches += "end " + _written(points) }
+    function _written(points) {
+        return points.map(function (at) { return at.x + "," + at.y }).join(" ") + ";"
     }
 
     function reload() {}
