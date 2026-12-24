@@ -114,6 +114,12 @@ const PROBE_QML: &str = r"
             raised = ''
             return was
         }
+        // Menu entries that would copy the message elsewhere.
+        function copies() {
+            var row = findIn(list.item, 'messageRow')
+            return findIn(row.menu, 'forwardItem').visible + ','
+                   + findIn(row.menu, 'saveMessageItem').visible
+        }
         // The row's own tap, as Silica raises it for a press anywhere on
         // the row.
         function tapRow() {
@@ -243,9 +249,11 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
     plan.after(1, move || unsafe {
         // Message limit held back: whole row asks for rest.
         record!("held-tap", call!("tapRow"));
+        record!("held-copies", call!("copies"));
         show!("Text", "", "Done");
     });
     plan.after(1, move || unsafe {
+        record!("here-copies", call!("copies"));
         call!("showLink", false);
     });
     plan.after(1, move || unsafe {
@@ -343,6 +351,12 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         value("held-tap"),
         "download:7",
         "a tap on a held-back message did not ask for the rest of it. {context}"
+    );
+    assert_eq!(
+        (value("held-copies"), value("here-copies")),
+        ("false,false".to_string(), "true,true".to_string()),
+        "a held-back message offers to forward or save what is only its file's name and size. \
+         {context}"
     );
     assert_eq!(
         (value("link-tap"), value("words-tap")),

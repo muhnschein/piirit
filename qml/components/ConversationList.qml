@@ -694,7 +694,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "forwardItem"
                     // Not on core notices.
-                    visible: !model.is_info
+                    visible: !model.is_info && !messageRow.heldBack
                     text: qsTr("Forward")
                     // Id read now: row may be gone by chat pick.
                     onClicked: root.forwardRequested(model.message_id)
@@ -702,7 +702,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "saveMessageItem"
                     // As reference clients: not core notices, not from Saved Messages.
-                    visible: !root.selfTalk && !model.is_info
+                    visible: !root.selfTalk && !model.is_info && !messageRow.heldBack
                              && !((model.saved_message_id || 0) > 0)
                     //: Message menu: copies the message into the "Saved Messages" chat.
                     text: qsTr("Save message")
@@ -767,6 +767,9 @@ SilicaListView {
 
         /// Pending delete.
         readonly property bool doomed: doomedMessages.pending(model.message_id)
+
+        /// File not here yet: core would forward or save its name and size as plain text.
+        readonly property bool heldBack: (model.download_state || "Done") !== "Done"
 
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null
