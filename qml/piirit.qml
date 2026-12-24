@@ -163,6 +163,15 @@ ApplicationWindow {
     SoundPlayer {
         id: soundPlayer
         blocked: appWindow.quiet
+        objectName: "soundPlayer"
+        facts: soundKeeper.item ? soundKeeper.item.facts : null
+    }
+
+    // Loaded, as `transcription`.
+    Loader {
+        id: soundKeeper
+        objectName: "soundKeeper"
+        source: Qt.resolvedUrl("components/SoundKeeper.qml")
     }
 
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not

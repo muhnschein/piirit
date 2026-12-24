@@ -31,10 +31,6 @@ const PROBE_QML: &str = r"
             property bool enabled: true
             property int model_state: 2
             property int model_permille: 0
-            property bool power_saving: false
-            property bool charging: false
-            property bool charger_ready: false
-            property int mode: 0
             property string languages: 'en,de'
             signal chat_counted(int account_id, int chat_id, int count)
             signal store_changed()
@@ -247,7 +243,7 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         common::record(
             &s,
             "voice-button",
-            call!("get", q!("transcriptButton"), q!("text")),
+            call!("get", q!("soundAside"), q!("text")),
         );
         common::record(
             &s,
@@ -352,7 +348,7 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
     assert_eq!(
         (value("voice-compact"), value("voice-button")),
         ("true".to_string(), "Transcribe".to_string()),
-        "the Audio list's voice row does not draw a folded transcript with its button. \
+        "the Audio list's voice row does not draw a folded transcript, or offer Transcribe. \
          {context}"
     );
     assert_eq!(

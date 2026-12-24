@@ -12,7 +12,7 @@
 #
 # qml-module-qtquick2: QtQuick runtime (-dev omits it). -window2: QtQuick.Window
 # (tests). qttools5-dev-tools: lupdate/lrelease. libqt5svg5: SVG image plugin
-# (emoji pictures). libsqlite3-dev: transcript store. fonts-noto-core: Indian scripts
+# (emoji pictures). libsqlite3-dev: transcript, sound stores. fonts-noto-core: Indian scripts
 # (width test). Rest: multimedia, pulse (mic, test server).
 
 .PHONY: check test lint fmt qml-lint packaging-lint lockfile-lint doc-lint \

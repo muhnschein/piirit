@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>குரல் செய்தி</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3930,23 +3922,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>தொலைபேசி சார்ஜ் ஆகும்போது இந்தக் குரல் செய்தி எழுத்தாக்கப்படும்.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>மின்சேமிப்பு முறை இயங்கும்வரை எழுத்தாக்கம் நிறுத்தப்பட்டிருக்கும்.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>பிற குரல் செய்திகள் எழுத்தாக்கப்படக் காத்திருக்கிறது.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>பேச்சு மாதிரி பதிவிறங்குகிறது… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>எழுத்தாக்கப்படுகிறது… %1%</translation>
@@ -3966,12 +3941,8 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>எழுத்தாக்கு</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>இப்போது எழுத்தாக்கு</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3983,10 +3954,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>அனைத்தையும் காட்டு</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>பேட்டரி அளவு குறைந்தது 50% ஆக இருக்க வேண்டும்.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>எழுத்தாக்கப்படுகிறது…</translation>
@@ -3994,6 +3961,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>பேச்சு மாதிரியைப் பதிவிறக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>காத்திருக்கிறது…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>பேச்சு மாதிரி பதிவிறங்குகிறது… %1%</translation>
     </message>
 </context>
 <context>

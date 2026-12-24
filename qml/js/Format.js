@@ -57,3 +57,10 @@ function stateMark(state) {
     if (state === 20) return "…"
     return ""
 }
+
+/// Play time, m:ss from ms.
+function clock(milliseconds) {
+    var total = Math.floor(milliseconds / 1000)
+    var seconds = total % 60
+    return Math.floor(total / 60) + ":" + (seconds < 10 ? "0" : "") + seconds
+}

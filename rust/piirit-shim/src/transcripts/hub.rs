@@ -34,7 +34,6 @@ const SWEEP_PAGE: usize = 500;
 pub(crate) struct Shown {
     pub state: u32,
     pub manual: bool,
-    pub needs_charger: bool,
     pub permille: u32,
     pub text: String,
     pub language: String,
@@ -269,7 +268,6 @@ impl Hub {
             .map(|job| Shown {
                 state: STATE_QUEUED,
                 manual: job.kind == Kind::Manual,
-                needs_charger: schedule::needs_charger(job.kind, &self.conditions),
                 ..Shown::default()
             })
     }
@@ -448,13 +446,8 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
         if !dropped.is_empty() {
             count_moved();
         }
-        if was.mode == conditions.mode {
-            for key in dropped {
-                refresh(key);
-            }
-        } else {
-            // Queued ones too: `needs_charger` follows mode.
-            refresh_all();
+        for key in dropped {
+            refresh(key);
         }
     } else {
         refresh_all();

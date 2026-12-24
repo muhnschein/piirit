@@ -703,6 +703,9 @@ Item {
                             soundOwner: view
                             transcriptMaker: view.transcriptMaker
                             compactTranscript: true
+                            isOutgoing: model.is_outgoing
+                            sentAt: model.timestamp
+                            ownSoundLine: true
                             onMenuRequested: row.openMenu()
                         }
                     }

@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Mensagem de voz</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3930,23 +3922,6 @@ Se você usava conversas não criptografadas, elas não foram perdidas e continu
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Esta mensagem de voz é transcrita quando o celular estiver carregando.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>A transcrição fica pausada enquanto o modo de economia de energia está ativado.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Aguardando a transcrição de outras mensagens de voz.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Baixando o modelo de fala… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Transcrevendo… %1%</translation>
@@ -3966,12 +3941,8 @@ Se você usava conversas não criptografadas, elas não foram perdidas e continu
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transcrever</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transcrever agora</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3983,10 +3954,6 @@ Se você usava conversas não criptografadas, elas não foram perdidas e continu
         <translation>Mostrar tudo</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>O nível da bateria precisa ser de pelo menos 50%.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Transcrevendo…</translation>
@@ -3994,6 +3961,16 @@ Se você usava conversas não criptografadas, elas não foram perdidas e continu
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Não foi possível baixar o modelo de fala.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Aguardando…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Baixando o modelo de fala… %1%</translation>
     </message>
 </context>
 <context>

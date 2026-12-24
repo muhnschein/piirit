@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Hangüzenet</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3915,23 +3907,6 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Ennek a hangüzenetnek az átírása akkor történik, amikor a telefon töltődik.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Az átírás szünetel, amíg az energiatakarékos mód be van kapcsolva.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Más hangüzenetek átírására vár.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>A beszédmodell letöltése… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Átírás… %1%</translation>
@@ -3951,12 +3926,8 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Átírás</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Átírás most</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3968,10 +3939,6 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
         <translation>Az összes mutatása</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Az akkumulátor töltöttségének legalább 50%-nak kell lennie.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Átírás…</translation>
@@ -3979,6 +3946,16 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>A beszédmodellt nem sikerült letölteni.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Várakozik…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>A beszédmodell letöltése… %1%</translation>
     </message>
 </context>
 <context>

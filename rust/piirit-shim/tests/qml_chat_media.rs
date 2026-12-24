@@ -560,7 +560,6 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     plan.after(1, move || unsafe {
         record!("audio-count", get!("media", "count"));
         record!("audio-row", get!("mediaRow13", "objectName"));
-        record!("audio-label", get!("audioLabel", "text"));
         record!("audio-time", get!("audioTime", "text"));
         record!(
             "load-apps",
@@ -935,15 +934,10 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
             "the audio list does not hold the voice message",
         ),
         ("audio-row", "mediaRow13", "the voice message has no row"),
-        (
-            "audio-label",
-            "Voice message",
-            "the voice message is not drawn as one",
-        ),
         // Message's length said before play: player not made until play pressed, so has none.
         (
             "audio-time",
-            "0:00 / 0:04",
+            "0:04",
             "the voice message does not say how long it is",
         ),
         ("apps-count", "1", "the apps list does not hold the app"),

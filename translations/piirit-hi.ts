@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>वॉइस संदेश</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3930,23 +3922,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>इस वॉइस संदेश का लिप्यंतरण फ़ोन के चार्ज होने पर होगा।</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>बैटरी बचत मोड चालू रहने तक लिप्यंतरण रुका रहता है।</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>दूसरे वॉइस संदेशों के लिप्यंतरण की प्रतीक्षा हो रही है।</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>स्पीच मॉडल डाउनलोड हो रहा है… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>लिप्यंतरण हो रहा है… %1%</translation>
@@ -3966,12 +3941,8 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>लिप्यंतरण करें</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>अभी लिप्यंतरण करें</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3983,10 +3954,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>सब दिखाएँ</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>बैटरी का स्तर कम से कम 50% होना चाहिए।</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>लिप्यंतरण हो रहा है…</translation>
@@ -3994,6 +3961,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>स्पीच मॉडल डाउनलोड नहीं हो सका।</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>प्रतीक्षा में…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>स्पीच मॉडल डाउनलोड हो रहा है… %1%</translation>
     </message>
 </context>
 <context>

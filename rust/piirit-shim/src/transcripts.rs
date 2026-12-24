@@ -18,6 +18,7 @@ use files::ModelSpec;
 use hub::{Reading, Shown};
 use schedule::Conditions;
 
+pub(crate) use files::data_path;
 pub(crate) use hub::{connected, epoch, follow, matching, previews, Change, Previews};
 
 const _: () = assert!(store::DONE == STATE_DONE);
@@ -87,8 +88,6 @@ pub struct Transcriber {
     pub power_saving: qt_property!(bool; WRITE set_power_saving NOTIFY power_changed),
     /// Battery level, percent; -1 unknown (MCE, from QML).
     pub battery_level: qt_property!(i32; WRITE set_battery_level NOTIFY power_changed),
-    /// Charger lets automatic jobs run: in, battery at least 50 %, no battery saving.
-    pub charger_ready: qt_property!(bool; NOTIFY power_changed),
     /// Emitted when power state changes.
     pub power_changed: qt_signal!(),
 
@@ -227,7 +226,6 @@ impl Transcriber {
             power_saving: self.power_saving,
             battery_percent: self.battery_level,
         };
-        self.charger_ready = schedule::charger_ready(&conditions);
         hub::set_conditions(
             conditions,
             self.languages
@@ -512,8 +510,6 @@ pub struct Transcript {
     pub state: qt_property!(u32; NOTIFY changed),
     /// Queued or run by a tap: charger and battery saving don't hold it back.
     pub manual: qt_property!(bool; NOTIFY changed),
-    /// Queued: runs only once `Transcriber.charger_ready`.
-    pub needs_charger: qt_property!(bool; NOTIFY changed),
     /// Running: 0..=1000.
     pub permille: qt_property!(u32; NOTIFY changed),
     /// Done: transcript. Running: text so far.
@@ -592,7 +588,6 @@ impl Transcript {
         );
         if self.state == shown.state
             && self.manual == shown.manual
-            && self.needs_charger == shown.needs_charger
             && self.permille == shown.permille
             && self.text == text
             && self.language == language
@@ -602,7 +597,6 @@ impl Transcript {
         }
         self.state = shown.state;
         self.manual = shown.manual;
-        self.needs_charger = shown.needs_charger;
         self.permille = shown.permille;
         self.text = text;
         self.language = language;

@@ -648,6 +648,8 @@ Item {
                 sounds: root.sounds
                 soundOwner: root.soundOwner
                 transcriptMaker: root.transcriptMaker
+                isOutgoing: root.isOutgoing
+                sentAt: root.sentAt
                 // Long press on own control: row menu.
                 onMenuRequested: root.menuRequested()
             }
@@ -905,6 +907,18 @@ Item {
             color: Theme.secondaryColor
             textFormat: Text.PlainText
             text: root.footerText
+        }
+
+        // Sound's length and Transcribe, left of the time.
+        Loader {
+            id: soundLine
+            objectName: "soundLine"
+            active: attachment.item !== null && attachment.item.sound !== null
+            x: footerLabel.x
+            y: footerLabel.y
+            width: root.contentWidth - footerLabel.contentWidth - root.savedMarkWidth
+                   - Theme.paddingMedium
+            sourceComponent: SoundLine { sound: attachment.item ? attachment.item.sound : null }
         }
 
         // Before footer text, which is right-aligned in bubble.

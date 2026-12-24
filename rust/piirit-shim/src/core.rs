@@ -25,6 +25,41 @@ pub(crate) fn connection() -> Option<(Arc<RpcClient>, CoreRuntime)> {
         .clone()
 }
 
+/// Those of `kept` (account, message) whose message or account is gone. Core unsure (error): not
+/// among them.
+pub(crate) async fn gone_messages(rpc: &RpcClient, kept: &[(u32, u32)]) -> Vec<(u32, u32)> {
+    let Ok(accounts) = rpc.call_unit::<Vec<u32>>("get_all_account_ids").await else {
+        return Vec::new();
+    };
+    let mut messages: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for (account, message) in kept {
+        messages.entry(*account).or_default().push(*message);
+    }
+    let mut gone = Vec::new();
+    for (account, messages) in messages {
+        // Per call, as transcripts sweep (`transcripts/hub.rs`).
+        for some in messages.chunks(500) {
+            let existing = if accounts.contains(&account) {
+                match rpc
+                    .call::<_, Vec<u32>>("get_existing_msg_ids", (account, some))
+                    .await
+                {
+                    Ok(existing) => existing,
+                    Err(_) => continue,
+                }
+            } else {
+                Vec::new()
+            };
+            gone.extend(
+                some.iter()
+                    .filter(|message| !existing.contains(message))
+                    .map(|message| (account, *message)),
+            );
+        }
+    }
+    gone
+}
+
 /// Server being spawned: no connection yet, but answers coming. See [`core_settled`].
 static SPAWNING: AtomicBool = AtomicBool::new(false);
 

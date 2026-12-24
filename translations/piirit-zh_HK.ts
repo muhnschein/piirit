@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>語音訊息</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3915,23 +3907,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>這個語音訊息會在手機充電時轉寫。</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>省電模式開啟時，轉寫會暫停。</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>正在等其他語音訊息轉寫完成。</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>正在下載語音模型… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>正在轉寫… %1%</translation>
@@ -3951,12 +3926,8 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>轉寫</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>即刻轉寫</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3968,10 +3939,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>顯示全部</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>電池電量必須最少有 50%。</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>正在轉寫…</translation>
@@ -3979,6 +3946,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>無法下載語音模型。</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>正在等候…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>正在下載語音模型… %1%</translation>
     </message>
 </context>
 <context>

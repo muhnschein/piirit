@@ -27,7 +27,7 @@ fn probe_qml() -> String {
         function state() {{
             var t = loader.item.transcriber
             return [t.objectName, t.enabled, t.languages, t.mode, t.older, t.charging,
-                    t.power_saving, t.battery_level, t.charger_ready].join('|')
+                    t.power_saving, t.battery_level].join('|')
         }}
         function set(json) {{
             var values = JSON.parse(json)
@@ -148,37 +148,37 @@ fn the_transcriber_follows_settings_and_power() {
     );
     assert_eq!(
         value("fresh"),
-        "transcriber|false||1|true|false|false|-1|false",
+        "transcriber|false||1|true|false|false|-1",
         "a fresh install's transcriber is not off with nothing chosen, While charging, older on"
     );
     assert_eq!(
         value("settings"),
-        "transcriber|false|fi,en|0|false|false|false|-1|false",
+        "transcriber|false|fi,en|0|false|false|false|-1",
         "languages, auto-transcribe or older did not reach the transcriber"
     );
     assert_eq!(
         value("always"),
-        "transcriber|false|fi,en|2|false|false|false|-1|false",
+        "transcriber|false|fi,en|2|false|false|false|-1",
         "a changed auto-transcribe choice did not reach the transcriber"
     );
     assert_eq!(
         value("plugged"),
-        "transcriber|false|fi,en|2|false|true|false|-1|false",
+        "transcriber|false|fi,en|2|false|true|false|-1",
         "charger in did not reach the transcriber, or counted with the battery level unknown"
     );
     assert_eq!(
         value("half"),
-        "transcriber|false|fi,en|2|false|true|false|50|true",
+        "transcriber|false|fi,en|2|false|true|false|50",
         "battery level did not reach the transcriber, or 50 % on the charger does not let it run"
     );
     assert_eq!(
         value("low"),
-        "transcriber|false|fi,en|2|false|true|false|49|false",
+        "transcriber|false|fi,en|2|false|true|false|49",
         "49 % on the charger lets automatic transcription run"
     );
     assert_eq!(
         value("saving"),
-        "transcriber|false|fi,en|2|false|true|true|80|false",
+        "transcriber|false|fi,en|2|false|true|true|80",
         "battery saving mode did not reach the transcriber"
     );
 }
