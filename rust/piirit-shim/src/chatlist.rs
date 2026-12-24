@@ -11,7 +11,7 @@ use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 use serde_json::json;
 
-use crate::chat::{is_group_info, is_leavable};
+use crate::chat::{is_group_info, is_leavable, message_entries};
 use crate::core::connection;
 use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
@@ -184,6 +184,8 @@ pub struct ChatList {
     told: Arrivals,
     /// `note_shown` chats, next refresh reads them.
     shown_before: HashSet<u32>,
+    /// As `announcing`, of `shown_before`.
+    taking_over: HashSet<u32>,
     /// Chats read (`MsgsNoticed`) since last refresh asked: arrival that refresh settles waits.
     read_since_ask: HashSet<u32>,
 
@@ -267,6 +269,7 @@ impl ChatList {
             self.read_since_ask.clear();
             self.told.clear();
             self.shown_before.clear();
+            self.taking_over.clear();
             self.account_changed();
             // Chat ids are per profile: no held row or answer on its way fits new one. Model
             // keeps old rows till then (no flash); page switching hides them.
@@ -785,6 +788,10 @@ impl ChatList {
         &mut self,
         notices: &Notices,
     ) -> Vec<(u32, QString, QString, QString, u32)> {
+        self.taking_over.clear();
+        for (chat_id, replies) in &notices.recovered {
+            put_in(&mut self.told, *chat_id, replies);
+        }
         let mut waiting = std::mem::take(&mut self.restating);
         let mut over = HashSet::new();
         for (chat_id, messages) in &self.told {
@@ -932,16 +939,19 @@ impl ChatList {
         self.read_since_ask.clear();
         for chat_id in self.shown_before.drain() {
             self.told.entry(chat_id).or_default().insert(0, 0);
+            self.taking_over.insert(chat_id);
         }
         if self.silent {
             self.announcing.clear();
             self.restating.clear();
             self.told.clear();
+            self.taking_over.clear();
         }
         Owed {
             arrived: self.announcing.clone(),
             restating: self.restating.clone(),
             told: self.told.clone(),
+            taking_over: self.taking_over.clone(),
             mentions: self.notify_mentions,
         }
     }
@@ -1120,6 +1130,7 @@ struct Owed {
     arrived: Arrivals,
     restating: HashSet<u32>,
     told: Arrivals,
+    taking_over: HashSet<u32>,
     /// `ChatList::notify_mentions`.
     mentions: bool,
 }
@@ -1133,12 +1144,14 @@ struct Notices {
     arrived: HashMap<u32, (Vec<u32>, Words)>,
     /// Notification's message now, by chat: last announced one still there.
     standing: HashMap<u32, Words>,
+    /// Muted chats taken over: messages their notification can be of.
+    recovered: Arrivals,
 }
 
 impl Owed {
     /// Core not answering fails refresh: owed again, nothing taken for deleted.
     async fn read(
-        self,
+        mut self,
         rpc: &Arc<RpcClient>,
         previews: Option<&Previews>,
         account_id: u32,
@@ -1158,6 +1171,21 @@ impl Owed {
             // Neither listed nor archived: blocked.
             let kept = items.into_values().filter(|row| row.is_archived);
             notices.unlisted = kept.collect();
+        }
+
+        // Muted chat's row says anybody's words: whose reply is up has to be known by id.
+        for chat_id in self.taking_over.iter().filter(|_| self.mentions) {
+            let muted = ChatList::row_of(rows, &notices, *chat_id)
+                .is_some_and(|row| row.is_muted && row.is_group && row.unread_count > 0);
+            if !muted {
+                continue;
+            }
+            let unread = unread_messages(rpc, account_id, *chat_id).await?;
+            let replies = mentions(rpc, account_id, unread).await?;
+            if !replies.is_empty() {
+                put_in(&mut self.told, *chat_id, &replies);
+                notices.recovered.insert(*chat_id, replies);
+            }
         }
 
         // At once: first refresh after a day offline may owe dozens.
@@ -1255,6 +1283,36 @@ async fn last_words(
         }));
     }
     Ok(None)
+}
+
+/// `replies` in place of the 0 that stood for them in `told`.
+fn put_in(told: &mut Arrivals, chat_id: u32, replies: &[u32]) {
+    if let Some(messages) = told.get_mut(&chat_id) {
+        messages.retain(|id| *id != 0 && !replies.contains(id));
+        messages.splice(0..0, replies.iter().copied());
+    }
+}
+
+/// Chat's unread messages, oldest first; newest 500 at most.
+async fn unread_messages(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+) -> Result<Vec<u32>, String> {
+    let first: Option<u32> = rpc
+        .call("get_first_unread_message_of_chat", (account_id, chat_id))
+        .await
+        .map_err(|err| err.to_string())?;
+    let Some(first) = first else {
+        return Ok(Vec::new());
+    };
+    let ids: Vec<u32> = message_entries(rpc, account_id, chat_id)
+        .await?
+        .iter()
+        .map(|entry| entry.message_id)
+        .collect();
+    let unread = ids.iter().position(|id| *id == first).unwrap_or(ids.len());
+    Ok(ids[unread.max(ids.len().saturating_sub(500))..].to_vec())
 }
 
 /// Those of `messages` quoting account's own (`deltachat-android` mention). Text-only quote could

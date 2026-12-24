@@ -39,6 +39,8 @@ const PROBE_QML: &str = r"
             return row && row.filled ? row.sender : ''
         }
         function rename() { info.rename_contact(10, 'Countess') }
+        // As core says for every message they write.
+        function seen() { chat.handle_event(1, 'ContactsChanged', JSON.stringify({ contactId: 10 })) }
         function names() {
             var out = []
             for (var i = 0; i < rows.count; i++) {
@@ -163,6 +165,25 @@ fn a_rename_reaches_the_messages_and_quotes_on_screen() {
         after.filter(|name| *name == "get_messages").count(),
         0,
         "messages were fetched again for a name: {calls:?}"
+    );
+}
+
+#[test]
+fn a_quote_follows_a_rename_of_someone_with_no_message_loaded() {
+    // Row here is by contact 77, who quotes 10's message far up.
+    let sed = r#"s/"fromId":10,/"fromId":77,/g; s/"quote":null/"quote":{"kind":"WithMessage","messageId":99,"text":"earlier","authorDisplayName":"Ada Lovelace"}/g; /"displayName":"Countess"/s/"authorDisplayName":"Ada Lovelace"/"authorDisplayName":"Ada King"/g"#;
+    let (names, calls) = run("quoted-only", 2, sed, &["rename", "seen", "names"]);
+    assert!(
+        names.ends_with("<Ada King"),
+        "the quote keeps the old name: {names}"
+    );
+    let after = calls
+        .iter()
+        .skip_while(|name| *name != "change_contact_name");
+    assert_eq!(
+        after.filter(|name| *name == "get_messages").count(),
+        1,
+        "asked again without a new name: {calls:?}"
     );
 }
 

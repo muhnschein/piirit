@@ -6,18 +6,23 @@ QtObject {
     property bool ready: true
     /// Last capture's requested path.
     property string requested: ""
-    /// Captures asked for.
+    /// Captures asked for; last one's id.
     property int asked: 0
+    /// Next capture is refused inside the call.
+    property bool busy: false
     signal imageSaved(int requestId, string path)
     signal captureFailed(int requestId, string message)
     function captureToLocation(location) {
-        requested = location
         asked += 1
-        return 1
+        if (busy) {
+            captureFailed(asked, "busy")
+        } else {
+            requested = location
+        }
+        return asked
     }
-    function capture() { return 1 }
     /// Requested file written.
-    function saved() { imageSaved(1, requested) }
+    function saved() { imageSaved(asked, requested) }
     /// Requested file not written.
-    function failed() { captureFailed(1, "failed") }
+    function failed() { captureFailed(asked, "failed") }
 }

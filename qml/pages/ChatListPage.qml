@@ -260,6 +260,13 @@ Page {
                 && top.accountId === accountId && top.chatId === chatId
     }
 
+    /// Arrival in that chat is notified from here: this profile's, and not held back as before
+    /// reader (page over chat counts as that too).
+    function announces(accountId, chatId) {
+        return accountId === page.accountId
+                && !(notifier.appActive && notifier.viewingChatId === chatId)
+    }
+
     /// That chat's page gone (back may land off list). Page below may have told already.
     function chatGone(chatId) {
         if (notifier.viewingChatId === chatId) {
@@ -1112,6 +1119,8 @@ Page {
             objectName: "searchResults"
             visible: page.searching
             search: searchModel
+            // Query follows the field by `searchDebounce`.
+            asked: searchModel.query === searchField.text
             anchors {
                 top: heading.bottom
                 left: parent.left
