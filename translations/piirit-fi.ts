@@ -1532,6 +1532,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Haluatko liittyä ryhmään ”%1”?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Haluatko liittyä kanavalle ”%1”?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Aloita keskustelu yhteystiedon %1 kanssa?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tämä on oma kutsulinkkisi.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2302,6 +2327,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Skannaa liittyäksesi ryhmään ”%1”</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tämä on oma kutsulinkkisi.</translation>
     </message>
 </context>
 <context>
@@ -3682,6 +3711,16 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
         <source>The battery level must be at least 50%.</source>
         <translation>Akun varaustason on oltava vähintään 50 %.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Litteroi valitulla kielellä</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Litteroi (%1)</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3817,10 +3856,6 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
         <translation>Litteroi nyt</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Litteroi silti</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Yritä uudelleen</translation>
     </message>
@@ -3832,6 +3867,15 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Akun varaustason on oltava vähintään 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Litteroidaan…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Puhemallia ei voitu ladata.</translation>
     </message>
 </context>
 <context>

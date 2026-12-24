@@ -1536,6 +1536,31 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Vuoi entrare nel gruppo «%1»?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Vuoi unirti al canale «%1»?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Chattare con %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Questo è il tuo link di invito.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2306,6 +2331,10 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Scansiona per entrare nel gruppo «%1»</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Questo è il tuo link di invito.</translation>
     </message>
 </context>
 <context>
@@ -3686,6 +3715,16 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <source>The battery level must be at least 50%.</source>
         <translation>Il livello della batteria deve essere almeno del 50%.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Trascrivi in una lingua selezionata</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Trascrivi in %1</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3821,10 +3860,6 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <translation>Trascrivi ora</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Trascrivi comunque</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Riprova</translation>
     </message>
@@ -3836,6 +3871,15 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Il livello della batteria deve essere almeno del 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Trascrizione…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Non è stato possibile scaricare il modello vocale.</translation>
     </message>
 </context>
 <context>

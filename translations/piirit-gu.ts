@@ -1536,6 +1536,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>શું તમે &quot;%1&quot; જૂથમાં જોડાવા માંગો છો?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>શું તમે &quot;%1&quot; ચેનલમાં જોડાવા માંગો છો?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 સાથે ચેટ કરવી છે?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>આ તમારી પોતાની આમંત્રણ લિંક છે.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2306,6 +2331,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>&quot;%1&quot; જૂથમાં જોડાવા માટે સ્કૅન કરો</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>આ તમારી પોતાની આમંત્રણ લિંક છે.</translation>
     </message>
 </context>
 <context>
@@ -3686,6 +3715,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>The battery level must be at least 50%.</source>
         <translation>બૅટરીનું સ્તર ઓછામાં ઓછું 50% હોવું જોઈએ.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>પસંદ કરેલી ભાષામાં લિપ્યંતરણ કરો</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1માં લિપ્યંતરણ કરો</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3821,10 +3860,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>હમણાં લિપ્યંતરણ કરો</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>તો પણ લિપ્યંતરણ કરો</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>ફરી પ્રયાસ કરો</translation>
     </message>
@@ -3836,6 +3871,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>બૅટરીનું સ્તર ઓછામાં ઓછું 50% હોવું જોઈએ.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>લિપ્યંતરણ થાય છે…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>સ્પીચ મૉડલ ડાઉનલોડ થઈ શક્યું નહીં.</translation>
     </message>
 </context>
 <context>

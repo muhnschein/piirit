@@ -1536,6 +1536,31 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Quer entrar no grupo «%1»?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Quer entrar no canal «%1»?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Conversar com %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Esta é a sua própria ligação de convite.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2306,6 +2331,10 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Digitalize para entrar no grupo «%1»</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Esta é a sua própria ligação de convite.</translation>
     </message>
 </context>
 <context>
@@ -3690,6 +3719,16 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <source>The battery level must be at least 50%.</source>
         <translation>O nível da bateria tem de ser de, pelo menos, 50%.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transcrever num idioma selecionado</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transcrever em %1</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3825,10 +3864,6 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <translation>Transcrever agora</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Transcrever mesmo assim</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Tentar novamente</translation>
     </message>
@@ -3840,6 +3875,15 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>O nível da bateria tem de ser de, pelo menos, 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>A transcrever…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Não foi possível transferir o modelo de fala.</translation>
     </message>
 </context>
 <context>

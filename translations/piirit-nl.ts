@@ -1532,6 +1532,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Wil je deelnemen aan de groep ‘%1’?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Wil je deelnemen aan het kanaal ‘%1’?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Wil je een gesprek voeren met %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Dit is je eigen uitnodigingslink.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2302,6 +2327,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Scan om deel te nemen aan de groep ‘%1’</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Dit is je eigen uitnodigingslink.</translation>
     </message>
 </context>
 <context>
@@ -3682,6 +3711,16 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
         <source>The battery level must be at least 50%.</source>
         <translation>Het batterijniveau moet minstens 50% zijn.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Uitschrijven in een gekozen taal</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Uitschrijven in het %1</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3817,10 +3856,6 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
         <translation>Nu uitschrijven</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Toch uitschrijven</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Opnieuw proberen</translation>
     </message>
@@ -3832,6 +3867,15 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Het batterijniveau moet minstens 50% zijn.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Uitschrijven…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Het spraakmodel kon niet worden gedownload.</translation>
     </message>
 </context>
 <context>

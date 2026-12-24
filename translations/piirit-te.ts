@@ -1532,6 +1532,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>మీరు &quot;%1&quot; గుంపులో చేరాలనుకుంటున్నారా?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>మీరు &quot;%1&quot; ఛానల్‌లో చేరాలనుకుంటున్నారా?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1తో చాట్ చేయాలా?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>ఇది మీ స్వంత ఆహ్వాన లింక్.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -2302,6 +2327,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>&quot;%1&quot; గుంపులో చేరడానికి స్కాన్ చేయండి</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>ఇది మీ స్వంత ఆహ్వాన లింక్.</translation>
     </message>
 </context>
 <context>
@@ -3682,6 +3711,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>The battery level must be at least 50%.</source>
         <translation>బ్యాటరీ స్థాయి కనీసం 50% ఉండాలి.</translation>
     </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>ఎంచుకున్న భాషలో లిప్యంతరీకరించు</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1లో లిప్యంతరీకరించు</translation>
+    </message>
 </context>
 <context>
     <name>TranscriptionLanguagesDialog</name>
@@ -3817,10 +3856,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>ఇప్పుడే లిప్యంతరీకరించు</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>అయినా లిప్యంతరీకరించు</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>మళ్లీ ప్రయత్నించండి</translation>
     </message>
@@ -3832,6 +3867,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>బ్యాటరీ స్థాయి కనీసం 50% ఉండాలి.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>లిప్యంతరీకరిస్తోంది…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>స్పీచ్ మోడల్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.</translation>
     </message>
 </context>
 <context>
