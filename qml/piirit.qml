@@ -139,6 +139,10 @@ ApplicationWindow {
         value: Settings.callsRing === false ? 2 : 1
     }
 
+    /// Reply and attachment of chats left with them unsent, by "account/chat"
+    /// (ConversationPage.leaveRest).
+    property var leftInChats: ({})
+
     /// One sound at a time, app-wide. Lists read `appWindow.sounds`.
     readonly property QtObject sounds: soundPlayer
 

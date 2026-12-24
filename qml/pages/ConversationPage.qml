@@ -115,9 +115,12 @@ Page {
 
     Component.onCompleted: {
         messages.chat_id = page.chatId
+        // Shared file needs the bar, and goes on its own: what was left waits.
         if (page.sharedFile.length > 0) {
             page.attach(page.sharedFile)
             page.sendWhenReady = page.sendShared
+        } else {
+            page.takeLeft()
         }
     }
 
@@ -224,6 +227,10 @@ Page {
         return typeof appWindow !== "undefined" && appWindow.chatList !== null
                && appWindow.chatList.accountId === page.accountId ? appWindow.chatList : null
     }
+
+    // Swiped away, a running recording would be lost: × or send first, while they are there.
+    readonly property bool pausesQuickActions: voiceBar.recording && inputRow.offered
+    backNavigation: !page.pausesQuickActions
 
     // List place held while away, restored to pixel.
     onStatusChanged: {
@@ -512,14 +519,39 @@ Page {
         page.pendingVoice = ""
     }
 
-    // Capture left on bar, or unanswered voice message: discarded (nothing else
-    // knows of it), unless a send is in flight (sweep in capture.rs handles
-    // that). Recoded video is model's to remove.
+    /// Reply and bar file outlive page in window, till chat is opened again or app closed (words:
+    /// core's draft). What a send has out goes with it; "bar" send has no reply.
+    function leaveRest() {
+        var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
+        var quoted = messages.sending && page.sendCarries !== "bar" ? 0 : messages.quoted_message_id
+        if (typeof appWindow === "undefined" || (file.length === 0 && quoted === 0)) {
+            return
+        }
+        appWindow.leftInChats[page.accountId + "/" + page.chatId] = {
+            file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
+        }
+    }
+
+    function takeLeft() {
+        var key = page.accountId + "/" + page.chatId
+        var left = typeof appWindow !== "undefined" ? appWindow.leftInChats[key] : undefined
+        if (!left) {
+            return
+        }
+        delete appWindow.leftInChats[key]
+        page.attachmentPath = left.file
+        messages.quoted_message_id = left.quoted
+        page.replyBody = left.body
+        page.replyAuthor = left.author
+    }
+
+    // Unanswered voice message: discarded (nothing else knows of it), unless a send is in flight
+    // (sweep in capture.rs handles that). Recoded video is model's to remove.
     Component.onDestruction: {
         if (!messages.sending) {
-            page.dropAttachment()
             page.dropVoice()
         }
+        page.leaveRest()
         var list = page.windowList()
         if (list) {
             list.chatGone(page.chatId)

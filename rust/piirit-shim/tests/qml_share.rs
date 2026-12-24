@@ -143,6 +143,8 @@ const PROBE_QML: &str = r"
             window.item.shareInto(path, words)
             return 'ok'
         }
+        // What chats left with a reply or file unsent write to (`ConversationPage.leaveRest`).
+        function leftInChats() { return typeof window.item.leftInChats }
         // What every play button plays through.
         function sounds() { return typeof window.item.sounds.toggle }
         function openIt(chatId, name, path, words) {
@@ -233,6 +235,7 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
     });
 
     plan.after(2, move || unsafe {
+        record!("left-in-chats", call!("leftInChats"));
         record!("sounds", call!("sounds"));
         // No profile yet: no chat to ask about.
         record!(
@@ -307,6 +310,11 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
         value("load-window"),
         "ok",
         "the window did not load. {context}"
+    );
+    assert_eq!(
+        value("left-in-chats"),
+        "object",
+        "the window has no place for what chats are left with. {context}"
     );
     assert_eq!(
         value("sounds"),
