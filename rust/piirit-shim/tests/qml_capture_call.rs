@@ -95,6 +95,7 @@ const PROBE_QML: &str = r"
         }
         // 0 unloaded, 1 only stopped, 2 on.
         function state() { return '' + camera().cameraState }
+        function sliding() { loader.item.status = PageStatus.Deactivating; return state() }
         function timer(name) { return '' + find(loader.item, name).running }
         function look() {
             return 'running=' + camera().running + ' filming=' + loader.item.filming
@@ -178,6 +179,7 @@ fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     std::fs::write(&file, MP4).expect("write the video");
     call("covered", &[]);
     assert_eq!(call("fire", &["stopFallback"]), NOTHING);
+    assert_eq!(call("state", &[]), "0", "call can't have the camera");
     assert_eq!(call("timer", &["giveUp"]), "false", "video forgotten later");
     assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
 
@@ -268,6 +270,18 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     assert_eq!(call("state", &[]), "2");
     call("covered", &[]);
     assert_eq!(call("state", &[]), "0", "only stopped under call page");
+    call("back", &[]);
+    assert_eq!(call("state", &[]), "2");
+    // Minimised, then call page: stop() on the way would load it.
+    call("front", &["no"]);
+    assert_eq!(call("sliding", &[]), "0", "loaded in background");
+    // Minimised halfway through a swipe back.
+    assert_eq!(call("load", &[&page]), "ok");
+    assert_eq!(call("sliding", &[]), "1");
+    call("front", &["no"]);
+    assert_eq!(call("state", &[]), "0", "only stopped halfway");
+    call("front", &["yes"]);
+    assert_eq!(call("state", &[]), "0", "started while sliding out");
     call("back", &[]);
     assert_eq!(call("state", &[]), "2");
     call("tap", &["shutter"]);
