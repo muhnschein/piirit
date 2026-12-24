@@ -699,14 +699,14 @@ impl State {
         }));
     }
 
-    /// Put message one before end, announce. Core sorts arrival below newest *seen*, no further:
-    /// one dated before unread tail lands among it (late group message, sync).
-    fn add_late_message(&mut self, account_id: u32, chat_id: u32) -> u32 {
+    /// Put message `below` before end, announce. Core sorts arrival by time sent (late group
+    /// message, sync).
+    fn add_late_message(&mut self, account_id: u32, chat_id: u32, below: usize) -> u32 {
         self.seed_chats();
         self.next_message_id += 1;
         let id = self.next_message_id;
         let messages = self.chats.entry(chat_id).or_default();
-        let at = messages.len().saturating_sub(1);
+        let at = messages.len().saturating_sub(below);
         messages.insert(at, id);
         self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
@@ -1120,7 +1120,9 @@ fn message_object(msg: u64) -> Value {
         "fromId": 10,
         "timestamp": timestamp,
         // Seeded and test-added messages unread: arrivals worth covering.
-        "state": if msg == 2 || msg > 100 { 10 } else { 16 },
+        // Up to `PIIRIT_FAKE_READ_UP_TO`: read.
+        "state": if (msg == 2 || msg > 100)
+            && msg > env_ids("PIIRIT_FAKE_READ_UP_TO").first().copied().unwrap_or(0) { 10 } else { 16 },
         // Real chat's first message: core's "end-to-end encrypted" notice, which day heading was
         // reported drawn over.
         "isInfo": info_first,
@@ -1689,16 +1691,18 @@ async fn serve() {
             let state = state.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
-                state.lock().await.add_late_message(1, 1);
+                state.lock().await.add_late_message(1, 1, 1);
             });
         }
     }
-    // Same, once test drops `PIIRIT_FAKE_LATE_ARRIVAL` file.
+    // Same, once test drops `PIIRIT_FAKE_LATE_ARRIVAL` file; number in it: messages below.
     if let Some(path) = std::env::var_os("PIIRIT_FAKE_LATE_ARRIVAL") {
         let state = state.clone();
         tokio::spawn(async move {
             file_present(std::path::Path::new(&path), true).await;
-            state.lock().await.add_late_message(1, 1);
+            let below = std::fs::read_to_string(&path).unwrap_or_default();
+            let below = below.trim().parse().unwrap_or(1);
+            state.lock().await.add_late_message(1, 1, below);
         });
     }
     // Other end pins or unpins: `PIIRIT_FAKE_PEER_PINS` = file test drops, a line each,

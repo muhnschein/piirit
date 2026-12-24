@@ -49,6 +49,8 @@ fn a_second_ask_goes_out_while_the_first_is_still_in_the_air() {
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
         std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+        // Else looking for unread ones fetches too.
+        std::env::set_var("PIIRIT_FAKE_READ_UP_TO", MESSAGES.to_string());
     }
 
     piirit_shim::register_qml_types();

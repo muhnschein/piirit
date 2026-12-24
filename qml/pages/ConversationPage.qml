@@ -22,6 +22,7 @@ Page {
         account_id: page.accountId
         // Visible messages decide read.
         reading_history: !page.readerIsLooking
+        in_front: page.inFront
         // Reader setting: strip tracking params from links.
         clean_links: Settings.cleanLinks === true
         // Outgoing media quality: video shrunk to this before send.
@@ -392,10 +393,9 @@ Page {
 
     // Seen only if app in front, page on screen, view at newest, no drag (else
     // read receipt lies). `following`: `stickToBottom` stale during drag.
-    readonly property bool readerIsLooking:
-        Qt.application.state === Qt.ApplicationActive
-        && page.status === PageStatus.Active
-        && listView.following
+    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
+                                    && page.status === PageStatus.Active
+    readonly property bool readerIsLooking: page.inFront && listView.following
 
     property string errorMessage: ""
     // Core going away is handled: no restart banner.
@@ -839,6 +839,26 @@ Page {
             bottomMargin: Theme.paddingMedium
         }
         onClicked: listView.jumpToNewest()
+    }
+
+    // Message landed above ones already read, out of sight.
+    JumpButton {
+        id: lateButton
+        objectName: "lateButton"
+        up: true
+        visible: messages.late_from > 0
+                 && messages.row_of(messages.late_from) < listView.firstShown
+        anchors {
+            right: jumpButton.right
+            bottom: jumpButton.visible ? jumpButton.top : jumpButton.bottom
+            bottomMargin: jumpButton.visible ? Theme.paddingMedium : 0
+        }
+        onClicked: {
+            // As `jumpToNewest`: tap doesn't stop a flick.
+            listView.cancelFlick()
+            listView.held = false
+            listView.holdAt(messages.row_of(messages.late_from))
+        }
     }
 
     // Between list and field (translucent would show messages).

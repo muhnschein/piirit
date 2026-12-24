@@ -47,6 +47,9 @@ SilicaListView {
     /// View moved: rows want filling (model fills only rows looked at). Component knows no core.
     signal hydrateRequested(int first, int last)
 
+    /// Topmost row on screen, as of last ask.
+    property int firstShown: 0
+
     /// Fill on-screen rows. Walks view (`indexAt` misses gaps); debounced, else flicks ask
     /// per frame.
     function askForRows() {
@@ -62,6 +65,7 @@ SilicaListView {
             }
         }
         if (first >= 0) {
+            root.firstShown = first
             root.hydrateRequested(first, last)
         }
     }
