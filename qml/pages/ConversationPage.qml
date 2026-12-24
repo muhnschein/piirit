@@ -414,10 +414,13 @@ Page {
     property string attachmentPath: ""
     readonly property string attachmentName: page.displayName(page.attachmentPath)
 
-    // Decoded as shim decodes sent path (picker URLs escape spaces).
+    // Decoded as shim decodes sent path (picker URLs escape spaces, plain paths don't).
     // Undecodable escape: literal '%' in name.
     function displayName(path) {
         var name = path.substring(path.lastIndexOf('/') + 1)
+        if (path.indexOf("file://") !== 0) {
+            return name
+        }
         try {
             return decodeURIComponent(name)
         } catch (error) {
