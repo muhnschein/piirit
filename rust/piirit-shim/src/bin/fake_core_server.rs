@@ -2027,7 +2027,7 @@ async fn serve() {
                     let gone = u32::try_from(gone).unwrap_or(0);
                     state.accounts.retain(|account| account.id != gone);
                     if let Some(dir) = std::env::var_os("PIIRIT_FAKE_BLOB_DIR") {
-                        std::fs::remove_dir_all(dir).ok();
+                        tokio::fs::remove_dir_all(dir).await.ok();
                     }
                     // Core deletes account dir with transports, config.
                     state.transports.remove(&gone);
