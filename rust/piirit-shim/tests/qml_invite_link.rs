@@ -2,9 +2,6 @@
 //! contact, group or channel, joins on accept; chat opens over page tapped on, browser never.
 //! Refused, or own invite: page says so. Declined, or chat's own invite: nothing opens. Other
 //! links on invite site stay web pages (#527). In conversation and on message page.
-//!
-//! Conversation loaded from QML tree copy with `EnterKey` taken out; see
-//! `common::qml_tree_without_enter_key`. Steps wait on core's answers, not on time.
 
 // Qt harness: see qml_open_link.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]

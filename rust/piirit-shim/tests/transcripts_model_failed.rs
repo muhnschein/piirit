@@ -1,8 +1,6 @@
 //! Speech model download failed (#592): bubble says so with "Try again"; a tap on "Transcribe",
 //! on "Try again", on the Audio page's entry for all, and the network's return each start the
-//! download again.
-//!
-//! Model host refuses every download, so each ask is seen as a connection of its own.
+//! download again. Model host refuses each, so each ask is seen as a connection of its own.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]

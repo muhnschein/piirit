@@ -84,12 +84,13 @@ struct piirit_speech *piirit_speech_load(const char *model, const char *vad_mode
 void piirit_speech_free(struct piirit_speech *speech);
 
 /* Pins and may lower calling thread for good: call on a thread of its own.
- * Spoken language's code to `language`. */
-int piirit_speech_run(struct piirit_speech *speech,
-                      const struct piirit_speech_job *job,
-                      const struct piirit_speech_hooks *hooks,
-                      char *language, size_t language_len,
-                      char *error, size_t error_len);
+ * Spoken language's code to `language`. Structs changed: new name, as an app updated while
+ * running loads new library with its own old ones. */
+int piirit_speech_run_windows(struct piirit_speech *speech,
+                              const struct piirit_speech_job *job,
+                              const struct piirit_speech_hooks *hooks,
+                              char *language, size_t language_len,
+                              char *error, size_t error_len);
 
 #ifdef __cplusplus
 }

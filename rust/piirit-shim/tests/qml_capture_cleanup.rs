@@ -228,6 +228,10 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         ));
         (*steps_ptr).push(("bar-shared", call!("bar")));
         (*steps_ptr).push(("replying-shared", call!("replying")));
+        // Left unsent as well: found first, does not replace what waited (as #602).
+        call!("close");
+        call!("load", QString::from(url.clone()));
+        (*steps_ptr).push(("bar-unsent", call!("bar")));
         // As once it is sent.
         call!("dropBar");
         (*steps_ptr).push(("close-shared", call!("close")));
@@ -296,6 +300,11 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (value("bar-shared"), value("replying-shared")),
         ("/tmp/shared.pdf".to_string(), "0 : ".to_string()),
         "a shared file does not go on its own: what the chat was left with came along. {context}"
+    );
+    assert_eq!(
+        value("bar-unsent"),
+        "/tmp/shared.pdf",
+        "a shared file did not survive leaving the chat. {context}"
     );
     assert_eq!(
         (value("bar-again"), value("replying-again")),

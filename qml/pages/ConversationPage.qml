@@ -556,18 +556,20 @@ Page {
         if (typeof appWindow === "undefined" || (file.length === 0 && quoted === 0)) {
             return
         }
-        appWindow.leftInChats[page.accountId + "/" + page.chatId] = {
+        // Opened by a share, page did not take what waits here: kept for a later opening.
+        var key = page.accountId + "/" + page.chatId
+        appWindow.leftInChats[key] = (appWindow.leftInChats[key] || []).concat({
             file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
-        }
+        })
     }
 
     function takeLeft() {
         var key = page.accountId + "/" + page.chatId
-        var left = typeof appWindow !== "undefined" ? appWindow.leftInChats[key] : undefined
-        if (!left) {
+        var kept = typeof appWindow !== "undefined" ? appWindow.leftInChats[key] : undefined
+        if (!kept || kept.length === 0) {
             return
         }
-        delete appWindow.leftInChats[key]
+        var left = kept.pop()
         page.attachmentPath = left.file
         messages.quoted_message_id = left.quoted
         page.replyBody = left.body

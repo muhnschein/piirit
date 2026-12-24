@@ -133,6 +133,12 @@ const PROBE_QML: &str = r"
             cover.quickAction(side)
             return fakeList.asked
         }
+        // Voice message started in a chat; is it still there?
+        function play() {
+            loader.item.sounds.toggle(1, 7, '/tmp/voice.aac', fakeList)
+            return playing()
+        }
+        function playing() { return '' + (loader.item.sounds.key !== '') }
         // What is on the stack, top first, by name; `leaving` is popped
         // page still current, as Silica has it mid-pop.
         function stack(names, leaving) {
@@ -280,10 +286,12 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
                 QString::from("")
             )
         );
+        record!("play", call!("play"));
         record!(
             "paused-top",
             call!("stack", QString::from("backup,chats"), QString::from(""))
         );
+        record!("play-paused", call!("playing"));
         record!(
             "paused-below",
             call!(
@@ -415,6 +423,11 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         value("tap-right-not-now"),
         format!("{before_camera}selfie-video|0|0|false;selfie-video|0|0|true;photo|0|0|false;"),
         "one side's send-at-once reached the other side's action. {context}"
+    );
+    assert_eq!(
+        (value("play"), value("play-paused")),
+        ("true".to_string(), "false".to_string()),
+        "a voice message plays on into a recording or a call. {context}"
     );
     assert_eq!(
         value("plain"),

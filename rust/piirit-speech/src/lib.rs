@@ -666,7 +666,7 @@ impl Library {
             Ok::<_, Error>((
                 symbol(b"piirit_speech_load\0")?,
                 symbol(b"piirit_speech_free\0")?,
-                symbol(b"piirit_speech_run\0")?,
+                symbol(b"piirit_speech_run_windows\0")?,
             ))
         })();
         let (load, free, run) = match symbols {

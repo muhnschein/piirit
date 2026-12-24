@@ -202,8 +202,7 @@ Page {
         }) === null
     }
 
-    /// Open page of this profile's chat, null none. Popping it would delete photo on its bar,
-    /// drop reply, edit.
+    /// Open page of this profile's chat, null none. Popping it would drop its edit.
     function openedChat(chatId) {
         return pageStack.find(function (above) {
             return above.holdsChat === true && above.accountId === page.accountId

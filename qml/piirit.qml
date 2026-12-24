@@ -55,6 +55,12 @@ ApplicationWindow {
         return pageStack.find(function (page) { return page.pausesQuickActions === true })
             !== null
     }
+    // Recording would pick the sound up, call would talk over it.
+    onQuickActionsPausedChanged: {
+        if (appWindow.quickActionsPaused) {
+            soundPlayer.stop()
+        }
+    }
 
     /// Cover quick action: app opens, chat list does rest, like notification.
     function quickAction(side) {
@@ -85,16 +91,22 @@ ApplicationWindow {
         })
     }
 
-    /// Open share's chat, replacing picker: back goes to before share. Picker opened over that
-    /// very chat: back to it, else each share stacks one more (#555). Not from under other pages:
-    /// a call or app between would end.
+    /// Open share's chat, replacing picker: back goes to before share. Already open below: back to
+    /// it, else its unsent words are there twice (#555, #601). Not from under a page that must
+    /// stay: call, backup.
     function openShared(picker, chatId, chatName, filePath, text) {
-        var below = pageStack.previousPage(picker)
-        if (below && below.addShared !== undefined && below.chatId === chatId
-                && below.accountId === appWindow.accountId) {
+        function wanted(page) {
+            return page.holdsChat === true && page.chatId === chatId
+                    && page.accountId === appWindow.accountId
+        }
+        // From the top down: whichever is met first.
+        var found = pageStack.find(function (page) {
+            return wanted(page) || (page.pausesQuickActions === true && page.staysForTap !== false)
+        })
+        if (found && wanted(found)) {
             // Refused while pages move: picker stays for another tap.
-            if (pageStack.pop(below)) {
-                below.addShared(filePath, text)
+            if (pageStack.pop(found)) {
+                found.addShared(filePath, text)
             }
             return
         }
@@ -140,8 +152,8 @@ ApplicationWindow {
         value: Settings.callsRing === false ? 2 : 1
     }
 
-    /// Reply and attachment of chats left with them unsent, by "account/chat"
-    /// (ConversationPage.leaveRest).
+    /// Reply and attachment of chats left with them unsent, by "account/chat": one entry per
+    /// leaving, newest last (ConversationPage.leaveRest).
     property var leftInChats: ({})
 
     /// One sound at a time, app-wide. Lists read `appWindow.sounds`.

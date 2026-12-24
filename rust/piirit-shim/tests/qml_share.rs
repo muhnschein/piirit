@@ -45,15 +45,19 @@ const PROBE_QML: &str = r"
                 do { pages.pop() } while (to && pages.length > 0 && pages[pages.length - 1] !== to)
                 return picker
             }
-            function find(test) { return null }
-            function previousPage(page) {
-                var below = page === picker ? pages[pages.length - 2] : null
-                return typeof below === 'string' ? named : below
+            function find(test) {
+                for (var i = pages.length - 1; i >= 0; i--) {
+                    var page = pages[i] === 'CallPage.qml' ? staying
+                               : typeof pages[i] === 'string' ? named : pages[i]
+                    if (test(page)) { return page }
+                }
+                return null
             }
         }
         property Item picker: null
         // Any page but a chat.
         Item { id: named; property int chatId: 3; property int accountId: 7 }
+        Item { id: staying; property bool pausesQuickActions: true }
         Component { id: asking; Item { signal chatPicked(int chatId, string chatName) } }
 
         Loader { id: target }
@@ -304,6 +308,10 @@ fn what_the_window_does_with_it(probe: &mut Probe) {
     assert_eq!(probe.call("field", &[""]), "sent words");
     probe.call("cancelEdit", &[]);
     assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore");
+
+    // Further down, under its contact's page: that page goes, words are not there twice (#601).
+    assert_eq!(probe.pick(7, "chat,ContactPage.qml", 3, "", "last"), back);
+    assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore\nlast");
 
     // Another chat, or same number in another profile: a page of its own.
     let own = "ChatListPage.qml,open chat,ConversationPage.qml ";

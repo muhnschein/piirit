@@ -372,11 +372,11 @@ EXPORT void piirit_speech_free(piirit_speech *speech)
     }
 }
 
-EXPORT int piirit_speech_run(piirit_speech *speech,
-                             const piirit_speech_job *job,
-                             const piirit_speech_hooks *hooks,
-                             char *language, size_t language_len,
-                             char *error, size_t error_len)
+EXPORT int piirit_speech_run_windows(piirit_speech *speech,
+                                     const piirit_speech_job *job,
+                                     const piirit_speech_hooks *hooks,
+                                     char *language, size_t language_len,
+                                     char *error, size_t error_len)
 {
     try {
         return run(speech, job, hooks, language, language_len, error, error_len);

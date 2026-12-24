@@ -1,7 +1,6 @@
 //! Audio page's "Transcribe N voice messages" follows the app's own `Transcriber`: gone while
 //! the voice message is queued and once it has an outcome, back when it leaves the queue
 //! without one. Engine stubbed: runs end failed, which counts as an outcome.
-//!
 //! Page's other cases, with a stand-in: `qml_chat_media_transcribe.rs`.
 
 // Qt harness: see qml_chat_list.rs.
