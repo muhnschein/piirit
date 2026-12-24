@@ -148,6 +148,12 @@ impl SearchResults {
             self.clear();
             return;
         };
+        // Earlier query's rows stay in sight till the answer (no blink per pause in typing), but
+        // answer no tap (SearchResultsList.qml).
+        if self.loaded {
+            self.loaded = false;
+            self.loaded_changed();
+        }
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |result: Result<(Vec<SearchItem>, u32), String>| {

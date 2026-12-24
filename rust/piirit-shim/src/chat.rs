@@ -353,7 +353,8 @@ pub struct ChatMessages {
     pub edit_message: qt_method!(fn(&mut self, message_id: u32, text: QString)),
     /// Edit reached core; row shows new text.
     pub edited: qt_signal!(message_id: u32),
-    /// Text core refused, sent from this chat's page before it was left and opened again.
+    /// Text core refused, sent from this chat's page before it was left and opened again: goes
+    /// before what is there. After draft was read.
     pub given_back: qt_signal!(text: QString),
     /// Copy message into another chat; QML calls this.
     pub forward_to: qt_method!(fn(&mut self, message_id: u32, chat_id: u32)),
@@ -406,6 +407,9 @@ pub struct ChatMessages {
     /// Id-list read in flight; one at a time: each reads whole chat, and bursts (night
     /// catch-up, busy group) started one per message, each diffed on Qt thread.
     syncing: bool,
+    /// Draft being read: [`Self::given_back`] waits.
+    draft_asked: bool,
+    refused_text: String,
     /// Last draft write failed: same text goes again.
     draft_unwritten: bool,
     /// Change during read: one more read follows.
@@ -746,17 +750,22 @@ impl ChatMessages {
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
+        self.draft_asked = true;
         let done = queued_callback(move |text: String| {
             let Some(this) = ptr.as_pinned() else { return };
-            // Reader moved on or typed meanwhile: keep newer.
-            if this.borrow().chat_id != chat_id || !this.borrow().draft.to_string().is_empty() {
+            if this.borrow().chat_id != chat_id {
                 return;
             }
-            if text.is_empty() {
-                return;
+            // Reader typed meanwhile: keep newer.
+            if !text.is_empty() && this.borrow().draft.to_string().is_empty() {
+                this.borrow_mut().draft = text.into();
+                this.borrow().draft_changed();
             }
-            this.borrow_mut().draft = text.into();
-            this.borrow().draft_changed();
+            this.borrow_mut().draft_asked = false;
+            let refused = std::mem::take(&mut this.borrow_mut().refused_text);
+            if !refused.is_empty() {
+                this.borrow().given_back(refused.into());
+            }
         });
 
         let mut turn = DraftTurn::take(account_id, chat_id);
@@ -2075,7 +2084,11 @@ impl ChatMessages {
                 // page has read the draft already and would write over it.
                 let again = opened_again(account_id, chat_id);
                 if let Some(again) = again.as_ref().and_then(QPointer::as_pinned) {
-                    again.borrow().given_back(typed.clone().into());
+                    if again.borrow().draft_asked {
+                        again.borrow_mut().refused_text.clone_from(&typed);
+                    } else {
+                        again.borrow().given_back(typed.clone().into());
+                    }
                 } else {
                     give_back(&ended, account_id, chat_id, typed.clone());
                 }
