@@ -617,11 +617,18 @@ impl State {
             message["originalMsgId"] = json!(Some(original).filter(live));
         }
         message["reactions"] = self.reactions_object(id);
-        // Sender's contact object, as core: says if blocked.
+        self.with_sender(message)
+    }
+
+    /// Sender's contact object, as core: given name, if blocked.
+    fn with_sender(&self, mut message: Value) -> Value {
         let sender = message["fromId"]
             .as_u64()
             .and_then(|from| u32::try_from(from).ok())
             .unwrap_or_default();
+        if let Some(name) = self.contact_names.get(&sender) {
+            message["sender"]["displayName"] = json!(name);
+        }
         message["sender"]["isBlocked"] = json!(self.blocked.contains(&sender));
         message
     }
