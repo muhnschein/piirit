@@ -30,6 +30,7 @@ Page {
         pending_file: page.editing ? "" : page.attachmentPath
         onError: {
             page.errorMessage = message
+            page.editWaiting = false
             // Send refused (other errors leave it running): file stays on bar, not retried; voice
             // message discarded, else lingers on phone.
             if (!messages.sending) {
@@ -38,7 +39,12 @@ Page {
                 }
                 page.dropVoice()
                 var file = page.sendFile
+                var text = page.sendText
                 page.endSend()
+                // Unsent words again, under an edit too.
+                if (text.length > 0) {
+                    messages.save_draft(page.editing ? page.stashedDraft : textField.text)
+                }
                 // Taken off bar meanwhile: nothing else knows of it.
                 if (file !== page.attachmentPath) {
                     captures.discard(file)
@@ -77,14 +83,14 @@ Page {
         onPreparing_changed: sharedSend.restart()
         onLoaded_changed: sharedSend.restart()
         // Edit is not a send: field restored after.
-        onEdited: page.finishEdit()
+        onEdited: page.finishEdit(message_id)
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
         // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
         onDraft_changed: {
             if (!page.draftApplied && !page.editing && messages.draft.length > 0
                     && textField.text.length === 0) {
-                textField.text = messages.draft
+                page.fillField(messages.draft)
                 page.draftApplied = true
             }
         }
@@ -109,7 +115,7 @@ Page {
             page.sendWhenReady = page.sendShared
         }
         if (page.sharedText.length > 0) {
-            textField.text = page.sharedText
+            page.fillField(page.sharedText)
         }
     }
 
@@ -166,14 +172,10 @@ Page {
             messages.save_draft(page.stashedDraft)
             return
         }
-        // Word being typed, else lost with field change.
-        if (textField.activeFocus) {
-            Qt.inputMethod.commit()
-        }
+        page.commitWord()
         var rest = page.unsent(textField.text, text)
         if (rest !== textField.text) {
-            textField.text = rest
-            textField.cursorPosition = rest.length
+            page.fillField(rest)
         }
         page.storeDraft()
     }
@@ -256,11 +258,14 @@ Page {
 
     function storeDraft() {
         draftDebounce.stop()
+        // Text a send has out is no draft: page may be gone by its answer (refused: model puts it
+        // back). `sendText` is "" otherwise.
         // Not while field holds sent message: core's copy is unsent words.
-        if (page.editing) {
-            return
+        if (!page.editing) {
+            messages.save_draft(page.unsent(textField.text, page.sendText))
+        } else if (page.sendText.length > 0) {
+            messages.save_draft(page.unsent(page.stashedDraft, page.sendText))
         }
-        messages.save_draft(textField.text)
     }
 
     // Not per keystroke: one core call per character.
@@ -280,27 +285,66 @@ Page {
     property string stashedDraft: ""
     readonly property bool editing: page.editingMessageId !== 0
 
+    /// Word being typed is in keyboard, not in `text`: lost with a field change.
+    function commitWord() {
+        if (textField.activeFocus) {
+            Qt.inputMethod.commit()
+        }
+    }
+
+    /// Field takes text; typing goes on after it (new text alone leaves cursor before it).
+    function fillField(text) {
+        textField.text = text
+        textField.cursorPosition = textField.text.length
+    }
+
     function beginEdit(messageId, body) {
+        page.commitWord()
         // Second Edit keeps first stash: field holds first message's text.
         if (!page.editing) {
             page.stashedDraft = textField.text
         }
+        page.forgetSubmittedEdit()
         page.editingMessageId = messageId
         page.editingBody = body
-        textField.text = body
+        page.fillField(body)
         textField.forceActiveFocus()
     }
 
     function cancelEdit() {
+        page.commitWord()
+        page.forgetSubmittedEdit()
         page.editingMessageId = 0
         page.editingBody = ""
-        textField.text = page.stashedDraft
+        page.fillField(page.stashedDraft)
         page.stashedDraft = ""
     }
 
-    /// Edit reached core: field as on cancel.
-    function finishEdit() {
-        page.cancelEdit()
+    /// Edit core has out, of the edit in field: its message (0 none) and field as submitted.
+    property int submittedEdit: 0
+    property string submittedText: ""
+    /// No second submit till answer. Any error ends it: refusal isn't told apart.
+    property bool editWaiting: false
+
+    function forgetSubmittedEdit() {
+        page.submittedEdit = 0
+        page.submittedText = ""
+        page.editWaiting = false
+    }
+
+    /// Edit reached core: field as on cancel. Not if that edit was cancelled or left for another;
+    /// changed since: goes on.
+    function finishEdit(messageId) {
+        if (messageId !== page.submittedEdit) {
+            return
+        }
+        page.commitWord()
+        if (textField.text === page.submittedText) {
+            page.cancelEdit()
+            return
+        }
+        page.editingBody = page.submittedText
+        page.forgetSubmittedEdit()
     }
 
     // Search result: waits for model, not page. `reveal` steps back until
@@ -551,7 +595,8 @@ Page {
             if (pageStack.completeAnimation) {
                 pageStack.completeAnimation()
             }
-            pageStack.pop(page)
+            // `pop(page)` goes down to `page`: no-op with it on top.
+            pageStack.pop(pageStack.previousPage(page))
         }
     }
 
@@ -623,7 +668,6 @@ Page {
         anchors.top: conversationHeader.bottom
         width: parent.width
         height: Math.max(pinnedBar.height, sharingBar.height)
-        onHeightChanged: listView.keepEnd()
 
         PinnedBar {
             id: pinnedBar
@@ -687,8 +731,13 @@ Page {
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 
-        // Reaching newest marks what is there read.
-        onArrivedAtNewest: messages.mark_seen_all()
+        // Reaching newest marks what is there read. Out of sight (hold ran out): `reading_history`
+        // does on return.
+        onArrivedAtNewest: {
+            if (Qt.application.state === Qt.ApplicationActive && page.status === PageStatus.Active) {
+                messages.mark_seen_all()
+            }
+        }
         onReplyRequested: {
             messages.quoted_message_id = messageId
             page.replyBody = body
@@ -838,7 +887,6 @@ Page {
             right: parent.right
             bottom: inputRow.top
         }
-        onHeightChanged: listView.keepEnd()
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
         fileName: page.attachmentName
@@ -883,6 +931,8 @@ Page {
     /// What send sends. Editing: text only.
     readonly property bool hasSomethingToSend:
         textField.text.trim().length > 0
+        // Word still being typed: send commits it.
+        || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)
 
     // Tap outside tray closes it, as Silica menus. Declared here: over list and
@@ -908,6 +958,14 @@ Page {
         chatName: page.chatName
         onAcceptClicked: messages.accept_chat()
         onDeclineClicked: page.declineRequest()
+    }
+
+    // Tap off input row takes keyboard down, as stock Messages. Tap still reaches what is there.
+    InverseMouseArea {
+        objectName: "keyboardDismiss"
+        anchors.fill: inputRow
+        enabled: textField.activeFocus
+        onClickedOutside: textField.focus = false
     }
 
     Row {
@@ -976,6 +1034,8 @@ Page {
                              ? qsTr("Caption") : qsTr("Message")
             // Label as placeholder.
             labelVisible: false
+            // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
+            focusOutBehavior: FocusBehavior.KeepFocus
             // Grows to a third of screen, then scrolls.
             height: Math.min(implicitHeight, page.height / 3)
             // Kept in core across restarts; chat list shows it.
@@ -1002,6 +1062,8 @@ Page {
             onContactRequested: page.pickContact()
             // `.xdc` sent as file; core makes it an app.
             onAppRequested: page.pickApp()
+            // Tray and keyboard take turns: field keeps focus over a tap outside it.
+            onOpenChanged: if (attachButton.open) textField.focus = false
         }
 
         IconButton {
@@ -1016,7 +1078,7 @@ Page {
             // File alone is a message; blank is not. Recording: stops and sends.
             // No double send (large video copy lets second tap through).
             // Shrinking video: waits for ready + reader, unless `sendWhenReady`.
-            enabled: !messages.sending
+            enabled: !messages.sending && !page.editWaiting
                      && (!page.videoPreparing || voiceBar.recording)
                      && (page.hasSomethingToSend || voiceBar.recording)
             onClicked: page.sendCurrentText()
@@ -1135,11 +1197,15 @@ Page {
         if (page.videoPreparing) {
             return
         }
+        page.commitWord()
         // Editing: change to core, field restored after; no reply or file.
         if (page.editing) {
             var changed = textField.text.trim()
-            if (changed.length > 0) {
+            if (changed.length > 0 && !page.editWaiting) {
                 page.errorMessage = ""
+                page.submittedEdit = page.editingMessageId
+                page.submittedText = textField.text
+                page.editWaiting = true
                 messages.edit_message(page.editingMessageId, changed)
             }
             return

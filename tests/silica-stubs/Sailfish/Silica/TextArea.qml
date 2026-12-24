@@ -18,6 +18,10 @@ Item {
     property color placeholderColor: "#a0a0a0"
     // Read-only: no focus unless set.
     property bool focusOnClick: !readOnly
+    // As Silica's `TextBase`: item loses focus on a tap outside it, unless kept.
+    property int focusOutBehavior: FocusBehavior.ClearItemFocus
+    // Word in keyboard, not in `text` yet.
+    property bool inputMethodComposing: false
     // Selection as Silica keeps; `select` and kin set it.
     property int selectionStart: 0
     property int selectionEnd: 0

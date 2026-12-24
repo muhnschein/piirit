@@ -163,7 +163,8 @@ const PROBE_QML: &str = r"
                     phase = 'back'
                 } else if (phase === 'back') {
                     var again = bubble('message 120')
-                    if (!again || !again.isFound || !pinItem('message 120')) { return }
+                    if (!again || !again.isFound || !pinItem('message 120')
+                            || bar().indexOf('1/2') < 0) { return }
                     note('back-bar', bar())
                     pageStack.log = ''
                     pinItem('message 120').clicked()

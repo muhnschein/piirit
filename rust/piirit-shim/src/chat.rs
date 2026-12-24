@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
@@ -17,6 +18,7 @@ use tokio::sync::oneshot;
 use crate::core::connection;
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
+use crate::runtime::CoreRuntime;
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
 
@@ -397,6 +399,8 @@ pub struct ChatMessages {
     /// Id-list read in flight; one at a time: each reads whole chat, and bursts (night
     /// catch-up, busy group) started one per message, each diffed on Qt thread.
     syncing: bool,
+    /// Last draft write failed: same text goes again.
+    draft_unwritten: bool,
     /// Change during read: one more read follows.
     sync_again: bool,
     /// Messages re-read one at a time, each once (as `syncing`).
@@ -762,19 +766,22 @@ impl ChatMessages {
             return;
         }
         let text = text.to_string();
-        if self.draft.to_string() == text {
+        if self.draft.to_string() == text && !self.draft_unwritten {
             return;
         }
         self.draft = QString::from(text.clone());
         self.draft_changed();
 
+        self.draft_unwritten = true;
         let Some((rpc, runtime)) = connection() else {
             return;
         };
+        self.draft_unwritten = false;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |failure: Option<String>| {
             let Some(this) = ptr.as_pinned() else { return };
             if let Some(message) = failure {
+                this.borrow_mut().draft_unwritten = true;
                 this.borrow().error(message.into());
             }
         });
@@ -785,25 +792,12 @@ impl ChatMessages {
             let result = if text.is_empty() {
                 rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
                     .await
+                    .map(|_| ())
+                    .map_err(|err| err.to_string())
             } else {
-                // `misc_set_draft` params: account, chat, text, file, filename, quote, view type
-                // (not `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs.
-                // Text only: file, reply stay page's.
-                rpc.call::<_, serde_json::Value>(
-                    "misc_set_draft",
-                    (
-                        account_id,
-                        chat_id,
-                        Some(text),
-                        Option::<String>::None,
-                        Option::<String>::None,
-                        Option::<u32>::None,
-                        Option::<String>::None,
-                    ),
-                )
-                .await
+                set_draft(&rpc, account_id, chat_id, text).await
             };
-            done(result.err().map(|err| err.to_string()));
+            done(result.err());
         });
     }
 
@@ -2055,9 +2049,18 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<MessageListItem, String>| {
+        let ended = runtime.clone();
+        let typed = if location.is_none() {
+            text.clone()
+        } else {
+            String::new()
+        };
+        let done = queued_callback(move |result: Result<Sent, String>| {
             if let Some(this) = ptr.as_pinned() {
                 this.borrow_mut().sent_or_not(quoted, result);
+            } else if result.is_err() && !typed.is_empty() {
+                // Page left it out of its draft; nobody else has it.
+                give_back(&ended, account_id, chat_id, typed.clone());
             }
         });
 
@@ -2073,7 +2076,7 @@ impl ChatMessages {
     }
 
     /// Core answered send: clear the way, put message on row or report failure.
-    fn sent_or_not(&mut self, quoted: u32, result: Result<MessageListItem, String>) {
+    fn sent_or_not(&mut self, quoted: u32, result: Result<Sent, String>) {
         // Both paths: failed send retryable.
         self.sending = false;
         self.sending_changed();
@@ -2088,26 +2091,30 @@ impl ChatMessages {
             }
         }
         match result {
-            Ok(item) => self.place_sent(quoted, item),
+            Ok(sent) => self.place_sent(quoted, sent),
             Err(err) => self.error(err.into()),
         }
     }
 
     /// Sent message goes at chat end, or fills row own event made first.
-    fn place_sent(&mut self, quoted: u32, item: MessageListItem) {
-        let message_id = item.message_id;
-        {
-            let mut rows = self.rows.borrow_mut();
-            let existing = rows.iter().position(|row| row.message_id == message_id);
-            if let Some(index) = existing {
-                rows.change_line(index, item);
-            } else {
-                rows.push(item);
+    fn place_sent(&mut self, quoted: u32, sent: Sent) {
+        let Sent { message_id, row } = sent;
+        if let Some(item) = row {
+            {
+                let mut rows = self.rows.borrow_mut();
+                let existing = rows.iter().position(|row| row.message_id == message_id);
+                if let Some(index) = existing {
+                    rows.change_line(index, item);
+                } else {
+                    rows.push(item);
+                }
             }
+            self.rows_changed();
+        } else {
+            self.sync_rows();
         }
-        self.rows_changed();
-        // Cleared once gone: failed send keeps reply.
-        if quoted != 0 {
+        // Cleared once gone: failed send keeps reply, as does one picked meanwhile.
+        if quoted != 0 && self.quoted_message_id == quoted {
             self.quoted_message_id = 0;
             self.quote_changed();
         }
@@ -2157,6 +2164,77 @@ struct Outgoing {
     quoted: u32,
 }
 
+/// Refused text whose page is gone, back in chat's draft, before words typed after it. Tried
+/// again for a while: core may be what went away.
+fn give_back(runtime: &CoreRuntime, account_id: u32, chat_id: u32, text: String) {
+    const TRIES: u32 = 30;
+    let mut turn = DraftTurn::take(account_id, chat_id);
+    runtime.spawn(async move {
+        turn.reached().await;
+        for _ in 0..TRIES {
+            if let Some((rpc, _)) = connection() {
+                if prepend_draft(&rpc, account_id, chat_id, &text)
+                    .await
+                    .is_ok()
+                {
+                    return;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    });
+}
+
+async fn prepend_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: &str,
+) -> Result<(), String> {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .map_err(|err| err.to_string())?;
+    let whole = match json::str_at(&draft, "text") {
+        "" => text.to_string(),
+        later => format!("{text}\n{later}"),
+    };
+    set_draft(rpc, account_id, chat_id, whole).await
+}
+
+/// `misc_set_draft` params: account, chat, text, file, filename, quote, view type (not
+/// `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs. Text only: file, reply stay
+/// page's.
+async fn set_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: String,
+) -> Result<(), String> {
+    rpc.call::<_, serde_json::Value>(
+        "misc_set_draft",
+        (
+            account_id,
+            chat_id,
+            Some(text),
+            Option::<String>::None,
+            Option::<String>::None,
+            Option::<u32>::None,
+            Option::<String>::None,
+        ),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
+}
+
+/// Message core took. Row missing: core has it, reading it back failed; not a failed send, which
+/// reader would repeat.
+struct Sent {
+    message_id: u32,
+    row: Option<MessageListItem>,
+}
+
 impl Outgoing {
     /// Hand message to core, fetch the row it became.
     async fn send(
@@ -2164,7 +2242,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         // Two kinds named, rest typed from file. Empty name = voice (just sound to core). Picture
         // named so core recodes it: `misc_send_msg` keeps `File` original size, and media quality
         // is read only in that recode (`media.rs`).
@@ -2187,7 +2265,7 @@ impl Outgoing {
         account_id: u32,
         chat_id: u32,
         viewtype: &str,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // send_msg params: account, chat, MessageData (camelCase, view type by variant name).
         // Pinned: deltachat-jsonrpc/tests/real_server.rs.
@@ -2203,14 +2281,13 @@ impl Outgoing {
             .call::<_, u32>("send_msg", (account_id, chat_id, data))
             .await
         {
-            Ok(message_id) => fetch_messages(rpc, account_id, &[message_id])
-                .await
-                .and_then(|items| {
-                    items
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| "the core lost the message it just sent".to_string())
-                }),
+            Ok(message_id) => Ok(Sent {
+                message_id,
+                row: fetch_messages(rpc, account_id, &[message_id])
+                    .await
+                    .ok()
+                    .and_then(|rows| rows.into_iter().next()),
+            }),
             Err(err) => Err(err.to_string()),
         }
     }
@@ -2221,7 +2298,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // Caption-only is text; "" would be body "".
         let text = (!self.text.is_empty()).then_some(self.text);
@@ -2247,7 +2324,10 @@ impl Outgoing {
                 let mut row = row_from(message_id, &message);
                 // Sent .xdc an app on its row at once, not a file until reopen.
                 with_extras(rpc, account_id, std::slice::from_mut(&mut row)).await;
-                Ok(row)
+                Ok(Sent {
+                    message_id,
+                    row: Some(row),
+                })
             }
             Err(err) => Err(err),
         }
