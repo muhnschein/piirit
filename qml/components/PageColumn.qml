@@ -14,27 +14,10 @@ Column {
     property real pageHeight: 0
 
     onHeightChanged: {
-        // Before first shown, or filled in while covered: grows.
+        // Not on screen (never yet, or covered): grows only. Shown again, rows get their
+        // heights back and land here.
         if (root.visible || root.height > root.pageHeight) {
             root.pageHeight = root.height
-        }
-    }
-
-    // Changed while covered: taken once rows have their heights again.
-    onVisibleChanged: {
-        if (root.visible) {
-            settle.restart()
-        }
-    }
-
-    Timer {
-        id: settle
-        objectName: "pageColumnSettle"
-        interval: 100
-        onTriggered: {
-            if (root.visible) {
-                root.pageHeight = root.height
-            }
         }
     }
 }
