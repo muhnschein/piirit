@@ -182,17 +182,17 @@ echo ">> building in $image, target $target"
 in_image --privileged --hostname piirit-build -w "$builddir" \
     -e TARGET="$target" -e JOBS="$jobs" -e MAKE_JOBS="$make_jobs" \
     ${SOURCE_DATE_EPOCH:+-e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"} "$image" \
-    /bin/bash -c 'set -e
+    /bin/bash -c 'set -e -o pipefail
         mb2 -t "$TARGET" -X build-init
         packages() { sb2 -t "$TARGET.default" rpm -qa | sort; }
         packages > /tmp/image-packages
-        mb2 -t "$TARGET" -X build-requires ||
-            echo "build-in-container: mb2 build-requires failed; the SDK image may be behind the spec" >&2
+        mb2 -t "$TARGET" -X build-requires
         packages > /tmp/build-packages
         cmp -s /tmp/image-packages /tmp/build-packages || {
             echo "build-in-container: not in the SDK image, installed from the network:" >&2
             comm -13 /tmp/image-packages /tmp/build-packages >&2
-            echo "build-in-container: rebuild the image (sdk-image.yml), pin it in ci/sdk-images" >&2
+            echo "build-in-container: image older than the spec. Ours: run sdk-image.yml, pin" \
+                "it in ci/sdk-images. Derived here (--upstream-sdk): remove it, run again" >&2
             exit 1
         }
         mb2 -t "$TARGET" -X build --no-check --define "jobs $JOBS" \
