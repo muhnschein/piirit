@@ -74,6 +74,7 @@ Page {
     ChatMedia {
         id: media
         objectName: "media"
+        around: page.messageId
         account_id: page.accountId
         chat_id: page.chatId
         kind: "gallery"
@@ -297,6 +298,15 @@ Page {
                 sourceComponent: slide.held ? heldSlide
                                  : slide.viewType === "Video" ? videoSlide
                                  : slide.viewType.length > 0 ? pictureSlide : null
+            }
+
+            // Row not read yet: else black, reads as broken.
+            BusyIndicator {
+                objectName: "slideBusy"
+                anchors.centerIn: parent
+                size: BusyIndicatorSize.Large
+                running: slide.ListView.isCurrentItem && slide.viewType.length === 0
+                         && media.loading
             }
 
             // Fetched: row gets file, slide turns picture or video.
