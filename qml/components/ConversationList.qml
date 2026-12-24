@@ -170,7 +170,7 @@ SilicaListView {
         : ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     /// Picture/video open in PicturePage/VideoPage (ConversationPage.openAttachment),
-    /// which offer Open and Save; row menu omits them.
+    /// which offer Open and Save; row menu omits them. Not one Qt can't draw: opens as "File".
     function opensOnItsOwnPage(viewType) {
         return viewType === "Image" || viewType === "Gif"
                || viewType === "Sticker" || viewType === "Video"
@@ -649,20 +649,20 @@ SilicaListView {
                     // Files only; not pictures/videos (own page), voice (plays in row) or Webxdc
                     // while apps on.
                     visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(model.view_type)
+                             && !root.opensOnItsOwnPage(messageRow.openAs)
                              && model.view_type !== "Voice"
                              && !(root.appsEnabled
                                   && model.view_type === "Webxdc")
                     text: qsTr("Open")
                     onClicked: root.openRequested(
                                    "file://" + model.file_path, model.file_name,
-                                   model.view_type, 0, model.message_id)
+                                   messageRow.openAs, 0, model.message_id)
                 }
                 MenuItem {
                     objectName: "saveItem"
                     // Copy outside app; skipped where own page offers it.
                     visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(model.view_type)
+                             && !root.opensOnItsOwnPage(messageRow.openAs)
                     text: qsTr("Save")
                     onClicked: root.saveRequested("file://" + model.file_path,
                                                   model.file_name)
@@ -746,6 +746,7 @@ SilicaListView {
 
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null
+        readonly property string openAs: body.item ? body.item.openAs : model.view_type
 
         /// Countdown up: answer and rebuild both raise it; second `execute` resets it.
         property bool countingDown: false
