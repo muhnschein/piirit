@@ -13,10 +13,10 @@ X-Nemo-Single-Instance=yes
 
 # What the platform's share sheet offers when something is shared to this
 # app -- a picture from the gallery, a link from the browser, a file from
-# the file manager. Each name here has a group below it and a
-# `ShareProvider` of the same name in qml/share/ShareTarget.qml; the
-# provider is what receives the file or the text, and a name in one place
-# and not the other is a method that is offered and does nothing.
+# the file manager. Each name here has a group below it and an object at
+# /share/<name> in qml/share/ShareTarget.qml; the object is what receives
+# the file or the text, and a name in one place and not the other is a
+# method that is offered and does nothing.
 X-Share-Methods=files;text
 
 [X-Share Method files]
