@@ -60,6 +60,21 @@ const PROBE_QML: &str = r"
             var made = loader.item.cover.createObject(loader.item, {})
             return made ? 'ok' : 'cover-failed'
         }
+        /// How the viewer's line with the sender's name, which names no format, takes it.
+        function captionFormat(url) {
+            var viewer = loader.item.made(url, { caption: '<b>Ada</b>' })
+            function findIn(node) {
+                if (node.text === '<b>Ada</b>') { return node }
+                for (var i = 0; i < node.children.length; i++) {
+                    var hit = findIn(node.children[i])
+                    if (hit) { return hit }
+                }
+                return null
+            }
+            var label = viewer ? findIn(viewer) : null
+            if (!label) { return 'missing' }
+            return label.textFormat === Text.PlainText ? 'plain' : 'guessed'
+        }
         function buildInitialPage() {
             if (!loader.item || !loader.item.initialPage) { return 'no-page' }
             var made = loader.item.initialPage.createObject(loader.item, {})
@@ -69,6 +84,7 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn the_application_window_and_what_it_holds_all_load() {
     let temp = std::env::temp_dir().join(format!("piirit-startup-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
@@ -121,6 +137,11 @@ fn the_application_window_and_what_it_holds_all_load() {
 
     let root = format!("file://{}", tree.join("piirit.qml").display());
 
+    let viewer = format!(
+        "file://{}",
+        tree.join("components/ViewerOverlay.qml").display()
+    );
+
     let mut plan = common::Plan::default();
 
     plan.after(1, move || unsafe {
@@ -134,6 +155,10 @@ fn the_application_window_and_what_it_holds_all_load() {
         (*steps_ptr).push(("fresh-choice", call!("chosenPage")));
         (*steps_ptr).push(("cover", call!("buildCover")));
         (*steps_ptr).push(("initial-page", call!("buildInitialPage")));
+        (*steps_ptr).push((
+            "caption",
+            call!("captionFormat", QString::from(viewer.clone())),
+        ));
         (*engine_ptr).quit();
     });
 
@@ -165,6 +190,12 @@ fn the_application_window_and_what_it_holds_all_load() {
         value("initial-page"),
         "ok",
         "the first page the app shows does not build. {context}"
+    );
+    assert_eq!(
+        value("caption"),
+        "plain",
+        "a label that names no format guesses whether its text is markup, so \
+         a name with a picture's address in it loads that picture. {context}"
     );
 
     // What window opens on: chat list, vs first screen drawn and taken away again.

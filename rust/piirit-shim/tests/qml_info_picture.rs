@@ -11,10 +11,11 @@ use qmetaobject::*;
 mod common;
 
 /// Ada's picture: space and `#` in name, kept only by per-segment encoding.
-const ADA_PICTURE: &str = "/tmp/piirit-blobs/ada #1.jpg";
-const ADA_URL: &str = "file:///tmp/piirit-blobs/ada%20%231.jpg";
-const GROUP_PICTURE: &str = "/tmp/piirit-blobs/hikers.png";
-const GROUP_URL: &str = "file:///tmp/piirit-blobs/hikers.png";
+const ADA_PICTURE: &str = "ada #1.png";
+const ADA_URL: &str = "ada%20%231.png";
+const GROUP_PICTURE: &str = "hikers.png";
+/// Drawable, but no picture anyone has of themselves.
+const DRAWING: &str = "drawing";
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -116,13 +117,23 @@ fn a_tap_on_the_picture_shows_it_larger() {
     let temp = std::env::temp_dir().join(format!("piirit-info-picture-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let blob = |name: &str| temp.join(name).display().to_string();
+    for name in [ADA_PICTURE, GROUP_PICTURE] {
+        std::fs::copy(common::a_real_picture(), blob(name)).expect("put a picture there");
+    }
+    std::fs::write(
+        blob(DRAWING),
+        b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>",
+    )
+    .expect("write a drawing");
+    let (group_picture, drawing) = (blob(GROUP_PICTURE), blob(DRAWING));
 
     // SAFETY: single thread; pre-Qt.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CONTACT_PICTURE", ADA_PICTURE);
+        std::env::set_var("PIIRIT_FAKE_CONTACT_PICTURE", blob(ADA_PICTURE));
     }
 
     piirit_shim::register_qml_types();
@@ -133,6 +144,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
+    piirit_shim::install_pictures(&engine);
     engine.load_data(QByteArray::from(PROBE_QML));
 
     core_box
@@ -180,7 +192,11 @@ fn a_tap_on_the_picture_shows_it_larger() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    // Tap waits for the picture, loaded off main thread.
+    plan.until(1, 30, move |last| unsafe {
+        if get!("identityAvatar", "showsPicture") != "true" && !last {
+            return false;
+        }
         record!("contact-picture", get!("identityAvatar", "picturePath"));
         record!("contact-tappable", get!("pictureTap", "enabled"));
         record!("contact-tap", call!("tap", QString::from("pictureTap")));
@@ -190,6 +206,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
             "load-group",
             call!("load", QString::from(common::page_url("GroupPage.qml")), 2)
         );
+        true
     });
 
     plan.after(2, move || unsafe {
@@ -224,10 +241,27 @@ fn a_tap_on_the_picture_shows_it_larger() {
         );
         record!("change", call!("editClick", QString::from("changePicture")));
         record!("change-opened", call!("pushed"));
-        record!("pick", call!("pick", QString::from(GROUP_PICTURE)));
+        record!("drawing", call!("pick", QString::from(drawing.clone())));
     });
 
-    plan.after(2, move || unsafe {
+    // Tried and not drawn, rather than not there yet.
+    plan.until(1, 30, move |last| unsafe {
+        let given_up = get!("identityAvatar", "picturePath").ends_with(DRAWING)
+            && get!("avatarImage", "status") == "3";
+        if !given_up && !last {
+            return false;
+        }
+        record!("drawing-given-up", given_up.to_string());
+        record!("drawing-there", get!("identityAvatar", "picturePath"));
+        record!("drawing-tappable", get!("pictureTap", "enabled"));
+        record!("pick", call!("pick", QString::from(group_picture.clone())));
+        true
+    });
+
+    plan.until(1, 30, move |last| unsafe {
+        if get!("identityAvatar", "showsPicture") != "true" && !last {
+            return false;
+        }
         record!("group-picture", get!("identityAvatar", "picturePath"));
         record!("group-tappable-now", get!("pictureTap", "enabled"));
         record!("group-tap-now", call!("tap", QString::from("pictureTap")));
@@ -249,6 +283,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
                 QString::from("active")
             )
         );
+        true
     });
 
     // Countdown (stub: 50 ms), then core clears it.
@@ -284,11 +319,11 @@ fn a_tap_on_the_picture_shows_it_larger() {
     plan.run();
     engine.exec();
 
-    assert_taps(&steps);
+    assert_taps(&steps, &temp);
 }
 
 #[allow(clippy::too_many_lines)]
-fn assert_taps(steps: &[(&str, String)]) {
+fn assert_taps(steps: &[(&str, String)], temp: &std::path::Path) {
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
         steps
@@ -317,7 +352,7 @@ fn assert_taps(steps: &[(&str, String)]) {
     // Ada's picture: shown, tappable, opened large.
     assert_eq!(
         value("contact-picture"),
-        ADA_PICTURE,
+        temp.join(ADA_PICTURE).display().to_string(),
         "the contact page does not show Ada's picture. {context}"
     );
     assert_eq!(
@@ -327,7 +362,7 @@ fn assert_taps(steps: &[(&str, String)]) {
     );
     assert_eq!(
         value("contact-opened"),
-        format!("push:PicturePage.qml={ADA_URL}|"),
+        format!("push:PicturePage.qml=file://{}/{ADA_URL}|", temp.display()),
         "a tap on a contact's picture does not open it large. {context}"
     );
 
@@ -370,10 +405,22 @@ fn assert_taps(steps: &[(&str, String)]) {
         "changing the picture does not open the gallery. {context}"
     );
 
+    // Page behind the tap decodes the file itself, so only what the disc drew is opened.
+    assert_eq!(
+        (value("drawing"), value("drawing-there")),
+        ("ok".to_string(), temp.join(DRAWING).display().to_string()),
+        "the drawing did not reach the group. {context}"
+    );
+    assert_eq!(
+        (value("drawing-given-up"), value("drawing-tappable")),
+        ("true".to_string(), "false".to_string()),
+        "what is not drawn as the group's picture opens large. {context}"
+    );
+
     // Once set, tap shows it large, no gallery again.
     assert_eq!(
         value("group-picture"),
-        GROUP_PICTURE,
+        temp.join(GROUP_PICTURE).display().to_string(),
         "the picked picture did not reach the group. {context}"
     );
     assert_eq!(
@@ -383,7 +430,10 @@ fn assert_taps(steps: &[(&str, String)]) {
     );
     assert_eq!(
         value("group-opened"),
-        format!("push:PicturePage.qml={GROUP_URL}|"),
+        format!(
+            "push:PicturePage.qml=file://{}/{GROUP_PICTURE}|",
+            temp.display()
+        ),
         "a tap on a group's picture does not open it large. {context}"
     );
 

@@ -72,6 +72,13 @@ struct piirit_clip {
 int piirit_video_synth(const char *path, const struct piirit_clip *clip,
                        char *error, size_t error_len);
 
+/* avformat_open_input with a limit on memory (memory.c): negative AVERROR if not
+ * opened. Limit holds on this thread till piirit_opened, called either way: that
+ * is negative if something was refused since. */
+struct AVFormatContext;
+int piirit_open(struct AVFormatContext **format, const char *path);
+int piirit_opened(void);
+
 /* Mono float samples; valid during call only. */
 typedef void (*piirit_samples)(void *context, const float *samples,
                                int32_t count);

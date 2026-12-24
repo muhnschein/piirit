@@ -68,10 +68,8 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     }
     // Opaque square picture: corners that come back see-through were cut.
-    let picture = temp.join("chat-2.ppm");
-    let mut ppm = b"P6\n64 64\n255\n".to_vec();
-    ppm.extend(std::iter::repeat([200_u8, 40, 40]).take(64 * 64).flatten());
-    std::fs::write(&picture, ppm).expect("write the picture");
+    let picture = temp.join("chat-2.bmp");
+    std::fs::write(&picture, common::bmp(64, 64, |_, _| (200, 40, 40))).expect("write the picture");
     let picture = picture.display().to_string();
 
     piirit_shim::register_qml_types();

@@ -109,7 +109,12 @@ fn main() {
 }
 
 /// C glue between FFmpeg, x264 and Rust.
-const GLUE: [&str; 3] = ["csrc/recode.c", "csrc/synth.c", "csrc/audio.c"];
+const GLUE: [&str; 4] = [
+    "csrc/recode.c",
+    "csrc/synth.c",
+    "csrc/audio.c",
+    "csrc/memory.c",
+];
 
 /// Media plugin source; Gecko stand-in drives it in tests.
 const GMP_SOURCE: &str = "csrc/gmp_h264.cpp";
@@ -445,7 +450,11 @@ fn build_ffmpeg(src: &Path, out: &Path, target: &Target) -> PathBuf {
         .arg(format!("--cc={}", target.cc.display()))
         .arg(format!("--ar={}", target.ar.display()))
         .arg(format!("--ranlib={}", target.ranlib.display()))
-        .arg(format!("--extra-cflags={}", target.cflags()))
+        // Allocator is csrc/memory.c. Not `--malloc-prefix`: configure would link against it.
+        .arg(format!(
+            "--extra-cflags={} -DMALLOC_PREFIX=piirit_av_",
+            target.cflags()
+        ))
         .args([
             // Static PIC library; no programs or docs.
             "--enable-static",

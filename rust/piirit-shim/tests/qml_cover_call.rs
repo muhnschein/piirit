@@ -348,9 +348,13 @@ fn the_cover_shows_the_call_while_one_is_up() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-cover-call-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let picture = common::a_real_picture();
-    // Not a picture: never loads.
-    let not_a_picture = temp.join("not-a-picture.png");
-    std::fs::write(&not_a_picture, b"not a picture").expect("write a broken picture");
+    // Qt could draw it, but nobody's face is an SVG: not a picture, never loads.
+    let not_a_picture = temp.join("not-a-picture");
+    std::fs::write(
+        &not_a_picture,
+        b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>",
+    )
+    .expect("write a drawing");
     let not_a_picture = not_a_picture.display().to_string();
 
     // SAFETY: single thread; pre-Qt, pre-fork. Two profiles with people: grid can be stale.
@@ -371,6 +375,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
+    piirit_shim::install_pictures(&engine);
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
     core_box

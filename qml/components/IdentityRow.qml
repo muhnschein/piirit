@@ -32,7 +32,7 @@ Item {
     MouseArea {
         objectName: "pictureTap"
         anchors.fill: avatar
-        enabled: avatar.picturePath.length > 0
+        enabled: avatar.showsPicture
         onClicked: root.pictureClicked()
     }
 

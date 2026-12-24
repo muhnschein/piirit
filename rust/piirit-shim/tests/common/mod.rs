@@ -261,6 +261,63 @@ pub fn a_real_picture() -> String {
         .to_string()
 }
 
+/// 24-bit BMP, `colour` per `(x, y)` from the top left: a picture Qt reads without plugin.
+pub fn bmp(width: usize, height: usize, colour: impl Fn(usize, usize) -> (u8, u8, u8)) -> Vec<u8> {
+    let line = (width * 3).next_multiple_of(4);
+    let number = |value: usize| u32::try_from(value).expect("a small picture").to_le_bytes();
+    let mut bytes = b"BM".to_vec();
+    bytes.extend(number(54 + line * height));
+    bytes.extend(number(0));
+    bytes.extend(number(54));
+    // BITMAPINFOHEADER: one plane, 24 bits, uncompressed.
+    bytes.extend(number(40));
+    bytes.extend(number(width));
+    bytes.extend(number(height));
+    bytes.extend([1, 0, 24, 0]);
+    bytes.extend([0; 24]);
+    // Bottom line first.
+    for y in (0..height).rev() {
+        let start = bytes.len();
+        for x in 0..width {
+            let (r, g, b) = colour(x, y);
+            bytes.extend([b, g, r]);
+        }
+        bytes.resize(start + line, 0);
+    }
+    bytes
+}
+
+/// Zip of one stored entry, as an office file keeps its page picture.
+pub fn a_zip(dir: &Path, name: &str, data: &[u8]) -> PathBuf {
+    let size = u32::try_from(data.len()).expect("small").to_le_bytes();
+    let name_length = u16::try_from(name.len()).expect("short").to_le_bytes();
+    let mut out = b"PK\x03\x04".to_vec();
+    out.extend([0; 14]);
+    out.extend(size);
+    out.extend(size);
+    out.extend(name_length);
+    out.extend([0; 2]);
+    out.extend(name.as_bytes());
+    out.extend(data);
+    let directory_at = u32::try_from(out.len()).expect("small").to_le_bytes();
+    out.extend(b"PK\x01\x02");
+    out.extend([0; 16]);
+    out.extend(size);
+    out.extend(size);
+    out.extend(name_length);
+    out.extend([0; 16]);
+    out.extend(name.as_bytes());
+    let directory_length = u32::try_from(46 + name.len()).expect("small").to_le_bytes();
+    out.extend(b"PK\x05\x06");
+    out.extend([0, 0, 0, 0, 1, 0, 1, 0]);
+    out.extend(directory_length);
+    out.extend(directory_at);
+    out.extend([0; 2]);
+    let path = dir.join("letter.odt");
+    std::fs::write(&path, out).expect("write the office file");
+    path
+}
+
 /// Core answered `start`. Model made before fetches nothing (app waits on it too).
 pub fn ready(core: &qmetaobject::QObjectBox<piirit_shim::DeltaChatCore>) -> bool {
     core.pinned().borrow().status.to_string() == "ready"
