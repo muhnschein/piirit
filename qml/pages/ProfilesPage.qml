@@ -78,7 +78,8 @@ Page {
             objectName: "profileRow" + model.account_id
             // Account of a failed "Add profile": no profile yet, next try takes it.
             visible: model.is_configured
-            contentHeight: visible ? body.height : 0
+            // Not `visible`: false for every row while a page covers this one, place lost.
+            contentHeight: model.is_configured ? body.height : 0
 
             /// Pending removal.
             readonly property bool doomed: doomedProfiles.pending(model.account_id)

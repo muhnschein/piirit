@@ -84,6 +84,7 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-updated-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");

@@ -37,6 +37,15 @@ const PROBE_QML: &str = r"
             loader.setSource(url, { accountId: 1 })
             return '' + findIn(loader.item, 'blockedProfileLabel').visible
         }
+        /// Page over Profiles hides it as Silica does: row keeps its height, list its place.
+        function covered() {
+            var row = findIn(loader.item, 'profileRow1')
+            var before = row.contentHeight
+            loader.visible = false
+            var same = before > 0 && row.contentHeight === before
+            loader.visible = true
+            return '' + same
+        }
         // Every visible row as `name/address`.
         function rows() {
             var out = []
@@ -82,7 +91,8 @@ fn a_failed_attempt_leaves_no_nameless_row_in_profiles() {
             .map(|v| v.to_string())
             .unwrap_or_default()
     };
-    let seen: std::rc::Rc<std::cell::RefCell<(String, String, String)>> = std::rc::Rc::default();
+    let seen: std::rc::Rc<std::cell::RefCell<(String, String, String, String)>> =
+        std::rc::Rc::default();
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         call("add", &[]);
@@ -95,6 +105,7 @@ fn a_failed_attempt_leaves_no_nameless_row_in_profiles() {
     let rows = seen.clone();
     plan.after(1, move || unsafe {
         rows.borrow_mut().1 = call("rows", &[]);
+        rows.borrow_mut().3 = call("covered", &[]);
         let page = QString::from(common::page_url("SettingsPrivacyPage.qml"));
         rows.borrow_mut().2 = call("named", &[QVariant::from(page)]);
         (*engine_ptr).quit();
@@ -102,11 +113,15 @@ fn a_failed_attempt_leaves_no_nameless_row_in_profiles() {
     plan.run();
     engine.exec();
 
-    let (failures, rows, named) = seen.borrow().clone();
+    let (failures, rows, named, covered) = seen.borrow().clone();
     assert_eq!(failures, "1", "the second profile was meant to fail once");
     assert!(
         rows.contains("Ada/") && !rows.split(", ").any(|row| row == "/"),
         "Profiles shows a row with neither name nor address (rows as name/address): {rows}"
+    );
+    assert_eq!(
+        covered, "true",
+        "rows collapse while a page covers Profiles"
     );
     assert_eq!(named, "false", "Privacy names the only finished profile");
 }
