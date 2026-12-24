@@ -468,14 +468,17 @@ fn a_deleted_message_takes_its_notification_along_with_older_ones_unread() {
     let seen = looks(
         "list-announces-older",
         &[
-            Do::Script("arrive 4 Now\nmark 1\n"),
-            // Unread again, by hand elsewhere: nothing of this run's.
-            Do::Script("delete 101\nmark 2\n"),
+            // Never announced.
+            Do::Script("mute 4\narrive 4 Old\nmark 1\n"),
+            Do::Script("unmute 4\nmark 2\n"),
+            Do::Script("arrive 4 Now\nmark 3\n"),
+            Do::Look,
+            Do::Script("delete 102\nmark 4\n"),
             Do::Look,
         ],
         |call| call("note", &[QVariant::from(4)]),
     );
-    assert_eq!(seen, ["false/1"]);
+    assert_eq!(seen, ["true/1", "false/1"]);
 }
 
 #[test]

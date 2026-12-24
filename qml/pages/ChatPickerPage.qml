@@ -108,6 +108,7 @@ Page {
         objectName: "pickerChats"
         account_id: page.accountId
         for_forwarding: true
+        silent: true
         onError: page.errorMessage = message
         onRows_changed: page.chatsLoaded = true
     }

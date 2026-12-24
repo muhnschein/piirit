@@ -115,6 +115,7 @@ Page {
         archived: page.archived
         // Reply to own message passes muted group, if wanted. `=== true`: dconf undefined till read.
         notify_mentions: Settings.mentionNotifications === true
+        silent: !notifier.enabled
         onError: page.errorMessage = message
     }
 
@@ -123,9 +124,12 @@ Page {
         id: notifier
         objectName: "notifier"
         accountId: page.accountId
-        // Off: nothing announced, shown ones withdrawn; model still reports arrivals. Attached
-        // list sits beside window's list of same profile: that one announces, else each twice.
+        // Off: nothing announced, model still reports arrivals. Attached list sits beside window's
+        // list of same profile: that one announces, else each twice.
         enabled: Settings.notificationsEnabled === true && !page.attached
+        // Not "not on": dconf undefined till read.
+        off: Settings.notificationsEnabled === false
+        onTookOver: chats.note_shown(chatId)
         detail: Settings.notificationDetail
     }
 

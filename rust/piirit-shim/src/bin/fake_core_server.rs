@@ -849,7 +849,7 @@ impl State {
 
     /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
     /// (TEXT: quoted id), `edit`, `delete`. Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
-    /// `mute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` answers broken.
+    /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
     /// `mark N`: event of account 0 carrying N, so test knows app got everything before it.
     fn script(&mut self, line: &str) {
         self.seed_chats();
@@ -880,8 +880,12 @@ impl State {
                 self.drafts.insert(id, text.unwrap_or_default());
                 self.content_changed("MsgsChanged", id, 0);
             }
-            "mute" => {
-                self.muted.insert(id);
+            "mute" | "unmute" => {
+                if verb == "mute" {
+                    self.muted.insert(id);
+                } else {
+                    self.muted.remove(&id);
+                }
                 for kind in ["ChatModified", "ChatlistItemChanged"] {
                     self.events.push_back(json!({
                         "contextId": script_owner(id),
