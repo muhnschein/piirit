@@ -60,7 +60,9 @@ ctr_pull() {
     if [ "$engine" = podman ] && [ "$rootless" = 1 ]; then
         echo "$prog: if Podman said 'insufficient UIDs or GIDs', this image needs more" \
              "subordinate ids than your user has (images before 2026-10 use 100000+):" >&2
-        echo "    sudo usermod --add-subuids 100000-599999 --add-subgids 100000-599999 $(id -un)" >&2
+        # Widen the range there is: Podman refuses a second one overlapping it.
+        printf "    sudo sed -i 's/^%s:\\\\([0-9]*\\\\):.*/%s:\\\\1:1000000/' /etc/subuid /etc/subgid\\n" \
+            "$(id -un)" "$(id -un)" >&2
         echo "    podman system migrate" >&2
     fi
     return 1
