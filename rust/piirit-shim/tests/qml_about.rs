@@ -1,5 +1,6 @@
-//! About page: Piirit's and core's versions (core's asked once core is up), the versions copied
-//! for a report, the intro slides opened as a tour (no way on into setup). Vs fake core.
+//! About page: app icon in the ambience's colour, Piirit's and core's versions (core's asked once
+//! core is up), the versions copied for a report, the intro slides opened as a tour (no way on
+//! into setup). Vs fake core.
 
 // Qt harness: see qml_pages.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -58,6 +59,16 @@ fn probe_qml() -> String {
             if (!item) {{ return 'missing:' + name }}
             return '' + item[property]
         }}
+        function drawing(name) {{
+            var item = findIn(loader.item, name)
+            if (!item) {{ return 'missing:' + name }}
+            for (var i = 0; i < item.children.length; i++) {{
+                if (item.children[i].source !== undefined) {{
+                    return item.width + ' px of ' + decodeURIComponent('' + item.children[i].source)
+                }}
+            }}
+            return 'no picture'
+        }}
         function click(name) {{
             var item = findIn(loader.item, name)
             if (!item) {{ return 'missing:' + name }}
@@ -82,6 +93,7 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
+    piirit_shim::install_pictures(&engine);
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(probe_qml()));
     let stack = engine.invoke_method("stackObject".into(), &[]);
@@ -105,8 +117,19 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     let s = steps.clone();
     plan.after(1, move || unsafe {
         common::record(&s, "load", call!("load", common::page_url("AboutPage.qml")));
+        common::record(&s, "icon", call!("drawing", "appIcon"));
         common::record(&s, "app-early", call!("get", "appVersion", "text"));
         common::record(&s, "core-early", call!("get", "coreVersion", "text"));
+    });
+    // Made off main thread.
+    let s = steps.clone();
+    plan.until(1, 50, move |last| unsafe {
+        let ready = call!("get", "appIcon", "ready");
+        if ready.to_string() != "true" && !last {
+            return false;
+        }
+        common::record(&s, "icon-ready", ready);
+        true
     });
     let core_ptr: *const QObjectBox<DeltaChatCore> = std::ptr::addr_of!(core_box);
     plan.after(1, move || unsafe {
@@ -150,6 +173,7 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         (app_line.clone(), String::new()),
         "Piirit's version is not there at once, or core's is guessed before core says. {context}"
     );
+    assert_icon(&value, &context);
     // Fake core answers the pinned version, as the real one does (`real_server.rs`).
     let pin = pinned_core_version();
     assert_eq!(
@@ -169,6 +193,23 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         value("intro-pushed"),
         "IntroPage.qml:tour=true",
         "About Delta Chat did not open the intro slides as a tour. {context}"
+    );
+}
+
+/// Piirit's glyph in the ambience's highlight colour, drawn, at the size its lines are made for.
+fn assert_icon(value: &dyn Fn(&str) -> String, context: &str) {
+    // Stub Theme: highlight #80c0ff, iconSizeExtraLarge 128.
+    let icon = value("icon");
+    assert!(
+        icon.starts_with("128 px of image://piirit/ink?file=file://")
+            && icon.contains("/qml/art/piirit.svg&ink=#80c0ff&")
+            && icon.contains("&inkStrength=1&"),
+        "the app icon is not Piirit's glyph, extra large, in the ambience's highlight colour. {context}"
+    );
+    assert_eq!(
+        value("icon-ready"),
+        "true",
+        "the app icon is not drawn. {context}"
     );
 }
 
