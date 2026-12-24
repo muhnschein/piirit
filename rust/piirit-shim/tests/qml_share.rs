@@ -116,6 +116,7 @@ const PROBE_QML: &str = r"
         }
         function moving(on) { pageStack.moving = on === 'yes'; return 'ok' }
         function attached() { return '' + chat.item.attachmentPath }
+        function dropBar() { chat.item.dropAttachment(); return 'ok' }
         function named(path) { return chat.item.displayName(path) }
         function edit(id, text) { chat.item.beginEdit(id, text); return 'ok' }
         function cancelEdit() { chat.item.cancelEdit(); return 'ok' }
@@ -298,6 +299,15 @@ fn what_the_window_does_with_it(probe: &mut Probe) {
     assert_eq!(probe.call("field", &[""]), "sent words");
     probe.call("cancelEdit", &[]);
     assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore");
+
+    // Bar taken: what is on it comes back once the shared file is off it (a photo just taken
+    // is nowhere else).
+    assert_eq!(probe.pick(7, "chat", 3, "/tmp/other.png", ""), back);
+    assert_eq!(probe.pick(7, "chat", 3, "/tmp/third.png", ""), back);
+    for left in ["/tmp/third.png", "/tmp/other.png", PNG, ""] {
+        assert_eq!(probe.call("attached", &[]), left);
+        probe.call("dropBar", &[]);
+    }
 
     // Another chat, or same number in another profile: a page of its own.
     let own = "ChatListPage.qml,open chat,ConversationPage.qml ";
