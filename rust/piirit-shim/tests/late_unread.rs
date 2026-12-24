@@ -172,6 +172,18 @@ fn a_late_message_on_screen_as_the_chat_opens_is_read() {
     );
 }
 
+/// 2 late; 101 to 150 unread at the end, more than opening fills.
+#[test]
+fn many_unread_do_not_stay_on_the_badge_for_a_late_one() {
+    let long = [("PIIRIT_FAKE_LONG_CHAT", "150")];
+    let reports = run("late-many", &long, &["open"]);
+    assert!(
+        reports[0].starts_with("open: line=2 late=2 told=0"),
+        "{reports:?}"
+    );
+    assert!(reports[0].ends_with(" badge gone"), "{reports:?}");
+}
+
 /// All 30 read, ten newest on screen (rows 20 to 29).
 const READ: [(&str, &str); 1] = [("PIIRIT_FAKE_READ_UP_TO", "30")];
 
@@ -200,7 +212,7 @@ fn a_message_landing_on_the_screen_is_not_late() {
 #[test]
 fn a_late_message_that_is_deleted_is_no_longer_pointed_at() {
     let reports = run("late-deleted", &[], &["open", "drop"]);
-    assert_eq!(reports[1], "drop: line=2 late=0 told=0");
+    assert_eq!(reports[1], "drop: line=2 late=0 told=0 badge gone");
 }
 
 #[test]

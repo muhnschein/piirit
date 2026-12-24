@@ -394,6 +394,9 @@ pub struct ChatMessages {
     unread_marked_chat: u32,
     /// Every message `late_from` stands for.
     late: HashSet<u32>,
+    /// More unread below than an opening fills: badge can't wait for `late`, unfilled ones would
+    /// stay on it.
+    unread_beyond_view: bool,
     /// Rows on screen, as view last said.
     on_screen: Option<(i32, i32)>,
 
@@ -453,6 +456,7 @@ impl ChatMessages {
             self.unread_from_changed();
         }
         self.on_screen = None;
+        self.unread_beyond_view = false;
         self.late.clear();
         self.place_late();
     }
@@ -586,6 +590,7 @@ impl ChatMessages {
                 let changed = this_mut.unread_from != mark.first;
                 this_mut.unread_from = mark.first;
                 this_mut.late.extend(&mark.late);
+                this_mut.unread_beyond_view = mark.others > MARGIN;
                 this_mut.place_late();
                 changed
             };
@@ -1536,6 +1541,18 @@ impl ChatMessages {
             rows.remove(*index);
         }
         drop(rows);
+        if !self.late.is_empty() {
+            let here: HashSet<u32> = self
+                .rows
+                .borrow()
+                .iter()
+                .map(|row| row.message_id)
+                .collect();
+            self.late.retain(|id| here.contains(id));
+            if self.late.is_empty() && !self.reading_history {
+                self.mark_chat_seen();
+            }
+        }
         self.place_late();
     }
 
@@ -1725,7 +1742,7 @@ impl ChatMessages {
         }
         self.last_late_seen();
         let unseen = self.unseen_ids();
-        let all_seen = self.late.is_empty();
+        let all_seen = self.late.is_empty() || self.unread_beyond_view;
         let Some((rpc, runtime)) = connection() else {
             return;
         };

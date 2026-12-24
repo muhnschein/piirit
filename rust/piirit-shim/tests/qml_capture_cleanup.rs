@@ -37,9 +37,15 @@ const PROBE_QML: &str = r"
             loader.item.status = PageStatus.Active
             return 'ok'
         }
+        // Shared file brought along: `share` as page's `sharedFile`.
+        function loadShared(url, share) {
+            loader.setSource(url, { accountId: 1, chatId: 1, sharedFile: share })
+            return loader.status === Loader.Ready ? 'ok' : 'load-failed'
+        }
         // The page going, the way a page popped off the stack goes.
         function close() { loader.setSource('', {}); return 'ok' }
         function attach(path) { loader.item.attach(path); return '' + loader.item.attachmentPath }
+        function dropBar() { loader.item.dropAttachment(); return 'ok' }
         function bar() { return '' + loader.item.attachmentPath }
         function reply(id) {
             findIn(loader.item, 'messages').quoted_message_id = id
@@ -212,6 +218,19 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
     let (url, kept, path) = (page.clone(), closed.clone(), sending.clone());
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("closed-capture", exists(&kept)));
+        (*steps_ptr).push((
+            "load-shared",
+            call!(
+                "loadShared",
+                QString::from(url.clone()),
+                QString::from("/tmp/shared.pdf")
+            ),
+        ));
+        (*steps_ptr).push(("bar-shared", call!("bar")));
+        (*steps_ptr).push(("replying-shared", call!("replying")));
+        // As once it is sent.
+        call!("dropBar");
+        (*steps_ptr).push(("close-shared", call!("close")));
         (*steps_ptr).push(("load-again", call!("load", QString::from(url.clone()))));
         (*steps_ptr).push(("bar-again", call!("bar")));
         (*steps_ptr).push(("replying-again", call!("replying")));
@@ -272,6 +291,11 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         value("leavable-outside"),
         "true true",
         "a chat that takes no messages any more holds its reader. {context}"
+    );
+    assert_eq!(
+        (value("bar-shared"), value("replying-shared")),
+        ("/tmp/shared.pdf".to_string(), "0 : ".to_string()),
+        "a shared file does not go on its own: what the chat was left with came along. {context}"
     );
     assert_eq!(
         (value("bar-again"), value("replying-again")),
