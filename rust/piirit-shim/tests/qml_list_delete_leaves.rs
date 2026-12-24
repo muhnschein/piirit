@@ -1,5 +1,5 @@
 //! Delete in the chat list leaves a group first: deleted alone, the next message brings it back.
-//! Not left, not deleted: afterwards nobody could leave it.
+//! Not left, or not known whether in it: not deleted, afterwards nobody could leave it.
 
 // Qt harness: see qml_mute_flow.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -41,7 +41,13 @@ const PROBE_QML: &str = r"
         /// Entry's words on the one-to-one chat and on the group.
         property string words: ''
         function said() { return words }
-        function failure() { return all(loader.item, 'errorBanner', [])[0].text }
+        /// Failure on the page, taken off it.
+        function failure() {
+            var banner = all(loader.item, 'errorBanner', [])[0]
+            var text = banner.text
+            if (text.length > 0) { banner.dismissed() }
+            return text
+        }
     }
 ";
 
@@ -50,7 +56,7 @@ fn deleting_a_group_from_the_list_leaves_it() {
     let temp = common::temp_tree("list-delete-leaves");
     let journal = common::fresh_journal(&temp);
     let refuse = temp.join("refuse");
-    std::fs::write(&refuse, r#""leave_group""#).expect("arm the refusal");
+    std::fs::write(&refuse, r#""get_full_chat_by_id""#).expect("arm the refusal");
     // SAFETY: single-threaded; set before Qt and server start.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -90,18 +96,24 @@ fn deleting_a_group_from_the_list_leaves_it() {
     plan.until(1, 30, move |_| {
         call("click", &[QString::from("deleteItem").into()]) == "clicked"
     });
-    // Refused once: countdown, then error.
-    let failure = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-    let told = failure.clone();
-    plan.until(1, 30, move |last| {
-        let failed = call("failure", &[]);
-        if failed.is_empty() && !last {
-            return false;
-        }
-        *told.borrow_mut() = failed;
-        call("click", &[QString::from("deleteItem").into()]);
-        true
-    });
+    // Look at the group refused, then leaving it: each countdown, then error. Third try goes
+    // through.
+    let failures = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    for next in [Some(r#""leave_group""#), None] {
+        let (told, refuse) = (failures.clone(), refuse.clone());
+        plan.until(1, 30, move |last| {
+            let failed = call("failure", &[]);
+            if failed.is_empty() && !last {
+                return false;
+            }
+            told.borrow_mut().push(failed);
+            if let Some(next) = next {
+                std::fs::write(&refuse, next).expect("arm the next refusal");
+            }
+            call("click", &[QString::from("deleteItem").into()]);
+            true
+        });
+    }
     let calls = journal.clone();
     let words = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
     let said = words.clone();
@@ -121,15 +133,26 @@ fn deleting_a_group_from_the_list_leaves_it() {
     engine.exec();
     let sent: Vec<_> = common::calls(&journal)
         .into_iter()
-        .filter(|(name, _)| name == "leave_group" || name == "delete_chat")
-        .map(|(name, params)| format!("{name}{params}"))
+        .filter(|(_, params)| *params == serde_json::json!([1, 2]))
+        .map(|(name, _)| name)
+        .filter(|name| ["get_full_chat_by_id", "leave_group", "delete_chat"].contains(&&**name))
         .collect();
     assert_eq!(
         sent,
-        ["leave_group[1,2]", "leave_group[1,2]", "delete_chat[1,2]"],
-        "group deleted, reader still a member for everybody else. {failure:?}"
+        [
+            "get_full_chat_by_id",
+            "get_full_chat_by_id",
+            "leave_group",
+            "get_full_chat_by_id",
+            "leave_group",
+            "delete_chat"
+        ],
+        "group deleted, reader still a member for everybody else. {failures:?}"
     );
-    assert_ne!(*failure.borrow(), "", "refused leave goes unsaid");
+    assert!(
+        failures.borrow().iter().all(|failed| !failed.is_empty()),
+        "a refusal goes unsaid: {failures:?}"
+    );
     assert_eq!(
         *words.borrow(),
         "Delete|Leave and delete",
