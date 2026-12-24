@@ -78,7 +78,10 @@ Item {
             return
         }
         root.done = true
-        camera.stop()
+        // Out of sight it is unloaded: stop() would load it.
+        if (root.active) {
+            camera.stop()
+        }
         root.scanned(text)
     }
 
