@@ -31,8 +31,12 @@ Item {
         if (root.built && root.detail >= 2) {
             root.adopt()
             for (var key in root.notes) {
-                root.say(root.notes[key], "")
-                root.publish(root.notes[key], false)
+                var note = root.notes[key]
+                // Swiped away: stays so.
+                if (note.replacesId !== 0) {
+                    root.say(note, "")
+                    root.publish(note, false)
+                }
             }
         }
     }

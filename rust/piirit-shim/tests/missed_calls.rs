@@ -24,7 +24,9 @@ const PROBE_QML: &str = r"
             function find(func) { return null }
             // Call screen, all a call's end needs of it.
             function push(page) {
-                return ('' + page).indexOf('CallPage') < 0 ? null : screen.createObject(probe)
+                if (('' + page).indexOf('CallPage') < 0) { return null }
+                currentPage = screen.createObject(probe)
+                return currentPage
             }
             function pop() {}
         }
@@ -63,7 +65,27 @@ const PROBE_QML: &str = r"
         function got() { return marked }
         function status() { return core.status }
         function front(on) { named(list, 'notifier').appActive = on === 1; return 'ok' }
-        function read(chatId) { list.chatOnScreen(chatId); return 'ok' }
+        function read(chatId) {
+            pageStack.currentPage = { holdsChat: true, accountId: 1, chatId: chatId }
+            list.chatOnScreen(chatId)
+            return 'ok'
+        }
+        // Contact page pushed over open chat.
+        function cover(chatId) {
+            pageStack.currentPage = { accountId: 1, chatId: chatId }
+            return 'ok'
+        }
+        // Chat of another profile, opened over it.
+        function otherProfile(chatId) {
+            pageStack.currentPage = { holdsChat: true, accountId: 2, chatId: chatId }
+            return 'ok'
+        }
+        function swipe(chatId) {
+            phone.notifications().forEach(function (note) {
+                if (note.remoteActions[0].arguments[1] === chatId) { note.closeOutside(1) }
+            })
+            return 'ok'
+        }
         function callBack(chatId) { loader.item.placeCall(1, chatId, false); return 'ok' }
         function answer() { center().call.answer(); return 'ok' }
         function decline() { center().call.hang_up(); return 'ok' }
@@ -93,9 +115,7 @@ const PROBE_QML: &str = r"
         }
         // Phone takes a tapped one down, then hands tap on.
         function tapped(chatId, method) {
-            phone.notifications().forEach(function (note) {
-                if (note.remoteActions[0].arguments[1] === chatId) { note.closeOutside(1) }
-            })
+            swipe(chatId)
             StubBus.objects['/call'][method](1, chatId)
             return 'ok'
         }
@@ -293,6 +313,7 @@ fn the_notification_goes_once_the_chat_is_read_or_the_call_returned() {
             Do::Script("call 1\nmark 1\n"),
             Do::Script("giveup 101\nmark 2\n"),
             Do::Look,
+            Do::Call("leave", &[]),
             // Another chat; this one, app not in front; in front.
             Do::Call("read", &[2]),
             Do::Call("read", &[1]),
@@ -309,6 +330,79 @@ fn the_notification_goes_once_the_chat_is_read_or_the_call_returned() {
     );
     let noted = "1: chat 1/📞 Missed call";
     assert_eq!(seen, [noted, noted, "", noted, ""]);
+}
+
+#[test]
+fn a_call_missed_under_a_page_over_its_chat_is_announced_till_reader_is_back() {
+    let seen = looks(
+        "missed-covered",
+        &[
+            Do::Call("ringing", &[0]),
+            Do::Call("front", &[1]),
+            Do::Call("read", &[2]),
+            Do::Call("cover", &[2]),
+            Do::Script("call 2\ngiveup 101\nmark 1\n"),
+            Do::Look,
+            // Away and back: still covered.
+            Do::Call("front", &[0]),
+            Do::Call("front", &[1]),
+            Do::Look,
+            Do::Call("read", &[2]),
+            Do::Look,
+            // Another chat's, with this one open; same number in another profile.
+            Do::Script("call 4\ngiveup 102\nmark 2\n"),
+            Do::Call("otherProfile", &[2]),
+            Do::Script("call 2\ngiveup 103\nmark 3\n"),
+            Do::Look,
+        ],
+    );
+    let noted = "2: chat 2/📞 Missed call";
+    let both = "4: chat 4/📞 Missed call | 2: chat 2/📞 Missed call";
+    assert_eq!(seen, [noted, noted, "", both]);
+}
+
+#[test]
+fn a_call_missed_during_another_stays_announced_as_the_call_screen_leaves() {
+    let seen = looks(
+        "missed-call-leaves",
+        &[
+            Do::Call("front", &[1]),
+            Do::Script("call 1\ncall 2\nmark 1\n"),
+            Do::Script("giveup 102\nmark 2\n"),
+            Do::Call("decline", &[]),
+            // Chat below comes up, call screen not gone yet.
+            Do::Call("read", &[2]),
+            Do::Look,
+            Do::Call("leave", &[]),
+            Do::Call("read", &[2]),
+            Do::Look,
+        ],
+    );
+    assert_eq!(seen, ["2: chat 2/📞 Missed call", ""]);
+}
+
+#[test]
+fn no_details_leaves_a_swiped_away_one_down() {
+    let seen = looks(
+        "missed-swiped",
+        &[
+            Do::Script("call 1\nmark 1\n"),
+            Do::Script("giveup 101\nmark 2\n"),
+            Do::Script("call 2\nmark 3\n"),
+            Do::Script("giveup 102\nmark 4\n"),
+            Do::Call("swipe", &[1]),
+            Do::Look,
+            Do::Call("choose", &[1, 2]),
+            Do::Look,
+        ],
+    );
+    assert_eq!(
+        seen,
+        [
+            "2: chat 2/📞 Missed call".to_string(),
+            format!("2{NOTED}/ quiet")
+        ]
+    );
 }
 
 #[test]
