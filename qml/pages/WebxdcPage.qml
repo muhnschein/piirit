@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Sailfish.WebView 1.0
 import "../components"
+import "../js/Errors.js" as Errors
 import Piirit 1.0
 
 /*
@@ -285,7 +286,7 @@ Page {
         textFormat: Text.PlainText
         // Reason stays here: banner clears in seconds, leaving blank view unexplained.
         //: Shown while a webxdc app is being made ready to run.
-        text: page.errorMessage.length > 0 ? page.errorMessage
+        text: page.errorMessage.length > 0 ? Errors.words(page.errorMessage)
                                            : qsTr("Starting the app")
     }
 

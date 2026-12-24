@@ -757,11 +757,8 @@ impl DeltaChatCore {
             kind => kind.to_string(),
         };
         if kind == "Error" {
-            let text = match json::str_at(&event.event, "msg") {
-                "" => "the core reported an error",
-                text => text,
-            };
-            self.core_error(text.into());
+            // Core's log line, no answer to anything asked: not for the reader.
+            eprintln!("piirit: core: {}", json::str_at(&event.event, "msg"));
         }
         if kind == "ConfigureProgress" {
             if let Some(permille) = json::u32_opt(&event.event, "progress") {
@@ -1034,7 +1031,8 @@ impl DeltaChatCore {
                         .call::<_, ()>("set_config", (account_id, key, Some(value.clone())))
                         .await
                     {
-                        failed((account_id, format!("could not set {key}: {err}")));
+                        eprintln!("piirit: set_config {key}: {err:#}");
+                        failed((account_id, err.to_string()));
                     }
                 }
             })
@@ -1170,7 +1168,8 @@ impl DeltaChatCore {
         });
         runtime.spawn(async move {
             if let Err(err) = rpc.call::<_, ()>("select_account", (account_id,)).await {
-                failed(format!("could not remember the profile: {err}"));
+                eprintln!("piirit: select_account: {err:#}");
+                failed(err.to_string());
             }
         });
     }
@@ -1605,7 +1604,7 @@ async fn send_stock_strings(rpc: &RpcClient, stock: &StockStrings) {
         return;
     }
     if let Err(err) = rpc.call::<_, ()>("set_stock_strings", (strings,)).await {
-        eprintln!("piirit: the core refused the stock strings: {err}");
+        eprintln!("piirit: the core refused the stock strings: {err:#}");
     }
 }
 

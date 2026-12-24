@@ -200,7 +200,7 @@ where
 ///
 /// Core makes it too, but late: fail now, not after a minute. Plain fn for `off_the_runtime`.
 fn prepare(folder: &str) -> Result<BTreeSet<PathBuf>, String> {
-    std::fs::create_dir_all(folder).map_err(|err| format!("cannot use {folder}: {err}"))?;
+    std::fs::create_dir_all(folder).map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(tars_in(folder))
 }
 

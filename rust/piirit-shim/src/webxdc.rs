@@ -469,7 +469,7 @@ async fn download(rpc: &RpcClient, account_id: u32, url: &str) -> Result<String,
     let path = cache_file(&format!("{STORE_DIR}/{}", app_file_name(url)))?;
     tokio::fs::write(&path, bytes)
         .await
-        .map_err(|err| format!("cannot save the app: {err}"))?;
+        .map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(path.to_string_lossy().into_owned())
 }
 

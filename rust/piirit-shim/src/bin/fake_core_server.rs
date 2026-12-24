@@ -1268,6 +1268,9 @@ fn fake_fingerprint(contact: u32) -> String {
     format!("{}\n{}", groups[..5].join(" "), groups[5..].join(" "))
 }
 
+/// Contact no group takes.
+const REFUSED_CONTACT: u32 = 99;
+
 /// Inputs standing for unreachable server.
 fn should_fail(value: &str) -> bool {
     value.contains("fail")
@@ -2609,6 +2612,8 @@ async fn serve() {
                             &id,
                             &format!("Chat#{chat} is not a group where one can add members"),
                         )
+                    } else if contact == REFUSED_CONTACT {
+                        err(&id, "Only key-contacts can be added to encrypted chats")
                     } else {
                         let members = state.group_members.entry(chat).or_default();
                         if !members.contains(&contact) {

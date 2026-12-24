@@ -194,7 +194,7 @@ impl Shared {
             .call("end_call", (self.account_id, message_id))
             .await;
         if let Err(err) = ended {
-            eprintln!("piirit: end_call: {err}");
+            eprintln!("piirit: end_call: {err:#}");
         }
     }
 }

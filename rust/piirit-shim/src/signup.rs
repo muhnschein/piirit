@@ -420,7 +420,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
             .await
             .map_err(|err| {
                 // Reader sees "not-a-backup"; core's reason is logged.
-                eprintln!("piirit: checking a code for a profile: {err}");
+                eprintln!("piirit: checking a code for a profile: {err:#}");
                 "not-a-backup"
             })?;
     match json::str_at(&checked, "kind") {
@@ -435,7 +435,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
 pub(crate) async fn discard(rpc: &RpcClient, account_id: u32) {
     // Failure leaves empty profile in switcher; logged only.
     if let Err(err) = rpc.call::<_, ()>("remove_account", (account_id,)).await {
-        eprintln!("piirit: removing an abandoned profile: {err}");
+        eprintln!("piirit: removing an abandoned profile: {err:#}");
     }
 }
 

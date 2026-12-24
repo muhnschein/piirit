@@ -327,10 +327,13 @@ impl RpcClient {
         let Ok(answer) = tokio::time::timeout(limit, rx).await else {
             // Nobody reads it now; drop sender.
             self.forget(id);
-            return Err(RpcError::Timeout {
+            let err = RpcError::Timeout {
                 method: method.to_string(),
                 seconds: limit.as_secs(),
-            });
+            };
+            // Reader is told no method: log is only place.
+            eprintln!("piirit: {err:#}");
+            return Err(err);
         };
         answer.unwrap_or(Err(RpcError::TransportClosed))
     }

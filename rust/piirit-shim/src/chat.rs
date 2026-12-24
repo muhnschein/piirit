@@ -1542,7 +1542,7 @@ impl ChatMessages {
                 .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
                 .await
             {
-                eprintln!("piirit: marknoticed_chat: {err}");
+                eprintln!("piirit: marknoticed_chat: {err:#}");
             }
             mark_seen(&rpc, account_id, unseen).await;
         });
@@ -2532,7 +2532,7 @@ async fn mark_seen(rpc: &RpcClient, account_id: u32, unseen: Vec<u32>) {
         .call::<_, ()>("markseen_msgs", (account_id, unseen))
         .await
     {
-        eprintln!("piirit: markseen_msgs: {err}");
+        eprintln!("piirit: markseen_msgs: {err:#}");
     }
 }
 

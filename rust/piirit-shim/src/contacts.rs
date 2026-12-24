@@ -8,6 +8,7 @@ use qmetaobject::*;
 use crate::core::{connection, reconcile_rows};
 use crate::json;
 use crate::models::{ContactItem, ContactListModel};
+use crate::reasons;
 
 /// Known unblocked contacts (or blocked, per `blocked`); calls that start chats.
 ///
@@ -349,24 +350,22 @@ impl ContactList {
     /// Create group or channel, add members, set picture; open it even if some refused.
     fn create(&mut self, made: Made, name: QString, picture_path: QString) {
         let account_id = self.account_id;
-        // Channel's only possible refusal: picture.
-        let partly = match made {
-            Made::Group(_) => "the group was made, but some people could not be added",
-            Made::Channel => "the channel was made, but its picture could not be set",
+        let no_picture = match made {
+            Made::Group(_) => reasons::GROUP_WITHOUT_PICTURE,
+            Made::Channel => reasons::CHANNEL_WITHOUT_PICTURE,
         };
         let Some((rpc, runtime)) = connection() else {
             self.error(QString::from("not started"));
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<(u32, Vec<String>), String>| {
+        let done = queued_callback(move |result: Result<(u32, Option<&str>), String>| {
             let Some(this) = ptr.as_pinned() else { return };
             match result {
-                Ok((chat_id, refused)) => {
+                Ok((chat_id, missing)) => {
                     // Report, then open: chat exists; error on picker strands reader.
-                    if !refused.is_empty() {
-                        this.borrow()
-                            .error(format!("{partly} ({})", refused.join("; ")).into());
+                    if let Some(missing) = missing {
+                        this.borrow().error(missing.into());
                     }
                     this.borrow().chat_ready(chat_id);
                 }
@@ -401,13 +400,14 @@ impl ContactList {
                     ),
                 };
                 // Try every member; chat returned anyway.
-                let mut refused = Vec::new();
+                let mut missing = None;
                 for member in members {
                     if let Err(err) = rpc
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
                     {
-                        refused.push(format!("{member}: {err}"));
+                        eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
+                        missing = Some(reasons::GROUP_WITHOUT_PEOPLE);
                     }
                 }
                 // Picture last, on existing chat; refusal reported like member's.
@@ -416,10 +416,11 @@ impl ContactList {
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
                     {
-                        refused.push(format!("picture: {err}"));
+                        eprintln!("piirit: set_chat_profile_image: {err:#}");
+                        missing = missing.or(Some(no_picture));
                     }
                 }
-                Ok::<_, String>((chat_id, refused))
+                Ok::<_, String>((chat_id, missing))
             }
             .await;
             done(result);
@@ -629,9 +630,10 @@ fn is_own(kind: &str) -> bool {
     kind.starts_with("withdraw") || kind.starts_with("revive")
 }
 
-/// Payload not followed: not an invite. Core's word in brackets.
+/// Payload not followed: not an invite. Core's word: log.
 fn not_an_invite(what: &str) -> String {
-    format!("that link is not a contact, group or channel invite ({what})")
+    eprintln!("piirit: not an invite: {what}");
+    reasons::NOT_AN_INVITE.to_string()
 }
 
 /// `DC_CONTACT_ID_SELF`: own contact. Not in `get_contacts`, in every group.

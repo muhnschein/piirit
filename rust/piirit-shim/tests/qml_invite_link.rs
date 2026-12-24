@@ -350,11 +350,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             "the invite's chat did not open once the page was back. {context}"
         );
         for label in ["refused", "again"] {
-            assert_eq!(
-                step(label),
-                "that link is not a contact, group or channel invite (failed to decode)",
-                "{context}"
-            );
+            assert_eq!(step(label), "not an invite", "{context}");
         }
         assert_eq!(
             step("own-invite-cleared"),

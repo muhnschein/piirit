@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Errors.js" as Errors
 
 /*
  * What went wrong, as stock Messages: plain centred text, wrapped (core's words run long).
@@ -62,7 +63,7 @@ Item {
         }
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.text
+        text: Errors.words(root.text)
         color: root.toneColor
         font.pixelSize: Theme.fontSizeSmall
         wrapMode: Text.Wrap

@@ -151,7 +151,7 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
         "the second file's copy is not it. {context}"
     );
     assert!(
-        value("failed").contains("cannot copy") && !value("failed").contains('|'),
+        value("failed") == "not saved",
         "a file that is gone is handed on, or says nothing. {context}"
     );
 }

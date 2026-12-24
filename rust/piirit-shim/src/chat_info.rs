@@ -12,6 +12,7 @@ use crate::contacts::{contact_row, row_map};
 use crate::core::{connection, reconcile_rows};
 use crate::json;
 use crate::models::{ContactItem, ContactListModel};
+use crate::reasons;
 
 /// Load result.
 // Bool facts, each read into same-named property; see `ChatInfo`.
@@ -425,16 +426,14 @@ impl ChatInfo {
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |refused: Vec<String>| {
+        let done = queued_callback(move |refused: bool| {
             let Some(this) = ptr.as_pinned() else { return };
             // Reload either way: taken members in.
             this.borrow_mut().reload();
-            if refused.is_empty() {
-                this.borrow().saved();
+            if refused {
+                this.borrow().error(reasons::PEOPLE_NOT_ADDED.into());
             } else {
-                this.borrow().error(
-                    format!("some people could not be added ({})", refused.join("; ")).into(),
-                );
+                this.borrow().saved();
             }
         });
 
@@ -446,13 +445,14 @@ impl ChatInfo {
         runtime.spawn(async move {
             // Try all, as create_group: one refusal (address contact in encrypted group) mustn't
             // stop rest.
-            let mut refused = Vec::new();
+            let mut refused = false;
             for member in members {
                 if let Err(err) = rpc
                     .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                     .await
                 {
-                    refused.push(format!("{member}: {err}"));
+                    eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
+                    refused = true;
                 }
             }
             done(refused);

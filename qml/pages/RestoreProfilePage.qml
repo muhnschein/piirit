@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/Errors.js" as Errors
 
 /*
  * Bring existing profile here, two ways (as other apps):
@@ -330,7 +331,7 @@ Page {
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                     color: Theme.highlightColor
-                    text: page.errorMessage
+                    text: Errors.words(page.errorMessage)
                 }
 
                 Button {
