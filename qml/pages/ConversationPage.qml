@@ -38,7 +38,12 @@ Page {
                 }
                 page.dropVoice()
                 var file = page.sendFile
+                var text = page.sendText
                 page.endSend()
+                // Unsent words again, under an edit too.
+                if (text.length > 0) {
+                    messages.save_draft(page.editing ? page.stashedDraft : textField.text)
+                }
                 // Taken off bar meanwhile: nothing else knows of it.
                 if (file !== page.attachmentPath) {
                     captures.discard(file)
@@ -252,11 +257,14 @@ Page {
 
     function storeDraft() {
         draftDebounce.stop()
+        // Text a send has out is no draft: page may be gone by its answer (refused: model puts it
+        // back). `sendText` is "" otherwise.
         // Not while field holds sent message: core's copy is unsent words.
-        if (page.editing) {
-            return
+        if (!page.editing) {
+            messages.save_draft(page.unsent(textField.text, page.sendText))
+        } else if (page.sendText.length > 0) {
+            messages.save_draft(page.unsent(page.stashedDraft, page.sendText))
         }
-        messages.save_draft(textField.text)
     }
 
     // Not per keystroke: one core call per character.

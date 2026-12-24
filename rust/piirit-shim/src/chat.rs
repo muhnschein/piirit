@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
@@ -17,6 +18,7 @@ use tokio::sync::oneshot;
 use crate::core::connection;
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
+use crate::runtime::CoreRuntime;
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
 
@@ -396,6 +398,8 @@ pub struct ChatMessages {
     /// Id-list read in flight; one at a time: each reads whole chat, and bursts (night
     /// catch-up, busy group) started one per message, each diffed on Qt thread.
     syncing: bool,
+    /// Last draft write failed: same text goes again.
+    draft_unwritten: bool,
     /// Change during read: one more read follows.
     sync_again: bool,
     /// Messages re-read one at a time, each once (as `syncing`).
@@ -761,19 +765,22 @@ impl ChatMessages {
             return;
         }
         let text = text.to_string();
-        if self.draft.to_string() == text {
+        if self.draft.to_string() == text && !self.draft_unwritten {
             return;
         }
         self.draft = QString::from(text.clone());
         self.draft_changed();
 
+        self.draft_unwritten = true;
         let Some((rpc, runtime)) = connection() else {
             return;
         };
+        self.draft_unwritten = false;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |failure: Option<String>| {
             let Some(this) = ptr.as_pinned() else { return };
             if let Some(message) = failure {
+                this.borrow_mut().draft_unwritten = true;
                 this.borrow().error(message.into());
             }
         });
@@ -784,25 +791,12 @@ impl ChatMessages {
             let result = if text.is_empty() {
                 rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
                     .await
+                    .map(|_| ())
+                    .map_err(|err| err.to_string())
             } else {
-                // `misc_set_draft` params: account, chat, text, file, filename, quote, view type
-                // (not `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs.
-                // Text only: file, reply stay page's.
-                rpc.call::<_, serde_json::Value>(
-                    "misc_set_draft",
-                    (
-                        account_id,
-                        chat_id,
-                        Some(text),
-                        Option::<String>::None,
-                        Option::<String>::None,
-                        Option::<u32>::None,
-                        Option::<String>::None,
-                    ),
-                )
-                .await
+                set_draft(&rpc, account_id, chat_id, text).await
             };
-            done(result.err().map(|err| err.to_string()));
+            done(result.err());
         });
     }
 
@@ -2054,9 +2048,18 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
+        let ended = runtime.clone();
+        let typed = if location.is_none() {
+            text.clone()
+        } else {
+            String::new()
+        };
         let done = queued_callback(move |result: Result<Sent, String>| {
             if let Some(this) = ptr.as_pinned() {
                 this.borrow_mut().sent_or_not(quoted, result);
+            } else if result.is_err() && !typed.is_empty() {
+                // Page left it out of its draft; nobody else has it.
+                give_back(&ended, account_id, chat_id, typed.clone());
             }
         });
 
@@ -2158,6 +2161,70 @@ struct Outgoing {
     location: Option<(f64, f64)>,
     /// Message replied to, or 0.
     quoted: u32,
+}
+
+/// Refused text whose page is gone, back in chat's draft, before words typed after it. Tried
+/// again for a while: core may be what went away.
+fn give_back(runtime: &CoreRuntime, account_id: u32, chat_id: u32, text: String) {
+    const TRIES: u32 = 30;
+    let mut turn = DraftTurn::take(account_id, chat_id);
+    runtime.spawn(async move {
+        turn.reached().await;
+        for _ in 0..TRIES {
+            if let Some((rpc, _)) = connection() {
+                if prepend_draft(&rpc, account_id, chat_id, &text)
+                    .await
+                    .is_ok()
+                {
+                    return;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    });
+}
+
+async fn prepend_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: &str,
+) -> Result<(), String> {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .map_err(|err| err.to_string())?;
+    let whole = match json::str_at(&draft, "text") {
+        "" => text.to_string(),
+        later => format!("{text}\n{later}"),
+    };
+    set_draft(rpc, account_id, chat_id, whole).await
+}
+
+/// `misc_set_draft` params: account, chat, text, file, filename, quote, view type (not
+/// `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs. Text only: file, reply stay
+/// page's.
+async fn set_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: String,
+) -> Result<(), String> {
+    rpc.call::<_, serde_json::Value>(
+        "misc_set_draft",
+        (
+            account_id,
+            chat_id,
+            Some(text),
+            Option::<String>::None,
+            Option::<String>::None,
+            Option::<u32>::None,
+            Option::<String>::None,
+        ),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
 }
 
 /// Message core took. Row missing: core has it, reading it back failed; not a failed send, which
