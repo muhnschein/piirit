@@ -100,7 +100,7 @@ Page {
         onTriggered: chats.query = searchField.text
     }
 
-    // Core answered, even empty (see ChatListPage).
+    // Core answered for `accountId`, even empty (see ChatListPage).
     property bool chatsLoaded: false
 
     ChatList {
@@ -178,6 +178,8 @@ Page {
             bottom: banner.top
         }
         clip: true
+        // Until answer, rows are other profile's: tap would pair them with this one.
+        visible: page.chatsLoaded
         model: chats.rows
 
         // No context menu: picking is only action.
