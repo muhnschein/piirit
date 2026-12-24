@@ -1400,6 +1400,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>हा फोन हा व्हिडिओ दाखवू शकत नाही.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -3853,6 +3858,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit या ॲपचा इंटरनेट प्रवेश रोखू शकले नाही.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>ॲप तुमचा शेवटचा बदल पाठवू शकले नाही.</translation>
     </message>
 </context>
 <context>

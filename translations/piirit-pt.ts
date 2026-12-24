@@ -1400,6 +1400,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Este telefone não consegue mostrar este vídeo.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -3857,6 +3862,11 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>O Piirit não conseguiu bloquear o acesso à internet desta aplicação.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>A aplicação não conseguiu enviar a sua última alteração.</translation>
     </message>
 </context>
 <context>

@@ -1407,6 +1407,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Šis tālrunis nevar parādīt šo video.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -3868,6 +3873,11 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit nevarēja bloķēt šīs lietotnes piekļuvi internetam.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Lietotne nevarēja nosūtīt tavas pēdējās izmaiņas.</translation>
     </message>
 </context>
 <context>
