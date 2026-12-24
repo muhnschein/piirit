@@ -15,10 +15,11 @@ use jiff::Timestamp;
 use qmetaobject::*;
 use tokio::sync::oneshot;
 
-use crate::core::connection;
+use crate::core::{closing, connection, OpenSend};
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
 use crate::runtime::CoreRuntime;
+use crate::unread::{self, Mark};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
 
@@ -252,6 +253,8 @@ pub struct ChatMessages {
     pub draft: qt_property!(QString; NOTIFY draft_changed),
     /// Emitted on draft load or write.
     pub draft_changed: qt_signal!(),
+    /// Core said what chat's draft is, or can't: `draft` has it, none if empty.
+    pub draft_read: qt_signal!(),
     /// Set draft; empty clears.
     pub save_draft: qt_method!(fn(&mut self, text: QString)),
 
@@ -369,6 +372,17 @@ pub struct ChatMessages {
     /// Emitted when line moves (chat opened).
     pub unread_from_changed: qt_signal!(),
 
+    /// Oldest message that landed above ones already read and has not been on screen since; 0
+    /// none. Its receipt waits for that.
+    pub late_from: qt_property!(u32; NOTIFY late_from_changed),
+    /// `late_from` moved.
+    pub late_from_changed: qt_signal!(),
+
+    /// Page and app in front, wherever in the chat reader is (`reading_history`: not at its end).
+    pub in_front: qt_property!(bool; WRITE set_in_front NOTIFY in_front_changed),
+    /// Emitted on `in_front` change.
+    pub in_front_changed: qt_signal!(),
+
     /// Own message reached core and is in `rows`.
     pub sent: qt_signal!(message_id: u32),
     /// Others' messages just added. Row count can't tell: moves on deletes, still when removal
@@ -378,6 +392,10 @@ pub struct ChatMessages {
     /// Chat `unread_from` read for. Same-chat reload (core up, overflow, reorder) keeps line:
     /// re-ask says nothing unread.
     unread_marked_chat: u32,
+    /// Every message `late_from` stands for.
+    late: HashSet<u32>,
+    /// Rows on screen, as view last said.
+    on_screen: Option<(i32, i32)>,
 
     /// Bar video shrunk if worth it; restarted on limit or quality change.
     recode: Option<Recode>,
@@ -434,10 +452,118 @@ impl ChatMessages {
             self.unread_from = 0;
             self.unread_from_changed();
         }
+        self.on_screen = None;
+        self.late.clear();
+        self.place_late();
     }
 
-    /// Ask core where reader left off, once per chat (`unread_marked_chat`). From `reload`
-    /// before fetch marked read: answer is state on arrival.
+    /// Page or app came to front, or went.
+    pub fn set_in_front(&mut self, in_front: bool) {
+        if self.in_front != in_front {
+            self.in_front = in_front;
+            self.in_front_changed();
+            self.see_late();
+        }
+    }
+
+    /// Say where `late` starts now.
+    fn place_late(&mut self) {
+        let from = if self.late.is_empty() {
+            0
+        } else {
+            let rows = self.rows.borrow();
+            let oldest = rows.iter().find(|row| self.late.contains(&row.message_id));
+            oldest.map_or(0, |row| row.message_id)
+        };
+        if self.late_from != from {
+            self.late_from = from;
+            self.late_from_changed();
+        }
+    }
+
+    /// Late messages on screen have been seen: no longer late, receipt goes.
+    fn see_late(&mut self) {
+        // Badge had stayed for them.
+        if self.last_late_seen() && !self.reading_history {
+            self.mark_chat_seen();
+        }
+    }
+
+    /// Late rows on screen are seen. True: that was the last of them.
+    fn last_late_seen(&mut self) -> bool {
+        if self.late.is_empty() || !self.in_front {
+            return false;
+        }
+        let Some((first, last)) = self.on_screen else {
+            return false;
+        };
+        let first = usize::try_from(first).unwrap_or(0);
+        let last = usize::try_from(last).unwrap_or(0);
+        let seen: Vec<MessageListItem> = self
+            .rows
+            .borrow()
+            .iter()
+            .take(last.saturating_add(1))
+            .skip(first)
+            .filter(|row| row.loaded && self.late.contains(&row.message_id))
+            .cloned()
+            .collect();
+        if seen.is_empty() {
+            return false;
+        }
+        for row in &seen {
+            self.late.remove(&row.message_id);
+        }
+        self.mark_items_seen(&seen);
+        self.place_late();
+        self.late.is_empty()
+    }
+
+    /// Arrivals above the screen, with somebody's message that was here before below them, are
+    /// late; without a line yet, it goes above them. How many.
+    fn note_late(&mut self, landed: &[MessageListItem]) -> usize {
+        let Some(top) = self
+            .on_screen
+            .and_then(|(first, _)| usize::try_from(first).ok())
+        else {
+            return 0;
+        };
+        let new: HashSet<u32> = landed.iter().map(|row| row.message_id).collect();
+        let late: Vec<u32> = {
+            let rows = self.rows.borrow();
+            let here = |row: &MessageListItem| !new.contains(&row.message_id);
+            if !rows
+                .iter()
+                .skip(top)
+                .any(|row| here(row) && row.loaded && !row.is_outgoing && !row.is_info)
+            {
+                return 0;
+            }
+            // `top` counts rows from before these came.
+            let mut above: usize = 0;
+            rows.iter()
+                .take_while(|row| {
+                    above = above.saturating_add(usize::from(here(row)));
+                    above <= top
+                })
+                .filter(|row| !here(row) && is_unseen(row) && !row.is_info)
+                .map(|row| row.message_id)
+                .collect()
+        };
+        let Some(oldest) = late.first() else {
+            return 0;
+        };
+        if self.unread_from == 0 {
+            self.unread_from = *oldest;
+            self.unread_from_changed();
+        }
+        self.late.extend(&late);
+        self.place_late();
+        late.len()
+    }
+
+    /// Ask core where reader left off, once per chat (`unread_marked_chat`), once rows are here.
+    /// Nothing is marked read before answer: that is state on arrival.
     fn load_unread_mark(&mut self) {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 || self.unread_marked_chat == chat_id {
@@ -448,7 +574,7 @@ impl ChatMessages {
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |first: Option<u32>| {
+        let done = queued_callback(move |mark: Mark| {
             let Some(this) = ptr.as_pinned() else { return };
             // Reader may have left: answer not this chat's.
             if this.borrow().chat_id != chat_id {
@@ -457,32 +583,35 @@ impl ChatMessages {
             let changed = {
                 let mut this_mut = this.borrow_mut();
                 this_mut.unread_marked_chat = chat_id;
-                let mark = first.unwrap_or(0);
-                let changed = this_mut.unread_from != mark;
-                this_mut.unread_from = mark;
+                let changed = this_mut.unread_from != mark.first;
+                this_mut.unread_from = mark.first;
+                this_mut.late.extend(&mark.late);
+                this_mut.place_late();
                 changed
             };
             if changed {
                 this.borrow().unread_from_changed();
             }
+            // Asked now: reader may scroll away, or app go behind.
+            let looking = !this.borrow().reading_history;
+            if looking {
+                this.borrow_mut().mark_chat_seen();
+            }
         });
 
+        let newest: Vec<(u32, Option<unread::Kind>)> = {
+            let rows = self.rows.borrow();
+            let above = rows.iter().count().saturating_sub(unread::REACH);
+            let mut newest: Vec<_> = rows
+                .iter()
+                .skip(above)
+                .map(|row| (row.message_id, row.loaded.then(|| unread::Kind::of(row))))
+                .collect();
+            newest.reverse();
+            newest
+        };
         runtime.spawn(async move {
-            // Core's own notices in a new chat stay unread till seen, but nobody wrote: not fresh.
-            let fresh: u32 = rpc
-                .call("get_fresh_msg_cnt", (account_id, chat_id))
-                .await
-                .unwrap_or_default();
-            if fresh == 0 {
-                done(None);
-                return;
-            }
-            let first = rpc
-                .call::<_, Option<u32>>("get_first_unread_message_of_chat", (account_id, chat_id))
-                .await
-                .ok()
-                .flatten();
-            done(first);
+            done(unread::mark(&rpc, account_id, chat_id, newest).await);
         });
     }
 
@@ -739,21 +868,22 @@ impl ChatMessages {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
+            self.draft_read();
             return;
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |text: String| {
             let Some(this) = ptr.as_pinned() else { return };
-            // Reader moved on or typed meanwhile: keep newer.
-            if this.borrow().chat_id != chat_id || !this.borrow().draft.to_string().is_empty() {
+            if this.borrow().chat_id != chat_id {
                 return;
             }
-            if text.is_empty() {
-                return;
+            // Typed meanwhile: keep newer.
+            if this.borrow().draft.to_string().is_empty() && !text.is_empty() {
+                this.borrow_mut().draft = text.into();
+                this.borrow().draft_changed();
             }
-            this.borrow_mut().draft = text.into();
-            this.borrow().draft_changed();
+            this.borrow().draft_read();
         });
 
         let mut turn = DraftTurn::take(account_id, chat_id);
@@ -829,8 +959,6 @@ impl ChatMessages {
         self.refresh_again.clear();
         // Name: own small fetch (prefetch lacks it; page shows list's).
         self.refresh_name();
-        // Read-mark asked before rows marked read.
-        self.load_unread_mark();
         // Limit asked before file picked.
         self.load_attachment_limit();
         self.refresh_sharing();
@@ -841,9 +969,7 @@ impl ChatMessages {
             self.loaded = true;
             self.loaded_changed();
             self.rows_changed();
-            if !self.reading_history {
-                self.mark_chat_seen();
-            }
+            self.opened();
             return;
         }
 
@@ -868,11 +994,7 @@ impl ChatMessages {
                         }
                         this.borrow().loaded_changed();
                         this.borrow().rows_changed();
-                        // Asked now: reader may scroll away, or app go behind.
-                        let looking = !this.borrow().reading_history;
-                        if looking {
-                            this.borrow_mut().mark_chat_seen();
-                        }
+                        this.borrow_mut().opened();
                     }
                     Err(err) => {
                         // Left false, view stays empty forever.
@@ -888,6 +1010,15 @@ impl ChatMessages {
             // Callback marks read: visible rows known only once landed.
             done(open_chat(&rpc, account_id, chat_id, 0).await);
         });
+    }
+
+    /// Rows are here: find where reader left off, then mark read.
+    fn opened(&mut self) {
+        self.place_late();
+        self.load_unread_mark();
+        if !self.reading_history {
+            self.mark_chat_seen();
+        }
     }
 
     /// Take in chat kind; each fact announced alone (own binding), only when changed: shape is
@@ -1050,6 +1181,8 @@ impl ChatMessages {
     /// Fill rows `first..=last` plus `MARGIN` each side, skipping filled/asked. Up to
     /// `IN_FLIGHT` overlap; past that ask drops, page re-asks when one lands.
     pub fn hydrate(&mut self, first: i32, last: i32) {
+        self.on_screen = Some((first, last));
+        self.see_late();
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 || self.fetches >= IN_FLIGHT {
             return;
@@ -1128,6 +1261,7 @@ impl ChatMessages {
                 if !self.reading_history {
                     self.mark_items_seen(&landed);
                 }
+                self.see_late();
             }
             Ok(_) => {}
             Err(err) => self.error(err.into()),
@@ -1361,8 +1495,8 @@ impl ChatMessages {
     }
 
     /// Id list came back: remove gone rows, insert arrivals as placeholders under day. Not only
-    /// at end: core sorts received below newest *seen*, so late group message lands among
-    /// unread; reorder would restart model, losing reader's place.
+    /// at end: core sorts received by time sent, so late group message lands above others;
+    /// reorder would restart model, losing reader's place.
     fn synced(&mut self, entries: &[Entry]) {
         let current: Vec<u32> = self
             .rows
@@ -1401,6 +1535,8 @@ impl ChatMessages {
         for index in gone.iter().rev() {
             rows.remove(*index);
         }
+        drop(rows);
+        self.place_late();
     }
 
     /// Fetch arrived messages now, not on view ask: reader told (`arrived`); placeholder can't
@@ -1426,8 +1562,9 @@ impl ChatMessages {
             this.borrow().rows_changed();
             // After fill: reader gone mid-fetch not credited.
             let looking = !this.borrow().reading_history;
-            let incoming = u32::try_from(landed.iter().filter(|item| !item.is_outgoing).count())
-                .unwrap_or(u32::MAX);
+            let late = this.borrow_mut().note_late(&landed);
+            let incoming = landed.iter().filter(|item| !item.is_outgoing).count();
+            let incoming = u32::try_from(incoming.saturating_sub(late)).unwrap_or(u32::MAX);
             if looking {
                 this.borrow().mark_items_seen(&landed);
             }
@@ -1518,7 +1655,7 @@ impl ChatMessages {
     /// Mark every loaded unread message read.
     pub fn mark_seen_all(&mut self) {
         let account_id = self.account_id;
-        if account_id == 0 {
+        if account_id == 0 || self.unread_marked_chat != self.chat_id {
             return;
         }
         let unseen = self.unseen_ids();
@@ -1539,20 +1676,21 @@ impl ChatMessages {
         self.rows
             .borrow()
             .iter()
-            .filter(|item| is_unseen(item))
+            .filter(|item| is_unseen(item) && !self.late.contains(&item.message_id))
             .map(|item| item.message_id)
             .collect()
     }
 
-    /// Send read receipts for these rows; items, not model: sync marks only what it added.
+    /// Send read receipts for these rows; items, not model: sync marks only what it added. Late
+    /// ones wait (`see_late`); before unread mark is known all do, `mark_chat_seen` follows it.
     fn mark_items_seen(&self, items: &[MessageListItem]) {
         let account_id = self.account_id;
         let unseen: Vec<u32> = items
             .iter()
-            .filter(|item| is_unseen(item))
+            .filter(|item| is_unseen(item) && !self.late.contains(&item.message_id))
             .map(|item| item.message_id)
             .collect();
-        if account_id == 0 || unseen.is_empty() {
+        if account_id == 0 || unseen.is_empty() || self.unread_marked_chat != self.chat_id {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
@@ -1577,22 +1715,28 @@ impl ChatMessages {
         }
     }
 
-    /// Mark chat seen (`mark_seen_all` alone keeps badge); receipts for loaded rows.
+    /// Mark chat seen (`mark_seen_all` alone keeps badge); receipts for loaded rows. Not before
+    /// unread mark is known, which calls again. Badge stays while a late message was not on screen:
+    /// noticed, next opening would not find it.
     fn mark_chat_seen(&mut self) {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
-        if account_id == 0 || chat_id == 0 {
+        if account_id == 0 || chat_id == 0 || self.unread_marked_chat != chat_id {
             return;
         }
+        self.last_late_seen();
         let unseen = self.unseen_ids();
+        let all_seen = self.late.is_empty();
         let Some((rpc, runtime)) = connection() else {
             return;
         };
         runtime.spawn(async move {
-            if let Err(err) = rpc
-                .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
-                .await
-            {
-                eprintln!("piirit: marknoticed_chat: {err}");
+            if all_seen {
+                if let Err(err) = rpc
+                    .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
+                    .await
+                {
+                    eprintln!("piirit: marknoticed_chat: {err}");
+                }
             }
             mark_seen(&rpc, account_id, unseen).await;
         });
@@ -2105,6 +2249,7 @@ impl ChatMessages {
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let ended = runtime.clone();
+        let sent_text = text.trim().to_string();
         let typed = if location.is_none() {
             text.clone()
         } else {
@@ -2125,8 +2270,14 @@ impl ChatMessages {
             location,
             quoted,
         };
+        let open = OpenSend::new(account_id);
         runtime.spawn(async move {
-            done(outgoing.send(&rpc, account_id, chat_id).await);
+            let result = outgoing.send(&rpc, account_id, chat_id).await;
+            if result.is_ok() && closing() && !sent_text.is_empty() {
+                drop_sent_draft(&rpc, account_id, chat_id, &sent_text).await;
+            }
+            drop(open);
+            done(result);
         });
     }
 
@@ -2255,6 +2406,23 @@ async fn prepend_draft(
         later => format!("{text}\n{later}"),
     };
     set_draft(rpc, account_id, chat_id, whole).await
+}
+
+/// Sent words are no draft. App on its way out only: else page drops them, and what was typed
+/// after them stays.
+async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &str) {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .unwrap_or_default();
+    if json::str_at(&draft, "text").trim() == text {
+        if let Err(err) = rpc
+            .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
+            .await
+        {
+            eprintln!("piirit: remove_draft: {err}");
+        }
+    }
 }
 
 /// `misc_set_draft` params: account, chat, text, file, filename, quote, view type (not

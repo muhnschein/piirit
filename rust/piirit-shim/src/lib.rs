@@ -72,6 +72,7 @@ mod signup;
 mod thumbnails;
 mod transcripts;
 mod transports;
+mod unread;
 mod update;
 mod video;
 mod video_sizes;

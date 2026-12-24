@@ -165,8 +165,9 @@ fn rows_landing_while_the_reader_looks_get_receipts_and_none_while_scrolled_away
         "first fetch: {first_fetch:?}; seen at open: {at_open:?}; after landing: \
          {after_landing:?}; at end: {finally:?}"
     );
-    assert_eq!(
-        first_fetch, opened,
+    // More than that: the look for unread ones (message 2 is).
+    assert!(
+        first_fetch.is_superset(&opened),
         "the chat did not open with its newest screen of messages. {context}"
     );
     assert!(

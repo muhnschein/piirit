@@ -1,6 +1,6 @@
 //! Picture or smaller video left in cache: what removes it. Page discards capture when sent,
-//! replaced, cancelled. Leaks: chat closed with capture on bar (page clears it); chat closed
-//! mid-send (core may still read file: left to sweep). Sweep: captures and recoded dirs older than
+//! replaced, cancelled. Chat closed with capture on bar: kept, on bar again when reopened. Chat
+//! closed mid-send: core may still read file, left to sweep, not on bar again. Sweep: captures and recoded dirs older than
 //! 1 day, at first `Captures` of run.
 //!
 //! Page loaded from QML tree copy with `EnterKey` taken out, as in `qml_send_file.rs`.
@@ -20,6 +20,11 @@ const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
     Item {
+        // Stands in for window, as in `qml_share.rs`.
+        id: appWindow
+        property Item chatList: null
+        property var sounds: null
+        property var leftInChats: ({})
         Loader { id: loader }
         function load(url) {
             loader.setSource('', {})
@@ -35,6 +40,35 @@ const PROBE_QML: &str = r"
         // The page going, the way a page popped off the stack goes.
         function close() { loader.setSource('', {}); return 'ok' }
         function attach(path) { loader.item.attach(path); return '' + loader.item.attachmentPath }
+        function bar() { return '' + loader.item.attachmentPath }
+        function reply(id) {
+            findIn(loader.item, 'messages').quoted_message_id = id
+            loader.item.replyBody = 'the question'
+            loader.item.replyAuthor = 'Bob'
+            return 'ok'
+        }
+        function replying() {
+            return findIn(loader.item, 'messages').quoted_message_id + ' '
+                   + loader.item.replyAuthor + ': ' + loader.item.replyBody
+        }
+        // Page can be left (swipe back, quick action) while voice bar records.
+        function leavable(recording) {
+            var recorder = findIn(loader.item, 'recorder')
+            recorder.recording = recording
+            recorder.recording_changed()
+            return loader.item.backNavigation + ' ' + !loader.item.pausesQuickActions
+        }
+        // Put out of the group while recording: × and send are gone.
+        function leavableOutside() {
+            findIn(loader.item, 'recorder').recording = true
+            findIn(loader.item, 'recorder').recording_changed()
+            findIn(loader.item, 'messages').read_only = true
+            findIn(loader.item, 'messages').can_send_changed()
+            var free = leavable(true)
+            findIn(loader.item, 'messages').read_only = false
+            findIn(loader.item, 'messages').can_send_changed()
+            return free
+        }
         function send() { loader.item.sendCurrentText(); return 'ok' }
         function findIn(node, name) {
             if (!node) { return null }
@@ -73,7 +107,7 @@ fn a_file(path: &Path, age: Duration) {
 
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
+fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-cleanup-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&temp);
     let journal = common::fresh_journal(&temp);
@@ -155,6 +189,10 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
             "attached",
             call!("attach", QString::from(path.to_string_lossy().as_ref())),
         ));
+        (*steps_ptr).push(("reply", call!("reply", 1_u32)));
+        (*steps_ptr).push(("leavable-recording", call!("leavable", true)));
+        (*steps_ptr).push(("leavable-outside", call!("leavableOutside")));
+        (*steps_ptr).push(("leavable-after", call!("leavable", false)));
     });
 
     let (old, video, young) = (old_capture, old_video, young_capture);
@@ -171,10 +209,12 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
     });
 
     // Capture sent, chat closed before core answered.
-    let (url, gone, path) = (page, closed.clone(), sending.clone());
+    let (url, kept, path) = (page.clone(), closed.clone(), sending.clone());
     plan.after(1, move || unsafe {
-        (*steps_ptr).push(("closed-capture", exists(&gone)));
+        (*steps_ptr).push(("closed-capture", exists(&kept)));
         (*steps_ptr).push(("load-again", call!("load", QString::from(url.clone()))));
+        (*steps_ptr).push(("bar-again", call!("bar")));
+        (*steps_ptr).push(("replying-again", call!("replying")));
         (*steps_ptr).push((
             "attached-again",
             call!("attach", QString::from(path.to_string_lossy().as_ref())),
@@ -190,9 +230,12 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
         (*steps_ptr).push(("close-again", call!("close")));
     });
 
-    let path = sending;
+    let (url, path) = (page, sending);
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("sending-capture", exists(&path)));
+        (*steps_ptr).push(("load-last", call!("load", QString::from(url.clone()))));
+        (*steps_ptr).push(("bar-last", call!("bar")));
+        (*steps_ptr).push(("replying-last", call!("replying")));
         (*engine_ptr).quit();
     });
 
@@ -216,9 +259,32 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
     );
     assert_eq!(
         value("closed-capture"),
-        "false",
-        "a capture left on the bar stayed in the cache after its chat was \
-         closed, where nothing will ever send or remove it. {context}"
+        "true",
+        "a photo just taken was deleted because its chat was left. {context}"
+    );
+    assert_eq!(
+        (value("leavable-recording"), value("leavable-after")),
+        ("false false".to_string(), "true true".to_string()),
+        "a swipe back or a quick action throws a running recording away, or the chat stays \
+         locked after it. {context}"
+    );
+    assert_eq!(
+        value("leavable-outside"),
+        "true true",
+        "a chat that takes no messages any more holds its reader. {context}"
+    );
+    assert_eq!(
+        (value("bar-again"), value("replying-again")),
+        (
+            closed.to_string_lossy().into_owned(),
+            "1 Bob: the question".to_string()
+        ),
+        "the file on the bar or the reply did not survive leaving the chat. {context}"
+    );
+    assert_eq!(
+        (value("bar-last"), value("replying-last")),
+        (String::new(), "0 : ".to_string()),
+        "what was being sent as the chat was left waits there to be sent again. {context}"
     );
     assert_eq!(
         (value("old-capture"), value("old-video")),

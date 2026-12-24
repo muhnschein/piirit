@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -207,11 +207,96 @@ pub fn server_pid() -> Option<u32> {
         .and_then(|(rpc, _)| rpc.pid())
 }
 
+/// Exit wait for core to take a message: photo is shrunk first, seconds on a phone, and till then
+/// is stored nowhere.
+const SEND_TAKEN_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Exit wait for stored messages to go out. Short: what is left goes on next start, and Piirit
+/// can't be opened again while this one is closing.
+const SEND_GONE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Between looks at both.
+const SEND_POLL: Duration = Duration::from_millis(50);
+
+/// `get_connectivity` below this: no network.
+const CONNECTING: u32 = 2000;
+
+/// Messages handed to core, not answered yet.
+static OPEN_SENDS: AtomicUsize = AtomicUsize::new(0);
+
+/// Account last message went from; 0: none sent this run.
+static SENT_FROM: AtomicU32 = AtomicU32::new(0);
+
+/// Qt loop is over: no page takes answers any more.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn closing() -> bool {
+    CLOSING.load(Ordering::SeqCst)
+}
+
+/// One message on its way to core; hold until answered. Exit waits for it.
+pub(crate) struct OpenSend(());
+
+impl OpenSend {
+    pub(crate) fn new(account_id: u32) -> Self {
+        OPEN_SENDS.fetch_add(1, Ordering::SeqCst);
+        SENT_FROM.store(account_id, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for OpenSend {
+    fn drop(&mut self) {
+        OPEN_SENDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Until what was sent this run is stored and, with network, out.
+async fn sends_done(rpc: &RpcClient) {
+    let account_id = SENT_FROM.load(Ordering::SeqCst);
+    if account_id == 0 {
+        return;
+    }
+    let taken = async {
+        while OPEN_SENDS.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    if tokio::time::timeout(SEND_TAKEN_TIMEOUT, taken)
+        .await
+        .is_err()
+    {
+        eprintln!("piirit: a message was not stored in time; stopping the core anyway");
+        return;
+    }
+    let gone = async {
+        // Core that can't say: no reason to stay.
+        while !rpc
+            .call_unit::<bool>("is_sending_finished")
+            .await
+            .unwrap_or(true)
+        {
+            let network: u32 = rpc
+                .call("get_connectivity", (account_id,))
+                .await
+                .unwrap_or_default();
+            if network < CONNECTING {
+                return;
+            }
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    // Late: goes out on next start.
+    tokio::time::timeout(SEND_GONE_TIMEOUT, gone).await.ok();
+}
+
 /// Stop server after Qt loop returns, bounded; else child dies only with last `RpcClient` (statics
 /// never drop). Ends live call first, telling peer: only here is window (call host) up and server
-/// not yet gone. False: a call did not end in time (or the stop itself overran).
+/// not yet gone; then waits for messages being sent. False: a call did not end in time (or the
+/// stop itself overran).
 #[must_use]
 pub fn shutdown() -> bool {
+    CLOSING.store(true, Ordering::SeqCst);
     let Some((rpc, runtime)) = CONNECTION
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -228,6 +313,7 @@ pub fn shutdown() -> bool {
         if !ended {
             eprintln!("piirit: a call did not end in time; stopping the core anyway");
         }
+        sends_done(&rpc).await;
         if let Err(err) = rpc.shutdown().await {
             eprintln!("piirit: stopping the core: {err}");
         }
@@ -236,7 +322,12 @@ pub fn shutdown() -> bool {
     });
     // Timeout quits without goodbye.
     done_rx
-        .recv_timeout(CALL_END_TIMEOUT.saturating_add(SHUTDOWN_TIMEOUT))
+        .recv_timeout(
+            CALL_END_TIMEOUT
+                .saturating_add(SEND_TAKEN_TIMEOUT)
+                .saturating_add(SEND_GONE_TIMEOUT)
+                .saturating_add(SHUTDOWN_TIMEOUT),
+        )
         .unwrap_or(false)
 }
 

@@ -1,6 +1,5 @@
 // 2.5: Image.autoTransform needs it for photo orientation. Harbour max 2.6.
 import QtQuick 2.5
-import QtMultimedia 5.6
 import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import "../js/Media.js" as Media
@@ -52,6 +51,9 @@ Item {
     /// Message's profile and id, for its transcript.
     property int accountId: 0
     property int messageId: 0
+    /// App's `SoundPlayer`, and list this row is in.
+    property QtObject sounds: null
+    property Item soundOwner: null
     /// App-wide `Transcriber`; null or off: no transcript drawn.
     property QtObject transcriber: null
     /// Makes `Transcript`; null: components/MessageTranscript.qml. Tests hand in stand-in.
@@ -369,12 +371,12 @@ Item {
                 width: root.contentWidth
                 height: playerArea.height + voiceText.height
 
-                /// Player made on first play: on Sailfish each is a GStreamer pipeline paused on
-                /// file at once (`autoLoad`), threads per scrolled-past sound otherwise.
-                property bool wanted: false
-                /// Player; null until then.
-                readonly property QtObject player: playerLoader.item
-                                                   ? playerLoader.item.player : null
+                /// App's player while it has this message's sound; else null.
+                readonly property QtObject player:
+                    root.sounds !== null
+                    && root.sounds.key === root.sounds.keyOf(root.accountId, root.messageId,
+                                                             root.fileUrl)
+                    ? root.sounds.player : null
                 /// Sound length; 0 unknown.
                 readonly property int duration:
                     soundRow.player && soundRow.player.duration > 0
@@ -383,27 +385,6 @@ Item {
                                                 ? soundRow.player.position : 0
                 readonly property bool playing: soundRow.player !== null
                     && soundRow.player.playbackState === root.playingState
-
-                Loader {
-                    id: playerLoader
-                    active: soundRow.wanted
-                    sourceComponent: Component {
-                        // Item: Qt 5.6 Loader loads only Items.
-                        Item {
-                            objectName: "audioPlayer"
-                            property alias player: audio
-
-                            Audio {
-                                id: audio
-                                source: root.fileUrl
-                                // Loaded by play press.
-                                autoLoad: false
-                                // No autoplay: talking in pocket.
-                                autoPlay: false
-                            }
-                        }
-                    }
-                }
 
                 // Player's part of row; transcript below.
                 Item {
@@ -423,16 +404,9 @@ Item {
                                  ? "image://theme/icon-m-pause"
                                  : "image://theme/icon-m-play"
                     onClicked: {
-                        // First use; sync Loader builds on switch.
-                        soundRow.wanted = true
-                        var player = soundRow.player
-                        if (!player) {
-                            return
-                        }
-                        if (player.playbackState === root.playingState) {
-                            player.pause()
-                        } else {
-                            player.play()
+                        if (root.sounds !== null) {
+                            root.sounds.toggle(root.accountId, root.messageId, root.fileUrl,
+                                               root.soundOwner)
                         }
                     }
                     onPressAndHold: root.menuRequested()

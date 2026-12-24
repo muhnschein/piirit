@@ -90,11 +90,11 @@ ApplicationWindow {
     /// a call or app between would end.
     function openShared(picker, chatId, chatName, filePath, text) {
         var below = pageStack.previousPage(picker)
-        if (below && below.takeShared !== undefined && below.chatId === chatId
+        if (below && below.addShared !== undefined && below.chatId === chatId
                 && below.accountId === appWindow.accountId) {
             // Refused while pages move: picker stays for another tap.
             if (pageStack.pop(below)) {
-                below.takeShared(filePath, text)
+                below.addShared(filePath, text)
             }
             return
         }
@@ -139,6 +139,15 @@ ApplicationWindow {
         property: "who_can_call_me"
         value: Settings.callsRing === false ? 2 : 1
     }
+
+    /// Reply and attachment of chats left with them unsent, by "account/chat"
+    /// (ConversationPage.leaveRest).
+    property var leftInChats: ({})
+
+    /// One sound at a time, app-wide. Lists read `appWindow.sounds`.
+    readonly property QtObject sounds: soundPlayer
+
+    SoundPlayer { id: soundPlayer }
 
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not
     /// loaded. Pages read `appWindow.transcriber`.

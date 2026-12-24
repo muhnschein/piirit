@@ -39,6 +39,9 @@ SilicaListView {
     property bool selfTalk: false
     /// Chat's profile, for voice transcripts.
     property int accountId: 0
+    /// App's `SoundPlayer`; null (tests, loaded alone): nothing plays.
+    property QtObject sounds: typeof appWindow !== "undefined" ? appWindow.sounds : null
+    Component.onDestruction: if (root.sounds) root.sounds.release(root)
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
     property QtObject transcriber: typeof appWindow !== "undefined" ? appWindow.transcriber : null
     /// See AttachmentPreview.
@@ -48,6 +51,9 @@ SilicaListView {
 
     /// View moved: rows want filling (model fills only rows looked at). Component knows no core.
     signal hydrateRequested(int first, int last)
+
+    /// Topmost row on screen, as of last ask.
+    property int firstShown: 0
 
     /// Fill on-screen rows. Walks view (`indexAt` misses gaps); debounced, else flicks ask
     /// per frame.
@@ -64,6 +70,7 @@ SilicaListView {
             }
         }
         if (first >= 0) {
+            root.firstShown = first
             root.hydrateRequested(first, last)
         }
     }
@@ -989,6 +996,8 @@ SilicaListView {
                 accountId: root.accountId
                 messageId: model.message_id
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root
                 transcriptMaker: root.transcriptMaker
                 callState: model.call_state
                 callHasVideo: model.call_has_video

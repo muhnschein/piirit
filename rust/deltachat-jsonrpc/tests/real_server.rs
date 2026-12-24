@@ -866,6 +866,17 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("get_first_unread_message_of_chat on a new chat");
     let notice = notice.expect("a new keyless chat has no e2ee notice");
+    // Exit asks both; no IO here.
+    let finished: bool = client
+        .call_unit("is_sending_finished")
+        .await
+        .expect("is_sending_finished");
+    assert!(finished, "nothing sent, yet core has mail to send");
+    let network: u32 = client
+        .call("get_connectivity", (account_id,))
+        .await
+        .expect("get_connectivity");
+    assert!(network < 2000, "no IO, yet connecting: {network}");
     // Notice isn't fresh: no line for it.
     let fresh: u32 = client
         .call("get_fresh_msg_cnt", (account_id, chat_id))

@@ -187,6 +187,9 @@ Item {
     property int messageId: 0
     /// App-wide `Transcriber`; see AttachmentPreview.
     property QtObject transcriber: null
+    /// See AttachmentPreview.
+    property QtObject sounds: null
+    property Item soundOwner: null
     property Component transcriptMaker: null
     /// Kind file opens as (row menu reads it); see AttachmentPreview.
     readonly property string openAs: attachment.item ? attachment.item.openAs : root.viewType
@@ -640,6 +643,8 @@ Item {
                 accountId: root.accountId
                 messageId: root.messageId
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root.soundOwner
                 transcriptMaker: root.transcriptMaker
                 // Long press on own control: row menu.
                 onMenuRequested: root.menuRequested()

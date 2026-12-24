@@ -114,6 +114,10 @@ const PROBE_QML: &str = r"
             if (text.length > 0) { item.text = text }
             return item.text
         }
+        // What chats left with a reply or file unsent write to (`ConversationPage.leaveRest`).
+        function leftInChats() { return typeof window.item.leftInChats }
+        // What every play button plays through.
+        function sounds() { return typeof window.item.sounds.toggle }
         function moving(on) { pageStack.moving = on === 'yes'; return 'ok' }
         function attached() { return '' + chat.item.attachmentPath }
         function named(path) { return chat.item.displayName(path) }
@@ -256,6 +260,8 @@ fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
 }
 
 fn what_the_window_does_with_it(probe: &mut Probe) {
+    assert_eq!(probe.call("leftInChats", &[]), "object");
+    assert_eq!(probe.call("sounds", &[]), "function");
     // No profile yet: no chat to ask about.
     assert_eq!(probe.pick(0, "", 3, PNG, ""), "ChatListPage.qml {}");
     // Chat not open: its page over the list, carrying the file.

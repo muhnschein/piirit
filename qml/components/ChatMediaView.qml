@@ -46,6 +46,10 @@ Item {
         doomedMessages.flush()
     }
 
+    /// App's `SoundPlayer`; null (tests, loaded alone): nothing plays.
+    property QtObject sounds: typeof appWindow !== "undefined" ? appWindow.sounds : null
+    Component.onDestruction: if (view.sounds) view.sounds.release(view)
+
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
     property QtObject transcriber: typeof appWindow !== "undefined" ? appWindow.transcriber : null
     /// See AttachmentPreview.
@@ -116,6 +120,9 @@ Item {
         id: doomedMessages
         // `tag`: DeleteMessageDialog's kind; true asks other ends too.
         onRemove: {
+            if (view.sounds) {
+                view.sounds.dropMessage(id)
+            }
             if (tag === true) {
                 media.delete_message_for_all(id)
             } else {
@@ -692,6 +699,8 @@ Item {
                             accountId: view.accountId
                             messageId: model.message_id
                             transcriber: view.transcriber
+                            sounds: view.sounds
+                            soundOwner: view
                             transcriptMaker: view.transcriptMaker
                             compactTranscript: true
                             onMenuRequested: row.openMenu()
