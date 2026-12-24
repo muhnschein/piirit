@@ -268,7 +268,7 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (*steps_ptr).push(("close-again", call!("close")));
     });
 
-    let (url, path) = (page.clone(), sending.clone());
+    let (url, path) = (page.clone(), sending);
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("sending-capture", exists(&path)));
         (*steps_ptr).push(("load-last", call!("load", QString::from(url.clone()))));
