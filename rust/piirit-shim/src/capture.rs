@@ -135,6 +135,7 @@ impl Captures {
     }
 
     /// See [`Self::holds`] property.
+    #[must_use]
     pub fn holds(&self, path: QString) -> bool {
         let path = crate::chat::local_path(&path.to_string());
         cache_file(CAPTURES_DIR).is_ok_and(|dir| is_capture(Path::new(&path), &dir))
