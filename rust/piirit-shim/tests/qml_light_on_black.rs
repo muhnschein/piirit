@@ -57,7 +57,8 @@ const PROBE_QML: &str = r"
             loader.item.palette.highlightColor = '#abcdef'
             return [voice, said(loader.item), find(loader.item, 'callName').color,
                     find(loader.item, 'callClock').color,
-                    find(loader.item, 'callStatus').color].join(',')
+                    find(loader.item, 'callStatus').color,
+                    find(loader.item, 'cameraFailure').color].join(',')
         }
         /// Items over camera picture in ambience's own highlight colour, and in its light one.
         function highlights(url) {
@@ -113,7 +114,7 @@ fn what_is_drawn_on_black_is_light_whatever_the_ambience() {
     }
     assert_eq!(
         call("calling", common::page_url("CallPage.qml")),
-        "ambience,light,#123456,#654321,#abcdef"
+        "ambience,light,#123456,#654321,#abcdef,#abcdef"
     );
     for url in [
         common::component_url("ZoomIndicator.qml"),

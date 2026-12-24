@@ -596,7 +596,7 @@ Page {
                       : switches.y + switches.height + Theme.paddingLarge
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        color: Theme.highlightColor
+        color: page.palette.highlightColor
         //: Delta Chat's "chat_camera_unavailable". On the call screen, when the camera does not start.
         text: qsTr("Camera unavailable.")
     }
