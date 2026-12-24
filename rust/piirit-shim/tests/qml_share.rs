@@ -116,6 +116,7 @@ const PROBE_QML: &str = r"
         }
         function moving(on) { pageStack.moving = on === 'yes'; return 'ok' }
         function attached() { return '' + chat.item.attachmentPath }
+        function dropBar() { chat.item.dropAttachment(); return 'ok' }
         function named(path) { return chat.item.displayName(path) }
         function edit(id, text) { chat.item.beginEdit(id, text); return 'ok' }
         function cancelEdit() { chat.item.cancelEdit(); return 'ok' }
@@ -193,7 +194,7 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
     );
 
     what_the_platform_hands_over(&mut probe, &temp.join("cache"));
-    what_the_window_does_with_it(&mut probe);
+    what_the_window_does_with_it(&mut probe, &temp.join("cache/piirit/piirit/captures"));
 }
 
 fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
@@ -255,7 +256,7 @@ fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
     );
 }
 
-fn what_the_window_does_with_it(probe: &mut Probe) {
+fn what_the_window_does_with_it(probe: &mut Probe, captures: &std::path::Path) {
     // No profile yet: no chat to ask about.
     assert_eq!(probe.pick(0, "", 3, PNG, ""), "ChatListPage.qml {}");
     // Chat not open: its page over the list, carrying the file.
@@ -298,6 +299,22 @@ fn what_the_window_does_with_it(probe: &mut Probe) {
     assert_eq!(probe.call("field", &[""]), "sent words");
     probe.call("cancelEdit", &[]);
     assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore");
+
+    // Photo just taken on bar: nowhere else, so back once the shared files are off it. One from
+    // the gallery gives way.
+    let photo = captures.join("photo-20261224-101500.jpg");
+    std::fs::write(&photo, b"taken here").expect("write a capture");
+    let photo_path = photo.to_string_lossy();
+    for path in [&*photo_path, "/tmp/other.png", "/tmp/third.png"] {
+        assert_eq!(probe.pick(7, "chat", 3, path, ""), back);
+        assert_eq!(probe.call("attached", &[]), path);
+    }
+    probe.call("dropBar", &[]);
+    assert_eq!(probe.call("attached", &[]), photo_path);
+    assert!(photo.exists(), "the photo was deleted");
+    probe.call("dropBar", &[]);
+    assert_eq!(probe.call("attached", &[]), "");
+    assert!(!photo.exists(), "a photo taken off the bar stayed");
 
     // Another chat, or same number in another profile: a page of its own.
     let own = "ChatListPage.qml,open chat,ConversationPage.qml ";

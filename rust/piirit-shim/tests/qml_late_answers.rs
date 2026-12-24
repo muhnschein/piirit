@@ -33,6 +33,7 @@ const PROBE_QML: &str = r"
         function messages() { return findIn(loader.item, 'messages') }
         function field() { return findIn(loader.item, 'messageField') }
         function open(url) {
+            probe.url = url
             loader.setSource(url, { accountId: 1, chatId: 1, status: PageStatus.Active })
         }
         function leave() {
@@ -63,6 +64,8 @@ const PROBE_QML: &str = r"
         function sendText() { submit('hello there') }
         function typeDraft() { field().text = 'hello there'; loader.item.storeDraft() }
         function leaveNow() { leave() }
+        property string url: ''
+        function leaveAndOpen() { leave(); open(url) }
         function editNow() { loader.item.beginEdit(1, 'first'); loader.item.storeDraft() }
         function typeOnAndLeave() { field().text = 'hello there and more'; leave() }
         function editAndLeave() {
@@ -200,11 +203,24 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
             for step in meanwhile {
                 call(step, &[]);
             }
-            if answer != Answer::CoreDies {
-                std::fs::remove_file(&gate).expect("let answer go");
-            }
         }
         asked || last
+    });
+    // Chat opened again meanwhile: once it has read the draft.
+    let (seen, reads) = (
+        journal.clone(),
+        if meanwhile.contains(&"leaveAndOpen") {
+            2
+        } else {
+            0
+        },
+    );
+    plan.until(1, 10, move |last| {
+        let read = asked(&common::calls(&seen), "get_draft") >= reads;
+        if read && answer != Answer::CoreDies {
+            std::fs::remove_file(&gate).expect("let answer go");
+        }
+        read || last
     });
     let after = case.after;
     plan.after(1, move || {
@@ -305,6 +321,33 @@ fn a_chat_left_in_an_edit_while_a_text_goes_keeps_what_was_typed_after_it() {
 fn a_text_refused_after_its_chat_was_left_is_the_draft_again() {
     let draft = draft_after("refused", &["leaveNow"], Answer::Refused, &[]);
     assert_eq!(draft, "hello there");
+}
+
+/// Reopened page has read the empty draft: core's would be written over by what is typed next.
+#[test]
+fn a_text_refused_after_its_chat_was_left_and_opened_again_is_in_its_field() {
+    let (field, calls) = run(&Case {
+        name: "refused-open",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["leaveAndOpen"],
+        answer: Answer::Refused,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(field, "hello there");
+    let stored = calls
+        .iter()
+        .rev()
+        .find(|(name, _)| name == "misc_set_draft");
+    let stored = stored.map(|(_, params)| params.to_string());
+    assert!(
+        stored
+            .as_deref()
+            .is_some_and(|text| text.contains("hello there")),
+        "the draft: {stored:?}"
+    );
 }
 
 #[test]
