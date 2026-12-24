@@ -122,6 +122,14 @@ const PROBE_QML: &str = r"
             loader.item.attach('/nowhere/look.jpg')
             messages().draft_more.connect(tap)
         }
+        // Draft out of sight, as in `reopenSmallAndTapTwice`.
+        function reopenSmallAttachAndTapLater() {
+            typeAnew()
+            field().text = ''
+            loader.item.height = 150
+            loader.item.attach('/nowhere/look.jpg')
+            messages().draft_more.connect(tapLater)
+        }
         // Finger down before the draft lands, up long after.
         function reopenTypeAndPress() {
             typeAnew()
@@ -898,6 +906,14 @@ fn a_finger_on_send_before_the_draft_lands_leaves_the_draft() {
 #[test]
 fn a_file_sent_as_the_draft_lands_does_not_take_it_along() {
     let (sent, field, stored) = sent_as_the_draft_lands("late-file", &["reopenAttachAndTap"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_out_of_sight_does_not_become_a_files_caption_with_time() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-file-long", &["reopenSmallAttachAndTapLater"]);
     assert_eq!(sent, ["none"]);
     assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
 }

@@ -181,10 +181,11 @@ Page {
     Timer {
         objectName: "lateDraftSeen"
         interval: 2000
-        // From when it is all in sight, or stands alone; not under a finger already on send.
+        // From when it is all in sight, or alone what send takes; not under a finger already on it.
         running: page.lateDraft.length > 0 && page.inFront && !page.editing && textField.visible
                  && !sendButton.pressed && (textField.implicitHeight <= textField.height
-                                            || page.seenWords().trim().length === 0)
+                                            || (page.attachmentPath.length === 0
+                                                && page.seenWords().trim().length === 0))
         onTriggered: page.lateDraft = ""
     }
 
