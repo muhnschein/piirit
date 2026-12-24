@@ -2909,9 +2909,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Markdown форматлавын күрсәтергә</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Хәбәрләрдә *калын*, _курсив_ һәм `код` форматлый.</translation>
+        <translation>Хәбәрләрдә **калын**, _курсив_ һәм `код` форматлый.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3718,6 +3718,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Куркынычсызлыкны тагын да яхшырту өчен, Delta Chat инде шифрланмаган хәбәрләр җибәрүне һәм кабул итүне хупламый.
 
 Элек шифрланмаган чатлар кулланган булсагыз, алар югалмады һәм укырлык булып кала. Киләчәктә дә шифрланмаган электрон хатлар җибәрү һәм алу өчен гади электрон почта кушымтасын кулланыгыз.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Урынны агымлау кабызылды.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Урынны агымлау сүндерелде.</translation>
     </message>
 </context>
 <context>

@@ -2937,9 +2937,9 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <translation>Zobrazovat formátování Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formátuje *tučné*, _kurzívu_ a `kód` ve zprávách.</translation>
+        <translation>Formátuje **tučné**, _kurzívu_ a `kód` ve zprávách.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3748,6 +3748,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Pro ještě lepší zabezpečení Delta Chat již nepodporuje odesílání a přijímání nešifrovaných zpráv.
 
 Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávají čitelné. Chcete-li i nadále odesílat a přijímat nešifrované e-maily, použijte běžnou e-mailovou aplikaci.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Vysílání polohy zapnuto.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Vysílání polohy vypnuto.</translation>
     </message>
 </context>
 <context>

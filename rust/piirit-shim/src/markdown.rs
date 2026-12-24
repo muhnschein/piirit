@@ -1,11 +1,14 @@
 //! Markdown in messages, rendered to `Text.StyledText`.
 //!
 //! Sailfish Qt 5.6 has no Markdown (`Text` got it in 5.14); other clients send it. Typed subset:
-//! emphasis, strikethrough, code, headings, links; no block model.
+//! emphasis, code, headings, links; no block model. `~~struck~~` stays as typed: `StyledText`
+//! has no tag for it before Qt 5.12, skips unknown ones without a trace.
 //!
 //! Safe: text escaped, hrefs percent-encoded (`push_href`); only tags are ours.
 //! `<img src="https://tracker/p.gif">` stays text (hence plain labels, `tests/qml_syntax.rs`).
 //! Links reach network only on tap. Rendered or off; no marker-stripping mode.
+
+use std::collections::HashMap;
 
 use crate::links::url_spans;
 
@@ -19,8 +22,48 @@ pub(crate) fn render(text: &str) -> String {
     if !text.contains('\r') && styled == plain.replace('\n', "<br>") {
         String::new()
     } else {
-        styled
+        spaces_kept(&styled)
     }
+}
+
+/// `StyledText` drops spaces after a break and folds a run into one: those as `&nbsp;`, as
+/// `Emoji.js` writes them. Tab: four, ideographic space: two. `<pre>` keeps its own.
+fn spaces_kept(styled: &str) -> String {
+    let mut out = String::with_capacity(styled.len());
+    let (mut in_tag, mut in_pre, mut after_space) = (false, false, true);
+    for (index, c) in styled.char_indices() {
+        if c == '<' {
+            in_tag = true;
+            let tag = styled.get(index..).unwrap_or_default();
+            in_pre = tag.starts_with("<pre>") || (in_pre && !tag.starts_with("</pre>"));
+            after_space |= tag.starts_with("<br>") || tag.starts_with("</pre>");
+        }
+        if in_tag || in_pre {
+            out.push(c);
+            in_tag &= c != '>';
+            continue;
+        }
+        let spaces = match c {
+            ' ' => 1,
+            '\t' => 4,
+            '\u{3000}' => 2,
+            '\u{a0}' => {
+                out.push_str("&nbsp;");
+                after_space = false;
+                continue;
+            }
+            _ => {
+                out.push(c);
+                after_space = false;
+                continue;
+            }
+        };
+        for _ in 0..spaces {
+            out.push_str(if after_space { "&nbsp;" } else { " " });
+            after_space = true;
+        }
+    }
+    out
 }
 
 /// [`render`] without the plain case. Line by line (fences, headings are lines).
@@ -29,8 +72,10 @@ fn styled(text: &str) -> String {
     let mut fence = Fence::default();
     for line in text.split('\n') {
         let mut line = line;
-        if let Some(words) = fence_words(line.trim_start()) {
-            fence.cross(&mut lines);
+        if let Some((marks, words)) =
+            fence_words(line.trim_start()).filter(|(marks, _)| fence.crossed_by(marks))
+        {
+            fence.cross(marks, &mut lines);
             if words.is_empty() {
                 continue;
             }
@@ -53,38 +98,46 @@ fn styled(text: &str) -> String {
     join_styled(&lines)
 }
 
-/// Fence line: three or more backticks or tildes first. What follows them: "" for nothing or
-/// a language word (hidden), else words to show: first code line of block they open, text
+/// Fence line: three or more backticks or tildes first. Those marks, and what follows: "" for
+/// nothing or a language word (hidden), else words to show: first code line of block they open, text
 /// after block they close (other chat apps take code so). Marks again on the line
 /// (` ```ls``` `): no fence, `code_span`.
-fn fence_words(trimmed: &str) -> Option<&str> {
+fn fence_words(trimmed: &str) -> Option<(&str, &str)> {
     let mark = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
     let after = trimmed.trim_start_matches(mark);
-    let marks = trimmed.get(..3)?;
-    if trimmed.len().saturating_sub(after.len()) < 3 || after.contains(marks) {
+    let marks = trimmed.strip_suffix(after)?;
+    if marks.len() < 3 || after.contains(trimmed.get(..3)?) {
         return None;
     }
     let words = after.trim();
     let language = words
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "+-#._".contains(c));
-    Some(if language { "" } else { words })
+    Some((marks, if language { "" } else { words }))
 }
 
 /// Code-block state between lines.
 #[derive(Default)]
-struct Fence {
+struct Fence<'text> {
     /// Inside block: escaped, never styled.
     inside: bool,
+    /// Marks that opened it.
+    marks: &'text str,
     /// Next drawn line opens a block.
     opening: bool,
 }
 
-impl Fence {
+impl<'text> Fence<'text> {
+    /// Block closes only at its own marks, as many or more: others are code.
+    fn crossed_by(&self, marks: &str) -> bool {
+        !self.inside || marks.starts_with(self.marks)
+    }
+
     /// Fence marks (language word too): never shown, leave no line; block opens or closes.
     /// Open tag goes on next line, close on line before. Nothing drawn since open: no block.
-    fn cross(&mut self, lines: &mut [String]) {
+    fn cross(&mut self, marks: &'text str, lines: &mut [String]) {
         if !self.inside {
+            self.marks = marks;
             self.opening = true;
         } else if self.opening {
             self.opening = false;
@@ -261,35 +314,43 @@ fn link_span(line: &str, at: usize, searches: &mut Searches, out: &mut String) -
         return None;
     }
     let url_start = close.saturating_add(2);
-    let url_end = searches
-        .paren
-        .find(url_start, |from| next_byte(bytes, from, b')'))?;
-    let text = line.get(text_start..close)?;
-    let url_typed = line.get(url_start..url_end)?;
-    if text.is_empty() {
-        return None;
-    }
     // Skip leading spaces; none left: no URL.
     let url_from = searches.url.find(url_start, |from| {
         next_char(line, from, |c| !c.is_whitespace())
     })?;
-    let url = line.get(url_from..url_end)?;
-    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
-        return None;
-    }
     // Word after space inside URL: no link. Remembered: rereading per opener is quadratic on
     // repeated `[x](https://`.
-    let space = searches
+    let next_word = searches
         .space
         .find(url_from, |from| next_char(line, from, char::is_whitespace))
-        .filter(|space| *space < url_end);
-    if let Some(space) = space {
-        let word = searches
-            .after_space
-            .find(space, |from| next_char(line, from, |c| !c.is_whitespace()));
-        if word.is_some_and(|word| word < url_end) {
-            return None;
-        }
+        .and_then(|space| {
+            searches
+                .after_space
+                .find(space, |from| next_char(line, from, |c| !c.is_whitespace()))
+        });
+    let in_url = |end: &usize| !next_word.is_some_and(|word| word < *end);
+    // Its own `)`: address may hold pairs. Not closed before next word: next one.
+    let url_end = searches
+        .pairs
+        .get_or_insert_with(|| paren_pairs(bytes))
+        .get(&url_start)
+        .copied()
+        .filter(in_url)
+        .or_else(|| {
+            searches
+                .paren
+                .find(url_start, |from| next_byte(bytes, from, b')'))
+        })
+        .filter(in_url)?;
+    let text = line.get(text_start..close)?;
+    let url_typed = line.get(url_start..url_end)?;
+    let url = line.get(url_from..url_end)?;
+    if text.is_empty()
+        || !(url.starts_with("https://")
+            || url.starts_with("http://")
+            || url.starts_with("mailto:"))
+    {
+        return None;
     }
     let url = url.trim_end();
     if text.trim() == url {
@@ -322,16 +383,11 @@ fn has_userinfo(url: &str) -> bool {
 }
 
 /// Emphasis markers and tags; doubled first, so `**` beats `*`.
-const MARKERS: [(&str, &str); 5] = [
-    ("**", "b"),
-    ("__", "b"),
-    ("~~", "s"),
-    ("*", "i"),
-    ("_", "i"),
-];
+const MARKERS: [(&str, &str); 4] = [("**", "b"), ("__", "b"), ("*", "i"), ("_", "i")];
 
-/// `**bold**`, `__bold__`, `*italic*`, `_italic_`, `~~struck~~`. Underscores only at word edges:
-/// `snake_case_names` stays.
+/// `**bold**`, `__bold__`, `*italic*`, `_italic_`. Only around whole words, and only if there
+/// is one: `2*3 + 4*5`, `Kolleg*innen`, `snake_case_names`, `*_*` stay. `**` looser, rare in
+/// other text: may end inside a word (`**Note:**text`), hold a lone sign (`**+**`).
 fn emphasis_span(
     line: &str,
     at: usize,
@@ -344,12 +400,15 @@ fn emphasis_span(
         .enumerate()
         .find(|(_, (marker, _))| rest.starts_with(marker))?;
     let underscore = marker.starts_with('_');
-    if underscore && is_word(line.get(..at)?.chars().next_back()) {
-        return None;
-    }
+    let loose = marker == "**";
     let inner = rest.strip_prefix(marker)?;
     // Text hugs markers: `a * b * c` is arithmetic.
-    if inner.starts_with(char::is_whitespace) || inner.is_empty() {
+    let first = inner.chars().next().filter(|c| !c.is_whitespace())?;
+    let before = line.get(..at)?.chars().next_back();
+    // `(1+2)*3`, `*#*#4636#*#*`, `src/**/*.rs`.
+    let sign = matches!(before, Some(')' | ']'))
+        || (matches!(before, Some('#' | '/')) && first.is_ascii_punctuation());
+    if sign || glued(before, first, underscore) {
         return None;
     }
     let start = at.saturating_add(marker.len());
@@ -359,11 +418,28 @@ fn emphasis_span(
             .get_mut(kind)?
             .closer(line.as_bytes(), start, marker.as_bytes())?;
     let text = line.get(start..close)?;
-    if text.ends_with(char::is_whitespace) {
+    let last = text.chars().next_back().filter(|c| !c.is_whitespace())?;
+    let end = close.saturating_add(marker.len());
+    let mut after = line.get(end..)?.chars();
+    let next = after.next();
+    if !loose && glued(next, last, underscore) {
         return None;
     }
-    let end = close.saturating_add(marker.len());
-    if underscore && is_word(line.get(end..)?.chars().next()) {
+    // `*.jpg,*.png`: second star opens next word, closes nothing.
+    if first.is_ascii_punctuation()
+        && last.is_ascii_punctuation()
+        && next.is_some_and(|c| c.is_ascii_punctuation())
+        && is_word(after.next())
+    {
+        return None;
+    }
+    // Remembered: rereading punctuation per opener would be quadratic.
+    let word = searches.word.find(start, |from| {
+        next_char(line, from, |c| {
+            !c.is_whitespace() && !c.is_ascii_punctuation()
+        })
+    });
+    if !loose && !word.is_some_and(|word| word < close) {
         return None;
     }
     out.push('<');
@@ -374,6 +450,30 @@ fn emphasis_span(
     out.push_str(tag);
     out.push('>');
     Some(end.saturating_sub(at))
+}
+
+/// Marker between `outside` and `inside` stands in a word, so is a character of it. Stars work
+/// inside a line of a script written without spaces: `这是**重点**内容`.
+fn glued(outside: Option<char>, inside: char, underscore: bool) -> bool {
+    let spaced = |c: char| underscore || !is_unspaced(c);
+    is_word(outside.filter(|c| spaced(*c))) && spaced(inside)
+}
+
+/// Scripts without spaces between words, or where particles hug the word: Hebrew and Arabic,
+/// Thai to Myanmar, Jamo, Khmer, Chinese and Japanese, Hangul syllables, half-width kana.
+fn is_unspaced(c: char) -> bool {
+    matches!(
+        c,
+        '\u{590}'..='\u{8ff}'
+            | '\u{e00}'..='\u{109f}'
+            | '\u{1100}'..='\u{11ff}'
+            | '\u{1780}'..='\u{17ff}'
+            | '\u{2e80}'..='\u{a4cf}'
+            | '\u{ac00}'..='\u{d7ff}'
+            | '\u{f900}'..='\u{faff}'
+            | '\u{ff66}'..='\u{ff9f}'
+            | '\u{20000}'..='\u{3ffff}'
+    )
 }
 
 /// Where `marker` closes text at `start`, skipping one leaving text empty. Single never matches
@@ -399,9 +499,25 @@ fn find_closer(line: &[u8], start: usize, marker: &[u8]) -> Option<usize> {
     }
 }
 
-/// Word char: underscore beside it joins the word.
+/// Word char: marker beside it joins the word.
 fn is_word(c: Option<char>) -> bool {
     c.is_some_and(char::is_alphanumeric)
+}
+
+/// Index of each `)` that closes a `(`, by index after that `(`.
+fn paren_pairs(line: &[u8]) -> HashMap<usize, usize> {
+    let mut open = Vec::new();
+    let mut pairs = HashMap::new();
+    for (index, byte) in line.iter().enumerate() {
+        if *byte == b'(' {
+            open.push(index.saturating_add(1));
+        } else if *byte == b')' {
+            if let Some(start) = open.pop() {
+                pairs.insert(start, index);
+            }
+        }
+    }
+    pairs
 }
 
 /// Next `byte` in `line` from `from`.
@@ -420,10 +536,14 @@ fn next_char(line: &str, from: usize, wanted: impl Fn(char) -> bool) -> Option<u
 #[derive(Default)]
 struct Searches {
     /// Closer for each emphasis kind, in `MARKERS` order.
-    closers: [Seek; 5],
+    closers: [Seek; 4],
+    /// Next char neither space nor punctuation: something to emphasise.
+    word: Seek,
     /// Next `]`: end of link text.
     bracket: Seek,
-    /// Next `)`: end of URL.
+    /// `paren_pairs`, once a link asks.
+    pairs: Option<HashMap<usize, usize>>,
+    /// Next `)`: end of URL whose own is missing.
     paren: Seek,
     /// Next non-space: URL start.
     url: Seek,
@@ -481,10 +601,7 @@ mod tests {
 
     #[test]
     fn emphasis_code_and_headings_become_tags() {
-        assert_eq!(
-            render("**bold** and *it* and ~~no~~"),
-            "<b>bold</b> and <i>it</i> and <s>no</s>"
-        );
+        assert_eq!(render("**bold** and *it*"), "<b>bold</b> and <i>it</i>");
         assert_eq!(render("__bold__ _it_"), "<b>bold</b> <i>it</i>");
         assert_eq!(render("say `a < b` here"), "say <tt>a &lt; b</tt> here");
         // `<br>`, not newline: see `join_styled`.
@@ -522,10 +639,7 @@ mod tests {
         // Spaces alone are code only between single marks.
         assert_eq!(styled("` `"), "<tt> </tt>");
         assert_eq!(styled("``` ```"), "``<tt> </tt>``");
-        assert_eq!(
-            styled("~~~struck, no fence~~~"),
-            "<s>~struck, no fence</s>~"
-        );
+        assert_eq!(styled("~~~no fence~~~"), "~~~no fence~~~");
     }
 
     #[test]
@@ -552,6 +666,23 @@ mod tests {
     }
 
     #[test]
+    fn a_block_closes_only_at_marks_like_those_that_opened_it() {
+        assert_eq!(
+            render("```\nfirst\n~~~\nsecond\n```\nafter"),
+            "<pre>first\n~~~\nsecond</pre>after"
+        );
+        assert_eq!(
+            render("````\n```sh\nls\n```\n````\nafter"),
+            "<pre>```sh\nls\n```</pre>after"
+        );
+        // More marks close too.
+        assert_eq!(
+            render("~~~\n<b>\n~~~~~\nafter"),
+            "<pre>&lt;b&gt;</pre>after"
+        );
+    }
+
+    #[test]
     fn every_line_of_a_message_is_drawn_on_a_line_of_its_own() {
         // Bug: to-do lines ran together.
         assert_eq!(styled("one\ntwo\nthree"), "one<br>two<br>three");
@@ -568,8 +699,73 @@ mod tests {
         assert_eq!(styled("a ** b"), "a ** b");
         assert_eq!(styled("*unclosed"), "*unclosed");
         assert_eq!(styled("**"), "**");
+        // Qt 5.6 draws no line through text.
+        assert_eq!(
+            styled("Meeting ~~Monday~~ Tuesday"),
+            "Meeting ~~Monday~~ Tuesday"
+        );
         assert_eq!(render(r"\*not\*"), "*not*");
         assert_eq!(render(""), "");
+    }
+
+    #[test]
+    fn marks_in_a_word_or_around_no_word_are_text() {
+        for text in [
+            "2*3 + 4*5",
+            "5*3*2=30",
+            "2*milk, 3*bread",
+            "2*(3+4)*5",
+            "Liebe Kolleg*innen, liebe Freund*innen",
+            "*100*1#",
+            "f**k this s**t",
+            "*_*",
+            "*** ***",
+            "*.jpg,*.png",
+            "(a+b)*(c+d) = 2*(e+f)",
+            "(1+2)*3 + 4*(5+6)",
+            "*#*#4636#*#*",
+            "src/**/*.rs tests/**/*.rs",
+            "/usr/*/lib/*/x",
+            "def f(*args, **kwargs)",
+            "a_b*c_d*e",
+        ] {
+            assert_eq!(styled(text), text);
+        }
+    }
+
+    #[test]
+    fn marks_at_the_edge_of_a_word_still_work() {
+        for (text, rendered) in [
+            ("*Hello!*", "<i>Hello!</i>"),
+            (
+                "(*so*), \u{201e}**so**\u{201c}!",
+                "(<i>so</i>), \u{201e}<b>so</b>\u{201c}!",
+            ),
+            ("**Note:** x", "<b>Note:</b> x"),
+            ("(*really?*).", "(<i>really?</i>)."),
+            ("- **a**: *b*/**c**", "- <b>a</b>: <i>b</i>/<b>c</b>"),
+            ("**😀**", "<b>😀</b>"),
+            ("*_so_*", "<i><i>so</i></i>"),
+            // No spaces between words, or an ending that hugs the word.
+            ("这是**重点**内容", "这是<b>重点</b>内容"),
+            ("使用**重点**GPT", "使用<b>重点</b>GPT"),
+            ("これは*大事*です", "これは<i>大事</i>です"),
+            ("คำ**เน้น**คำ", "คำ<b>เน้น</b>คำ"),
+            ("*Seoul*은", "<i>Seoul</i>은"),
+            ("API**注意**", "API<b>注意</b>"),
+            ("**注意:**内容", "<b>注意:</b>内容"),
+            ("וה**API**", "וה<b>API</b>"),
+            // Bold may end in a word, or before a sign and a word.
+            ("**Note:**text", "<b>Note:</b>text"),
+            ("**K**ünstliche", "<b>K</b>ünstliche"),
+            ("**5%.**[1]", "<b>5%.</b>[1]"),
+            ("**Preis:**$5", "<b>Preis:</b>$5"),
+            ("press **+**", "press <b>+</b>"),
+        ] {
+            assert_eq!(render(text), rendered);
+        }
+        // Underscore: not even there.
+        assert_eq!(styled("中_文_字"), "中_文_字");
     }
 
     #[test]
@@ -597,6 +793,32 @@ mod tests {
     }
 
     #[test]
+    fn indents_and_columns_keep_their_spaces_beside_formatting() {
+        assert_eq!(
+            render("- **fruit**\n    - apples"),
+            "- <b>fruit</b><br>&nbsp;&nbsp;&nbsp;&nbsp;- apples"
+        );
+        assert_eq!(
+            render("  *a*  b\tc `x  y`"),
+            "&nbsp;&nbsp;<i>a</i> &nbsp;b &nbsp;&nbsp;&nbsp;c <tt>x &nbsp;y</tt>"
+        );
+        assert_eq!(
+            render("*a*\n\tb\n\u{3000}c\n5\u{a0}kg \u{a0}d"),
+            "<i>a</i><br>&nbsp;&nbsp;&nbsp;&nbsp;b<br>&nbsp;&nbsp;c<br>5&nbsp;kg &nbsp;d"
+        );
+        // Block keeps its own; line after it starts anew.
+        assert_eq!(
+            render("a\n```\n  x  y\n```\n  z"),
+            "a<pre>  x  y</pre>&nbsp;&nbsp;z"
+        );
+        // Tag's own space stays.
+        assert_eq!(
+            render("a https://x.example/"),
+            "a <a href=\"https://x.example/\">https://x.example/</a>"
+        );
+    }
+
+    #[test]
     fn openers_that_never_close_cost_one_read_of_the_line() {
         // Unclosed openers each read to line end: slow.
         let underscores = "a__".repeat(7000);
@@ -605,6 +827,11 @@ mod tests {
         assert_eq!(styled(&brackets), brackets);
         let spaced = format!("{}a]({})", "[".repeat(5000), " ".repeat(5000));
         assert_eq!(styled(&spaced), spaced);
+        let links = format!("{})", "[x](https://".repeat(5000));
+        assert!(styled(&links).ends_with("</a>"));
+        // Nothing to emphasise up to a far closer.
+        let marks = format!("{}_", "__!".repeat(20_000));
+        assert_eq!(styled(&marks), marks);
     }
 
     #[test]
@@ -647,6 +874,32 @@ mod tests {
     }
 
     #[test]
+    fn a_labelled_link_keeps_the_parentheses_of_its_address() {
+        let link = |address: &str| format!("<a href=\"piirit-ask:{address}\">x</a>");
+        for (text, rendered) in [
+            (
+                "([x](https://w.example/Mercury_(planet))) b)",
+                format!("({}) b)", link("https://w.example/Mercury_(planet)")),
+            ),
+            (
+                "[x](https://w.example/a_(b_(c))?d=(e)) (f)",
+                format!("{} (f)", link("https://w.example/a_(b_(c))?d=(e)")),
+            ),
+            // Opened, never closed.
+            (
+                "[x](https://w.example/a_(b)",
+                link("https://w.example/a_(b"),
+            ),
+            (
+                "([x](https://w.example/a_(b) and c)",
+                format!("({} and c)", link("https://w.example/a_(b")),
+            ),
+        ] {
+            assert_eq!(render(text), rendered);
+        }
+    }
+
+    #[test]
     fn a_label_that_is_not_its_address_is_marked_to_ask_first() {
         // Label naming one site, link to another (#401).
         assert_eq!(
@@ -666,7 +919,7 @@ mod tests {
         // Label that is the address hides nothing.
         assert_eq!(
             render("[ https://example.org/a ]( https://example.org/a )"),
-            "<a href=\"https://example.org/a\"> https://example.org/a </a>"
+            "<a href=\"https://example.org/a\">&nbsp;https://example.org/a </a>"
         );
         assert_eq!(
             render("go to https://example.org/a"),
@@ -736,6 +989,19 @@ mod tests {
             render("`https://a.example/` https://b.example/"),
             "<tt>https://a.example/</tt> \
              <a href=\"https://b.example/\">https://b.example/</a>"
+        );
+    }
+
+    #[test]
+    fn the_marks_the_setting_names_do_what_it_says() {
+        let page = include_str!("../../../qml/pages/SettingsMessagesPage.qml");
+        let sentence = page
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("description: qsTr(\"Formats "))
+            .and_then(|line| line.strip_suffix(" in messages.\")"));
+        assert_eq!(
+            sentence.map(render).as_deref(),
+            Some("<b>bold</b>, <i>italic</i> and <tt>code</tt>")
         );
     }
 }

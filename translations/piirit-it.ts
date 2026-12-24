@@ -2923,9 +2923,9 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <translation>Mostra la formattazione Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formatta *grassetto*, _corsivo_ e `codice` nei messaggi.</translation>
+        <translation>Formatta **grassetto**, _corsivo_ e `codice` nei messaggi.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3733,6 +3733,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Per migliorare ulteriormente la sicurezza, Delta Chat non supporta più l&apos;invio e la ricezione di messaggi non crittografati.
 
 Se in passato usavi chat non crittografate, non sono andate perse e restano leggibili. Per continuare a inviare e ricevere email non crittografate, usa una normale app di posta.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Trasmissione della posizione abilitata.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Trasmissione della posizione disabilitata.</translation>
     </message>
 </context>
 <context>

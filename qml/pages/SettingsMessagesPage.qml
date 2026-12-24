@@ -233,7 +233,7 @@ Page {
                 text: qsTr("Show Markdown formatting")
                 //: Under "Show Markdown formatting". The marks stay as typed:
                 //: they are what a sender writes.
-                description: qsTr("Formats *bold*, _italic_ and `code` in messages.")
+                description: qsTr("Formats **bold**, _italic_ and `code` in messages.")
                 // Tap writes setting; setting moves switch.
                 automaticCheck: false
                 checked: Settings.markdownMode === 0

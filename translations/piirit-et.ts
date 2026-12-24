@@ -2923,9 +2923,9 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Näita Markdowni vormindust</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Vormindab sõnumites *paksu*, _kaldkirja_ ja `koodi`.</translation>
+        <translation>Vormindab sõnumites **paksu**, _kaldkirja_ ja `koodi`.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3733,6 +3733,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Turvalisuse edasiseks parandamiseks ei toeta Delta Chat enam krüpteerimata sõnumite saatmist ega vastuvõtmist.
 
 Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loetavaks. Krüpteerimata e-kirjade saatmiseks ja vastuvõtmiseks kasuta tavalist e-posti rakendust.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Asukoha jagamine reaalajas on sisse lülitatud.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Asukoha jagamine reaalajas on välja lülitatud.</translation>
     </message>
 </context>
 <context>

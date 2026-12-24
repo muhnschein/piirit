@@ -2919,9 +2919,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>மார்க்டௌன் வடிவமைப்பைக் காட்டு</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>செய்திகளில் *தடிமன்*, _சாய்வு_ மற்றும் `குறியீடு` ஆகியவற்றை வடிவமைக்கிறது.</translation>
+        <translation>செய்திகளில் **தடிமன்**, _சாய்வு_ மற்றும் `குறியீடு` ஆகியவற்றை வடிவமைக்கிறது.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3729,6 +3729,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>பாதுகாப்பை மேலும் மேம்படுத்த, மறைகுறியாக்கப்படாத செய்திகளை அனுப்புவதையும் பெறுவதையும் Delta Chat இனி ஆதரிக்காது.
 
 நீங்கள் முன்பு மறைகுறியாக்கப்படாத அரட்டைகளைப் பயன்படுத்தியிருந்தால், அவை இழக்கப்படவில்லை, இன்னும் படிக்கலாம். இனியும் மறைகுறியாக்கப்படாத மின்னஞ்சல்களை அனுப்பவும் பெறவும், வழக்கமான மின்னஞ்சல் செயலியைப் பயன்படுத்தவும்.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>இருப்பிடப் பகிர்வு இயக்கப்பட்டது.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>இருப்பிடப் பகிர்வு முடக்கப்பட்டது.</translation>
     </message>
 </context>
 <context>

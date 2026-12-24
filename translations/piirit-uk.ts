@@ -2937,9 +2937,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Показувати розмітку Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Форматує *жирний*, _курсив_ і `код` у повідомленнях.</translation>
+        <translation>Форматує **жирний**, _курсив_ і `код` у повідомленнях.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3748,6 +3748,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Для подальшого підвищення безпеки Delta Chat більше не підтримує надсилання й отримання незашифрованих повідомлень.
 
 Якщо ви раніше користувалися незашифрованими чатами, вони не втрачені й залишаються доступними для читання. Щоб і надалі надсилати й отримувати незашифровані листи, використовуйте звичайний поштовий застосунок.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Стримінг геоданих увімкнено.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Стримінг геоданих вимкнено.</translation>
     </message>
 </context>
 <context>

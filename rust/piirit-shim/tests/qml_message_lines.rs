@@ -171,6 +171,15 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
                 QString::from("lineCount")
             )
         );
+        call!(
+            "set",
+            QString::from("styledText"),
+            QString::from("say <tt>a &lt; b</tt> or <tt>c</tt>")
+        );
+        record!(
+            "code",
+            call!("get", QString::from("messageLabel"), QString::from("text"))
+        );
         (*engine_ptr).quit();
     });
 
@@ -187,6 +196,12 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
     let number = |label: &str| value(label).parse::<f64>().unwrap_or(-1.0);
     let context = format!("steps: {steps:?}");
 
+    // `<tt>` draws nothing: code in stub theme's `secondaryHighlightColor`.
+    assert_eq!(
+        value("code"),
+        "say <font color=\"#6090c0\">a &lt; b</font> or <font color=\"#6090c0\">c</font>",
+        "inline code is not marked. {context}"
+    );
     // Measurement fix rests on. If it returns 3, Qt breaks on newline and `join_styled`
     // could be simpler; `<br>` harmless.
     assert_eq!(

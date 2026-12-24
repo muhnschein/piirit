@@ -2923,9 +2923,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ਮਾਰਕਡਾਊਨ ਫਾਰਮੈਟਿੰਗ ਦਿਖਾਓ</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>ਸੁਨੇਹਿਆਂ ਵਿੱਚ *ਬੋਲਡ*, _ਇਟੈਲਿਕ_ ਅਤੇ `ਕੋਡ` ਨੂੰ ਫਾਰਮੈਟ ਕਰਦਾ ਹੈ।</translation>
+        <translation>ਸੁਨੇਹਿਆਂ ਵਿੱਚ **ਬੋਲਡ**, _ਇਟੈਲਿਕ_ ਅਤੇ `ਕੋਡ` ਨੂੰ ਫਾਰਮੈਟ ਕਰਦਾ ਹੈ।</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3733,6 +3733,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>ਸੁਰੱਖਿਆ ਨੂੰ ਹੋਰ ਬਿਹਤਰ ਬਣਾਉਣ ਲਈ, Delta Chat ਹੁਣ ਬਿਨਾਂ ਇਨਕ੍ਰਿਪਸ਼ਨ ਵਾਲੇ ਸੁਨੇਹੇ ਭੇਜਣ ਅਤੇ ਪ੍ਰਾਪਤ ਕਰਨ ਦਾ ਸਮਰਥਨ ਨਹੀਂ ਕਰਦਾ।
 
 ਜੇ ਤੁਸੀਂ ਪਹਿਲਾਂ ਬਿਨਾਂ ਇਨਕ੍ਰਿਪਸ਼ਨ ਵਾਲੀਆਂ ਚੈਟਾਂ ਵਰਤੀਆਂ ਸਨ, ਤਾਂ ਉਹ ਗੁਆਚੀਆਂ ਨਹੀਂ ਅਤੇ ਪੜ੍ਹੀਆਂ ਜਾ ਸਕਦੀਆਂ ਹਨ। ਅੱਗੇ ਵੀ ਬਿਨਾਂ ਇਨਕ੍ਰਿਪਸ਼ਨ ਵਾਲੀਆਂ ਈਮੇਲਾਂ ਭੇਜਣ ਅਤੇ ਪ੍ਰਾਪਤ ਕਰਨ ਲਈ, ਕੋਈ ਆਮ ਈਮੇਲ ਐਪ ਵਰਤੋ।</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>ਟਿਕਾਣਾ ਸਟ੍ਰੀਮਿੰਗ ਚਾਲੂ ਹੋਈ।</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>ਟਿਕਾਣਾ ਸਟ੍ਰੀਮਿੰਗ ਬੰਦ ਹੋਈ।</translation>
     </message>
 </context>
 <context>

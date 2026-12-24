@@ -31,7 +31,13 @@ pub(crate) fn markdown(input: &str) {
     }
     let shown = shown(&styled, input);
     assert!(
-        is_subsequence(&shown, input),
+        !styled
+            .split("<br>")
+            .any(|line| line.starts_with([' ', '\t', '\u{a0}', '\u{3000}'])),
+        "indent is dropped when drawn: {input:?} -> {styled:?}"
+    );
+    assert!(
+        is_subsequence(&unspaced(&shown), &unspaced(input)),
         "text invented: {input:?} -> {styled:?}"
     );
     // `[label](address)` hides its address.
@@ -89,7 +95,7 @@ fn shown(styled: &str, input: &str) -> String {
                     fail("tag inside code or a link label");
                 }
                 match tag {
-                    "b" | "i" | "s" | "tt" => open.push(tag),
+                    "b" | "i" | "tt" => open.push(tag),
                     "br" | "pre" => {
                         if !open.is_empty() {
                             fail("styling runs over a line end");
@@ -148,11 +154,17 @@ fn link_tag(tag: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Text after one of the four entities `render` writes, and the character it stands for.
+/// Text after one of the entities `render` writes, and the character it stands for.
 fn entity(after_ampersand: &str) -> Option<(&str, char)> {
-    [("amp;", '&'), ("lt;", '<'), ("gt;", '>'), ("quot;", '"')]
-        .into_iter()
-        .find_map(|(name, c)| Some((after_ampersand.strip_prefix(name)?, c)))
+    [
+        ("amp;", '&'),
+        ("lt;", '<'),
+        ("gt;", '>'),
+        ("quot;", '"'),
+        ("nbsp;", ' '),
+    ]
+    .into_iter()
+    .find_map(|(name, c)| Some((after_ampersand.strip_prefix(name)?, c)))
 }
 
 /// `links`: spans are whole links, in order; cleaning only removes; a cleaned link has
@@ -176,7 +188,8 @@ pub(crate) fn links(input: &str) {
             "span is no link: {input:?} {spans:?}"
         );
         assert!(
-            !link.contains([' ', '\t', '\n', '\r', '<', '>', '"', '\'']),
+            !link.contains(|c: char| c.is_whitespace() || "<>\"“”„«»".contains(c))
+                && !link.ends_with(['\'', '‘', '’']),
             "link runs past its end: {input:?} {spans:?}"
         );
         let cleaned = clean_url(link);
@@ -591,19 +604,23 @@ mod tests {
             2 => select(vec![
                 ("a<b", "a&lt;b"),
                 ("x&y", "x&amp;y"),
+                ("x   y", "x &nbsp;&nbsp;y"),
                 ("\"q\">", "&quot;q&quot;&gt;"),
                 ("snake_case_name", "snake_case_name"),
                 ("a_b_", "a_b_"),
                 ("2 * 3 * 4", "2 * 3 * 4"),
                 ("a ** b", "a ** b"),
                 ("~~", "~~"),
+                ("~~no~~", "~~no~~"),
+                ("2*3", "2*3"),
+                ("Freund*innen", "Freund*innen"),
+                ("*.*", "*.*"),
                 ("[x](javascript:alert(1))", "[x](javascript:alert(1))"),
                 ("[x](file:///etc/passwd)", "[x](file:///etc/passwd)"),
             ])
             .prop_map(|(source, rendered)| (source.to_string(), rendered.to_string(), false)),
             1 => wrapped("**", "b"),
             1 => wrapped("__", "b"),
-            1 => wrapped("~~", "s"),
             1 => wrapped("*", "i"),
             1 => wrapped("_", "i"),
             1 => wrapped("`", "tt"),
@@ -628,6 +645,13 @@ mod tests {
             1 => (word(), path()).prop_map(|(label, path)| (
                 format!("[{label}](https://example.org/{path})"),
                 format!("<a href=\"piirit-ask:https://example.org/{path}\">{label}</a>"),
+                true,
+            )),
+            1 => (word(), path()).prop_map(|(label, path)| (
+                format!("[{label}](https://example.org/{path}_({label}))"),
+                format!(
+                    "<a href=\"piirit-ask:https://example.org/{path}_({label})\">{label}</a>"
+                ),
                 true,
             )),
             // Address that would end its own attribute, or the tag.
@@ -667,38 +691,42 @@ mod tests {
     /// Words no language word: fence marks before them still open or close a block.
     const WORDS: &str = "[a-z0-9]{1,6} [a-z0-9;=]{1,6}";
 
-    /// Code block without its closing fence: source, rendered, words to put after the closing
-    /// marks. Shown as typed, words after the opening marks first.
-    fn markdown_code() -> impl Strategy<Value = (String, String, Option<String>)> {
+    /// Code block without its closing fence: source, rendered, closing marks and words to put
+    /// after them. Shown as typed, words after the opening marks first.
+    fn markdown_code() -> impl Strategy<Value = (String, String, (String, Option<String>))> {
         let code = select(vec![
             ("**x** _y_", "**x** _y_"),
             ("<b> & \"", "&lt;b&gt; &amp; &quot;"),
             ("# https://example.org/", "# https://example.org/"),
             ("let é = 😀;", "let é = 😀;"),
+            // Fences of other marks, or fewer.
+            ("``` ls", "``` ls"),
+            ("~~~", "~~~"),
             ("", ""),
         ]);
         let opener = prop_oneof![
             select(vec![
-                "```",
-                "~~~",
-                "```rust",
-                "  ```",
-                "```c++ ",
-                "~~~objective-c",
-                "```` .env_1#",
+                "````",
+                "~~~~",
+                "````rust",
+                "  ````",
+                "````c++ ",
+                "~~~~objective-c",
+                "````` .env_1#",
             ])
             .prop_map(|marks| (marks.to_string(), None)),
-            (select(vec!["```", "~~~ ", "````"]), WORDS)
+            (select(vec!["````", "~~~~ ", "`````"]), WORDS)
                 .prop_map(|(marks, words)| (format!("{marks}{words}"), Some(words))),
         ];
         (opener, vec(code, 1..4), proptest::option::of(WORDS)).prop_map(
             |((opener, first), lines, after)| {
                 let (typed, drawn): (Vec<&str>, Vec<&str>) = lines.into_iter().unzip();
                 let drawn: Vec<&str> = first.iter().map(String::as_str).chain(drawn).collect();
+                let marks: String = opener.chars().filter(|c| matches!(c, '`' | '~')).collect();
                 (
                     format!("{opener}\n{}", typed.join("\n")),
                     format!("<pre>{}</pre>", drawn.join("\n")),
-                    after,
+                    (marks, after),
                 )
             },
         )
@@ -736,8 +764,11 @@ mod tests {
                 source.push_str(block);
                 rendered.push_str(drawn);
                 after_code = code.is_some();
-                if let Some(after) = code.as_ref().filter(|_| closed || index + 1 < blocks.len()) {
-                    source.push_str("\n```");
+                if let Some((marks, after)) =
+                    code.as_ref().filter(|_| closed || index + 1 < blocks.len())
+                {
+                    source.push('\n');
+                    source.push_str(marks);
                     // Words after the closing marks: text again.
                     if let Some(after) = after {
                         source.push_str(after);
@@ -799,7 +830,7 @@ mod tests {
             select(vec!["https", "http"]),
             select(SITES),
             // Brackets a link opens are its own.
-            "(/[a-z0-9_-]{1,5}){0,3}(/Foo_\\(bar\\))?",
+            "(/[a-z0-9_-]{1,5}){0,3}(/Joe's_\\(bar\\))?",
             // Amazon's click source, a path segment.
             proptest::option::of("/ref=[a-z0-9_]{1,5}"),
             vec(param, 0..6),
@@ -852,6 +883,10 @@ mod tests {
             ("", ","),
             ("<", ">"),
             ("\"", "\""),
+            ("'", "'."),
+            ("“", "”"),
+            ("„", "“,"),
+            ("«", "»"),
             ("[", "]"),
             ("(", ")!"),
         ]);
@@ -867,7 +902,7 @@ mod tests {
         let tokens = vec(
             (
                 prop_oneof![2 => word, 1 => linked],
-                select(vec![" ", "\n", "\t"]),
+                select(vec![" ", "\n", "\t", "\u{a0}", "\u{3000}"]),
             ),
             0..8,
         );

@@ -137,6 +137,13 @@ fn placeholders(text: &str) -> BTreeSet<String> {
     found
 }
 
+/// Markdown marks in a string, sorted: words around them may change places.
+fn marks(text: &str) -> String {
+    let mut found: Vec<char> = text.chars().filter(|c| "*_`".contains(*c)).collect();
+    found.sort_unstable();
+    found.into_iter().collect()
+}
+
 /// Each `<message>`'s source and translation as written. `read_catalog` reads by
 /// line; here across lines too, since a multi-line source is split.
 fn messages(text: &str) -> Vec<(String, String)> {
@@ -189,6 +196,11 @@ fn every_translation_keeps_its_placeholders() {
             if wanted != found {
                 problems.push(format!(
                     "{name}: {source:?} has {wanted:?}, its translation {found:?}"
+                ));
+            }
+            if marks(&source) != marks(&translation) {
+                problems.push(format!(
+                    "{name}: {source:?} and {translation:?} differ in Markdown marks"
                 ));
             }
         }

@@ -2909,9 +2909,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>显示 Markdown 格式</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>在消息中显示 *粗体*、_斜体_ 和 `代码` 格式。</translation>
+        <translation>在消息中显示 **粗体**、_斜体_ 和 `代码` 格式。</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3718,6 +3718,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>为了进一步提高安全性，Delta Chat 不再支持发送和接收未加密的消息。
 
 如果您以前使用过未加密的聊天，它们并未丢失，仍然可以阅读。如果今后仍要发送和接收未加密的电子邮件，请使用普通的电子邮件应用。</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>位置流已开启</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>位置流已关闭</translation>
     </message>
 </context>
 <context>

@@ -2905,9 +2905,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Hiển thị định dạng Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Định dạng *đậm*, _nghiêng_ và `mã` trong tin nhắn.</translation>
+        <translation>Định dạng **đậm**, _nghiêng_ và `mã` trong tin nhắn.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3714,6 +3714,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Để tăng cường bảo mật hơn nữa, Delta Chat không còn hỗ trợ gửi và nhận tin nhắn không được mã hóa.
 
 Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chúng không bị mất và vẫn đọc được. Để tiếp tục gửi và nhận email không mã hóa trong tương lai, hãy dùng một ứng dụng email thông thường.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Đã bật tính năng truyền phát vị trí.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Đã tắt tính năng truyền phát vị trí.</translation>
     </message>
 </context>
 <context>

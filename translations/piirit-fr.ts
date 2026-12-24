@@ -2923,9 +2923,9 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <translation>Afficher la mise en forme Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Met en forme le *gras*, l&apos;_italique_ et le `code` dans les messages.</translation>
+        <translation>Met en forme le **gras**, l&apos;_italique_ et le `code` dans les messages.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3733,6 +3733,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Pour renforcer encore la sécurité, Delta Chat ne permet plus d&apos;envoyer ni de recevoir des messages non chiffrés.
 
 Si vous utilisiez des discussions non chiffrées, elles ne sont pas perdues et restent lisibles. Pour continuer à envoyer et recevoir des e-mails non chiffrés, utilisez une application de messagerie classique.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Envoi de la position activé.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Envoi de la position désactivé.</translation>
     </message>
 </context>
 <context>
