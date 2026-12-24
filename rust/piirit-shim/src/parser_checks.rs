@@ -678,38 +678,42 @@ mod tests {
     /// Words no language word: fence marks before them still open or close a block.
     const WORDS: &str = "[a-z0-9]{1,6} [a-z0-9;=]{1,6}";
 
-    /// Code block without its closing fence: source, rendered, words to put after the closing
-    /// marks. Shown as typed, words after the opening marks first.
-    fn markdown_code() -> impl Strategy<Value = (String, String, Option<String>)> {
+    /// Code block without its closing fence: source, rendered, closing marks and words to put
+    /// after them. Shown as typed, words after the opening marks first.
+    fn markdown_code() -> impl Strategy<Value = (String, String, (String, Option<String>))> {
         let code = select(vec![
             ("**x** _y_", "**x** _y_"),
             ("<b> & \"", "&lt;b&gt; &amp; &quot;"),
             ("# https://example.org/", "# https://example.org/"),
             ("let é = 😀;", "let é = 😀;"),
+            // Fences of other marks, or fewer.
+            ("``` ls", "``` ls"),
+            ("~~~", "~~~"),
             ("", ""),
         ]);
         let opener = prop_oneof![
             select(vec![
-                "```",
-                "~~~",
-                "```rust",
-                "  ```",
-                "```c++ ",
-                "~~~objective-c",
-                "```` .env_1#",
+                "````",
+                "~~~~",
+                "````rust",
+                "  ````",
+                "````c++ ",
+                "~~~~objective-c",
+                "````` .env_1#",
             ])
             .prop_map(|marks| (marks.to_string(), None)),
-            (select(vec!["```", "~~~ ", "````"]), WORDS)
+            (select(vec!["````", "~~~~ ", "`````"]), WORDS)
                 .prop_map(|(marks, words)| (format!("{marks}{words}"), Some(words))),
         ];
         (opener, vec(code, 1..4), proptest::option::of(WORDS)).prop_map(
             |((opener, first), lines, after)| {
                 let (typed, drawn): (Vec<&str>, Vec<&str>) = lines.into_iter().unzip();
                 let drawn: Vec<&str> = first.iter().map(String::as_str).chain(drawn).collect();
+                let marks: String = opener.chars().filter(|c| matches!(c, '`' | '~')).collect();
                 (
                     format!("{opener}\n{}", typed.join("\n")),
                     format!("<pre>{}</pre>", drawn.join("\n")),
-                    after,
+                    (marks, after),
                 )
             },
         )
@@ -747,8 +751,11 @@ mod tests {
                 source.push_str(block);
                 rendered.push_str(drawn);
                 after_code = code.is_some();
-                if let Some(after) = code.as_ref().filter(|_| closed || index + 1 < blocks.len()) {
-                    source.push_str("\n```");
+                if let Some((marks, after)) =
+                    code.as_ref().filter(|_| closed || index + 1 < blocks.len())
+                {
+                    source.push('\n');
+                    source.push_str(marks);
                     // Words after the closing marks: text again.
                     if let Some(after) = after {
                         source.push_str(after);

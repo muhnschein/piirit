@@ -32,8 +32,10 @@ fn styled(text: &str) -> String {
     let mut fence = Fence::default();
     for line in text.split('\n') {
         let mut line = line;
-        if let Some(words) = fence_words(line.trim_start()) {
-            fence.cross(&mut lines);
+        if let Some((marks, words)) =
+            fence_words(line.trim_start()).filter(|(marks, _)| fence.crossed_by(marks))
+        {
+            fence.cross(marks, &mut lines);
             if words.is_empty() {
                 continue;
             }
@@ -56,38 +58,46 @@ fn styled(text: &str) -> String {
     join_styled(&lines)
 }
 
-/// Fence line: three or more backticks or tildes first. What follows them: "" for nothing or
-/// a language word (hidden), else words to show: first code line of block they open, text
+/// Fence line: three or more backticks or tildes first. Those marks, and what follows: "" for
+/// nothing or a language word (hidden), else words to show: first code line of block they open, text
 /// after block they close (other chat apps take code so). Marks again on the line
 /// (` ```ls``` `): no fence, `code_span`.
-fn fence_words(trimmed: &str) -> Option<&str> {
+fn fence_words(trimmed: &str) -> Option<(&str, &str)> {
     let mark = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
     let after = trimmed.trim_start_matches(mark);
-    let marks = trimmed.get(..3)?;
-    if trimmed.len().saturating_sub(after.len()) < 3 || after.contains(marks) {
+    let marks = trimmed.strip_suffix(after)?;
+    if marks.len() < 3 || after.contains(trimmed.get(..3)?) {
         return None;
     }
     let words = after.trim();
     let language = words
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "+-#._".contains(c));
-    Some(if language { "" } else { words })
+    Some((marks, if language { "" } else { words }))
 }
 
 /// Code-block state between lines.
 #[derive(Default)]
-struct Fence {
+struct Fence<'text> {
     /// Inside block: escaped, never styled.
     inside: bool,
+    /// Marks that opened it.
+    marks: &'text str,
     /// Next drawn line opens a block.
     opening: bool,
 }
 
-impl Fence {
+impl<'text> Fence<'text> {
+    /// Block closes only at its own marks, as many or more: others are code.
+    fn crossed_by(&self, marks: &str) -> bool {
+        !self.inside || marks.starts_with(self.marks)
+    }
+
     /// Fence marks (language word too): never shown, leave no line; block opens or closes.
     /// Open tag goes on next line, close on line before. Nothing drawn since open: no block.
-    fn cross(&mut self, lines: &mut [String]) {
+    fn cross(&mut self, marks: &'text str, lines: &mut [String]) {
         if !self.inside {
+            self.marks = marks;
             self.opening = true;
         } else if self.opening {
             self.opening = false;
@@ -613,6 +623,23 @@ mod tests {
         assert_eq!(render("```\n``` only *text*"), "only <i>text</i>");
         // Two marks are none.
         assert_eq!(styled("``\n*x*"), "``<br><i>x</i>");
+    }
+
+    #[test]
+    fn a_block_closes_only_at_marks_like_those_that_opened_it() {
+        assert_eq!(
+            render("```\nfirst\n~~~\nsecond\n```\nafter"),
+            "<pre>first\n~~~\nsecond</pre>after"
+        );
+        assert_eq!(
+            render("````\n```sh\nls\n```\n````\nafter"),
+            "<pre>```sh\nls\n```</pre>after"
+        );
+        // More marks close too.
+        assert_eq!(
+            render("~~~\n<b>\n~~~~~\nafter"),
+            "<pre>&lt;b&gt;</pre>after"
+        );
     }
 
     #[test]
