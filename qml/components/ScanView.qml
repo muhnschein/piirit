@@ -251,15 +251,31 @@ Item {
         if (root.active && !root.done) {
             root.cameraFailed = false
             root.chooseViewfinder()
+            if (letGo.running) {
+                letGo.stop()
+                camera.cameraState = Camera.UnloadedState
+            }
             camera.start()
             if (camera.cameraStatus !== Camera.ActiveStatus) {
                 startLimit.restart()
             }
         } else {
             startLimit.stop()
-            // Not only stopped: see CapturePage `unloadCamera`.
-            camera.cameraState = Camera.UnloadedState
+            // On an unloaded camera stop() would load it.
+            if (camera.cameraState === Camera.ActiveState) {
+                camera.stop()
+            }
+            letGo.restart()
         }
+    }
+
+    // Not only stopped (CapturePage `unloadCamera`), but once page slid away: unloading holds
+    // the slide up 0.1 s longer.
+    Timer {
+        id: letGo
+        objectName: "letGo"
+        interval: 1000
+        onTriggered: camera.cameraState = Camera.UnloadedState
     }
 
     /// Grab's long side = viewfinder's, else detail lost.
