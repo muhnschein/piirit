@@ -11,7 +11,7 @@ use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 use serde_json::json;
 
-use crate::chat::{chat_is_group, is_group_info, is_leavable};
+use crate::chat::{is_group_info, is_leavable};
 use crate::core::connection;
 use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
