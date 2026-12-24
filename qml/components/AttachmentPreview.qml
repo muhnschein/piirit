@@ -109,7 +109,7 @@ Item {
     /// Video height/width: own within reason, else 16:9.
     readonly property real videoAspect:
         root.imageWidth > 0 && root.imageHeight > 0
-        ? Math.min(root.imageHeight / root.imageWidth, 16 / 9) : 9 / 16
+        ? Math.min(root.imageHeight / root.imageWidth, root.tallestAspect) : 9 / 16
     readonly property bool isSound: root.viewType === "Audio"
                                     || root.viewType === "Voice"
     readonly property bool isCard: root.viewType === "Vcard"
@@ -166,7 +166,7 @@ Item {
     /// Picture height for `width`, from row's dimensions (core reads PNG/JPEG headers, model
     /// GIF's): right from start, rows below don't jump on decode. Decoded size wins only if
     /// shape disagrees (header pre-orientation: portrait stored landscape). Neither known:
-    /// square (0 hides; PreserveAspectFit shows all).
+    /// square (0 hides; PreserveAspectFit shows all). Uncapped.
     function pictureHeight(width, item) {
         var stored = root.imageWidth > 0 && root.imageHeight > 0
                      ? root.imageHeight / root.imageWidth : 0
@@ -180,6 +180,9 @@ Item {
         }
         return width
     }
+
+    /// Height/width past which a picture is cropped, as a video's; tap shows it whole.
+    readonly property real tallestAspect: 16 / 9
 
     /// Passes left: unseen GIF 3, older 0.
     property int runsLeft: 0
@@ -212,8 +215,11 @@ Item {
                 width: root.contentWidth
                 // Failed: label below names file; box would be empty.
                 visible: !root.pictureFailed
-                height: root.pictureFailed ? 0 : root.pictureHeight(width, picture)
-                fillMode: Image.PreserveAspectFit
+                readonly property real whole: root.pictureHeight(width, picture)
+                readonly property real tallest: width * root.tallestAspect
+                height: root.pictureFailed ? 0 : Math.min(picture.whole, picture.tallest)
+                fillMode: picture.whole > picture.tallest
+                          ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                 asynchronous: true
                 // Decode at drawn width (4 bytes/px; photos many screens wide): bounds memory,
                 // crafted-file alloc. Width only: keeps shape.
@@ -229,7 +235,7 @@ Item {
                     anchors.fill: parent
                     readonly property bool shown: root.animatable && root.runsLeft > 0
                     visible: animated.shown
-                    fillMode: Image.PreserveAspectFit
+                    fillMode: picture.fillMode
                     // Decode per frame: Qt default caches whole movie.
                     cache: false
                     // Runs on screen only; file kept: no reload on return.
