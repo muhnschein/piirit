@@ -534,8 +534,8 @@ impl ChatMessages {
         self.late.is_empty()
     }
 
-    /// Arrivals above the screen, with somebody's message that was here before below them, are
-    /// late; without a line yet, it goes above them. How many.
+    /// Arrivals above the screen, with rows from before below them, own ones too, are late; without
+    /// a line yet, it goes above them. How many.
     fn note_late(&mut self, landed: &[MessageListItem]) -> usize {
         let Some(top) = self
             .on_screen
@@ -547,16 +547,14 @@ impl ChatMessages {
         let late: Vec<u32> = {
             let rows = self.rows.borrow();
             let here = |row: &MessageListItem| !new.contains(&row.message_id);
-            if !rows
-                .iter()
-                .skip(top)
-                .any(|row| here(row) && row.loaded && !row.is_outgoing && !row.is_info)
-            {
+            let Some((last, _)) = rows.iter().enumerate().filter(|(_, row)| here(row)).last()
+            else {
                 return 0;
-            }
+            };
             // `top` counts rows from before these came.
             let mut above: usize = 0;
             rows.iter()
+                .take(last)
                 .take_while(|row| {
                     above = above.saturating_add(usize::from(here(row)));
                     above <= top

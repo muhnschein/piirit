@@ -21,10 +21,12 @@ const PROBE_QML: &str = r"
             onCore_event: messages.handle_event(context_id, kind, payload_json)
         }
         function open() { messages.chat_id = 1 }
+        function again() { messages.chat_id = 0; messages.chat_id = 1 }
         function atEnd() {
             had = messages.count
             messages.hydrate(messages.count - 10, messages.count - 1)
         }
+        function past() { messages.hydrate(messages.count, messages.count) }
         function justBelow() { messages.hydrate(2, 11) }
         function onIt() { messages.hydrate(1, 10) }
         // Scrolled up from the end; page covered.
@@ -249,6 +251,40 @@ fn a_message_landing_above_the_screen_is_late() {
         ]
     );
 }
+
+/// Own messages fill the screen (20 too: the arrival moves rows by one); those of others stand
+/// between it and the late one.
+#[test]
+fn own_messages_on_the_screen_do_not_hide_a_late_one() {
+    let own = [READ[0], ("PIIRIT_FAKE_OWN_MESSAGES", OWN_FROM_20)];
+    let steps = ["open", "atEnd", "arrive 15", "again"];
+    let reports = run("late-own", &own, &steps);
+    assert_eq!(
+        reports[2..],
+        [
+            "arrive 15: line=101 late=101 told=0",
+            // Opening says the same.
+            "again: line=101 late=101 told=0"
+        ]
+    );
+}
+
+/// Nothing but own messages below.
+#[test]
+fn a_message_above_own_ones_only_is_late() {
+    let own = [READ[0], ("PIIRIT_FAKE_OWN_MESSAGES", OWN_FROM_20)];
+    let reports = run("late-own-only", &own, &["open", "atEnd", "arrive 11"]);
+    assert_eq!(reports[2], "arrive 11: line=101 late=101 told=0");
+}
+
+/// View still past the end, as after deletions.
+#[test]
+fn a_new_message_at_the_end_is_never_late() {
+    let reports = run("late-never", &READ, &["open", "atEnd", "past", "arrive 0"]);
+    assert_eq!(reports[3], "arrive 0: line=0 late=0 told=1 read={101}");
+}
+
+const OWN_FROM_20: &str = "20,21,22,23,24,25,26,27,28,29,30";
 
 #[test]
 fn a_message_landing_on_the_screen_is_not_late() {
