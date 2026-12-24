@@ -102,15 +102,29 @@ const LIST_QML: &str = r"
                 note('menu'); done = true
             }
         }
-        function arrowDown() {
-            if (phase === 'opening' && ticks === 3) {
-                scrollUp(); takeArrow(end())
+        /// Content before arrival: grows once its row is laid out.
+        property real before: 0
+        // Next step once this holds; `ticks` end the wait if it never does.
+        function once(there) { return there || ticks === 20 }
+        function arrowDown() { arrowBy(function () { takeArrow(end()) }) }
+        // Slow phone: long way in two frames, view near newest only with the last.
+        function arrowInTwoFrames() {
+            arrowBy(function () { loader.item.contentY = end() / 2; next('halfway') })
+            if (phase === 'halfway' && ticks === 1) {
+                loader.item.contentY = end(); next('arrived')
+            }
+        }
+        function arrowBy(move) {
+            if (phase === 'opening' && once(loader.item.reachedEnd && hidden() === 0)) {
+                scrollUp(); move()
             } else if (phase === 'arrived') {
                 next('rest')
-            } else if (phase === 'rest' && ticks === 2) {
+            } else if (phase === 'rest' && once(loader.item.following)) {
                 said += 'arrow: following ' + loader.item.following + '; '
+                probe.before = loader.item.contentHeight
                 append(61); next('arrival')
-            } else if (phase === 'arrival' && ticks === 2) {
+            } else if (phase === 'arrival'
+                       && once(loader.item.contentHeight > probe.before && hidden() === 0)) {
                 note('arrival'); done = true
             }
         }
@@ -201,11 +215,13 @@ fn a_menu_opened_during_the_hold_does_not_stop_following() {
 
 #[test]
 fn silicas_arrow_down_to_the_newest_message_follows_again() {
-    assert_eq!(
-        list("arrowDown"),
-        "arrow: following true; arrival: hidden 0, following true; ",
-        "the arrow led to the newest message, and the next one stays out of view"
-    );
+    for script in ["arrowDown", "arrowInTwoFrames"] {
+        assert_eq!(
+            list(script),
+            "arrow: following true; arrival: hidden 0, following true; ",
+            "{script}: the arrow led to the newest message, and the next one stays out of view"
+        );
+    }
 }
 
 #[test]
