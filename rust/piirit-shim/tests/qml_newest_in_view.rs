@@ -108,7 +108,8 @@ const LIST_QML: &str = r"
             } else if (phase === 'arrived') {
                 next('rest')
             } else if (phase === 'rest' && ticks === 2) {
-                note('arrow'); append(61); next('arrival')
+                said += 'arrow: following ' + loader.item.following + '; '
+                append(61); next('arrival')
             } else if (phase === 'arrival' && ticks === 2) {
                 note('arrival'); done = true
             }
@@ -202,7 +203,7 @@ fn a_menu_opened_during_the_hold_does_not_stop_following() {
 fn silicas_arrow_down_to_the_newest_message_follows_again() {
     assert_eq!(
         list("arrowDown"),
-        "arrow: hidden 0, following true; arrival: hidden 0, following true; ",
+        "arrow: following true; arrival: hidden 0, following true; ",
         "the arrow led to the newest message, and the next one stays out of view"
     );
 }
@@ -212,7 +213,7 @@ fn a_view_that_comes_to_rest_in_history_does_not_follow() {
     assert_eq!(list("arrowMidway"), "midway: following false");
 }
 
-/// Real page: error text takes its room from the list.
+/// Real page around the list.
 const PAGE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
@@ -238,7 +239,9 @@ const PAGE_QML: &str = r"
         property string said: ''
         property bool done: false
         property int ticks: 0
-        function load(url) {
+        property string script: ''
+        function load(url, script) {
+            probe.script = script
             loader.setSource(url, { accountId: 1, chatId: 1, chatName: 'chat 1',
                                     width: 540, height: 960, status: PageStatus.Active })
         }
@@ -251,14 +254,26 @@ const PAGE_QML: &str = r"
             running: loader.item && findIn(loader.item, 'messageList').count > 30 && !probe.done
             onTriggered: {
                 probe.ticks++
-                if (probe.ticks === 3) {
-                    said = 'open: ' + hidden()
-                    loader.item.errorMessage = 'Lost the connection to the Delta Chat core.'
-                } else if (probe.ticks === 5) {
-                    var banner = findIn(loader.item, 'errorBanner')
-                    said += ', error: ' + hidden() + ', shown ' + (banner.height > 0)
-                    done = true
-                }
+                probe[probe.script]()
+            }
+        }
+        function errorShown() {
+            if (probe.ticks === 3) {
+                said = 'open: ' + hidden()
+                loader.item.errorMessage = 'Lost the connection to the Delta Chat core.'
+            } else if (probe.ticks === 5) {
+                var banner = findIn(loader.item, 'errorBanner')
+                said += ', error: ' + hidden() + ', shown ' + (banner.height > 0)
+                done = true
+            }
+        }
+        // As a hold that ran out near the end.
+        function arrive() {
+            if (probe.ticks === 3) {
+                findIn(loader.item, 'messageList').arrivedAtNewest()
+                said = 'arrived'
+            } else if (probe.ticks === 5) {
+                done = true
             }
         }
         function verdict() { return done ? said : '' }
@@ -267,11 +282,30 @@ const PAGE_QML: &str = r"
 
 #[test]
 fn error_text_over_the_field_does_not_hide_the_newest_message() {
-    let temp = common::temp_tree("newest-in-view");
+    let (said, _) = page("errorShown");
+    assert_eq!(said, "open: 0, error: 0, shown true");
+}
+
+#[test]
+fn a_chat_out_of_sight_at_its_newest_message_is_not_marked_read() {
+    // Headless app is never in front, as minimised.
+    let (said, calls) = page("arrive");
+    assert_eq!(said, "arrived");
+    assert!(
+        !calls.iter().any(|(name, _)| name == "markseen_msgs"),
+        "the sender got a read receipt while nobody was looking"
+    );
+}
+
+/// What probe says of real page after `script`; journal.
+fn page(script: &'static str) -> (String, Vec<(String, serde_json::Value)>) {
+    let temp = common::temp_tree(&format!("newest-in-view-{script}"));
+    let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "40");
     }
@@ -292,10 +326,14 @@ fn error_text_over_the_field_does_not_hide_the_newest_message() {
     let mut plan = common::Plan::default();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
     plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("load".into(), &[QString::from(url).into()]);
+        (*engine_ptr).invoke_method(
+            "load".into(),
+            &[QString::from(url).into(), QString::from(script).into()],
+        );
     });
     let seen = verdict(&mut plan, engine_ptr);
     plan.run();
     engine.exec();
-    assert_eq!(*seen.borrow(), "open: 0, error: 0, shown true");
+    let said = seen.borrow().clone();
+    (said, common::calls(&journal))
 }

@@ -230,8 +230,10 @@ SilicaListView {
 
     /// Releases held row, as a drag would.
     function menuOpened(row) {
-        root.openMenuRow = row
         root.releaseRow()
+        // Before menu's room counts as content below.
+        root.followIfAtNewest()
+        root.openMenuRow = row
     }
 
     /// Close open menu. Cleared first: late close answers nothing.
@@ -304,6 +306,25 @@ SilicaListView {
                 && !root.restoring && root.pendingRow < 0 && !root.nearBottom
                 && !root.menuOpen) {
             root.stickToBottom = false
+        }
+        if (!root.stickToBottom && root.nearBottom) {
+            atRest.restart()
+        }
+    }
+
+    // View came to rest near newest, not by drag (Silica's quick-scroll arrow animates `contentY`).
+    Timer {
+        id: atRest
+        interval: 100
+        onTriggered: root.followIfAtNewest()
+    }
+
+    /// Reader is at newest, however they got there: follow, as after a drag.
+    function followIfAtNewest() {
+        if (root.nearBottom && !root.held && !root.away && !root.menuOpen
+                && root.pendingRow < 0) {
+            root.stickToBottom = true
+            root.missedCount = 0
         }
     }
 
@@ -408,7 +429,10 @@ SilicaListView {
     Timer {
         id: holdDeadline
         interval: 6000
-        onTriggered: root.releaseRow()
+        onTriggered: {
+            root.releaseRow()
+            root.followIfAtNewest()
+        }
     }
 
     /// Place before a page covers this: row + top offset, for pixel-exact return. Reload or

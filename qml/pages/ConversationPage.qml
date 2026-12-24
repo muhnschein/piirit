@@ -686,8 +686,13 @@ Page {
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 
-        // Reaching newest marks what is there read.
-        onArrivedAtNewest: messages.mark_seen_all()
+        // Reaching newest marks what is there read. Out of sight (hold ran out): `reading_history`
+        // does on return.
+        onArrivedAtNewest: {
+            if (Qt.application.state === Qt.ApplicationActive && page.status === PageStatus.Active) {
+                messages.mark_seen_all()
+            }
+        }
         onReplyRequested: {
             messages.quoted_message_id = messageId
             page.replyBody = body
