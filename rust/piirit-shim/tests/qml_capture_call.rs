@@ -220,7 +220,7 @@ fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
 /// Names go by the second; retry comes five later.
 fn until_named_anew(call: &mut dyn FnMut(&str, &[&str]) -> String, old: &str) {
     while call("nextName", &[]) == old {
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::yield_now();
     }
 }
 
