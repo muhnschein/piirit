@@ -107,6 +107,8 @@ pub struct Transcriber {
     pub chat_counted: qt_signal!(account_id: u32, chat_id: u32, count: u32),
     /// Queue every voice message in chat without transcript, as if tapped.
     pub transcribe_chat: qt_method!(fn(&mut self, account_id: u32, chat_id: u32)),
+    /// Voice message queued, dropped from queue, or its outcome stored: `count_chat` moved.
+    pub store_changed: qt_signal!(),
 
     /// Core event, wired from QML like other models.
     pub handle_event:

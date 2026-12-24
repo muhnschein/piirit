@@ -52,6 +52,13 @@ Item {
                                         && view.transcriber.enabled === true
     /// Chat's voice messages without transcript, as `count_chat` last answered.
     property int untranscribed: 0
+    /// Last count but 0: pulley's words while it closes.
+    property int offered: 0
+    onUntranscribedChanged: {
+        if (view.untranscribed > 0) {
+            view.offered = view.untranscribed
+        }
+    }
 
     /// Ask count again; answer by `chat_counted`.
     function countUntranscribed() {
@@ -73,7 +80,7 @@ Item {
                 view.untranscribed = count
             }
         }
-        // Transcript made or deleted: count moved.
+        // Voice message queued, dropped or transcribed: count moved.
         onStore_changed: view.countUntranscribed()
     }
 
@@ -436,18 +443,18 @@ Item {
 
             // Audio, transcription on, something left to do.
             PullDownMenu {
+                id: pulley
                 objectName: "transcribePulley"
-                visible: view.transcribes && view.untranscribed > 0
+                // Hidden while still open: list jumps.
+                visible: view.transcribes && (view.untranscribed > 0 || pulley.active)
 
                 MenuItem {
                     objectName: "transcribeChatItem"
                     //: Pulley on a chat's Audio view. %n is how many voice
                     //: messages have no transcript yet.
-                    text: qsTr("Transcribe %n voice message(s)", "", view.untranscribed)
-                    onClicked: {
-                        view.transcriber.transcribe_chat(view.accountId, view.chatId)
-                        view.countUntranscribed()
-                    }
+                    text: qsTr("Transcribe %n voice message(s)", "", view.offered)
+                    // Counted again on `store_changed`, once they are queued.
+                    onClicked: view.transcriber.transcribe_chat(view.accountId, view.chatId)
                 }
             }
 

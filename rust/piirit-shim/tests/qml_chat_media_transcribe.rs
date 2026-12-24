@@ -4,7 +4,8 @@
 //! is gone at none or with transcription off.
 //!
 //! Real page vs stub Silica and fake core (group with a voice message, `PIIRIT_FAKE_MEDIA`);
-//! stand-ins for `Transcriber` and `Transcript` (shim's are stubs until store lands).
+//! stand-ins for `Transcriber` and `Transcript`, checked to have nothing the shim's lack.
+//! Same page with shim's own: `qml_chat_media_transcriber.rs`.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -17,10 +18,13 @@ mod common;
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
+    import Piirit 1.0
     Item {
         width: 540
         height: 960
         property string calls: ''
+        // What count_chat answers next.
+        property int untranscribed: 0
 
         QtObject {
             id: transcriber
@@ -31,8 +35,6 @@ const PROBE_QML: &str = r"
             property bool charging: false
             property bool charger_ready: false
             property int mode: 0
-            // What count_chat answers next.
-            property int untranscribed: 0
             signal chat_counted(int account_id, int chat_id, int count)
             signal store_changed()
             function count_chat(accountId, chatId) {
@@ -59,6 +61,23 @@ const PROBE_QML: &str = r"
                 }
                 function cancel() {}
             }
+        }
+
+        Transcriber { id: realTranscriber }
+        Transcript { id: realTranscript }
+        // What a stand-in has and the shim's type lacks: page would rely on nothing.
+        function invented() {
+            var pairs = [[transcriber, realTranscriber],
+                         [fakeTranscript.createObject(null), realTranscript]]
+            var names = []
+            for (var i = 0; i < pairs.length; i++) {
+                for (var name in pairs[i][0]) {
+                    // Notify signal QML gives each property: shim's own are named otherwise.
+                    if (/.Changed$/.test(name)) { continue }
+                    if (pairs[i][1][name] === undefined) { names.push(name) }
+                }
+            }
+            return names.join(',')
         }
 
         Loader { id: loader; width: 540; height: 960 }
@@ -122,14 +141,16 @@ const PROBE_QML: &str = r"
             if (!menu || !item) { return 'missing' }
             return menu.visible ? item.text : 'hidden'
         }
-        function counts(n) { transcriber.untranscribed = n; transcriber.store_changed(); return 'ok' }
+        // Pulled out: menu stays while it closes, words as they were.
+        function setPulled(on) { findIn(loader.item, 'transcribePulley').active = on; return 'ok' }
+        function counts(n) { untranscribed = n; transcriber.store_changed(); return 'ok' }
         function answerFor(accountId, chatId, n) {
             transcriber.chat_counted(accountId, chatId, n)
             return 'ok'
         }
         // Message arrives or goes: model says so, count not pushed.
         function arrives(n) {
-            transcriber.untranscribed = n
+            untranscribed = n
             var media = findIn(loader.item, 'media')
             if (!media) { return 'no-media' }
             media.rows_changed()
@@ -194,6 +215,7 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
     plan.after(1, move || unsafe {
         let url = q!(common::page_url("ChatMediaPage.qml"));
         common::record(&s, "load", call!("load", url));
+        common::record(&s, "invented", call!("invented"));
     });
 
     // Rows arrive from core.
@@ -261,7 +283,10 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
             call!("offered", q!("mediaRow13"), q!("transcribeItem")),
         );
 
+        call!("setPulled", true);
         common::record(&s, "count-none", call!("counts", 0));
+        common::record(&s, "none-closing", call!("pulley"));
+        call!("setPulled", false);
         common::record(&s, "none-again", call!("pulley"));
         common::record(&s, "arrives", call!("arrives", 3));
         common::record(&s, "arrived", call!("pulley"));
@@ -285,6 +310,13 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         value("load"),
         "ok",
         "the Audio page did not load. {context}"
+    );
+    // #589: page listened to a signal only the stand-in had.
+    assert_eq!(
+        value("invented"),
+        "",
+        "a stand-in has what the app's own type lacks: this test proves nothing about the app. \
+         {context}"
     );
     assert_eq!(
         value("voice-for"),
@@ -333,6 +365,11 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         (value("done-copy"), value("done-transcribe")),
         ("true".to_string(), "false".to_string()),
         "a transcribed row does not offer Copy transcript. {context}"
+    );
+    assert_eq!(
+        value("none-closing"),
+        "Transcribe 2 voice message(s)",
+        "the pulley vanishes or changes under the finger, once its messages are queued. {context}"
     );
     assert_eq!(
         value("none-again"),

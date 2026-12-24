@@ -382,6 +382,15 @@ pub(crate) fn attach(transcriber: QPointer<Transcriber>) {
     with(|hub| hub.transcriber = transcriber);
 }
 
+/// Tell app-wide object `count_chat`'s answer moved. Deferred: handler calls back in.
+fn count_moved() {
+    queued_callback(|()| {
+        if let Some(transcriber) = with(|hub| hub.transcriber.clone()).as_pinned() {
+            transcriber.borrow().store_changed();
+        }
+    })(());
+}
+
 /// Settings or power changed.
 pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
     let (was, dropped) = with(|hub| {
@@ -410,6 +419,9 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
         (was, dropped)
     });
     if was.enabled == conditions.enabled {
+        if !dropped.is_empty() {
+            count_moved();
+        }
         for key in dropped {
             refresh(key);
         }
@@ -595,6 +607,8 @@ fn on_report(report: Report) {
                 Err(Error::Cancelled) => {
                     if run.requeue {
                         with(|hub| hub.queue.push(run.job));
+                    } else {
+                        count_moved();
                     }
                     refresh(key);
                 }
@@ -643,6 +657,7 @@ fn write(row: Row) {
     let reply = queued_callback(move |row: Option<Row>| {
         apply(key, row);
         tell(Change::Message(key));
+        count_moved();
     });
     match with(Hub::store) {
         Some(store) => store.send(move |store| {
@@ -691,6 +706,7 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
         Ok(Some(found)) => {
             if with(|hub| hub.enqueue(&found, Kind::Manual, any_language)) {
                 refresh(key);
+                count_moved();
                 pump();
             }
         }
@@ -726,6 +742,7 @@ fn tapped(key: Key) -> Job {
 pub(crate) fn cancel(key: Key) {
     with(|hub| hub.drop_key(key));
     refresh(key);
+    count_moved();
 }
 
 /// Core event: message arrived, sent, or changed (limited download landing).
@@ -753,6 +770,7 @@ pub(crate) fn arrived(account: u32, msg: u32) {
         });
         if queued {
             refresh(key);
+            count_moved();
             pump();
         }
     });
@@ -943,6 +961,9 @@ fn queue_all(found: &[Found], kind: Kind) {
             .map(|found| found.key)
             .collect()
     });
+    if !queued.is_empty() {
+        count_moved();
+    }
     for key in queued {
         refresh(key);
     }
