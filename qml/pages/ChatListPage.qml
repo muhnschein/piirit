@@ -145,8 +145,7 @@ Page {
     /// Core answered. Empty = no chats or no answer yet (on resume): no "No chats yet" till set.
     property bool chatsLoaded: false
 
-    /// Placeholder words follow rows, not the filter flag: flag flips before rows, and the
-    /// placeholder fades out over them.
+    /// Placeholder words follow rows, not the filter flag: flag flips before rows.
     property bool emptyUnreadOnly: false
     /// Same for kind filter: "chats", "channels", or "".
     property string emptyKind: ""
@@ -1018,6 +1017,8 @@ Page {
                 objectName: "chatListPlaceholder"
                 // Not until core answered: see `chatsLoaded`.
                 enabled: page.chatsLoaded && chats.count === 0
+                // Silica fades it out over the rows that are back.
+                visible: enabled
                 // Channels alone never empty: its pill shows only beside a channel.
                 //: The unread and channels filters are on and every
                 //: channel has been read.
