@@ -100,7 +100,8 @@ int piirit_video_probe(const char *path, struct piirit_probe *out,
 
     quiet();
     memset(out, 0, sizeof *out);
-    ret = avformat_open_input(&format, path, NULL, NULL);
+    ret = piirit_open(&format, path);
+    piirit_opened();
     if (ret < 0) {
         say_av(error, error_len, "open", ret);
         return PIIRIT_FAILED;
@@ -762,7 +763,9 @@ static int run(struct job *job, const char *input, const char *output)
     const AVStream *video;
     int ret;
 
-    ret = avformat_open_input(&job->in, input, NULL, NULL);
+    /* Decoding is not held to the limit: 8K frames alone are past it. */
+    ret = piirit_open(&job->in, input);
+    piirit_opened();
     if (ret < 0) {
         say_av(job->report.error, job->report.error_len, "open", ret);
         return PIIRIT_FAILED;
