@@ -375,7 +375,7 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Blocați acest contact?
+        <translation>Blochezi acest contact?
 
 Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
 
@@ -777,7 +777,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     <message>
         <source>All locations</source>
         <extracomment>Pull-down item. Opens the map of every chat&apos;s shared locations.</extracomment>
-        <translation>Afișați toate locațiile</translation>
+        <translation>Afișează toate locațiile</translation>
     </message>
     <message>
         <source>Channels</source>
@@ -1394,7 +1394,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
-        <translation>Unde este profilul dumneavoastră acum?</translation>
+        <translation>Unde este profilul tău acum?</translation>
     </message>
     <message>
         <source>Add as second device</source>
@@ -1545,11 +1545,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     </message>
     <message>
         <source>You choose who can reach you</source>
-        <translation>Dumneavoastră alegeți cine vă poate scrie</translation>
+        <translation>Tu alegi cine îți poate scrie</translation>
     </message>
     <message>
         <source>Keep swiping to set up your profile.</source>
-        <translation>Glisați mai departe pentru a vă configura profilul.</translation>
+        <translation>Glisează mai departe pentru a-ți configura profilul.</translation>
     </message>
     <message>
         <source>Every message is encrypted</source>
@@ -1585,7 +1585,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     </message>
     <message>
         <source>Keep swiping to go back to About.</source>
-        <translation>Glisați mai departe pentru a reveni la Despre.</translation>
+        <translation>Glisează mai departe pentru a reveni la Despre.</translation>
     </message>
 </context>
 <context>
@@ -1705,7 +1705,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     <message>
         <source>All locations</source>
         <extracomment>Heading of the map of every chat&apos;s shared locations.</extracomment>
-        <translation>Afișați toate locațiile</translation>
+        <translation>Afișează toate locațiile</translation>
     </message>
     <message>
         <source>Map</source>
@@ -2137,7 +2137,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     </message>
     <message>
         <source>Do you want to open this link?</source>
-        <translation>Doriți să deschideți acest link?</translation>
+        <translation>Vrei să deschizi acest link?</translation>
     </message>
 </context>
 <context>
@@ -3210,7 +3210,7 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     <message>
         <source>Messages in this chat are generated on your device to inform about app updates and problems during usage.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_explain&quot;.</extracomment>
-        <translation>Mesajele din acest chat sunt generate pe dispozitivul dumneavoastră pentru a vă informa cu privire la actualizările app-ului și la problemele apărute în timpul utilizării.</translation>
+        <translation>Mesajele din acest chat sunt generate pe dispozitivul tău pentru a te informa cu privire la actualizările app-ului și la problemele apărute în timpul utilizării.</translation>
     </message>
     <message>
         <source>Get in contact!
@@ -3221,13 +3221,13 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
 
 Then: Enjoy your decentralized messenger experience. In contrast to other popular apps, without central control or tracking or selling you, friends, colleagues or family out to large organizations.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
-        <translation>Luați legătura!
+        <translation>Ia legătura!
 
-🙌 Atingeți „Cod QR” pe ecranul principal al ambelor dispozitive. Alegeți „Scanați codul QR” pe un dispozitiv și îndreptați-l spre celălalt
+🙌 Atinge „Cod QR” pe ecranul principal al ambelor dispozitive. Alege „Scanează un cod QR” pe un dispozitiv și îndreaptă-l spre celălalt
 
-🌍 Dacă nu vă aflați în aceeași încăpere, scanați printr-un apel video sau partajați un link de invitație din „Scanați codul QR”
+🌍 Dacă nu vă aflați în aceeași încăpere, scanează printr-un apel video sau partajează un link de invitație din „Scanează un cod QR”
 
-Apoi: bucurați-vă de experiența unui mesager descentralizat. Spre deosebire de alte aplicații populare, fără control central și fără să fiți urmărit sau vândut, împreună cu prietenii, colegii sau familia, unor organizații mari.</translation>
+Apoi: bucură-te de experiența unui mesager descentralizat. Spre deosebire de alte aplicații populare, fără control central și fără să fii urmărit sau vândut, împreună cu prietenii, colegii sau familia, unor organizații mari.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3249,9 +3249,9 @@ Apoi: bucurați-vă de experiența unui mesager descentralizat. Spre deosebire d
 
 Adjust your clock ⏰🔧 to ensure your messages are received correctly.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_bad_time&quot;.</extracomment>
-        <translation>⚠️ Data sau ora de pe dispozitivul dumneavoastră pare incorectă (%1$s).
+        <translation>⚠️ Data sau ora de pe dispozitivul tău pare incorectă (%1$s).
 
-Ajustați ceasul ⏰🔧 pentru ca mesajele să fie primite corect.</translation>
+Ajustează ceasul ⏰🔧 pentru ca mesajele să fie primite corect.</translation>
     </message>
     <message>
         <source>⚠️ Your Delta Chat version might be outdated.
@@ -3259,24 +3259,24 @@ Ajustați ceasul ⏰🔧 pentru ca mesajele să fie primite corect.</translation
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️ Versiunea dumneavoastră de Delta Chat ar putea fi depășită.
+        <translation>⚠️ Versiunea ta de Delta Chat ar putea fi depășită.
 
-Acest lucru poate cauza probleme, deoarece partenerii dumneavoastră de conversație folosesc versiuni mai noi, iar dumneavoastră pierdeți cele mai recente funcții 😳
-Verificați https://get.delta.chat sau magazinul de aplicații pentru actualizări.</translation>
+Acest lucru poate cauza probleme, deoarece partenerii tăi de conversație folosesc versiuni mai noi, iar tu pierzi cele mai recente funcții 😳
+Verifică https://get.delta.chat sau magazinul de aplicații pentru actualizări.</translation>
     </message>
     <message>
         <source>Reply</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;reply_noun&quot;.</extracomment>
-        <translation>Răspundeți</translation>
+        <translation>Răspuns</translation>
     </message>
     <message>
         <source>You deleted the &quot;Saved messages&quot; chat.
 
 ℹ️ To use the &quot;Saved messages&quot; feature again, create a new chat with yourself.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_self_deleted&quot;.</extracomment>
-        <translation>Ați șters conversația „Mesaje salvate”.
+        <translation>Ai șters conversația „Mesaje salvate”.
 
-ℹ️ Pentru a folosi din nou funcția „Mesaje salvate”, creați o conversație nouă cu dumneavoastră.</translation>
+ℹ️ Pentru a folosi din nou funcția „Mesaje salvate”, creează o conversație nouă cu tine.</translation>
     </message>
     <message>
         <source>Forwarded</source>
@@ -3338,7 +3338,7 @@ Verificați https://get.delta.chat sau magazinul de aplicații pentru actualiză
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s v-a invitat să vă alăturați acestui grup.
+        <translation>%1$s te-a invitat să te alături acestui grup.
 
 Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     </message>
@@ -3350,12 +3350,12 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>Scan to chat with %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_contact_hint&quot;.</extracomment>
-        <translation>Scanați pentru a conversa cu %1$s</translation>
+        <translation>Scanează pentru a conversa cu %1$s</translation>
     </message>
     <message>
         <source>Scan to join group %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;.</extracomment>
-        <translation>Scanați pentru a vă alătura grupului %1$s</translation>
+        <translation>Scanează pentru a te alătura grupului %1$s</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -3365,7 +3365,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You changed the group name from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_name_changed_by_you&quot;.</extracomment>
-        <translation>Ați schimbat numele grupului din „%1$s” în „%2$s”.</translation>
+        <translation>Ai schimbat numele grupului din „%1$s” în „%2$s”.</translation>
     </message>
     <message>
         <source>Group name changed from &quot;%1$s&quot; to &quot;%2$s&quot; by %3$s.</source>
@@ -3375,7 +3375,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>Ați schimbat imaginea grupului.</translation>
+        <translation>Ai schimbat imaginea grupului.</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3385,7 +3385,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>Ați adăugat membrul %1$s.</translation>
+        <translation>Ai adăugat membrul %1$s.</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3395,7 +3395,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>Ați eliminat membrul %1$s.</translation>
+        <translation>Ai eliminat membrul %1$s.</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3405,7 +3405,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You left the group.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_left_by_you&quot;.</extracomment>
-        <translation>Ați părăsit grupul.</translation>
+        <translation>Ai părăsit grupul.</translation>
     </message>
     <message>
         <source>Group left by %1$s.</source>
@@ -3415,7 +3415,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You deleted the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_you&quot;.</extracomment>
-        <translation>Ați șters imaginea grupului.</translation>
+        <translation>Ai șters imaginea grupului.</translation>
     </message>
     <message>
         <source>Group image deleted by %1$s.</source>
@@ -3425,7 +3425,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You enabled location streaming.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;location_enabled_by_you&quot;.</extracomment>
-        <translation>Ați activat partajarea locației în timp real.</translation>
+        <translation>Ai activat partajarea locației în timp real.</translation>
     </message>
     <message>
         <source>Location streaming enabled by %1$s.</source>
@@ -3435,7 +3435,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You disabled disappearing messages timer.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_disabled_by_you&quot;.</extracomment>
-        <translation>Ați dezactivat temporizatorul mesajelor care dispar.</translation>
+        <translation>Ai dezactivat temporizatorul mesajelor care dispar.</translation>
     </message>
     <message>
         <source>Disappearing messages timer disabled by %1$s.</source>
@@ -3445,7 +3445,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s secunde</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la %1$s secunde</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
@@ -3455,7 +3455,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la 1 oră.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la 1 oră.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
@@ -3465,7 +3465,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la 1 zi.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la 1 zi.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
@@ -3475,7 +3475,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la 1 săptămână.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la 1 săptămână.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
@@ -3485,7 +3485,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s minute.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la %1$s minute.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s minutes by %2$s.</source>
@@ -3495,7 +3495,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s ore.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la %1$s ore.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3505,7 +3505,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s zile.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la %1$s zile.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3515,7 +3515,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la %1$s săptămâni.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la %1$s săptămâni.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3525,7 +3525,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>Ați setat temporizatorul mesajelor care dispar la 1 an.</translation>
+        <translation>Ai setat temporizatorul mesajelor care dispar la 1 an.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
@@ -3550,7 +3550,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Ceilalți vor vedea acest grup numai după ce ați trimis un prim mesaj.</translation>
+        <translation>Ceilalți vor vedea acest grup numai după ce ai trimis un prim mesaj.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3560,7 +3560,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You reacted %1$s to &quot;%2$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;reaction_by_you&quot;.</extracomment>
-        <translation>Ați reacționat cu %1$s la „%2$s”</translation>
+        <translation>Ai reacționat cu %1$s la „%2$s”</translation>
     </message>
     <message>
         <source>%1$s reacted %2$s to &quot;%3$s&quot;</source>
@@ -3575,27 +3575,27 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You were removed by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_you_by_other&quot;.</extracomment>
-        <translation>Ați fost eliminat de %1$s.</translation>
+        <translation>Ai fost eliminat de %1$s.</translation>
     </message>
     <message>
         <source>You were added by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_you_by_other&quot;.</extracomment>
-        <translation>Ați fost adăugat de %1$s.</translation>
+        <translation>Ai fost adăugat de %1$s.</translation>
     </message>
     <message>
         <source>You were removed.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_removed&quot;.</extracomment>
-        <translation>Ați fost eliminat.</translation>
+        <translation>Ai fost eliminat.</translation>
     </message>
     <message>
         <source>You were added.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_added&quot;.</extracomment>
-        <translation>Ați fost adăugat.</translation>
+        <translation>Ai fost adăugat.</translation>
     </message>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Se stabilește conexiunea, vă rugăm așteptați…</translation>
+        <translation>Se stabilește conexiunea, te rugăm să aștepți…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3606,11 +3606,11 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ Se pare că vă place Delta Chat!
+        <translation>❤️ Se pare că îți place Delta Chat!
 
-Vă rugăm să luați în considerare o donație, pentru a ne ajuta să menținem Delta Chat gratuit pentru toată lumea.
+Te rugăm să iei în considerare o donație, pentru a ne ajuta să menținem Delta Chat gratuit pentru toată lumea.
 
-Deși Delta Chat este gratuit și open source, dezvoltarea costă bani. Ajutați-ne să păstrăm Delta Chat independent și să-l facem și mai grozav în viitor.
+Deși Delta Chat este gratuit și open source, dezvoltarea costă bani. Ajută-ne să păstrăm Delta Chat independent și să-l facem și mai grozav în viitor.
 
 https://delta.chat/donate</translation>
     </message>
@@ -3632,24 +3632,24 @@ https://delta.chat/donate</translation>
     <message>
         <source>You left the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_left_by_you&quot;.</extracomment>
-        <translation>Ați părăsit canalul.</translation>
+        <translation>Ai părăsit canalul.</translation>
     </message>
     <message>
         <source>Scan to join channel &quot;%1$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_channel_hint&quot;.</extracomment>
-        <translation>Scanați pentru a vă alătura canalului „%1$s”</translation>
+        <translation>Scanează pentru a te alătura canalului „%1$s”</translation>
     </message>
     <message>
         <source>You joined the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;you_joined_the_channel&quot;.</extracomment>
-        <translation>V-ați alăturat canalului.</translation>
+        <translation>Te-ai alăturat canalului.</translation>
     </message>
     <message>
         <source>%1$s invited you to join this channel.
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s v-a invitat să vă alăturați acestui canal.
+        <translation>%1$s te-a invitat să te alături acestui canal.
 
 Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     </message>
@@ -3666,7 +3666,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>Atașamentul conține statistici anonime de utilizare, care ne ajută să îmbunătățim Delta Chat. Consultați https://delta.chat/help#statssending pentru mai multe informații. Vă mulțumim!</translation>
+        <translation>Atașamentul conține statistici anonime de utilizare, care ne ajută să îmbunătățim Delta Chat. Consultă https://delta.chat/help#statssending pentru mai multe informații. Îți mulțumim!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3676,7 +3676,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
-        <translation>Folosiți un proxy. Dacă aveți probleme la conectare, încercați un alt proxy.</translation>
+        <translation>Folosești un proxy. Dacă ai probleme la conectare, încearcă un alt proxy.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>
@@ -3701,7 +3701,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You changed the chat description.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_description_changed_by_you&quot;.</extracomment>
-        <translation>Ați schimbat descrierea conversației.</translation>
+        <translation>Ai schimbat descrierea conversației.</translation>
     </message>
     <message>
         <source>Chat description changed by %1$s.</source>
@@ -3711,7 +3711,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You pinned a message</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_pinned_by_you&quot;.</extracomment>
-        <translation>Ați fixat un mesaj</translation>
+        <translation>Ai fixat un mesaj</translation>
     </message>
     <message>
         <source>Message pinned by %1$s</source>
@@ -3721,7 +3721,7 @@ Se așteaptă răspunsul dispozitivului lui %2$s…</translation>
     <message>
         <source>You unpinned a message</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;message_unpinned_by_you&quot;.</extracomment>
-        <translation>Ați desprins un mesaj</translation>
+        <translation>Ai desprins un mesaj</translation>
     </message>
     <message>
         <source>Message unpinned by %1$s</source>

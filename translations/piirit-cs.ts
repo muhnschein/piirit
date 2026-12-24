@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay se nepodařilo kontaktovat. Zkus jiný.</translation>
+        <translation>Relay se nepodařilo kontaktovat. Zkuste jiný.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -340,7 +340,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Přejeď dál na své chaty.</translation>
+        <translation>Přejeďte dál na své chaty.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -352,7 +352,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Uloží tvé zprávy, kontakty a nastavení koncového šifrování do souboru zálohy. Tento soubor uchovávej na bezpečném místě.</translation>
+        <translation>Uloží vaše zprávy, kontakty a nastavení koncového šifrování do souboru zálohy. Tento soubor uchovávejte na bezpečném místě.</translation>
     </message>
 </context>
 <context>
@@ -1180,11 +1180,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>U všech lze smazat jen tvoji vlastní šifrovanou zprávu.</translation>
+        <translation>U všech lze smazat jen vaši vlastní šifrovanou zprávu.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Jak chceš tuto zprávu smazat? Tohle nejde vzít zpět.</translation>
+        <translation>Jak chcete tuto zprávu smazat? Tohle nejde vzít zpět.</translation>
     </message>
 </context>
 <context>
@@ -1557,11 +1557,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tvůj profil vzniká v tomto telefonu. Není potřeba ani telefonní číslo, ani registrace.</translation>
+        <translation>Váš profil vzniká v tomto telefonu. Není potřeba ani telefonní číslo, ani registrace.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Neexistuje žádný veřejný adresář. Ostatní se k tobě dostanou naskenováním tvého kódu pozvánky nebo otevřením tvého odkazu pozvánky.</translation>
+        <translation>Neexistuje žádný veřejný adresář. Ostatní se k vám dostanou naskenováním vašeho kódu pozvánky nebo otevřením vašeho odkazu pozvánky.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1630,7 +1630,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Opustit %1? Zpátky tě může přidat jen člen.</translation>
+        <translation>Opustit %1? Zpátky vás může přidat jen člen.</translation>
     </message>
 </context>
 <context>
@@ -1996,7 +1996,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kontakt přidáš pomocí „QR kód“ v seznamu chatů.</translation>
+        <translation>Kontakt přidáte pomocí „QR kód“ v seznamu chatů.</translation>
     </message>
 </context>
 <context>
@@ -2277,7 +2277,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay se nepodařilo kontaktovat. Zkus jiný.</translation>
+        <translation>Relay se nepodařilo kontaktovat. Zkuste jiný.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2300,7 +2300,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
     </message>
 </context>
 <context>
@@ -2426,7 +2426,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Vyber chat</translation>
+        <translation>Vyberte chat</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2658,11 +2658,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Udělej na druhém zařízení zálohu, zkopíruj soubor sem a pak ho vyber.</translation>
+        <translation>Udělejte na druhém zařízení zálohu, zkopírujte soubor sem a pak ho vyberte.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Tento profil už v tomto telefonu je. Otevři ho v seznamu profilů.</translation>
+        <translation>Tento profil už v tomto telefonu je. Otevřete ho v seznamu profilů.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2674,7 +2674,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Toto není kód druhého zařízení. Použij kód, který ukazuje druhé zařízení.</translation>
+        <translation>Toto není kód druhého zařízení. Použijte kód, který ukazuje druhé zařízení.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2682,11 +2682,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Toto zařízení nemá fotoaparát. Místo toho můžeš obnovit profil ze souboru zálohy.</translation>
+        <translation>Toto zařízení nemá fotoaparát. Místo toho můžete obnovit profil ze souboru zálohy.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Na druhém zařízení přejdi do Nastavení a klepni na „Přidat druhé zařízení“. Obě zařízení musí být ve stejné síti.</translation>
+        <translation>Na druhém zařízení přejděte do Nastavení a klepněte na „Přidat druhé zařízení“. Obě zařízení musí být ve stejné síti.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2752,7 +2752,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Přejeď dál na své chaty.</translation>
+        <translation>Přejeďte dál na své chaty.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2772,15 +2772,15 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profil byl přenesen na tvé druhé zařízení. Obě zařízení nyní dostávají všechny nové zprávy.</translation>
+        <translation>Profil byl přenesen na vaše druhé zařízení. Obě zařízení nyní dostávají všechny nové zprávy.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Na druhém zařízení zvol „Přidat jako druhé zařízení“ a naskenuj tento kód. Obě zařízení musí být ve stejné síti.</translation>
+        <translation>Na druhém zařízení zvolte „Přidat jako druhé zařízení“ a naskenujte tento kód. Obě zařízení musí být ve stejné síti.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Dbej na to, aby tento kód neviděl žádný nežádoucí pozorovatel ani fotoaparát. Tento profil nepřijímá zprávy, dokud je kód zobrazen.</translation>
+        <translation>Dbejte na to, aby tento kód neviděl žádný nežádoucí pozorovatel ani fotoaparát. Tento profil nepřijímá zprávy, dokud je kód zobrazen.</translation>
     </message>
 </context>
 <context>
@@ -2948,7 +2948,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Zobrazovat tvůj profil v seznamu chatů</translation>
+        <translation>Zobrazovat váš profil v seznamu chatů</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
@@ -3059,7 +3059,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Odstraňuje z odkazů, které odesíláš, identifikátory kliknutí a kampaňové značky.</translation>
+        <translation>Odstraňuje z odkazů, které odesíláte, identifikátory kliknutí a kampaňové značky.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3994,7 +3994,7 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
     </message>
 </context>
 </TS>

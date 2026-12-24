@@ -2789,15 +2789,15 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Turns voice messages into text on this phone.</source>
-        <translation>喺呢部手機上將語音訊息轉成文字。</translation>
+        <translation>在這部手機上將語音訊息轉成文字。</translation>
     </message>
     <message>
         <source>Nothing leaves the phone.</source>
-        <translation>任何內容都唔會離開手機。</translation>
+        <translation>任何內容都不會離開手機。</translation>
     </message>
     <message>
         <source>The speech model could not be downloaded.</source>
-        <translation>下載唔到語音模型。</translation>
+        <translation>無法下載語音模型。</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3219,9 +3219,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 Adjust your clock ⏰🔧 to ensure your messages are received correctly.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_bad_time&quot;.</extracomment>
-        <translation>⚠️ 您裝置上的日期或時間似乎不準確 （%1$s）。
+        <translation>⚠️ 你裝置上的日期或時間似乎不準確 （%1$s）。
 
-調整您的時鐘⏰🔧以確保您的訊息被正確接收。</translation>
+調整你的時鐘⏰🔧以確保你的訊息被正確接收。</translation>
     </message>
     <message>
         <source>⚠️ Your Delta Chat version might be outdated.
@@ -3229,10 +3229,10 @@ Adjust your clock ⏰🔧 to ensure your messages are received correctly.</sourc
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️ 您的 Delta Chat 版本可能已過時。
+        <translation>⚠️ 你的 Delta Chat 版本可能已過時。
 
-這可能會導致問題，因為您的聊天夥伴使用的是較新的版本 - 而您缺少最新的功能😳
-請訪問 https://get.delta.chat 或您的應用商店以獲取更新。</translation>
+這可能會導致問題，因為你的聊天夥伴使用的是較新的版本 - 而你缺少最新的功能😳
+請訪問 https://get.delta.chat 或你的應用商店以獲取更新。</translation>
     </message>
     <message>
         <source>Reply</source>
@@ -3308,7 +3308,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s邀請您加入此群組。
+        <translation>%1$s邀請你加入此群組。
 
 正在等待%2$s裝置的回覆...</translation>
     </message>
@@ -3335,7 +3335,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group name from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_name_changed_by_you&quot;.</extracomment>
-        <translation>我群組名稱已從 「%1$s」 更改為「%2$s」。</translation>
+        <translation>你已將群組名稱從「%1$s」更改為「%2$s」。</translation>
     </message>
     <message>
         <source>Group name changed from &quot;%1$s&quot; to &quot;%2$s&quot; by %3$s.</source>
@@ -3345,7 +3345,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>我已更改群組圖片。</translation>
+        <translation>你已更改群組圖片。</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3355,7 +3355,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>我已新增成員 %1$s</translation>
+        <translation>你已新增成員 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3365,7 +3365,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>我已移除成員 %1$s</translation>
+        <translation>你已移除成員 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3385,7 +3385,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You deleted the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_you&quot;.</extracomment>
-        <translation>我已刪除群組圖片。</translation>
+        <translation>你已刪除群組圖片。</translation>
     </message>
     <message>
         <source>Group image deleted by %1$s.</source>
@@ -3395,7 +3395,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You enabled location streaming.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;location_enabled_by_you&quot;.</extracomment>
-        <translation>您啟用了即時位置共享。</translation>
+        <translation>你啟用了即時位置共享。</translation>
     </message>
     <message>
         <source>Location streaming enabled by %1$s.</source>
@@ -3415,7 +3415,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s秒</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s秒</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
@@ -3425,7 +3425,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1 小時。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1 小時。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
@@ -3435,7 +3435,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1 天。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1 天。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
@@ -3445,7 +3445,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1週。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1週。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
@@ -3455,7 +3455,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s分鐘。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s分鐘。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s minutes by %2$s.</source>
@@ -3465,7 +3465,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s小時。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s小時。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3475,7 +3475,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s天。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s天。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3485,7 +3485,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s週。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s週。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3495,7 +3495,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1年。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1年。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
@@ -3576,7 +3576,7 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ 您似乎很喜歡 Delta Chat！
+        <translation>❤️ 你似乎很喜歡 Delta Chat！
 
 請考慮捐款以幫助Delta Chat確保對每個人保持免費。
 
@@ -3737,11 +3737,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>New voice messages are transcribed while the phone is charging.</source>
-        <translation>新嘅語音訊息會喺手機充電時轉寫。</translation>
+        <translation>新的語音訊息會在手機充電時轉寫。</translation>
     </message>
     <message>
         <source>New voice messages are transcribed once they have downloaded.</source>
-        <translation>新嘅語音訊息下載完成後即刻轉寫。</translation>
+        <translation>新的語音訊息下載完成後會立即轉寫。</translation>
     </message>
     <message>
         <source>This uses battery.</source>
@@ -3749,7 +3749,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Tap Transcribe on a voice message to turn it into text.</source>
-        <translation>撳語音訊息上嘅「轉寫」就可以將佢轉成文字。</translation>
+        <translation>按語音訊息上的「轉寫」就可以將它轉成文字。</translation>
     </message>
     <message>
         <source>The battery level must be at least 50%.</source>
@@ -3758,7 +3758,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Transcribe in a selected language</source>
         <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
-        <translation>用已揀嘅語言轉寫</translation>
+        <translation>用所選的語言轉寫</translation>
     </message>
     <message>
         <source>Transcribe in %1</source>
@@ -3785,19 +3785,19 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcription is not accurate enough in these languages yet.</source>
-        <translation>呢啲語言嘅轉寫仲未夠準確。</translation>
+        <translation>這些語言的轉寫仍未夠準確。</translation>
     </message>
     <message>
         <source>Piirit downloads a speech model once and transcribes voice messages on this phone.</source>
-        <translation>Piirit 會下載一次語音模型，並喺呢部手機上轉寫語音訊息。</translation>
+        <translation>Piirit 會下載一次語音模型，並在這部手機上轉寫語音訊息。</translation>
     </message>
     <message>
         <source>Nothing you send or receive leaves the phone.</source>
-        <translation>你傳送或者接收嘅任何內容都唔會離開手機。</translation>
+        <translation>你傳送或接收的任何內容都不會離開手機。</translation>
     </message>
     <message>
         <source>Transcripts in this language are likely to contain more mistakes.</source>
-        <translation>呢種語言嘅轉寫可能有較多錯誤。</translation>
+        <translation>這種語言的轉寫可能有較多錯誤。</translation>
     </message>
 </context>
 <context>
@@ -3808,11 +3808,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcribe older voice messages</source>
-        <translation>轉寫較舊嘅語音訊息</translation>
+        <translation>轉寫較舊的語音訊息</translation>
     </message>
     <message>
         <source>Voice messages that arrived before you turned this on are transcribed while the phone is charging.</source>
-        <translation>開啟呢個功能之前收到嘅語音訊息會喺手機充電時轉寫。</translation>
+        <translation>開啟此功能之前收到的語音訊息會在手機充電時轉寫。</translation>
     </message>
     <message>
         <source>The battery level must be at least 50%.</source>
@@ -3837,7 +3837,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>The speech model could not be downloaded.</source>
-        <translation>下載唔到語音模型。</translation>
+        <translation>無法下載語音模型。</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3857,7 +3857,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <name>VoiceTranscript</name>
     <message>
         <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>呢個語音訊息會喺手機充電時轉寫。</translation>
+        <translation>這個語音訊息會在手機充電時轉寫。</translation>
     </message>
     <message>
         <source>Transcription is paused while battery saving mode is on.</source>
@@ -3880,15 +3880,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>This voice message seems to be in %1, which is not selected.</source>
         <extracomment>%1 is a language&apos;s own name, such as &quot;Svenska&quot;.</extracomment>
-        <translation>呢個語音訊息似乎係%1，但係呢種語言未揀。</translation>
+        <translation>這個語音訊息似乎是%1，但未選取這種語言。</translation>
     </message>
     <message>
         <source>No speech was found in this voice message.</source>
-        <translation>呢個語音訊息入面搵唔到講嘢嘅聲。</translation>
+        <translation>在這個語音訊息中找不到說話聲。</translation>
     </message>
     <message>
         <source>This voice message could not be transcribed.</source>
-        <translation>轉寫唔到呢個語音訊息。</translation>
+        <translation>無法轉寫這個語音訊息。</translation>
     </message>
     <message>
         <source>Transcribe</source>
@@ -3919,7 +3919,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>The speech model could not be downloaded.</source>
-        <translation>下載唔到語音模型。</translation>
+        <translation>無法下載語音模型。</translation>
     </message>
 </context>
 <context>

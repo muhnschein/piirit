@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay sa nepodarilo kontaktovať. Skús iný.</translation>
+        <translation>Relay sa nepodarilo kontaktovať. Skúste iný.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -340,7 +340,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Potiahni ďalej na svoje chaty.</translation>
+        <translation>Potiahnite ďalej na svoje chaty.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -352,7 +352,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Uloží tvoje správy, kontakty a nastavenie koncového šifrovania do súboru zálohy. Tento súbor uchovávaj na bezpečnom mieste.</translation>
+        <translation>Uloží vaše správy, kontakty a nastavenie koncového šifrovania do súboru zálohy. Tento súbor uchovávajte na bezpečnom mieste.</translation>
     </message>
 </context>
 <context>
@@ -1180,11 +1180,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>U všetkých možno odstrániť len tvoju vlastnú šifrovanú správu.</translation>
+        <translation>U všetkých možno odstrániť len vašu vlastnú šifrovanú správu.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Ako chceš túto správu odstrániť? Toto sa nedá vrátiť späť.</translation>
+        <translation>Ako chcete túto správu odstrániť? Toto sa nedá vrátiť späť.</translation>
     </message>
 </context>
 <context>
@@ -1557,11 +1557,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tvoj profil vzniká v tomto telefóne. Nie je potrebné ani telefónne číslo, ani registrácia.</translation>
+        <translation>Váš profil vzniká v tomto telefóne. Nie je potrebné ani telefónne číslo, ani registrácia.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Neexistuje žiadny verejný adresár. Ostatní sa k tebe dostanú naskenovaním tvojho kódu pozvánky alebo otvorením tvojho odkazu pozvánky.</translation>
+        <translation>Neexistuje žiadny verejný adresár. Ostatní sa k vám dostanú naskenovaním vášho kódu pozvánky alebo otvorením vášho odkazu pozvánky.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1630,7 +1630,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Opustiť %1? Späť ťa môže pridať len člen.</translation>
+        <translation>Opustiť %1? Späť vás môže pridať len člen.</translation>
     </message>
 </context>
 <context>
@@ -1996,7 +1996,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kontakt pridáš pomocou „QR kód“ v zozname chatov.</translation>
+        <translation>Kontakt pridáte pomocou „QR kód“ v zozname chatov.</translation>
     </message>
 </context>
 <context>
@@ -2277,7 +2277,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay sa nepodarilo kontaktovať. Skús iný.</translation>
+        <translation>Relay sa nepodarilo kontaktovať. Skúste iný.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2300,7 +2300,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
     </message>
 </context>
 <context>
@@ -2426,7 +2426,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Vyber chat</translation>
+        <translation>Vyberte chat</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2658,11 +2658,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Urob na druhom zariadení zálohu, skopíruj súbor sem a potom ho vyber.</translation>
+        <translation>Urobte na druhom zariadení zálohu, skopírujte súbor sem a potom ho vyberte.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Tento profil už v tomto telefóne je. Otvor ho v zozname profilov.</translation>
+        <translation>Tento profil už v tomto telefóne je. Otvorte ho v zozname profilov.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2674,7 +2674,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Toto nie je kód druhého zariadenia. Použi kód, ktorý zobrazuje druhé zariadenie.</translation>
+        <translation>Toto nie je kód druhého zariadenia. Použite kód, ktorý zobrazuje druhé zariadenie.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2682,11 +2682,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Toto zariadenie nemá fotoaparát. Namiesto toho môžeš obnoviť profil zo súboru zálohy.</translation>
+        <translation>Toto zariadenie nemá fotoaparát. Namiesto toho môžete obnoviť profil zo súboru zálohy.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Na druhom zariadení prejdi do Nastavení a ťukni na „Pridať druhé zariadenie“. Obe zariadenia musia byť v rovnakej sieti.</translation>
+        <translation>Na druhom zariadení prejdite do Nastavení a ťuknite na „Pridať druhé zariadenie“. Obe zariadenia musia byť v rovnakej sieti.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2752,7 +2752,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Potiahni ďalej na svoje chaty.</translation>
+        <translation>Potiahnite ďalej na svoje chaty.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2772,15 +2772,15 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profil bol prenesený na tvoje druhé zariadenie. Obe zariadenia teraz dostávajú všetky nové správy.</translation>
+        <translation>Profil bol prenesený na vaše druhé zariadenie. Obe zariadenia teraz dostávajú všetky nové správy.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Na druhom zariadení zvoľ „Pridať ako druhé zariadenie“ a naskenuj tento kód. Obe zariadenia musia byť v rovnakej sieti.</translation>
+        <translation>Na druhom zariadení zvoľte „Pridať ako druhé zariadenie“ a naskenujte tento kód. Obe zariadenia musia byť v rovnakej sieti.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Dbaj na to, aby tento kód nevidel žiadny nežiaduci pozorovateľ ani fotoaparát. Tento profil neprijíma správy, kým je kód zobrazený.</translation>
+        <translation>Dbajte na to, aby tento kód nevidel žiadny nežiaduci pozorovateľ ani fotoaparát. Tento profil neprijíma správy, kým je kód zobrazený.</translation>
     </message>
 </context>
 <context>
@@ -2948,7 +2948,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Zobrazovať tvoj profil v zozname chatov</translation>
+        <translation>Zobrazovať váš profil v zozname chatov</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
@@ -3059,7 +3059,7 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Odstraňuje z odkazov, ktoré odosielaš, identifikátory kliknutí a kampaňové značky.</translation>
+        <translation>Odstraňuje z odkazov, ktoré odosielate, identifikátory kliknutí a kampaňové značky.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3994,7 +3994,7 @@ Ak ste predtým používali nešifrované čety, nestratili sa a zostávajú či
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
     </message>
 </context>
 </TS>

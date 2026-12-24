@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Relays are used for sending and receiving messages. Having more than one keeps your connection reliable.</source>
-        <translation>中繼用於傳送和接收訊息。擁有多個中繼可讓您的連線更可靠。</translation>
+        <translation>中繼用於傳送和接收訊息。擁有多個中繼可讓你的連線更可靠。</translation>
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
@@ -1632,7 +1632,7 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>您的地點精確到 %n 公尺。</numerusform>
+            <numerusform>你的地點精確到 %n 公尺。</numerusform>
         </translation>
     </message>
     <message>
@@ -1641,7 +1641,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>正在尋找您的地點…</translation>
+        <translation>正在尋找你的地點…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1650,7 +1650,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>Piirit 在背景執行時會繼續傳送您的地點。</translation>
+        <translation>Piirit 在背景執行時會繼續傳送你的地點。</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1679,7 +1679,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>仍在尋找您的地點。設定中的定位是否已開啟？</translation>
+        <translation>仍在尋找你的地點。設定中的定位是否已開啟？</translation>
     </message>
 </context>
 <context>
@@ -2978,7 +2978,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Show notifications for replies to your messages in muted groups</source>
-        <translation>在勿擾的群組中顯示回覆您訊息的通知</translation>
+        <translation>在勿擾的群組中顯示回覆你訊息的通知</translation>
     </message>
 </context>
 <context>
@@ -3219,9 +3219,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 Adjust your clock ⏰🔧 to ensure your messages are received correctly.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_bad_time&quot;.</extracomment>
-        <translation>⚠️ 您裝置上的日期或時間似乎不準確 （%1$s）。
+        <translation>⚠️ 你裝置上的日期或時間似乎不準確 （%1$s）。
 
-調整您的時鐘⏰🔧以確保您的訊息被正確接收。</translation>
+調整你的時鐘⏰🔧以確保你的訊息被正確接收。</translation>
     </message>
     <message>
         <source>⚠️ Your Delta Chat version might be outdated.
@@ -3229,10 +3229,10 @@ Adjust your clock ⏰🔧 to ensure your messages are received correctly.</sourc
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️ 您的 Delta Chat 版本可能已過時。
+        <translation>⚠️ 你的 Delta Chat 版本可能已過時。
 
-這可能會導致問題，因為您的聊天夥伴使用的是較新的版本 - 而您缺少最新的功能😳
-請訪問 https://get.delta.chat 或您的應用商店以獲取更新。</translation>
+這可能會導致問題，因為你的聊天夥伴使用的是較新的版本 - 而你缺少最新的功能😳
+請訪問 https://get.delta.chat 或你的應用商店以獲取更新。</translation>
     </message>
     <message>
         <source>Reply</source>
@@ -3308,7 +3308,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s邀請您加入此群組。
+        <translation>%1$s邀請你加入此群組。
 
 正在等待%2$s裝置的回覆...</translation>
     </message>
@@ -3335,7 +3335,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group name from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_name_changed_by_you&quot;.</extracomment>
-        <translation>我群組名稱已從 「%1$s」 更改為「%2$s」。</translation>
+        <translation>你已將群組名稱從「%1$s」更改為「%2$s」。</translation>
     </message>
     <message>
         <source>Group name changed from &quot;%1$s&quot; to &quot;%2$s&quot; by %3$s.</source>
@@ -3345,7 +3345,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>我已更改群組圖片。</translation>
+        <translation>你已更改群組圖片。</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3355,7 +3355,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>我已新增成員 %1$s</translation>
+        <translation>你已新增成員 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3365,7 +3365,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>我已移除成員 %1$s</translation>
+        <translation>你已移除成員 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3385,7 +3385,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You deleted the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_you&quot;.</extracomment>
-        <translation>我已刪除群組圖片。</translation>
+        <translation>你已刪除群組圖片。</translation>
     </message>
     <message>
         <source>Group image deleted by %1$s.</source>
@@ -3395,7 +3395,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You enabled location streaming.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;location_enabled_by_you&quot;.</extracomment>
-        <translation>您啟用了即時位置共享。</translation>
+        <translation>你啟用了即時位置共享。</translation>
     </message>
     <message>
         <source>Location streaming enabled by %1$s.</source>
@@ -3415,7 +3415,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s秒</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s秒</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
@@ -3425,7 +3425,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1 小時。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1 小時。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
@@ -3435,7 +3435,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1 天。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1 天。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
@@ -3445,7 +3445,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1週。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1週。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
@@ -3455,7 +3455,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s分鐘。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s分鐘。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s minutes by %2$s.</source>
@@ -3465,7 +3465,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s小時。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s小時。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3475,7 +3475,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s天。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s天。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3485,7 +3485,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為%1$s週。</translation>
+        <translation>你將自動刪除訊息計時器設置為%1$s週。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3495,7 +3495,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>您將自動刪除訊息計時器設置為 1年。</translation>
+        <translation>你將自動刪除訊息計時器設置為 1年。</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
@@ -3576,7 +3576,7 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ 您似乎很喜歡 Delta Chat！
+        <translation>❤️ 你似乎很喜歡 Delta Chat！
 
 請考慮捐款以幫助Delta Chat確保對每個人保持免費。
 
@@ -3705,7 +3705,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
         <translation>為了進一步提升安全性，Delta Chat 不再支援傳送和接收未加密的訊息。
 
-如果您以前使用過未加密的聊天，它們並未遺失，仍然可以閱讀。如果日後仍要傳送和接收未加密的電子郵件，請使用一般的電子郵件應用程式。</translation>
+如果你以前使用過未加密的聊天，它們並未遺失，仍然可以閱讀。如果日後仍要傳送和接收未加密的電子郵件，請使用一般的電子郵件應用程式。</translation>
     </message>
     <message>
         <source>Location streaming enabled.</source>

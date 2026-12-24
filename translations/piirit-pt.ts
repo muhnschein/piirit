@@ -1640,17 +1640,17 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>A tua localização tem uma precisão de %n metro.</numerusform>
-            <numerusform>A tua localização tem uma precisão de %n metros.</numerusform>
+            <numerusform>A sua localização tem uma precisão de %n metro.</numerusform>
+            <numerusform>A sua localização tem uma precisão de %n metros.</numerusform>
         </translation>
     </message>
     <message>
         <source>Turn on location in Settings to send it.</source>
-        <translation>Ativa a localização nas Definições para a enviar.</translation>
+        <translation>Ative a localização nas Definições para a enviar.</translation>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>A procurar a tua localização…</translation>
+        <translation>A procurar a sua localização…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1659,7 +1659,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>O Piirit continua a enviar a tua localização enquanto funciona em segundo plano.</translation>
+        <translation>O Piirit continua a enviar a sua localização enquanto funciona em segundo plano.</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1688,7 +1688,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>Ainda a procurar a tua localização. A localização está ativada nas Definições?</translation>
+        <translation>Ainda a procurar a sua localização. A localização está ativada nas Definições?</translation>
     </message>
 </context>
 <context>
@@ -3195,7 +3195,7 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Messages in this chat are generated on your device to inform about app updates and problems during usage.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_explain&quot;.</extracomment>
-        <translation>Mensagens nesta conversa são geradas no teu dispositivo para informar de actualizações e problemas durante utilização.</translation>
+        <translation>Mensagens nesta conversa são geradas no seu dispositivo para informar de actualizações e problemas durante utilização.</translation>
     </message>
     <message>
         <source>Get in contact!
@@ -3206,13 +3206,13 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
 
 Then: Enjoy your decentralized messenger experience. In contrast to other popular apps, without central control or tracking or selling you, friends, colleagues or family out to large organizations.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
-        <translation>Entra em contacto!
+        <translation>Entre em contacto!
 
-🙌 Clica em &quot;Código QR&quot; no ecrã principal de ambos os dispositivos. Escolhe &quot;Ler Código QR&quot; num deles, e aponta-o ao outro
+🙌 Toque em &quot;Código QR&quot; no ecrã principal de ambos os dispositivos. Escolha &quot;Ler código QR&quot; num deles e aponte-o ao outro
 
-🌍 Se não estiverem juntos em pessoa, lẽ através de vídeochamada ou partilha uma ligação de convite desde &quot;Ler Código QR&quot;
+🌍 Se não estiverem no mesmo local, leia o código por videochamada ou partilhe uma ligação de convite a partir de &quot;Ler código QR&quot;
 
-Finalmente: Aproveita a experiência descentralizada de enviar mensagens. Ao contrário doutras apps populares, não há controlo central ou rastreamento ou venda a grandes organizações dos teus dados, amigos, colegas ou família.</translation>
+Depois: aproveite a experiência de um mensageiro descentralizado. Ao contrário de outras aplicações populares, sem controlo central, sem rastreamento e sem o vender a si, aos seus amigos, colegas ou família a grandes organizações.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3234,9 +3234,9 @@ Finalmente: Aproveita a experiência descentralizada de enviar mensagens. Ao con
 
 Adjust your clock ⏰🔧 to ensure your messages are received correctly.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_bad_time&quot;.</extracomment>
-        <translation>⚠️ A data ou hora do teu dispositivo parece estar incorreta (%1$s).
+        <translation>⚠️ A data ou hora do seu dispositivo parece estar incorreta (%1$s).
 
-Acerta o relógio ⏰🔧 para garantir que as tuas mensagens são recebidas corretamente.</translation>
+Acerte o relógio ⏰🔧 para garantir que as suas mensagens são recebidas corretamente.</translation>
     </message>
     <message>
         <source>⚠️ Your Delta Chat version might be outdated.
@@ -3244,10 +3244,10 @@ Acerta o relógio ⏰🔧 para garantir que as tuas mensagens são recebidas cor
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️ A tua versão do Delta Chat pode estar desatualizada.
+        <translation>⚠️ A sua versão do Delta Chat pode estar desatualizada.
 
-Isto pode causar problemas porque os teus contactos usam versões mais recentes - e estás a perder as funcionalidades mais recentes 😳
-Verifica https://get.delta.chat ou a loja de aplicações para atualizações.</translation>
+Isto pode causar problemas porque os seus contactos usam versões mais recentes - e está a perder as funcionalidades mais recentes 😳
+Verifique https://get.delta.chat ou a loja de aplicações para atualizações.</translation>
     </message>
     <message>
         <source>Reply</source>
@@ -3259,9 +3259,9 @@ Verifica https://get.delta.chat ou a loja de aplicações para atualizações.</
 
 ℹ️ To use the &quot;Saved messages&quot; feature again, create a new chat with yourself.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_self_deleted&quot;.</extracomment>
-        <translation>Apagaste a conversa &quot;Mensagens guardadas&quot;.
+        <translation>Apagou a conversa &quot;Mensagens guardadas&quot;.
 
-ℹ️ Para voltares a usar a funcionalidade &quot;Mensagens guardadas&quot;, cria uma nova conversa contigo mesmo.</translation>
+ℹ️ Para voltar a usar a funcionalidade &quot;Mensagens guardadas&quot;, crie uma nova conversa consigo mesmo.</translation>
     </message>
     <message>
         <source>Forwarded</source>
@@ -3323,14 +3323,14 @@ Verifica https://get.delta.chat ou a loja de aplicações para atualizações.</
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s convidou-te para este grupo.
+        <translation>%1$s convidou-o para este grupo.
 
 A aguardar resposta do dispositivo de %2$s…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s respondeu. A aguardar que te adicionem ao grupo…</translation>
+        <translation>%1$s respondeu. A aguardar que o adicionem ao grupo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3520,12 +3520,12 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>Scan to set up second device for %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_qr_subtitle&quot;.</extracomment>
-        <translation>Lê o código para configurar um segundo dispositivo para %1$s</translation>
+        <translation>Leia o código para configurar um segundo dispositivo para %1$s</translation>
     </message>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️ Perfil transferido para o teu segundo dispositivo.</translation>
+        <translation>ℹ️ Perfil transferido para o seu segundo dispositivo.</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3535,7 +3535,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Os outros só verão este grupo depois de enviares uma primeira mensagem.</translation>
+        <translation>Os outros só verão este grupo depois de enviar uma primeira mensagem.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3545,7 +3545,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>You reacted %1$s to &quot;%2$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;reaction_by_you&quot;.</extracomment>
-        <translation>Reagiste com %1$s a &quot;%2$s&quot;</translation>
+        <translation>Reagiu com %1$s a &quot;%2$s&quot;</translation>
     </message>
     <message>
         <source>%1$s reacted %2$s to &quot;%3$s&quot;</source>
@@ -3560,22 +3560,22 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>You were removed by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_you_by_other&quot;.</extracomment>
-        <translation>Foste removido por %1$s.</translation>
+        <translation>Foi removido por %1$s.</translation>
     </message>
     <message>
         <source>You were added by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_you_by_other&quot;.</extracomment>
-        <translation>Foste adicionado por %1$s.</translation>
+        <translation>Foi adicionado por %1$s.</translation>
     </message>
     <message>
         <source>You were removed.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_removed&quot;.</extracomment>
-        <translation>Foste removido.</translation>
+        <translation>Foi removido.</translation>
     </message>
     <message>
         <source>You were added.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_added&quot;.</extracomment>
-        <translation>Foste adicionado.</translation>
+        <translation>Foi adicionado.</translation>
     </message>
     <message>
         <source>Establishing connection, please wait…</source>
@@ -3591,11 +3591,11 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ Parece que estás a gostar do Delta Chat!
+        <translation>❤️ Parece que está a gostar do Delta Chat!
 
-Considera doar para ajudar a garantir que o Delta Chat se mantém grátis para todos.
+Considere doar para ajudar a garantir que o Delta Chat se mantém grátis para todos.
 
-Apesar do Delta Chat ser grátis de usar e ser código aberto, o desenvolvimento custa dinheiro. Ajuda-nos a manter o Delta Chat independente e a fazê-lo ainda mais altamente no futuro.
+Apesar do Delta Chat ser grátis de usar e ser código aberto, o desenvolvimento custa dinheiro. Ajude-nos a manter o Delta Chat independente e a fazê-lo ainda mais altamente no futuro.
 
 https://delta.chat/donate</translation>
     </message>
@@ -3617,24 +3617,24 @@ https://delta.chat/donate</translation>
     <message>
         <source>You left the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_left_by_you&quot;.</extracomment>
-        <translation>Saíste do canal.</translation>
+        <translation>Saiu do canal.</translation>
     </message>
     <message>
         <source>Scan to join channel &quot;%1$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_channel_hint&quot;.</extracomment>
-        <translation>Lê o código para entrar no canal &quot;%1$s&quot;</translation>
+        <translation>Leia o código para entrar no canal &quot;%1$s&quot;</translation>
     </message>
     <message>
         <source>You joined the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;you_joined_the_channel&quot;.</extracomment>
-        <translation>Entraste no canal.</translation>
+        <translation>Entrou no canal.</translation>
     </message>
     <message>
         <source>%1$s invited you to join this channel.
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s convidou-te para este canal.
+        <translation>%1$s convidou-o para este canal.
 
 A aguardar resposta do dispositivo de %2$s…</translation>
     </message>
@@ -3661,7 +3661,7 @@ A aguardar resposta do dispositivo de %2$s…</translation>
     <message>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
-        <translation>Estás a usar um proxy. Se tiveres problemas de ligação, experimenta outro proxy.</translation>
+        <translation>Está a usar um proxy. Se tiver problemas de ligação, experimente outro proxy.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

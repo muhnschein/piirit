@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Relays are used for sending and receiving messages. Having more than one keeps your connection reliable.</source>
-        <translation>中继用于发送和接收消息。拥有多个中继可让您的连接更可靠。</translation>
+        <translation>中继用于发送和接收消息。拥有多个中继可让你的连接更可靠。</translation>
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
@@ -1632,7 +1632,7 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>您的位置精确到 %n 米。</numerusform>
+            <numerusform>你的位置精确到 %n 米。</numerusform>
         </translation>
     </message>
     <message>
@@ -1641,7 +1641,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>正在查找您的位置…</translation>
+        <translation>正在查找你的位置…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1650,7 +1650,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>Piirit 在后台运行时会继续发送您的位置。</translation>
+        <translation>Piirit 在后台运行时会继续发送你的位置。</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1679,7 +1679,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>仍在查找您的位置。设置中的定位是否已开启？</translation>
+        <translation>仍在查找你的位置。设置中的定位是否已开启？</translation>
     </message>
 </context>
 <context>
@@ -2218,7 +2218,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>禁用已读回执后，您将无法看到其他人的已读回执。</translation>
+        <translation>禁用已读回执后，你将无法看到其他人的已读回执。</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -3180,7 +3180,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Messages in this chat are generated on your device to inform about app updates and problems during usage.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_explain&quot;.</extracomment>
-        <translation>此聊天中的消息由您的设备生成，用于通知应用更新和使用过程中出现的问题。</translation>
+        <translation>此聊天中的消息由你的设备生成，用于通知应用更新和使用过程中出现的问题。</translation>
     </message>
     <message>
         <source>Get in contact!
@@ -3197,7 +3197,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 如果双方不在同一个房间内，可以通过视频通话进行扫描，或分享“扫描二维码”中的邀请链接。
 
-然后：尽情享受去中心化的即时通讯应用的体验。与其他流行应用不同，我们不会进行中心化控制、追踪，或将您、您的朋友、同事或家人的数据出售给大型组织。</translation>
+然后：尽情享受去中心化的即时通讯应用的体验。与其他流行应用不同，我们不会进行中心化控制、追踪，或将你、你的朋友、同事或家人的数据出售给大型组织。</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3229,9 +3229,9 @@ Adjust your clock ⏰🔧 to ensure your messages are received correctly.</sourc
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️您的 Delta Chat 版本可能过时了。
+        <translation>⚠️你的 Delta Chat 版本可能过时了。
 
-这可能会在您的聊天对象使用更新的版本时造成问题。并且您缺失了最新功能😳
+这可能会在你的聊天对象使用更新的版本时造成问题。并且你缺失了最新功能😳
 请浏览 https://get.delta.chat 或应用商店来获取更新。</translation>
     </message>
     <message>
@@ -3244,7 +3244,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 ℹ️ To use the &quot;Saved messages&quot; feature again, create a new chat with yourself.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_self_deleted&quot;.</extracomment>
-        <translation>您已删除“保存的消息”聊天。
+        <translation>你已删除“保存的消息”聊天。
 
 ℹ️ 要再次使用“保存的消息”功能，请创建一个与自己的新聊天。</translation>
     </message>
@@ -3308,7 +3308,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s 邀请您加入此群组。
+        <translation>%1$s 邀请你加入此群组。
 
 正在等待 %2$s 的设备回复…</translation>
     </message>
@@ -3335,7 +3335,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group name from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_name_changed_by_you&quot;.</extracomment>
-        <translation>您已将群组名称从“%1$s”更改为“%2$s”。</translation>
+        <translation>你已将群组名称从“%1$s”更改为“%2$s”。</translation>
     </message>
     <message>
         <source>Group name changed from &quot;%1$s&quot; to &quot;%2$s&quot; by %3$s.</source>
@@ -3345,7 +3345,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>您更改了群组头像。</translation>
+        <translation>你更改了群组头像。</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3355,7 +3355,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>您添加了成员 %1$s。</translation>
+        <translation>你添加了成员 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3365,7 +3365,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>您移除了成员 %1$s。</translation>
+        <translation>你移除了成员 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3375,7 +3375,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You left the group.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_left_by_you&quot;.</extracomment>
-        <translation>您已离开群组。</translation>
+        <translation>你已离开群组。</translation>
     </message>
     <message>
         <source>Group left by %1$s.</source>
@@ -3385,7 +3385,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You deleted the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_you&quot;.</extracomment>
-        <translation>您删除了群组头像。</translation>
+        <translation>你删除了群组头像。</translation>
     </message>
     <message>
         <source>Group image deleted by %1$s.</source>
@@ -3510,7 +3510,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️ 账号已传输到您的第二台设备。</translation>
+        <translation>ℹ️ 账号已传输到你的第二台设备。</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3520,7 +3520,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>在您发出第一条消息后，其他人才会看到此群组。</translation>
+        <translation>在你发出第一条消息后，其他人才会看到此群组。</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3545,22 +3545,22 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You were removed by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_you_by_other&quot;.</extracomment>
-        <translation>%1$s 移除了您。</translation>
+        <translation>%1$s 移除了你。</translation>
     </message>
     <message>
         <source>You were added by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_you_by_other&quot;.</extracomment>
-        <translation>%1$s 添加了您。</translation>
+        <translation>%1$s 添加了你。</translation>
     </message>
     <message>
         <source>You were removed.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_removed&quot;.</extracomment>
-        <translation>您已被移除。</translation>
+        <translation>你已被移除。</translation>
     </message>
     <message>
         <source>You were added.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_added&quot;.</extracomment>
-        <translation>您已被添加。</translation>
+        <translation>你已被添加。</translation>
     </message>
     <message>
         <source>Establishing connection, please wait…</source>
@@ -3576,9 +3576,9 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ 看起来您很喜欢 Delta Chat！
+        <translation>❤️ 看起来你很喜欢 Delta Chat！
 
-恳请您考虑捐款支持，让 Delta Chat 始终保持自由开放。
+恳请你考虑捐款支持，让 Delta Chat 始终保持自由开放。
 
 虽然 Delta Chat 是自由且开源的，但开发仍需资金支持。请帮助我们保持 Delta Chat 的独立性，并在未来让它变得更加出色。
 
@@ -3602,7 +3602,7 @@ https://delta.chat/donate</translation>
     <message>
         <source>You left the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_left_by_you&quot;.</extracomment>
-        <translation>您已离开频道。</translation>
+        <translation>你已离开频道。</translation>
     </message>
     <message>
         <source>Scan to join channel &quot;%1$s&quot;</source>
@@ -3612,14 +3612,14 @@ https://delta.chat/donate</translation>
     <message>
         <source>You joined the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;you_joined_the_channel&quot;.</extracomment>
-        <translation>您已加入频道。</translation>
+        <translation>你已加入频道。</translation>
     </message>
     <message>
         <source>%1$s invited you to join this channel.
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s 邀请您加入此频道。
+        <translation>%1$s 邀请你加入此频道。
 
 正在等待 %2$s 的设备回复…</translation>
     </message>
@@ -3646,7 +3646,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
-        <translation>您正在使用代理。如果您在连接时遇到问题，请尝试其他代理。</translation>
+        <translation>你正在使用代理。如果你在连接时遇到问题，请尝试其他代理。</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>
@@ -3671,7 +3671,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the chat description.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_description_changed_by_you&quot;.</extracomment>
-        <translation>您更改了聊天描述。</translation>
+        <translation>你更改了聊天描述。</translation>
     </message>
     <message>
         <source>Chat description changed by %1$s.</source>
@@ -3705,7 +3705,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
         <translation>为了进一步提高安全性，Delta Chat 不再支持发送和接收未加密的消息。
 
-如果您以前使用过未加密的聊天，它们并未丢失，仍然可以阅读。如果今后仍要发送和接收未加密的电子邮件，请使用普通的电子邮件应用。</translation>
+如果你以前使用过未加密的聊天，它们并未丢失，仍然可以阅读。如果今后仍要发送和接收未加密的电子邮件，请使用普通的电子邮件应用。</translation>
     </message>
     <message>
         <source>Location streaming enabled.</source>

@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Δεν ήταν δυνατή η επικοινωνία με τον αναμεταδότη. Δοκίμασε άλλον.</translation>
+        <translation>Δεν ήταν δυνατή η επικοινωνία με τον αναμεταδότη. Δοκιμάστε άλλον.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -351,7 +351,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Αποθηκεύει τα μηνύματα, τις επαφές και τη ρύθμιση κρυπτογράφησης από άκρο σε άκρο σε ένα αρχείο αντιγράφου ασφαλείας. Φύλαξε αυτό το αρχείο σε ασφαλές μέρος.</translation>
+        <translation>Αποθηκεύει τα μηνύματα, τις επαφές και τη ρύθμιση κρυπτογράφησης από άκρο σε άκρο σε ένα αρχείο αντιγράφου ασφαλείας. Φυλάξτε αυτό το αρχείο σε ασφαλές μέρος.</translation>
     </message>
 </context>
 <context>
@@ -1549,11 +1549,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Το προφίλ σου δημιουργείται σε αυτό το τηλέφωνο. Δεν χρειάζεται ούτε αριθμός τηλεφώνου ούτε εγγραφή.</translation>
+        <translation>Το προφίλ σας δημιουργείται σε αυτό το τηλέφωνο. Δεν χρειάζεται ούτε αριθμός τηλεφώνου ούτε εγγραφή.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Δεν υπάρχει δημόσιος κατάλογος. Οι άλλοι σε βρίσκουν σαρώνοντας τον κωδικό πρόσκλησής σου ή ανοίγοντας τον σύνδεσμο πρόσκλησής σου.</translation>
+        <translation>Δεν υπάρχει δημόσιος κατάλογος. Οι άλλοι σάς βρίσκουν σαρώνοντας τον κωδικό πρόσκλησής σας ή ανοίγοντας τον σύνδεσμο πρόσκλησής σας.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1984,7 +1984,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Για να προσθέσεις επαφή, χρησιμοποίησε το «Κωδικός QR» στη λίστα συνομιλιών.</translation>
+        <translation>Για να προσθέσετε επαφή, χρησιμοποιήστε το «Κωδικός QR» στη λίστα συνομιλιών.</translation>
     </message>
 </context>
 <context>
@@ -2263,7 +2263,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Δεν ήταν δυνατή η επικοινωνία με τον αναμεταδότη. Δοκίμασε άλλον.</translation>
+        <translation>Δεν ήταν δυνατή η επικοινωνία με τον αναμεταδότη. Δοκιμάστε άλλον.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2286,7 +2286,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Ρύθμισε το προφίλ σου</translation>
+        <translation>Ρυθμίστε το προφίλ σας</translation>
     </message>
 </context>
 <context>
@@ -2660,7 +2660,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Αυτός δεν είναι κωδικός δεύτερης συσκευής. Χρησιμοποίησε τον κωδικό που δείχνει η άλλη συσκευή.</translation>
+        <translation>Αυτός δεν είναι κωδικός δεύτερης συσκευής. Χρησιμοποιήστε τον κωδικό που δείχνει η άλλη συσκευή.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2668,11 +2668,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Δεν υπάρχει κάμερα σε αυτή τη συσκευή. Μπορείς αντ&apos; αυτού να κάνεις επαναφορά από αρχείο αντιγράφου ασφαλείας.</translation>
+        <translation>Δεν υπάρχει κάμερα σε αυτή τη συσκευή. Μπορείτε αντ&apos; αυτού να κάνετε επαναφορά από αρχείο αντιγράφου ασφαλείας.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Στην άλλη συσκευή, πήγαινε στις Ρυθμίσεις και πάτα «Προσθήκη δεύτερης συσκευής». Και οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο.</translation>
+        <translation>Στην άλλη συσκευή, πηγαίνετε στις Ρυθμίσεις και πατήστε «Προσθήκη δεύτερης συσκευής». Και οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2758,15 +2758,15 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Το προφίλ μεταφέρθηκε στη δεύτερη συσκευή σου. Και οι δύο συσκευές λαμβάνουν τώρα όλα τα νέα μηνύματα.</translation>
+        <translation>Το προφίλ μεταφέρθηκε στη δεύτερη συσκευή σας. Και οι δύο συσκευές λαμβάνουν τώρα όλα τα νέα μηνύματα.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Στην άλλη συσκευή, επίλεξε «Προσθήκη ως δεύτερη συσκευή» και σάρωσε αυτόν τον κωδικό. Και οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο.</translation>
+        <translation>Στην άλλη συσκευή, επιλέξτε «Προσθήκη ως δεύτερη συσκευή» και σαρώστε αυτόν τον κωδικό. Και οι δύο συσκευές πρέπει να είναι στο ίδιο δίκτυο.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Βεβαιώσου ότι κανένας ανεπιθύμητος παρατηρητής ή κάμερα δεν βλέπει αυτόν τον κωδικό. Αυτό το προφίλ δεν λαμβάνει μηνύματα όσο εμφανίζεται ο κωδικός.</translation>
+        <translation>Βεβαιωθείτε ότι κανένας ανεπιθύμητος παρατηρητής ή κάμερα δεν βλέπει αυτόν τον κωδικό. Αυτό το προφίλ δεν λαμβάνει μηνύματα όσο εμφανίζεται ο κωδικός.</translation>
     </message>
 </context>
 <context>
@@ -2934,12 +2934,12 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Εμφάνιση του προφίλ σου στη λίστα συνομιλιών</translation>
+        <translation>Εμφάνιση του προφίλ σας στη λίστα συνομιλιών</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Εμφανίζει την εικόνα και το όνομα του προφίλ σου στην κορυφή της λίστας συνομιλιών.</translation>
+        <translation>Εμφανίζει την εικόνα και το όνομα του προφίλ σας στην κορυφή της λίστας συνομιλιών.</translation>
     </message>
 </context>
 <context>
@@ -2992,7 +2992,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Show notifications for replies to your messages in muted groups</source>
-        <translation>Εμφάνιση ειδοποιήσεων για απαντήσεις στα μηνύματά σου σε σιωπηλές ομάδες</translation>
+        <translation>Εμφάνιση ειδοποιήσεων για απαντήσεις στα μηνύματά σας σε σιωπηλές ομάδες</translation>
     </message>
 </context>
 <context>
@@ -3045,7 +3045,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Αφαιρεί αναγνωριστικά κλικ και ετικέτες καμπάνιας από τους συνδέσμους που στέλνεις.</translation>
+        <translation>Αφαιρεί αναγνωριστικά κλικ και ετικέτες καμπάνιας από τους συνδέσμους που στέλνετε.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3360,7 +3360,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>Άλλαξες το εικονίδιο της ομάδας.</translation>
+        <translation>Αλλάξατε το εικονίδιο της ομάδας.</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3370,7 +3370,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>Πρόσθεσες τον/την %1$s.</translation>
+        <translation>Προσθέσατε τον/την %1$s.</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3380,7 +3380,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>Αφαίρεσες τον/την %1$s.</translation>
+        <translation>Αφαιρέσατε τον/την %1$s.</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3420,7 +3420,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You disabled disappearing messages timer.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_disabled_by_you&quot;.</extracomment>
-        <translation>Απενεργοποίησες τα μηνύματα που εξαφανίζονται.</translation>
+        <translation>Απενεργοποιήσατε τα μηνύματα που εξαφανίζονται.</translation>
     </message>
     <message>
         <source>Disappearing messages timer disabled by %1$s.</source>
@@ -3430,7 +3430,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s seconds</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_seconds_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε %1$s δευτερόλεπτα.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε %1$s δευτερόλεπτα.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s seconds by %2$s.</source>
@@ -3440,7 +3440,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 hour.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_hour_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε 1 ώρα.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε 1 ώρα.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 hour by %1$s.</source>
@@ -3450,7 +3450,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 day.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_day_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε 1 ημέρα.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε 1 ημέρα.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 day by %1$s.</source>
@@ -3460,7 +3460,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 week.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε 1 εβδομάδα.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε 1 εβδομάδα.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
@@ -3470,7 +3470,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_minutes_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε %1$s λεπτά.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε %1$s λεπτά.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s minutes by %2$s.</source>
@@ -3480,7 +3480,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε %1$s ώρες.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε %1$s ώρες.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3490,7 +3490,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε %1$s ημέρες.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε %1$s ημέρες.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3500,7 +3500,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε %1$s εβδομάδες.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε %1$s εβδομάδες.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3510,7 +3510,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>Όρισες το χρόνο εξαφάνισης των μηνυμάτων σε 1 έτος.</translation>
+        <translation>Ορίσατε το χρόνο εξαφάνισης των μηνυμάτων σε 1 έτος.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
@@ -3979,7 +3979,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Ρύθμισε το προφίλ σου</translation>
+        <translation>Ρυθμίστε το προφίλ σας</translation>
     </message>
 </context>
 </TS>

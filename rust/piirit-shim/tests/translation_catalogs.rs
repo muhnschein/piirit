@@ -368,3 +368,73 @@ fn every_translation_keeps_the_sites_of_its_source() {
     }
     assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
 }
+
+/// Pronouns and verbs of the form a language does not use (docs/PROJECT.md, "The words
+/// on screen"). Verbs: only forms no button, noun or third person shares; the rest unseen.
+const WRONG_ADDRESS: [(&str, &str); 11] = [
+    (
+        "cs",
+        "tvůj tvoje tvá tvé tvého tvému tvým tvých tvou tebe tobě tě zkus vyber otevři použij \
+         přejdi klepni naskenuj zvol nastav přejeď udělej chceš můžeš",
+    ),
+    (
+        "el",
+        "εσύ εσένα σου δοκίμασε φύλαξε χρησιμοποίησε ρύθμισε επίλεξε σάρωσε πήγαινε πάτα \
+         βεβαιώσου μπορείς στέλνεις",
+    ),
+    ("es", "usted ustedes elija apúntelo disfrute comparta podrá"),
+    (
+        "hu",
+        "te téged neked tőled veled nálad rólad általad válassz nyisd használd állítsd húzd \
+         tartsd koppints olvasd ügyelj szeretnéd kapsz koppintasz használtál szeretnél próbálj",
+    ),
+    (
+        "lt",
+        "tu tave tavo tau tavęs pabandyk pasirink atverk naudok eik bakstelėk nuskaityk \
+         nustatyk padaryk laikyk pasirūpink nori",
+    ),
+    (
+        "lv",
+        "tu tevi tev tavs tava tavu tavas tavam tavā tavai tavām mēģini izvēlies atver dodies \
+         pieskaries noskenē iestati pavelc parūpējies vēlies vari sūti",
+    ),
+    ("pt", "teu teus tua tuas contigo estás tiveres foste clica"),
+    ("ro", "dumneavoastră dvs ați veți doriți scanați glisați"),
+    (
+        "sk",
+        "tvoj tvoja tvoje tvoju tvojho tvojmu tvojich teba tebe ťa skús vyber otvor použi \
+         prejdi ťukni naskenuj zvoľ nastav potiahni urob chceš môžeš",
+    ),
+    ("sl", "tvoj tvoja tvoje tvojo tvojega tvojih tebe tebi"),
+    ("tr", "sen seni sana senin sende senden"),
+];
+
+#[test]
+fn a_catalog_addresses_the_user_in_one_form() {
+    let mut problems = Vec::new();
+    for entry in entries() {
+        let language = entry.catalog.trim_start_matches("piirit-");
+        let language = language.trim_end_matches(".ts");
+        let text = &entry.translation;
+        let wrong = match language {
+            // "You ..." told as "I ...": Delta Chat's older lines.
+            "zh_CN" | "zh_HK" | "zh_TW" => {
+                text.contains('您') || (entry.source.starts_with("You ") && text.starts_with('我'))
+            }
+            // After a verb or "wenn"; at a sentence's start it may be "they".
+            "de" => text.contains("n Sie "),
+            _ => WRONG_ADDRESS
+                .iter()
+                .filter(|(of, _)| *of == language)
+                .any(|(_, pronouns)| {
+                    text.to_lowercase()
+                        .split(|c: char| !c.is_alphabetic())
+                        .any(|word| pronouns.split(' ').any(|pronoun| pronoun == word))
+                }),
+        };
+        if wrong {
+            problems.push(format!("{}: {text:?}", entry.catalog));
+        }
+    }
+    assert!(problems.is_empty(), "\n  {}", problems.join("\n  "));
+}

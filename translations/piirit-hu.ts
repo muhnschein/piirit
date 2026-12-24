@@ -91,7 +91,7 @@
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
-        <translation>Válassz egy nevet. Más nem kell.</translation>
+        <translation>Válasszon egy nevet. Más nem kell.</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>A relé nem volt elérhető. Próbálj meg egy másikat.</translation>
+        <translation>A relé nem volt elérhető. Próbáljon meg egy másikat.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -199,7 +199,7 @@
     <message>
         <source>Add this relay?</source>
         <extracomment>Delta Chat&apos;s question, over a relay read off a scanned code.</extracomment>
-        <translation>Hozzáadod ezt a relét?</translation>
+        <translation>Hozzáadja ezt a relét?</translation>
     </message>
 </context>
 <context>
@@ -338,7 +338,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Húzd tovább a csevegéseidhez.</translation>
+        <translation>Lapozzon tovább a csevegéseihez.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -350,7 +350,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Az üzeneteidet, névjegyeidet és a végpontok közötti titkosítás beállítását biztonsági mentés fájlba menti. Ezt a fájlt tartsd biztonságos helyen.</translation>
+        <translation>Az üzeneteit, névjegyeit és a végpontok közötti titkosítás beállítását biztonsági mentés fájlba menti. Ezt a fájlt tartsa biztonságos helyen.</translation>
     </message>
 </context>
 <context>
@@ -860,7 +860,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>You still get a notification when someone in this group replies to one of your messages.</source>
         <extracomment>Under the mute choices of a group, while &quot;Mentions&quot; is on in the notification settings.</extracomment>
-        <translation>Továbbra is kapsz értesítést, ha valaki ebben a csoportban válaszol valamelyik üzenetedre.</translation>
+        <translation>Továbbra is kap értesítést, ha valaki ebben a csoportban válaszol valamelyik üzenetére.</translation>
     </message>
 </context>
 <context>
@@ -1170,11 +1170,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Mindenkinél csak olyan titkosított üzenet törölhető, amelyet te magad küldtél.</translation>
+        <translation>Mindenkinél csak olyan titkosított üzenet törölhető, amelyet Ön maga küldött.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Hogyan szeretnéd törölni ezt az üzenetet? Ezt nem lehet visszavonni.</translation>
+        <translation>Hogyan szeretné törölni ezt az üzenetet? Ezt nem lehet visszavonni.</translation>
     </message>
 </context>
 <context>
@@ -1541,11 +1541,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>A profilod ezen a telefonon jön létre. Sem telefonszám, sem regisztráció nem kell hozzá.</translation>
+        <translation>A profilja ezen a telefonon jön létre. Sem telefonszám, sem regisztráció nem kell hozzá.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Nincs nyilvános névjegyzék. Mások úgy érnek el, hogy beolvassák a meghívókódodat vagy megnyitják a meghívólinkedet.</translation>
+        <translation>Nincs nyilvános névjegyzék. Mások úgy érik el Önt, hogy beolvassák a meghívókódját vagy megnyitják a meghívólinkjét.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1614,7 +1614,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Kilépsz innen: %1? Csak egy tag tud visszavenni.</translation>
+        <translation>Kilép innen: %1? Csak egy tag tudja visszavenni Önt.</translation>
     </message>
 </context>
 <context>
@@ -1632,16 +1632,16 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>A helyed %n méter pontosságú.</numerusform>
+            <numerusform>A helye %n méter pontosságú.</numerusform>
         </translation>
     </message>
     <message>
         <source>Turn on location in Settings to send it.</source>
-        <translation>A küldéshez kapcsold be a helymeghatározást a Beállításokban.</translation>
+        <translation>A küldéshez kapcsolja be a helymeghatározást a Beállításokban.</translation>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>Helyed meghatározása…</translation>
+        <translation>Helyének meghatározása…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1650,7 +1650,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>A Piirit a háttérben futva is küldi a helyedet.</translation>
+        <translation>A Piirit a háttérben futva is küldi a helyét.</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1679,7 +1679,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>A helyed meghatározása még tart. Be van kapcsolva a helymeghatározás a Beállításokban?</translation>
+        <translation>Helyének meghatározása még tart. Be van kapcsolva a helymeghatározás a Beállításokban?</translation>
     </message>
 </context>
 <context>
@@ -1972,7 +1972,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Névjegy hozzáadásához használd a csevegéslistában a „QR-kód” menüpontot.</translation>
+        <translation>Névjegy hozzáadásához használja a csevegéslistában a „QR-kód” menüpontot.</translation>
     </message>
 </context>
 <context>
@@ -2249,7 +2249,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>A relé nem volt elérhető. Próbálj meg egy másikat.</translation>
+        <translation>A relé nem volt elérhető. Próbáljon meg egy másikat.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2272,7 +2272,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Állítsd be a profilodat</translation>
+        <translation>Állítsa be a profilját</translation>
     </message>
 </context>
 <context>
@@ -2398,7 +2398,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Válassz csevegést</translation>
+        <translation>Válasszon csevegést</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2452,7 +2452,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>The photo or video goes out the moment you tap a chat, with no chance to look it over first. Tap the wrong chat by mistake, and it goes there.</source>
         <extracomment>Asked before &quot;Send right away&quot; is turned on for a camera quick action on the cover.</extracomment>
-        <translation>A fotó vagy videó abban a pillanatban elmegy, amikor egy csevegésre koppintasz, előzetes átnézés nélkül. Ha véletlenül rossz csevegésre koppintasz, oda megy.</translation>
+        <translation>A fotó vagy videó abban a pillanatban elmegy, amikor egy csevegésre koppint, előzetes átnézés nélkül. Ha véletlenül rossz csevegésre koppint, oda megy.</translation>
     </message>
 </context>
 <context>
@@ -2630,11 +2630,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Készíts mentést a másik eszközön, másold ide a fájlt, majd válaszd ki.</translation>
+        <translation>Készítsen mentést a másik eszközön, másolja ide a fájlt, majd válassza ki.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Ez a profil már rajta van ezen a telefonon. Nyisd meg a profilok listájából.</translation>
+        <translation>Ez a profil már rajta van ezen a telefonon. Nyissa meg a profilok listájából.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2646,7 +2646,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Ez nem második eszközhöz tartozó kód. Használd a másik eszköz által mutatott kódot.</translation>
+        <translation>Ez nem második eszközhöz tartozó kód. Használja a másik eszköz által mutatott kódot.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2654,11 +2654,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Ezen az eszközön nincs kamera. Helyette visszaállíthatsz egy biztonsági mentés fájlból.</translation>
+        <translation>Ezen az eszközön nincs kamera. Helyette visszaállíthat egy biztonsági mentés fájlból.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>A másik eszközön nyisd meg a Beállításokat, és koppints a „Második eszköz hozzáadása” lehetőségre. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
+        <translation>A másik eszközön nyissa meg a Beállításokat, és koppintson a „Második eszköz hozzáadása” lehetőségre. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2724,7 +2724,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Húzd tovább a csevegéseidhez.</translation>
+        <translation>Lapozzon tovább a csevegéseihez.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2744,15 +2744,15 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>A profil átkerült a második eszközödre. Mindkét eszköz megkapja mostantól az összes új üzenetet.</translation>
+        <translation>A profil átkerült a második eszközére. Mindkét eszköz megkapja mostantól az összes új üzenetet.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>A másik eszközön válaszd a „Hozzáadás második eszközként” lehetőséget, és olvasd be ezt a kódot. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
+        <translation>A másik eszközön válassza a „Hozzáadás második eszközként” lehetőséget, és olvassa be ezt a kódot. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Ügyelj arra, hogy illetéktelen szemlélő vagy kamera ne láthassa ezt a kódot. Ez a profil nem fogad üzeneteket, amíg a kód látható.</translation>
+        <translation>Ügyeljen arra, hogy illetéktelen szemlélő vagy kamera ne láthassa ezt a kódot. Ez a profil nem fogad üzeneteket, amíg a kód látható.</translation>
     </message>
 </context>
 <context>
@@ -2925,7 +2925,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Megjeleníti a profilképedet és a nevedet a csevegéslista tetején.</translation>
+        <translation>Megjeleníti a profilképét és a nevét a csevegéslista tetején.</translation>
     </message>
 </context>
 <context>
@@ -3031,7 +3031,7 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Eltávolítja a kattintásazonosítókat és kampánycímkéket az általad küldött linkekből.</translation>
+        <translation>Eltávolítja a kattintásazonosítókat és kampánycímkéket az Ön által küldött linkekből.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3576,7 +3576,7 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ Úgy tűnik, hogy tetszik önnek a Delta Chat!
+        <translation>❤️ Úgy tűnik, hogy tetszik Önnek a Delta Chat!
 
 Fontolja meg az adományozást, hogy a Delta Chat mindenki számára ingyenes maradhasson.
 
@@ -3705,7 +3705,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
         <translation>A biztonság további javítása érdekében a Delta Chat már nem támogatja a titkosítatlan üzenetek küldését és fogadását.
 
-Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretnél küldeni és fogadni, használj egy hagyományos e-mail-alkalmazást.</translation>
+Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretne küldeni és fogadni, használjon egy hagyományos e-mail-alkalmazást.</translation>
     </message>
     <message>
         <source>Location streaming enabled.</source>
@@ -3964,7 +3964,7 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Állítsd be a profilodat</translation>
+        <translation>Állítsa be a profilját</translation>
     </message>
 </context>
 </TS>

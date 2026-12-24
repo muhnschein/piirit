@@ -760,7 +760,7 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Tap %1 to show all chats</source>
         <extracomment>%1 is the label of a filter, a button beside the search button.</extracomment>
-        <translation>Tippen Sie auf „%1“, um alle Chats anzuzeigen</translation>
+        <translation>Tippe auf „%1“, um alle Chats anzuzeigen</translation>
     </message>
     <message>
         <source>Send to</source>
@@ -790,7 +790,7 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Tap %1 to show all channels</source>
         <extracomment>%1 is the label of the unread filter, a button beside the search button.</extracomment>
-        <translation>Tippen Sie auf „%1“, um alle Kanäle anzuzeigen</translation>
+        <translation>Tippe auf „%1“, um alle Kanäle anzuzeigen</translation>
     </message>
     <message>
         <source>Notifications</source>
@@ -3661,7 +3661,7 @@ Warte auf die Antwort des Gerätes von %2$s…</translation>
     <message>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
-        <translation>Sie verwenden einen Proxy. Wenn Sie Probleme mit der Verbindung haben, versuchen Sie es mit einem anderen Proxy.</translation>
+        <translation>Du verwendest einen Proxy. Wenn du Probleme mit der Verbindung hast, versuche es mit einem anderen Proxy.</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>

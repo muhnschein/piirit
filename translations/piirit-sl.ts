@@ -91,7 +91,7 @@
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
-        <translation>Izberi ime. Nič drugega ni potrebno.</translation>
+        <translation>Izberite ime. Nič drugega ni potrebno.</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -174,11 +174,11 @@
     </message>
     <message>
         <source>Select a public chatmail relay</source>
-        <translation>Izberi javnega posrednika chatmail</translation>
+        <translation>Izberite javnega posrednika chatmail</translation>
     </message>
     <message>
         <source>Use a custom chatmail relay</source>
-        <translation>Uporabi lastnega posrednika chatmail</translation>
+        <translation>Uporabite lastnega posrednika chatmail</translation>
     </message>
     <message>
         <source>Piirit works only with chatmail relays. These are a particular kind of e-mail server; ordinary e-mail servers are not supported. For more, see &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt;. A full list of public, free-to-use chatmail relays is at &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt;.</source>
@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Posrednika ni bilo mogoče doseči. Poskusi drugega.</translation>
+        <translation>Posrednika ni bilo mogoče doseči. Poskusite drugega.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -341,7 +341,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Podrsaj naprej do svojih klepetov.</translation>
+        <translation>Podrsajte naprej do svojih klepetov.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -353,7 +353,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Shrani tvoja sporočila, stike in nastavitev šifriranja od konca do konca v datoteko varnostne kopije. To datoteko hrani na varnem mestu.</translation>
+        <translation>Shrani vaša sporočila, stike in nastavitev šifriranja od konca do konca v datoteko varnostne kopije. To datoteko hranite na varnem mestu.</translation>
     </message>
 </context>
 <context>
@@ -1185,11 +1185,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Pri vseh je mogoče izbrisati le tvoje lastno šifrirano sporočilo.</translation>
+        <translation>Pri vseh je mogoče izbrisati le vaše lastno šifrirano sporočilo.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Kako želiš izbrisati to sporočilo? Tega ni mogoče razveljaviti.</translation>
+        <translation>Kako želite izbrisati to sporočilo? Tega ni mogoče razveljaviti.</translation>
     </message>
 </context>
 <context>
@@ -1565,11 +1565,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tvoj profil nastane v tem telefonu. Ne potrebuješ ne telefonske številke ne registracije.</translation>
+        <translation>Vaš profil nastane v tem telefonu. Ne potrebujete ne telefonske številke ne registracije.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Javnega imenika ni. Drugi te dosežejo tako, da skenirajo tvojo kodo povabila ali odprejo tvojo povezavo povabila.</translation>
+        <translation>Javnega imenika ni. Drugi vas dosežejo tako, da skenirajo vašo kodo povabila ali odprejo vašo povezavo povabila.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1638,7 +1638,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Zapustiti %1? Nazaj te lahko doda le član.</translation>
+        <translation>Zapustiti %1? Nazaj vas lahko doda le član.</translation>
     </message>
 </context>
 <context>
@@ -2008,7 +2008,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Za dodajanje stika uporabi »Koda QR« v seznamu klepetov.</translation>
+        <translation>Za dodajanje stika uporabite »Koda QR« v seznamu klepetov.</translation>
     </message>
 </context>
 <context>
@@ -2260,7 +2260,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Če so potrdila o branju izklopljena, tudi potrdil drugih ne boš videl.</translation>
+        <translation>Če so potrdila o branju izklopljena, tudi potrdil drugih ne boste videli.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2291,7 +2291,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Posrednika ni bilo mogoče doseči. Poskusi drugega.</translation>
+        <translation>Posrednika ni bilo mogoče doseči. Poskusite drugega.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2314,7 +2314,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastavi svoj profil</translation>
+        <translation>Nastavite svoj profil</translation>
     </message>
 </context>
 <context>
@@ -2440,7 +2440,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Izberi klepet</translation>
+        <translation>Izberite klepet</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2672,11 +2672,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Naredi varnostno kopijo na drugi napravi, prekopiraj datoteko sem in jo nato izberi.</translation>
+        <translation>Naredite varnostno kopijo na drugi napravi, prekopirajte datoteko sem in jo nato izberite.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Ta profil je že v tem telefonu. Odpri ga na seznamu profilov.</translation>
+        <translation>Ta profil je že v tem telefonu. Odprite ga na seznamu profilov.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2688,7 +2688,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>To ni koda za drugo napravo. Uporabi kodo, ki jo prikazuje druga naprava.</translation>
+        <translation>To ni koda za drugo napravo. Uporabite kodo, ki jo prikazuje druga naprava.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2696,11 +2696,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Ta naprava nima kamere. Namesto tega lahko obnoviš profil iz datoteke varnostne kopije.</translation>
+        <translation>Ta naprava nima kamere. Namesto tega lahko obnovite profil iz datoteke varnostne kopije.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Na drugi napravi pojdi v Nastavitve in se dotakni »Dodaj drugo napravo«. Obe napravi morata biti v istem omrežju.</translation>
+        <translation>Na drugi napravi pojdite v Nastavitve in se dotaknite »Dodaj drugo napravo«. Obe napravi morata biti v istem omrežju.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2766,7 +2766,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Podrsaj naprej do svojih klepetov.</translation>
+        <translation>Podrsajte naprej do svojih klepetov.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2786,15 +2786,15 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profil je bil prenesen na tvojo drugo napravo. Obe napravi zdaj prejemata vsa nova sporočila.</translation>
+        <translation>Profil je bil prenesen na vašo drugo napravo. Obe napravi zdaj prejemata vsa nova sporočila.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Na drugi napravi izberi »Dodaj kot drugo napravo« in skeniraj to kodo. Obe napravi morata biti v istem omrežju.</translation>
+        <translation>Na drugi napravi izberite »Dodaj kot drugo napravo« in skenirajte to kodo. Obe napravi morata biti v istem omrežju.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Poskrbi, da te kode ne vidi noben nezaželen opazovalec ali kamera. Ta profil ne prejema sporočil, dokler je koda prikazana.</translation>
+        <translation>Poskrbite, da te kode ne vidi noben nezaželen opazovalec ali kamera. Ta profil ne prejema sporočil, dokler je koda prikazana.</translation>
     </message>
 </context>
 <context>
@@ -2962,12 +2962,12 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Prikaži tvoj profil v seznamu klepetov</translation>
+        <translation>Prikaži vaš profil v seznamu klepetov</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Prikaže tvojo profilno sliko in ime na vrhu seznama klepetov.</translation>
+        <translation>Prikaže vašo profilno sliko in ime na vrhu seznama klepetov.</translation>
     </message>
 </context>
 <context>
@@ -3020,7 +3020,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Show notifications for replies to your messages in muted groups</source>
-        <translation>Prikaži obvestila o odgovorih na tvoja sporočila v utišanih skupinah</translation>
+        <translation>Prikaži obvestila o odgovorih na vaša sporočila v utišanih skupinah</translation>
     </message>
 </context>
 <context>
@@ -3073,7 +3073,7 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Iz povezav, ki jih pošiljaš, odstrani identifikatorje klikov in oznake kampanj.</translation>
+        <translation>Iz povezav, ki jih pošiljate, odstrani identifikatorje klikov in oznake kampanj.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3236,13 +3236,13 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
 
 Then: Enjoy your decentralized messenger experience. In contrast to other popular apps, without central control or tracking or selling you, friends, colleagues or family out to large organizations.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
-        <translation>Poveži se!
+        <translation>Povežite se!
 
-🙌 Na glavnem zaslonu obeh naprav tapni &quot;Koda QR&quot;. Na eni napravi izberi &quot;Skeniraj kodo QR&quot; in jo usmeri v drugo
+🙌 Na glavnem zaslonu obeh naprav tapnite &quot;Koda QR&quot;. Na eni napravi izberite &quot;Skeniraj kodo QR&quot; in jo usmerite v drugo
 
-🌍 Če nista v istem prostoru, skeniraj prek videoklica ali deli povezavo povabila iz &quot;Skeniraj kodo QR&quot;
+🌍 Če nista v istem prostoru, skenirajte prek videoklica ali delite povezavo povabila iz &quot;Skeniraj kodo QR&quot;
 
-Nato: uživaj v decentralizirani izkušnji sporočanja. V nasprotju z drugimi priljubljenimi aplikacijami brez centralnega nadzora, sledenja ali prodajanja tebe, prijateljev, sodelavcev ali družine velikim organizacijam.</translation>
+Nato: uživajte v decentralizirani izkušnji sporočanja. V nasprotju z drugimi priljubljenimi aplikacijami brez centralnega nadzora, sledenja ali prodajanja vas, prijateljev, sodelavcev ali družine velikim organizacijam.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3365,12 +3365,12 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Scan to chat with %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_contact_hint&quot;.</extracomment>
-        <translation>Skeniraj za klepet z uporabnikom %1$s</translation>
+        <translation>Skenirajte za klepet z uporabnikom %1$s</translation>
     </message>
     <message>
         <source>Scan to join group %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;.</extracomment>
-        <translation>Skeniraj za pridružitev skupini %1$s</translation>
+        <translation>Skenirajte za pridružitev skupini %1$s</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -3550,7 +3550,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Scan to set up second device for %1$s</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_qr_subtitle&quot;.</extracomment>
-        <translation>Skeniraj za nastavitev druge naprave za %1$s</translation>
+        <translation>Skenirajte za nastavitev druge naprave za %1$s</translation>
     </message>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
@@ -3652,7 +3652,7 @@ https://delta.chat/donate</translation>
     <message>
         <source>Scan to join channel &quot;%1$s&quot;</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;qrshow_join_channel_hint&quot;.</extracomment>
-        <translation>Skeniraj za pridružitev kanalu &quot;%1$s&quot;</translation>
+        <translation>Skenirajte za pridružitev kanalu &quot;%1$s&quot;</translation>
     </message>
     <message>
         <source>You joined the channel.</source>
@@ -4009,7 +4009,7 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastavi svoj profil</translation>
+        <translation>Nastavite svoj profil</translation>
     </message>
 </context>
 </TS>

@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Neizdevās sasniegt releju. Mēģini citu.</translation>
+        <translation>Neizdevās sasniegt releju. Mēģiniet citu.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -340,7 +340,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Pavelc uz priekšu pie savām sarunām.</translation>
+        <translation>Pavelciet uz priekšu pie savām sarunām.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -352,7 +352,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Saglabā tavas ziņas, kontaktus un pilnīgās šifrēšanas iestatījumus dublējuma failā. Glabā šo failu drošā vietā.</translation>
+        <translation>Saglabā jūsu ziņas, kontaktus un pilnīgās šifrēšanas iestatījumus dublējuma failā. Glabājiet šo failu drošā vietā.</translation>
     </message>
 </context>
 <context>
@@ -1180,11 +1180,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Visiem var izdzēst tikai tavu paša sūtīto šifrēto ziņu.</translation>
+        <translation>Visiem var izdzēst tikai jūsu paša sūtīto šifrēto ziņu.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Kā vēlies dzēst šo ziņu? To nevar atsaukt.</translation>
+        <translation>Kā vēlaties dzēst šo ziņu? To nevar atsaukt.</translation>
     </message>
 </context>
 <context>
@@ -1557,11 +1557,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tavs profils tiek izveidots šajā tālrunī. Nav vajadzīgs ne tālruņa numurs, ne reģistrācija.</translation>
+        <translation>Jūsu profils tiek izveidots šajā tālrunī. Nav vajadzīgs ne tālruņa numurs, ne reģistrācija.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Publiska kataloga nav. Citi tevi sasniedz, skenējot tavu ielūguma kodu vai atverot tavu ielūguma saiti.</translation>
+        <translation>Publiska kataloga nav. Citi jūs sasniedz, skenējot jūsu ielūguma kodu vai atverot jūsu ielūguma saiti.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1630,7 +1630,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Pamest %1? Tikai dalībnieks var tevi pievienot atpakaļ.</translation>
+        <translation>Pamest %1? Tikai dalībnieks var jūs pievienot atpakaļ.</translation>
     </message>
 </context>
 <context>
@@ -2246,7 +2246,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Ja lasīšanas apstiprinājumi ir izslēgti, tu neredzēsi arī citu lasīšanas apstiprinājumus.</translation>
+        <translation>Ja lasīšanas apstiprinājumi ir izslēgti, jūs neredzēsiet arī citu lasīšanas apstiprinājumus.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2277,7 +2277,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Neizdevās sasniegt releju. Mēģini citu.</translation>
+        <translation>Neizdevās sasniegt releju. Mēģiniet citu.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2300,7 +2300,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Iestati savu profilu</translation>
+        <translation>Iestatiet savu profilu</translation>
     </message>
 </context>
 <context>
@@ -2426,7 +2426,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Izvēlies sarunu</translation>
+        <translation>Izvēlieties sarunu</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2658,11 +2658,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Izveido rezerves kopiju otrā ierīcē, iekopē failu šeit un tad izvēlies to.</translation>
+        <translation>Izveidojiet rezerves kopiju otrā ierīcē, iekopējiet failu šeit un tad izvēlieties to.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Šis profils jau ir šajā tālrunī. Atver to profilu sarakstā.</translation>
+        <translation>Šis profils jau ir šajā tālrunī. Atveriet to profilu sarakstā.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2674,7 +2674,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Šis nav otras ierīces kods. Izmanto kodu, ko rāda otra ierīce.</translation>
+        <translation>Šis nav otras ierīces kods. Izmantojiet kodu, ko rāda otra ierīce.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2682,11 +2682,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Šajā ierīcē nav kameras. Tā vietā vari atjaunot no dublējuma faila.</translation>
+        <translation>Šajā ierīcē nav kameras. Tā vietā varat atjaunot no dublējuma faila.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Otrā ierīcē dodies uz Iestatījumiem un pieskaries „Pievienot otru ierīci“. Abām ierīcēm jābūt vienā tīklā.</translation>
+        <translation>Otrā ierīcē dodieties uz Iestatījumiem un pieskarieties „Pievienot otru ierīci“. Abām ierīcēm jābūt vienā tīklā.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2752,7 +2752,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Pavelc uz priekšu pie savām sarunām.</translation>
+        <translation>Pavelciet uz priekšu pie savām sarunām.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2772,15 +2772,15 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profils tika pārsūtīts uz tavu otru ierīci. Abas ierīces tagad saņem visas jaunās ziņas.</translation>
+        <translation>Profils tika pārsūtīts uz jūsu otru ierīci. Abas ierīces tagad saņem visas jaunās ziņas.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Otrā ierīcē izvēlies „Pievienot kā otru ierīci“ un noskenē šo kodu. Abām ierīcēm jābūt vienā tīklā.</translation>
+        <translation>Otrā ierīcē izvēlieties „Pievienot kā otru ierīci“ un noskenējiet šo kodu. Abām ierīcēm jābūt vienā tīklā.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Parūpējies, lai šo kodu neredzētu neviens nevēlams vērotājs vai kamera. Šis profils nesaņem ziņas, kamēr kods ir redzams.</translation>
+        <translation>Parūpējieties, lai šo kodu neredzētu neviens nevēlams vērotājs vai kamera. Šis profils nesaņem ziņas, kamēr kods ir redzams.</translation>
     </message>
 </context>
 <context>
@@ -2948,12 +2948,12 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Rādīt tavu profilu sarunu sarakstā</translation>
+        <translation>Rādīt jūsu profilu sarunu sarakstā</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Rāda tava profila attēlu un vārdu sarunu saraksta augšā.</translation>
+        <translation>Rāda jūsu profila attēlu un vārdu sarunu saraksta augšā.</translation>
     </message>
 </context>
 <context>
@@ -3006,7 +3006,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Show notifications for replies to your messages in muted groups</source>
-        <translation>Rādīt paziņojumus par atbildēm uz tavām ziņām apklusinātās grupās</translation>
+        <translation>Rādīt paziņojumus par atbildēm uz jūsu ziņām apklusinātās grupās</translation>
     </message>
 </context>
 <context>
@@ -3059,7 +3059,7 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Noņem klikšķu identifikatorus un kampaņu birkas no saitēm, ko sūti.</translation>
+        <translation>Noņem klikšķu identifikatorus un kampaņu birkas no saitēm, ko sūtāt.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3994,7 +3994,7 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Iestati savu profilu</translation>
+        <translation>Iestatiet savu profilu</translation>
     </message>
 </context>
 </TS>

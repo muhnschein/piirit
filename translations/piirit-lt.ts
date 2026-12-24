@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Nepavyko pasiekti retransliatoriaus. Pabandyk kitą.</translation>
+        <translation>Nepavyko pasiekti retransliatoriaus. Pabandykite kitą.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -352,7 +352,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Išsaugo tavo žinutes, kontaktus ir ištisinio šifravimo nustatymus į atsarginės kopijos failą. Laikyk šį failą saugioje vietoje.</translation>
+        <translation>Išsaugo jūsų žinutes, kontaktus ir ištisinio šifravimo nustatymus į atsarginės kopijos failą. Laikykite šį failą saugioje vietoje.</translation>
     </message>
 </context>
 <context>
@@ -1180,11 +1180,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Visiems galima ištrinti tik tavo paties išsiųstą šifruotą žinutę.</translation>
+        <translation>Visiems galima ištrinti tik jūsų pačių išsiųstą šifruotą žinutę.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Kaip nori ištrinti šią žinutę? To nebus galima atšaukti.</translation>
+        <translation>Kaip norite ištrinti šią žinutę? To nebus galima atšaukti.</translation>
     </message>
 </context>
 <context>
@@ -1557,11 +1557,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tavo profilis sukuriamas šiame telefone. Nereikia nei telefono numerio, nei registracijos.</translation>
+        <translation>Jūsų profilis sukuriamas šiame telefone. Nereikia nei telefono numerio, nei registracijos.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Viešo katalogo nėra. Kiti tave pasiekia nuskaitydami tavo kvietimo kodą arba atidarydami tavo kvietimo nuorodą.</translation>
+        <translation>Viešo katalogo nėra. Kiti jus pasiekia nuskaitydami jūsų kvietimo kodą arba atidarydami jūsų kvietimo nuorodą.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1630,7 +1630,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Išeiti iš %1? Tik narys gali tave vėl pridėti.</translation>
+        <translation>Išeiti iš %1? Tik narys gali jus vėl pridėti.</translation>
     </message>
 </context>
 <context>
@@ -1996,7 +1996,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kontaktui pridėti naudok „QR kodas“ pokalbių sąraše.</translation>
+        <translation>Kontaktui pridėti naudokite „QR kodas“ pokalbių sąraše.</translation>
     </message>
 </context>
 <context>
@@ -2277,7 +2277,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Nepavyko pasiekti retransliatoriaus. Pabandyk kitą.</translation>
+        <translation>Nepavyko pasiekti retransliatoriaus. Pabandykite kitą.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2300,7 +2300,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nustatyk savo profilį</translation>
+        <translation>Nustatykite savo profilį</translation>
     </message>
 </context>
 <context>
@@ -2426,7 +2426,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Pasirink pokalbį</translation>
+        <translation>Pasirinkite pokalbį</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2658,11 +2658,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Padaryk atsarginę kopiją kitame įrenginyje, nukopijuok failą čia ir tada jį pasirink.</translation>
+        <translation>Padarykite atsarginę kopiją kitame įrenginyje, nukopijuokite failą čia ir tada jį pasirinkite.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Šis profilis jau yra šiame telefone. Atverk jį profilių sąraše.</translation>
+        <translation>Šis profilis jau yra šiame telefone. Atverkite jį profilių sąraše.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2674,7 +2674,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Tai ne antrojo įrenginio kodas. Naudok kodą, kurį rodo kitas įrenginys.</translation>
+        <translation>Tai ne antrojo įrenginio kodas. Naudokite kodą, kurį rodo kitas įrenginys.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2682,11 +2682,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Šiame įrenginyje nėra kameros. Vietoj to gali atkurti iš atsarginės kopijos failo.</translation>
+        <translation>Šiame įrenginyje nėra kameros. Vietoj to galite atkurti iš atsarginės kopijos failo.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Kitame įrenginyje eik į Nustatymus ir bakstelėk „Pridėti antrą įrenginį“. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
+        <translation>Kitame įrenginyje eikite į Nustatymus ir bakstelėkite „Pridėti antrą įrenginį“. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
     </message>
     <message>
         <source>Transferring…</source>
@@ -2772,15 +2772,15 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profilis perkeltas į tavo antrą įrenginį. Abu įrenginiai dabar gauna visas naujas žinutes.</translation>
+        <translation>Profilis perkeltas į jūsų antrą įrenginį. Abu įrenginiai dabar gauna visas naujas žinutes.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Kitame įrenginyje pasirink „Pridėti kaip antrą įrenginį“ ir nuskaityk šį kodą. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
+        <translation>Kitame įrenginyje pasirinkite „Pridėti kaip antrą įrenginį“ ir nuskaitykite šį kodą. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Pasirūpink, kad šio kodo nematytų joks nepageidaujamas stebėtojas ar kamera. Šis profilis negauna žinučių tol, kol kodas rodomas.</translation>
+        <translation>Pasirūpinkite, kad šio kodo nematytų joks nepageidaujamas stebėtojas ar kamera. Šis profilis negauna žinučių tol, kol kodas rodomas.</translation>
     </message>
 </context>
 <context>
@@ -2948,12 +2948,12 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Rodyti tavo profilį pokalbių sąraše</translation>
+        <translation>Rodyti jūsų profilį pokalbių sąraše</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Rodo tavo profilio nuotrauką ir vardą pokalbių sąrašo viršuje.</translation>
+        <translation>Rodo jūsų profilio nuotrauką ir vardą pokalbių sąrašo viršuje.</translation>
     </message>
 </context>
 <context>
@@ -3059,7 +3059,7 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Pašalina paspaudimų identifikatorius ir kampanijų žymas iš tavo siunčiamų nuorodų.</translation>
+        <translation>Pašalina paspaudimų identifikatorius ir kampanijų žymas iš jūsų siunčiamų nuorodų.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3994,7 +3994,7 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nustatyk savo profilį</translation>
+        <translation>Nustatykite savo profilį</translation>
     </message>
 </context>
 </TS>
