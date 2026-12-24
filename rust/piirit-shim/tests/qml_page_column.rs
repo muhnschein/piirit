@@ -72,16 +72,14 @@ fn a_covered_page_keeps_its_height_and_place() {
         steps.push(("scrolled", call!("scroll", 700)));
         call!("show", false);
         steps.push(("covered", call!("rows", 300)));
-        call!("show", true);
+        // Dark screen lays nothing out: rows still without height.
+        steps.push(("shown, not laid out", call!("show", true)));
         steps.push(("back", call!("rows", 1200)));
-        // Rows gone meanwhile, nothing else changing on the way back.
+        // Row gone meanwhile.
         call!("show", false);
-        call!("rows", 900);
+        call!("rows", 300);
         call!("show", true);
-    });
-    plan.after(1, move || unsafe {
-        let steps = &mut *steps_ptr;
-        steps.push(("shorter meanwhile", call!("at")));
+        steps.push(("shorter meanwhile", call!("rows", 900)));
         (*engine_ptr).quit();
     });
     plan.run();
@@ -98,6 +96,7 @@ fn a_covered_page_keeps_its_height_and_place() {
         ("rows added", "1200@0"),
         ("scrolled", "1200@700"),
         ("covered", "1200@700"),
+        ("shown, not laid out", "1200@700"),
         ("back", "1200@700"),
         ("shorter meanwhile", "900@500"),
     ];
