@@ -507,7 +507,9 @@ fn apply_live(key: Key) {
 pub(crate) fn pump() {
     let job = with(|hub| {
         if let Some(run) = hub.running.as_mut() {
-            if !run.requeue && !schedule::may_run(run.job.kind, &hub.conditions) {
+            // Stopped already: dropped for good, or paused.
+            let stopping = run.cancel.load(Ordering::Relaxed);
+            if !stopping && !schedule::may_run(run.job.kind, &hub.conditions) {
                 run.requeue = true;
                 run.cancel.store(true, Ordering::Relaxed);
             }
