@@ -37,9 +37,9 @@ Page {
     /// Video being recorded: recorder's word.
     readonly property bool recording:
         camera.videoRecorder.recorderState === page.recordingState
-    /// Video recording or finishing: camera runs in background.
+    /// Video recording or finishing.
     readonly property bool filming: page.recording || page.stopping
-    /// Capture not written yet: leaving loses it.
+    /// Capture not written yet: leaving or stopping camera loses it.
     readonly property bool making: page.filming || page.taking
     /// App in front. Writable: tests set it.
     property bool appActive: Qt.application.state === Qt.ApplicationActive
@@ -243,7 +243,7 @@ Page {
 
     /// Still <-> video switch, camera stopped (as platform camera).
     function setMode(index) {
-        if (index === page.mode || page.recording || page.stopping || page.done) {
+        if (index === page.mode || page.making || page.done) {
             return
         }
         selfTimer.stop()
@@ -259,7 +259,7 @@ Page {
     /// Other side or back lens; zoom and tap focus reset.
     function useCamera(deviceId) {
         if (deviceId.length === 0 || deviceId === camera.deviceId
-                || page.recording || page.stopping || page.done) {
+                || page.making || page.done) {
             return
         }
         selfTimer.stop()
@@ -477,8 +477,8 @@ Page {
             if (page.recording) {
                 page.stopRecording()
             }
-            // Video being finished: camera goes with its file, or by `stopFallback`.
-            if (!page.stopping) {
+            // Capture being written: camera goes with its file, or by `stopFallback`, `takingLimit`.
+            if (!page.making) {
                 camera.stop()
             }
         }
@@ -505,16 +505,17 @@ Page {
         }
     }
 
-    // Off in background or screen off, except video recording or finishing.
+    // Off in background or screen off, except capture being made: stopped camera drops it.
     onAppActiveChanged: page.followApp()
-    // Recording ends in background: camera goes then.
-    onFilmingChanged: {
-        if (!page.filming && !page.appActive) {
-            page.followApp()
+    // Made or given up out of sight: camera goes then.
+    onMakingChanged: {
+        if (!page.making && !page.shown) {
+            selfTimer.stop()
+            camera.stop()
         }
     }
     function followApp() {
-        if (page.status !== PageStatus.Active || page.done || page.filming) {
+        if (page.status !== PageStatus.Active || page.done || page.making) {
             return
         }
         if (page.appActive) {
