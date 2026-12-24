@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use qmetaobject::*;
 
 use crate::qr::cache_file;
+use crate::reasons;
 
 /// Captures dir in cache.
 const CAPTURES_DIR: &str = "captures";
@@ -125,7 +126,6 @@ impl Captures {
         match kept {
             Ok(path) => path.to_string_lossy().into_owned().into(),
             Err(err) => {
-                eprintln!("piirit: keeping what was shared: {err}");
                 self.error(err.into());
                 QString::default()
             }
@@ -159,7 +159,7 @@ const NAME_BYTES: usize = 200;
 /// `text` into a new file in `dir` (made if absent) called `name`, numbered while taken: earlier
 /// one may wait on another chat's bar. Only last part of `name` counts, other app chose it.
 fn write_named(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|err| err.to_string())?;
+    std::fs::create_dir_all(dir).map_err(|err| reasons::not_saved(&err))?;
     let given = Path::new(name);
     let extension = given
         .extension()
@@ -188,15 +188,17 @@ fn write_named(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
             .open(&path);
         match made {
             Ok(mut file) => {
-                return file
-                    .write_all(text.as_bytes())
-                    .map(|()| path)
-                    .map_err(|err| err.to_string());
+                if let Err(err) = file.write_all(text.as_bytes()) {
+                    // Cut-off copy of no use.
+                    std::fs::remove_file(&path).ok();
+                    return Err(reasons::not_saved(&err).to_string());
+                }
+                return Ok(path);
             }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists && number < 99 => {
                 number = number.saturating_add(1);
             }
-            Err(err) => return Err(err.to_string()),
+            Err(err) => return Err(reasons::not_saved(&err).to_string()),
         }
     }
 }
@@ -367,6 +369,9 @@ mod tests {
         // Over file system's 255 bytes, cut between characters.
         let long = kept(&format!("{}.vcf", "ä".repeat(300)));
         assert_eq!(long, format!("{}.vcf", "ä".repeat(100)));
+        // File in directory's place: reader gets a reason, not system's words.
+        let blocked = write_named(&dir.join("Ada.vcf"), "a.vcf", "words");
+        assert_eq!(blocked, Err(crate::reasons::NOT_SAVED.to_string()));
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 

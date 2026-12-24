@@ -113,6 +113,11 @@ const PROBE_QML: &str = r"
             })
             return names.join(',') + ' ' + JSON.stringify(pageStack.given)
         }
+        // Page in front, and what it was told went wrong.
+        function inFront(on) {
+            pageStack.currentPage = on === 'yes' ? chat.item : null
+            return chat.item.errorMessage
+        }
         function field(text) {
             var item = findIn(chat.item, 'messageField')
             if (text.length > 0) { item.text = text }
@@ -261,6 +266,14 @@ fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
         probe.call("share", &["shareText", &unnamed]),
         took(&captures.join("contact.vcf").to_string_lossy(), "")
     );
+
+    // Contact that cannot be written: app opens and says so.
+    std::fs::remove_dir_all(&captures).expect("captures gone");
+    std::fs::write(&captures, "").expect("file in their place");
+    probe.call("inFront", &["yes"]);
+    assert_eq!(probe.call("share", &["shareText", &contact]), "activate;");
+    assert_eq!(probe.call("inFront", &["no"]), "not saved");
+    std::fs::remove_file(&captures).expect("file gone");
 }
 
 fn what_the_window_does_with_it(probe: &mut Probe) {

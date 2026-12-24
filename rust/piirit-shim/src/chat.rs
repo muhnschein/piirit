@@ -2437,7 +2437,7 @@ async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &
             .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
             .await
         {
-            eprintln!("piirit: remove_draft: {err}");
+            eprintln!("piirit: remove_draft: {err:#}");
         }
     }
 }

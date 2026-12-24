@@ -314,7 +314,7 @@ impl Stream {
 
 /// Write error text.
 fn write_failed(err: std::io::Error) -> String {
-    format!("the voice message could not be written: {err}")
+    crate::reasons::not_saved(&err).to_string()
 }
 
 /// Read error text.

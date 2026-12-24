@@ -412,6 +412,7 @@ impl ContactList {
                     Some(path) => rpc
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
+                        .map_err(|err| eprintln!("piirit: set_chat_profile_image: {err:#}"))
                         .is_err(),
                     None => false,
                 };

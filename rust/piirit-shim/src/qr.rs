@@ -133,8 +133,7 @@ pub(crate) fn cache_home() -> Result<std::path::PathBuf, String> {
 pub(crate) fn cache_file(name: &str) -> Result<std::path::PathBuf, String> {
     let path = cache_home()?.join("piirit/piirit").join(name);
     let dir = path.parent().unwrap_or(&path);
-    std::fs::create_dir_all(dir)
-        .map_err(|err| format!("cannot create cache dir {}: {err}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(path)
 }
 
@@ -168,7 +167,7 @@ pub(crate) fn write_pgm(size: usize, modules: &str, path: &std::path::Path) -> R
     }
     let mut bytes = format!("P5\n{edge} {edge}\n255\n").into_bytes();
     bytes.extend_from_slice(&pixels);
-    std::fs::write(path, bytes).map_err(|err| format!("cannot write {}: {err}", path.display()))
+    std::fs::write(path, bytes).map_err(|err| crate::reasons::not_saved(&err).to_string())
 }
 
 /// Name per text: different texts, different files.

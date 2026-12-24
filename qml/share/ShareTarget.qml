@@ -56,6 +56,14 @@ Item {
     // Where shared contact is written: core takes files.
     Captures {
         id: captures
+        // Nothing to pick a chat for: page in front says why.
+        onError: {
+            appWindow.activate()
+            var page = appWindow.pageStack.currentPage
+            if (page && page.errorMessage !== undefined) {
+                page.errorMessage = message
+            }
+        }
     }
 
     /// File name for contact card or note handed over as text; empty: it is text.
