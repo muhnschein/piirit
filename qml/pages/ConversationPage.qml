@@ -623,7 +623,6 @@ Page {
         anchors.top: conversationHeader.bottom
         width: parent.width
         height: Math.max(pinnedBar.height, sharingBar.height)
-        onHeightChanged: listView.keepEnd()
 
         PinnedBar {
             id: pinnedBar
@@ -838,7 +837,6 @@ Page {
             right: parent.right
             bottom: inputRow.top
         }
-        onHeightChanged: listView.keepEnd()
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
         fileName: page.attachmentName

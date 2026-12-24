@@ -206,9 +206,9 @@ SilicaListView {
         }
     }
 
-    /// View resized by a bar beside it (pinned message, picked file): Flickable keeps its top, so
-    /// newest would slide under the edge. Following view returns to end.
-    function keepEnd() {
+    // View resized (keyboard, bars, growing field): Flickable keeps its top, so newest would slide
+    // under the edge.
+    onHeightChanged: {
         if (root.following && !root.menuOpen) {
             toEnd.restart()
         }
