@@ -82,6 +82,13 @@ const PROBE_QML: &str = r"
         function nameless() { camera().videoRecorder.actualLocation = ''; return 'ok' }
         function fire(name) { find(loader.item, name).triggered(); return answer() }
         function running() { return '' + camera().running }
+        function front(active) { loader.item.appActive = active === 'yes'; return running() }
+        // Other lens, then video: neither while a picture is written.
+        function turned() {
+            loader.item.useCamera('front-0')
+            loader.item.setMode(1)
+            return camera().deviceId === 'front-0' || loader.item.mode === 1 ? 'turned' : 'kept'
+        }
         function timer(name) { return '' + find(loader.item, name).running }
         function look() {
             return 'running=' + camera().running + ' filming=' + loader.item.filming
@@ -226,6 +233,30 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
     assert_eq!(call("swipe", &[]), "leaves");
     assert_eq!(call("timer", &["takingLimit"]), "false");
+
+    // Camera stopped or turned while writing drops the picture.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    assert_eq!(call("front", &["no"]), "true", "stopped in background");
+    assert_eq!(call("front", &["yes"]), "true");
+    assert_eq!(call("turned", &[]), "kept");
+    let file = call("still", &[]);
+    assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    call("covered", &[]);
+    assert_eq!(call("running", &[]), "true", "stopped under call page");
+
+    // Camera out of sight goes once nothing is being written.
+    call("fire", &["takingLimit"]);
+    assert_eq!(call("running", &[]), "false", "runs under call page");
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    call("front", &["no"]);
+    call("failed", &[]);
+    assert_eq!(call("running", &[]), "false", "runs in background");
+    assert_eq!(call("front", &["yes"]), "true");
+    assert_eq!(call("turned", &[]), "turned");
 
     // Not written: free to leave at once.
     assert_eq!(call("load", &[&page]), "ok");
