@@ -9,7 +9,7 @@
 //! shown only while this writes.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -190,9 +190,7 @@ async fn export(
     let mut written = written.into_iter();
     match (written.next(), written.next()) {
         (Some(one), None) if cancelled.load(Ordering::SeqCst) => {
-            let removed =
-                off_the_runtime(move || std::fs::remove_file(one).map_err(|err| err.to_string()));
-            if let Err(err) = removed.await {
+            if let Err(err) = off_the_runtime(move || discard(&one)).await {
                 eprintln!("piirit: removing a cancelled backup: {err}");
             }
             Err("cancelled".to_string())
@@ -223,6 +221,11 @@ where
 fn prepare(folder: &str) -> Result<BTreeSet<PathBuf>, String> {
     std::fs::create_dir_all(folder).map_err(|err| format!("cannot use {folder}: {err}"))?;
     Ok(tars_in(folder))
+}
+
+/// Delete backup nobody wants. Plain fn for `off_the_runtime`.
+fn discard(backup: &Path) -> Result<(), String> {
+    std::fs::remove_file(backup).map_err(|err| err.to_string())
 }
 
 /// `.tar` files in folder; none if unreadable.

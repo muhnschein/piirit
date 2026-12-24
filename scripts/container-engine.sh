@@ -54,12 +54,13 @@ ctr_run() {
 
 # Pull, tried again after a pause: a registry drops a connection now and then.
 pull_image() {
+    wanted=$1
     for pause in 10 20 40; do
-        "$engine" pull "$1" && return 0
-        echo "$prog: could not pull $1; again in $pause s" >&2
+        "$engine" pull "$wanted" && return 0
+        echo "$prog: could not pull $wanted; again in $pause s" >&2
         sleep "$pause"
     done
-    "$engine" pull "$1"
+    "$engine" pull "$wanted"
     return
 }
 
