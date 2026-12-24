@@ -1152,9 +1152,9 @@ Page {
     /// File on bar still shrinking: holds send. Not while editing.
     readonly property bool videoPreparing: messages.preparing && !page.editing
 
-    /// What send sends. Editing: text only.
+    /// What send sends (`lateDraft` alone: once seen). Editing: text only.
     readonly property bool hasSomethingToSend:
-        textField.text.trim().length > 0
+        (page.editing ? textField.text : page.seenWords()).trim().length > 0
         // Word still being typed: send commits it.
         || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)

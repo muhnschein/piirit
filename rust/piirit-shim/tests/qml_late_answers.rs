@@ -177,6 +177,16 @@ const PROBE_QML: &str = r"
             loader.item.inFront = false
             messages().draft_more.connect(tapLater)
         }
+        // Button once words are out and old draft stands alone, and later.
+        property string looks: ''
+        function reopenTypeTapAndLook() {
+            typeAnew()
+            messages().draft_more.connect(tap)
+            messages().sent.connect(function () { look(); waiting = 'yes'; lookLater.start() })
+        }
+        function look() { looks += loader.item.hasSomethingToSend + ' ' }
+        Timer { id: lookLater; interval: 3000; onTriggered: { look(); waiting = '' } }
+        function lookedAt() { return looks }
         function tapLater() { waiting = 'yes'; later.start() }
         // Longer than `lateDraftSeen`.
         Timer { id: later; interval: 3000; onTriggered: tap() }
@@ -858,6 +868,24 @@ fn a_tap_on_send_as_the_draft_lands_leaves_the_draft() {
     let (sent, field, stored) = sent_as_the_draft_lands("late-tap", &["reopenTypeAndTap"]);
     assert_eq!(sent, ["on my way"]);
     assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_left_alone_can_be_sent_once_it_was_seen() {
+    let (looks, _) = run(&Case {
+        name: "late-alone",
+        first: "typeDraft",
+        held: "misc_set_draft",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after: &["reopenTypeTapAndLook"],
+        reopened: false,
+        state: "lookedAt",
+    });
+    assert_eq!(
+        looks, "false true ",
+        "button lit but dead, or dead for good"
+    );
 }
 
 #[test]
