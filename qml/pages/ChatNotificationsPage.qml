@@ -5,7 +5,7 @@ import "../js/Mute.js" as Mute
 
 /*
  * Chat's notifications: on, or off for how long. Active choice marked, with time left.
- * Swipe back saves, once, if changed. Muted with end not known (other device): none marked.
+ * Swipe back saves, once, if changed or a length was tapped. Muted with end not known (other device): none marked.
  */
 Page {
     id: page
@@ -38,7 +38,9 @@ Page {
 
     property bool saved: false
     function save() {
-        if (!page.saved && page.chosen !== -2 && page.chosen !== page.current) {
+        // Same length again starts anew: ends later.
+        if (!page.saved && page.chosen !== -2
+                && (page.chosen > 0 || page.chosen !== page.current)) {
             page.saved = true
             page.picked(page.chosen)
         }
