@@ -3773,6 +3773,11 @@ Si vous utilisiez des discussions non chiffrées, elles ne sont pas perdues et r
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Enregistrement %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Message vocal</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

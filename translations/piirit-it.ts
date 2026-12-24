@@ -3773,6 +3773,11 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Registrazione %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Messaggio vocale</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

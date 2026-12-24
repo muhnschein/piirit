@@ -2899,7 +2899,9 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let found = state.chat_order.iter().copied().find(|chat| {
-                        !state.is_group(*chat)
+                        // As core: a blocked contact's chat is not found.
+                        !state.blocked.contains(&contact)
+                            && !state.is_group(*chat)
                             && !state.is_channel(*chat)
                             && !state.deleted_chats.contains(chat)
                             && state.members(*chat) == vec![contact]

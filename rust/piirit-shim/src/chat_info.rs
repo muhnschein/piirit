@@ -571,7 +571,17 @@ impl ChatInfo {
     /// Block contact.
     pub fn block_contact(&mut self, contact_id: u32) {
         let account_id = self.account_id;
-        self.call_then_close("block_contact", (account_id, contact_id));
+        if account_id == 0 || contact_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let done = self.stored_callback(Outcome::Closed);
+        runtime.spawn(async move {
+            done(crate::contacts::block_contact(&rpc, account_id, contact_id).await);
+        });
     }
 
     /// Find, or make, chat with member.

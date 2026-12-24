@@ -1009,6 +1009,7 @@ Page {
             // media-quality bit rate.
             limitBytes: messages.attachment_limit
             mediaQuality: Settings.mediaQuality === 1 ? 1 : 0
+            callBusy: typeof appWindow !== "undefined" && appWindow.callBusy === true
             onRecorded: {
                 page.errorMessage = ""
                 page.pendingVoice = path

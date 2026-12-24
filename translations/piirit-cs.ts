@@ -3788,6 +3788,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Nahrávání %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Hlasová zpráva</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

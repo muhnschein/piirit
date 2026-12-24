@@ -3784,6 +3784,11 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Se înregistrează %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Mesaj vocal</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
