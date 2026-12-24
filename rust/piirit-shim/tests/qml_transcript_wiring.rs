@@ -32,6 +32,7 @@ const PROBE_QML: &str = r"
             property bool charger_ready: false
             property int mode: 0
             property string languages: 'en,de'
+            function download_model() { calls += 'model;' }
         }
 
         // One message's Transcript; test sets state.
@@ -157,6 +158,7 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
+        function setModel(state) { transcriber.model_state = state; return 'ok' }
         function setCharger(charging, ready) {
             transcriber.mode = 1
             transcriber.charging = charging
@@ -253,6 +255,13 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         common::record(&s, "low-bubble", call!("bubble", 0));
         call!("setCharger", true, true);
         common::record(&s, "ready-bubble", call!("bubble", 0));
+
+        // Queued on its own, model not there: "Try again" fetches it, leaves message as is.
+        call!("setModel", 3);
+        common::record(&s, "nomodel-bubble", call!("bubble", 0));
+        call!("tapButton", 0);
+        common::record(&s, "nomodel-asked", call!("heard"));
+        call!("setModel", 2);
 
         // Other language: bubble skips language check on its button.
         call!(
@@ -383,6 +392,14 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         value("ready-bubble"),
         "Waiting for other voice messages to be transcribed.|-",
         "a bubble still waits for the charger once the battery lets it run. {context}"
+    );
+    assert_eq!(
+        (value("nomodel-bubble"), value("nomodel-asked")),
+        (
+            "The speech model could not be downloaded.|Try again".to_string(),
+            "model;".to_string()
+        ),
+        "Try again does not fetch the model, or takes the message for tapped. {context}"
     );
     assert_eq!(
         value("other-bubble"),

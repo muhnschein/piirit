@@ -773,6 +773,7 @@ pub(crate) fn transcribe(key: Key, reading: Reading) {
     if !enabled || running {
         return;
     }
+    fetch_model();
     if moved {
         refresh(key);
         pump();
@@ -803,6 +804,16 @@ pub(crate) fn transcribe(key: Key, reading: Reading) {
             .map_err(|err| err.to_string());
         done(message.map(|message| voice_of(key.0, key.1, &message)));
     });
+}
+
+/// Tap needs model: failed or stopped download starts again; no-op while it runs or model is
+/// there. Deferred: caller is a `Transcript` borrowed for its tap.
+fn fetch_model() {
+    queued_callback(|()| {
+        if let Some(transcriber) = with(|hub| hub.transcriber.clone()).as_pinned() {
+            transcriber.borrow_mut().download_model();
+        }
+    })(());
 }
 
 /// Job stand-in for a tap that never got as far as the queue.
@@ -1160,6 +1171,7 @@ pub(crate) fn transcribe_chat(account: u32, chat: u32) {
     if !with(|hub| hub.conditions.enabled) {
         return;
     }
+    fetch_model();
     let Some((rpc, runtime)) = connection() else {
         return;
     };

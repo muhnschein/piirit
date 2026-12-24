@@ -96,8 +96,11 @@ pub struct Transcriber {
     pub model_error: qt_property!(QString; NOTIFY model_changed),
     /// Emitted when model state changes.
     pub model_changed: qt_signal!(),
-    /// Fetch model (resumes partial file). Starts on its own when enabled with none on phone.
+    /// Fetch model (resumes partial file). Starts on its own when enabled with none on phone;
+    /// a tap on a voice message starts a failed one again.
     pub download_model: qt_method!(fn(&mut self)),
+    /// Network is back: download that failed for want of it starts again.
+    pub network_returned: qt_method!(fn(&mut self)),
     /// Stop download; partial file kept for resume.
     pub cancel_download: qt_method!(fn(&mut self)),
 
@@ -124,6 +127,8 @@ pub struct Transcriber {
     generation: u64,
     /// Download started by itself since switched on.
     auto_started: bool,
+    /// Download failed on network, not on file or disk.
+    offline: bool,
 }
 
 impl Transcriber {
@@ -291,6 +296,13 @@ impl Transcriber {
         }
     }
 
+    /// Network is back.
+    pub fn network_returned(&mut self) {
+        if self.model_state == MODEL_FAILED && self.offline {
+            self.download_model();
+        }
+    }
+
     /// Part hashed: fetch rest, or check it if whole.
     fn resume(&mut self, hash: Hasher) {
         self.hashing = false;
@@ -343,6 +355,11 @@ impl Transcriber {
                     (Err(err), _) => self.fail_model(err),
                 }
             }
+            FetchEvent::Lost(err) => {
+                self.fetch = None;
+                self.fail_model(err);
+                self.offline = true;
+            }
         }
     }
 
@@ -367,6 +384,7 @@ impl Transcriber {
 
     fn fail_model(&mut self, error: String) {
         eprintln!("piirit: speech model: {error}");
+        self.offline = false;
         self.set_model(MODEL_FAILED, self.model_permille, error);
     }
 

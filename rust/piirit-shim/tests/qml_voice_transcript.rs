@@ -32,6 +32,7 @@ const PROBE_QML: &str = r"
             loader.item.transcribeSelectedRequested.connect(function () {
                 asked += 'selected;'
             })
+            loader.item.modelRequested.connect(function () { asked += 'model;' })
             loader.item.stopRequested.connect(function () { asked += 'stop;' })
             return 'ok'
         }
@@ -206,6 +207,15 @@ fn each_state_shows_its_line_and_its_button() {
         show!(r#"{"transcriptState": 1, "manual": true, "modelState": 1, "modelPermille": 345}"#);
         common::record(&s, "5-model", call!("drawn"));
 
+        show!(r#"{"transcriptState": 1, "modelState": 3, "modelPermille": 345}"#);
+        common::record(&s, "5-nomodel", call!("drawn"));
+        common::record(
+            &s,
+            "5-tap",
+            call!("click", QString::from("transcriptButton")),
+        );
+        common::record(&s, "5-asked", call!("heard"));
+
         show!(r#"{"transcriptState": 2, "permille": 0}"#);
         common::record(&s, "6-starting", call!("drawn"));
         common::record(&s, "6-starting-busy", call!("busy"));
@@ -351,6 +361,11 @@ fn each_state_shows_its_line_and_its_button() {
             "5-model",
             "model|Downloading the speech model… 34%|-|-|-|yes|no|visible",
         ),
+        // #592: failed download, tapped or not.
+        (
+            "5-nomodel",
+            "nomodel|The speech model could not be downloaded.|Try again|-|-|no|no|visible",
+        ),
         // #325: up to 30 s of sound, engine says 0 till it is done.
         ("6-starting", "running|Transcribing…|-|-|-|no|no|visible"),
         ("6-under-one", "running|Transcribing…|-|-|-|no|no|visible"),
@@ -412,6 +427,12 @@ fn each_state_shows_its_line_and_its_button() {
             "transcribe:false;".to_string()
         ),
         "Transcribe now did not ask to run it ahead of the charger or battery saving. {context}"
+    );
+    assert_eq!(
+        value("5-asked"),
+        "model;",
+        "Try again on a queued one did not ask for the model, or moved it ahead as if tapped. \
+         {context}"
     );
     assert_eq!(
         (value("6-starting-busy"), value("6-busy")),

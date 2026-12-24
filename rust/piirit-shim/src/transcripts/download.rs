@@ -44,7 +44,8 @@ cpp! {{
         void *user = nullptr;
     };
 
-    // kind: 0 progress, 1 done (text = hex digest), 2 failed (text = why).
+    // kind: 0 progress, 1 done (text = hex digest), 2 failed (text = why),
+    // 4 network failed (text = why).
     static void piirit_fetch_report(PiiritFetch *f, int kind, const QString &text) {
         void *user = f->user;
         qint64 written = f->written;
@@ -126,7 +127,9 @@ cpp! {{
         if (!f->error.isEmpty()) {
             piirit_fetch_report(f, 2, f->error);
         } else if (f->reply->error() != QNetworkReply::NoError) {
-            piirit_fetch_report(f, 2, f->reply->errorString());
+            // Below 200: network or proxy, not host's answer.
+            int kind = int(f->reply->error()) < 200 ? 4 : 2;
+            piirit_fetch_report(f, kind, f->reply->errorString());
         } else if (!flushed) {
             piirit_fetch_report(f, 2, QStringLiteral("could not write the model: ") + f->file->errorString());
         } else {
@@ -205,6 +208,8 @@ pub(crate) enum FetchEvent {
     Progress(u64),
     /// Ended: hex SHA-256 of whole file, or why not.
     Done(Result<String, String>),
+    /// Ended: network failed, and why.
+    Lost(String),
 }
 
 /// Called from inside Qt signal: must not drop [`Fetch`] there (pass a `queued_callback`).
@@ -214,6 +219,7 @@ fn event(kind: i32, written: i64, text: &QString) -> FetchEvent {
     match kind {
         0 => FetchEvent::Progress(u64::try_from(written).unwrap_or(0)),
         1 => FetchEvent::Done(Ok(text.to_string())),
+        4 => FetchEvent::Lost(text.to_string()),
         _ => FetchEvent::Done(Err(text.to_string())),
     }
 }

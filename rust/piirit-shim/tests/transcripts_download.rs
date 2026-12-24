@@ -29,6 +29,7 @@ const PROBE_QML: &str = r"
         function act(what) {
             if (what === 'cancel') transcriber.cancel_download()
             else if (what === 'download') transcriber.download_model()
+            else if (what === 'network') transcriber.network_returned()
             else if (what === 'off') transcriber.enabled = false
             else if (what === 'on') transcriber.enabled = true
         }
@@ -137,6 +138,8 @@ fn the_model_downloads_resumes_and_is_checked() {
             log.borrow_mut().push(("damaged", report()));
             log.borrow_mut()
                 .push(("part after damaged", size_of(&part)));
+            act("network");
+            log.borrow_mut().push(("network returned", report()));
             // Part left by an older run; host will ignore the range.
             std::fs::write(&part, vec![7_u8; STALE_PART]).expect("write stale part");
             act("download");
@@ -198,6 +201,11 @@ fn the_model_downloads_resumes_and_is_checked() {
         get("part after damaged"),
         "none",
         "a damaged part is not resumed. {context}"
+    );
+    assert_eq!(
+        get("network returned"),
+        damaged,
+        "network's return loads a damaged file over and over. {context}"
     );
     assert_eq!(get("restarted"), "2|1000|", "{context}");
     assert_eq!(get("model hash after restart"), expected, "{context}");

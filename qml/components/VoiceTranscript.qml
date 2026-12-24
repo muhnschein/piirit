@@ -42,11 +42,13 @@ Item {
     signal transcribeRequested(bool anyLanguage)
     /// Second button: queue now, as spoken in a selected language.
     signal transcribeSelectedRequested()
+    /// "Try again" on a queued one: download model again.
+    signal modelRequested()
     /// Running line tapped: stop.
     signal stopRequested()
 
     /// Drawn state (States board): hidden, ready, charger, saving, waiting, model,
-    /// running, done, other, nospeech, failed.
+    /// nomodel, running, done, other, nospeech, failed.
     readonly property string drawn: {
         if (!root.hasFile) {
             return "hidden"
@@ -57,6 +59,9 @@ Item {
         case 1:
             if (root.modelState === 1) {
                 return "model"
+            }
+            if (root.modelState === 3) {
+                return "nomodel"
             }
             if (root.manual) {
                 return "waiting"
@@ -109,6 +114,8 @@ Item {
             //: %1 is a percentage of the speech model downloaded so far.
             return qsTr("Downloading the speech model… %1%")
                 .arg(Math.floor(root.modelPermille / 10))
+        case "nomodel":
+            return qsTr("The speech model could not be downloaded.")
         case "running":
             // Engine counts per 30 s decoded: shorter message has no number to show.
             if (root.permille < 10) {
@@ -142,6 +149,7 @@ Item {
             // Only if that language could be picked.
             return Speech.isAvailable(root.language)
                     ? Transcription.transcribeIn([root.languageName]) : ""
+        case "nomodel":
         case "failed":
             return qsTr("Try again")
         default:
@@ -156,6 +164,8 @@ Item {
     function act() {
         if (root.drawn === "other") {
             root.transcribeRequested(true)
+        } else if (root.drawn === "nomodel") {
+            root.modelRequested()
         } else if (root.buttonText.length > 0) {
             root.transcribeRequested(false)
         }
@@ -234,7 +244,7 @@ Item {
             width: parent.width - x
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
-            color: root.drawn === "failed" ? Theme.errorColor
+            color: root.drawn === "failed" || root.drawn === "nomodel" ? Theme.errorColor
                    : root.drawn === "model" || root.drawn === "running"
                      ? Theme.highlightColor : Theme.secondaryColor
             textFormat: Text.PlainText

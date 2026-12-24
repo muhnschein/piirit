@@ -508,6 +508,7 @@ Item {
                     compact: root.compactTranscript
                     onTranscribeRequested: voiceText.source.transcribe(anyLanguage)
                     onTranscribeSelectedRequested: voiceText.source.transcribe_selected()
+                    onModelRequested: root.transcriber.download_model()
                     onStopRequested: voiceText.source.cancel()
                 }
             }
