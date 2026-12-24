@@ -2089,3 +2089,49 @@ test("an engine with no audio context to give still gets its microphone, and the
         world.windowListeners.pagehide.forEach((fn) => fn({ type: "pagehide" }));
     }
 });
+
+test("their picture, drawn by the page just after their word, is said to show once it paints", async () => {
+    const world = makeWorld(VOICE);
+    const { connection } = await page(world);
+    const { picture, holder } = theirPicture(world, connection, 3);
+    const say = (on) => connection.channels.mutedState.say(
+        JSON.stringify({ audioEnabled: true, videoEnabled: on }));
+    // Voice call: page keeps their box hidden.
+    holder.style.display = "none";
+    say(false);
+    runTimers(world);
+    // Their camera goes on: bridge hears it first, page shows the box after.
+    say(true);
+    assert.equal(lastVideo(world).remote, true);
+    runTimers(world);
+    runTimers(world);
+    holder.style.display = "block";
+    for (let i = 0; i < 50; i++) {
+        picture.mozPaintedFrames += 1;
+        runTimers(world);
+    }
+    assert.equal(lastVideo(world).remotePainted, true, "50 frames painted, still reported black");
+    // Word before frames: page waits for both.
+    const track = picture.srcObject.getVideoTracks()[0];
+    holder.style.display = "none";
+    say(false);
+    track.muted = true;
+    say(true);
+    runTimers(world);
+    track.muted = false;
+    track.listeners.unmute.forEach((fn) => fn());
+    holder.style.display = "block";
+    for (let i = 0; i < 50; i++) {
+        picture.mozPaintedFrames += 1;
+        runTimers(world);
+    }
+    assert.equal(lastVideo(world).remotePainted, true, "frames came after the word, still reported black");
+    // Off, on, box never shown: not looked for all call long.
+    holder.style.display = "none";
+    say(false);
+    say(true);
+    for (let i = 0; i < 60; i++) {
+        runTimers(world);
+    }
+    assert.equal(world.timers.length, 0, "no box, and still looked for");
+});

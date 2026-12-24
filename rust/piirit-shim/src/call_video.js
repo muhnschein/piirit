@@ -743,6 +743,18 @@ var piiritVideo = (function () {
         lookAgain("it never played");
     }
 
+    /* Their camera on, their box still hidden: page hears their word after us, shows it then.
+     * Looked for again, `left` times. */
+    function waitForBox(left) {
+        if (left === 0 || !remoteShown() || !hidden(theirs())) {
+            paintSoon();
+            return;
+        }
+        window.setTimeout(function () {
+            waitForBox(left - 1);
+        }, AGAIN);
+    }
+
     /* Report picture state on change. */
     function report() {
         layout();
@@ -1055,6 +1067,7 @@ var piiritVideo = (function () {
                 track.addEventListener("unmute", function () {
                     note("their picture: frames");
                     report();
+                    waitForBox(LOOKS);
                 });
                 track.addEventListener("ended", report);
             }
@@ -1084,6 +1097,7 @@ var piiritVideo = (function () {
                                 + ", they say");
                             remoteEnabled = said.videoEnabled;
                             report();
+                            waitForBox(LOOKS);
                         }
                     } catch (err) {
                         /* Page says what's wrong. */
