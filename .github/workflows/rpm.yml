@@ -125,7 +125,9 @@ jobs:
       # publishes for the next.
       - name: Get the SDK image
         run: |
-          if docker pull -q "$SDK_IMAGE"; then
+          prog=rpm.yml engine=docker
+          . scripts/container-engine.sh
+          if pull_image "$SDK_IMAGE"; then
             echo "using $SDK_IMAGE"
           elif [ -n "${SDK_PINNED:-}" ]; then
             echo "::error::$SDK_IMAGE (ci/sdk-images) can't be pulled; a derived one would be a different image"
