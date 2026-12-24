@@ -1929,10 +1929,10 @@ async fn serve() {
     // finds it). Landed before next request read: on test's clock, not this process's.
     let arrivals = std::env::var_os("PIIRIT_FAKE_ARRIVALS").map(std::path::PathBuf::from);
     // Draft chat 1 has as server starts: file's text, if there.
-    if let Some(text) =
-        std::env::var_os("PIIRIT_FAKE_DRAFT").and_then(|path| std::fs::read_to_string(path).ok())
-    {
-        state.lock().await.drafts.insert(1, text);
+    if let Some(path) = std::env::var_os("PIIRIT_FAKE_DRAFT") {
+        if let Ok(text) = tokio::fs::read_to_string(path).await {
+            state.lock().await.drafts.insert(1, text);
+        }
     }
     // Call ringing after delay: first chat's peer, audio, offer page would answer. Core sends
     // `IncomingCall` and `MsgsChanged`.
