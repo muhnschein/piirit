@@ -276,6 +276,7 @@ Page {
     // Swiped away, a running recording would be lost: × or send first, while they are there.
     readonly property bool pausesQuickActions: voiceBar.recording && inputRow.offered
     backNavigation: !page.pausesQuickActions
+    readonly property bool needsQuiet: voiceBar.recording
 
     // List place held while away, restored to pixel.
     onStatusChanged: {
@@ -601,7 +602,10 @@ Page {
         var quoted = messages.quoted_message_id !== page.sendQuoted ? messages.quoted_message_id : 0
         if (file.length > 0 || quoted !== 0) {
             left.push({
-                file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
+                file: file,
+                quoted: quoted,
+                body: quoted !== 0 ? page.replyBody : "",
+                author: quoted !== 0 ? page.replyAuthor : ""
             })
         }
         if (left.length > 0) {

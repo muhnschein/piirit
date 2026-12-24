@@ -56,6 +56,13 @@ ApplicationWindow {
             !== null
     }
 
+    /// Page records or calls (`needsQuiet`): no sound of ours meanwhile.
+    readonly property bool quiet: {
+        // As above.
+        var moved = [pageStack.depth, pageStack.currentPage]
+        return pageStack.find(function (page) { return page.needsQuiet === true }) !== null
+    }
+
     /// Cover quick action: app opens, chat list does rest, like notification.
     function quickAction(side) {
         var action = QuickActions.shown(Settings, side)
@@ -155,7 +162,7 @@ ApplicationWindow {
 
     SoundPlayer {
         id: soundPlayer
-        blocked: appWindow.quickActionsPaused
+        blocked: appWindow.quiet
     }
 
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not

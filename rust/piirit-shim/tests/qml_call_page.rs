@@ -137,6 +137,7 @@ const PROBE_QML: &str = r"
             return names.join(',')
         }
         function pushes() { return '' + stack.pushes }
+        function quiet() { return '' + pageHolder.item.needsQuiet }
         function saidOnPush(index) {
             return index < stack.said.length ? stack.said[index] : 'not pushed'
         }
@@ -276,6 +277,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         );
         record!("ringing-lit", get!("callDisplay", "preventBlanking"));
         record!("clock", get!("callClock", "text"));
+        record!("ringing-quiet", call!("quiet"));
         record!("mute-ringing", get!("muteSwitch", "visible"));
         record!("answer", call!("tap", QString::from("answerButton")));
         true
@@ -312,6 +314,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     plan.after(1, move || unsafe {
         record!("ended", call!("endedThere"));
+        record!("ended-quiet", call!("quiet"));
         record!("ended-status", get!("callStatus", "text"));
         record!("ended-view", get!("callViewLoader", "status"));
         record!("revoked", call!("engine"));
@@ -556,6 +559,11 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     assert_eq!(value("ringing-engine"), "false", "{context}");
     assert_eq!(value("answered-engine"), "true", "{context}");
     assert_eq!(value("ringing-lit"), "true", "{context}");
+    assert_eq!(
+        [value("ringing-quiet"), value("ended-quiet")],
+        ["true", "false"],
+        "voice messages play into a call, or not after it. {context}"
+    );
     assert!(
         value("clock").len() == 5 && value("clock").as_bytes()[2] == b':',
         "the time of day is not on the call screen: {}. {context}",
