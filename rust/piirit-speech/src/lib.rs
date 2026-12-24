@@ -18,6 +18,8 @@
     )
 )]
 
+mod windows;
+
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
 use std::ptr::NonNull;
@@ -165,7 +167,6 @@ impl Engine {
             .collect();
         let shape = Shape {
             threads: thread_count(&options.cpus, big_cores),
-            audio_ctx: audio_context(samples.len()),
             background: options.background,
         };
         let cancel = AtomicBool::new(false);
@@ -185,6 +186,8 @@ impl Engine {
                 .name("piirit-speech".into())
                 .spawn_scoped(scope, move || {
                     let mut hooks = Hooks {
+                        samples: samples.len(),
+                        windows: Vec::new(),
                         events,
                         cancel,
                         asked,
@@ -257,11 +260,10 @@ impl Engine {
             n_cpus: i32::try_from(job.cpus.len()).unwrap_or(0),
             threads: job.shape.threads,
             background: i32::from(job.shape.background),
-            audio_ctx: job.shape.audio_ctx,
         };
         let callbacks = ffi::Hooks {
             context: std::ptr::addr_of_mut!(*hooks).cast::<c_void>(),
-            heard: on_heard,
+            plan: on_plan,
             choose: on_choose,
             progress: on_progress,
             segment: on_segment,
@@ -364,32 +366,19 @@ fn thread_count(cpus: &[u32], big: impl FnOnce() -> Vec<u32>) -> i32 {
 const SAMPLES_PER_POSITION: usize = 320;
 const WINDOW_POSITIONS: usize = 1500;
 
-/// Encoder positions for a clip: its length plus ~2.5 s, in 256s; 0 (model's 1500) past one
-/// window. 256s: whisper.cpp's flash attention pads to 256 unmasked, so padding would read
-/// leftovers of an earlier encode (same clip, other text). Past 30 s whisper.cpp moves
-/// window 30 s per step, whatever this says: smaller would skip sound.
+/// Encoder positions for a window: its length plus ~2.5 s, in 256s. 256s: whisper.cpp's flash
+/// attention pads to 256 unmasked, so padding would read leftovers of an earlier encode (same
+/// clip, other text).
 fn audio_context(samples: usize) -> i32 {
-    let positions = samples.div_ceil(SAMPLES_PER_POSITION);
-    if positions > WINDOW_POSITIONS {
-        return 0;
-    }
-    let generous = positions
+    let generous = samples
+        .div_ceil(SAMPLES_PER_POSITION)
         .saturating_add(128)
         .div_ceil(256)
         .saturating_mul(256);
     i32::try_from(generous.min(WINDOW_POSITIONS)).unwrap_or(0)
 }
 
-/// Silero's speech probability, some 32 ms over this = speech. Measured (FLEURS English
-/// plus generated noise, Opus): noise at most 0.19, speech from 1.2 s at least 0.38.
-const SPEECH_ABOVE: f32 = 0.3;
-
-/// Speech somewhere in clip, by Silero's highest frame. Unreadable = none.
-fn heard_speech(speech: f32) -> bool {
-    speech > SPEECH_ABOVE
-}
-
-/// What detection over first window says; indices into probabilities.
+/// What detection says; indices into probabilities.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Decision {
     /// Transcribe in it.
@@ -448,7 +437,6 @@ fn likelihood(detected: &[(&str, f32)], index: usize) -> f32 {
 #[derive(Clone, Copy)]
 struct Shape {
     threads: i32,
-    audio_ctx: i32,
     background: bool,
 }
 
@@ -475,6 +463,10 @@ enum Stop {
 
 /// C hooks' context, on engine's thread.
 struct Hooks<'a> {
+    /// Clip's length.
+    samples: usize,
+    /// Handed to C by pointer: set once.
+    windows: Vec<ffi::Window>,
     events: mpsc::Sender<Event>,
     cancel: &'a AtomicBool,
     /// Caller's stop flag.
@@ -494,12 +486,60 @@ fn hooks<'a>(context: *mut c_void) -> &'a mut Hooks<'a> {
     }
 }
 
-extern "C" fn on_heard(context: *mut c_void, speech: f32) -> i32 {
-    if heard_speech(speech) {
-        return 1;
+extern "C" fn on_plan(
+    context: *mut c_void,
+    speech: *const f32,
+    count: i32,
+    ear: *const ffi::Ear,
+) -> ffi::Plan {
+    let hooks = hooks(context);
+    let plan = windows::plan(probabilities(speech, count), hooks.samples, |frames| {
+        listen(ear, &frames)
+    });
+    hooks.windows = plan
+        .windows
+        .iter()
+        .filter_map(|window| {
+            let samples = window.end.checked_sub(window.start)?;
+            Some(ffi::Window {
+                start: i32::try_from(window.start).ok()?,
+                n_samples: i32::try_from(samples).ok()?,
+                audio_ctx: audio_context(samples),
+            })
+        })
+        .collect();
+    if hooks.windows.is_empty() {
+        hooks.stop = Some(Stop::Silent);
     }
-    hooks(context).stop = Some(Stop::Silent);
-    0
+    ffi::Plan {
+        windows: hooks.windows.as_ptr(),
+        n_windows: i32::try_from(hooks.windows.len()).unwrap_or(0),
+        clearest: i32::try_from(plan.clearest).unwrap_or(0),
+    }
+}
+
+/// Copy: C overwrites them on next [`listen`].
+fn probabilities(speech: *const f32, count: i32) -> Vec<f32> {
+    let count = usize::try_from(count).unwrap_or(0);
+    if speech.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: C passes `count` probabilities, valid now.
+    #[allow(unsafe_code)]
+    unsafe { std::slice::from_raw_parts(speech, count) }.to_vec()
+}
+
+/// Detector afresh on `frames` alone; empty if stopped or failed.
+fn listen(ear: *const ffi::Ear, frames: &std::ops::Range<usize>) -> Vec<f32> {
+    let samples = |frames: usize| i32::try_from(frames.saturating_mul(windows::FRAME));
+    let (Ok(start), Ok(length)) = (samples(frames.start), samples(frames.len())) else {
+        return Vec::new();
+    };
+    let mut count = 0;
+    // SAFETY: C's `ear` lives through `plan` call, on this thread; `count` ours.
+    #[allow(unsafe_code)]
+    let speech = unsafe { ((*ear).listen)((*ear).context, start, length, &mut count) };
+    probabilities(speech, count)
 }
 
 extern "C" fn on_choose(
@@ -730,11 +770,31 @@ mod ffi {
     #[repr(C)]
     pub struct Hooks {
         pub context: *mut c_void,
-        pub heard: extern "C" fn(*mut c_void, f32) -> i32,
+        pub plan: extern "C" fn(*mut c_void, *const f32, i32, *const Ear) -> Plan,
         pub choose: extern "C" fn(*mut c_void, *const *const c_char, *const f32, i32) -> i32,
         pub progress: extern "C" fn(*mut c_void, i32),
         pub segment: extern "C" fn(*mut c_void, *const c_char),
         pub cancelled: extern "C" fn(*mut c_void) -> i32,
+    }
+
+    #[repr(C)]
+    pub struct Ear {
+        pub context: *mut c_void,
+        pub listen: unsafe extern "C" fn(*mut c_void, i32, i32, *mut i32) -> *const f32,
+    }
+
+    #[repr(C)]
+    pub struct Plan {
+        pub windows: *const Window,
+        pub n_windows: i32,
+        pub clearest: i32,
+    }
+
+    #[repr(C)]
+    pub struct Window {
+        pub start: i32,
+        pub n_samples: i32,
+        pub audio_ctx: i32,
     }
 
     #[repr(C)]
@@ -745,7 +805,6 @@ mod ffi {
         pub n_cpus: i32,
         pub threads: i32,
         pub background: i32,
-        pub audio_ctx: i32,
     }
 
     pub type Load =
@@ -780,9 +839,7 @@ mod ffi {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        audio_context, big_cores_in, choose_language, decide, heard_speech, thread_count, Decision,
-    };
+    use super::{audio_context, big_cores_in, choose_language, decide, thread_count, Decision};
 
     fn codes(list: &[&str]) -> Vec<String> {
         list.iter().map(|&code| code.to_owned()).collect()
@@ -842,16 +899,6 @@ mod tests {
     }
 
     #[test]
-    fn speech_is_heard_only_over_the_cut_off() {
-        assert!(heard_speech(0.38));
-        assert!(heard_speech(1.0));
-        // Loudest noise measured 0.19; cut-off itself: none.
-        assert!(!heard_speech(0.19));
-        assert!(!heard_speech(0.3));
-        assert!(!heard_speech(f32::NAN));
-    }
-
-    #[test]
     fn any_language_is_the_likeliest_and_one_given_follows_the_rule_for_several() {
         let detected = [("en", 0.2), ("fi", 0.7), ("de", 0.1)];
         assert_eq!(decide(&codes(&[]), false, &detected), Decision::Speak(1));
@@ -892,7 +939,7 @@ mod tests {
     }
 
     #[test]
-    fn a_short_clip_is_encoded_short_and_a_long_one_whole() {
+    fn a_short_window_is_encoded_short_and_a_long_one_whole() {
         // 5 s: 250 positions, plus margin, in 256s (flash attention's padding, never read).
         assert_eq!(audio_context(5 * 16_000), 512);
         assert_eq!(audio_context(10 * 16_000), 768);
@@ -900,9 +947,6 @@ mod tests {
         // Never past one window.
         assert_eq!(audio_context(29 * 16_000), 1500);
         assert_eq!(audio_context(30 * 16_000), 1500);
-        // Past one window: model's own, as whisper.cpp moves 30 s per step.
-        assert_eq!(audio_context(30 * 16_000 + 320), 0);
-        assert_eq!(audio_context(120 * 16_000), 0);
         assert_eq!(audio_context(1), 256);
     }
 
