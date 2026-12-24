@@ -73,6 +73,9 @@ QtObject {
         if (videoRecorder.recorderState === 1) {
             videoRecorder.recorderState = 0
             videoRecorder.recorderStatus = 3
+        } else if (videoRecorder.recorderStatus === 7 || videoRecorder.recorderStatus === 2) {
+            // Unloaded, file written or not.
+            videoRecorder.recorderStatus = 1
         }
     }
     function searchAndLock() { searches += 1 }
