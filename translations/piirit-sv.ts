@@ -3773,6 +3773,11 @@ Om du tidigare använde okrypterade chattar är de inte förlorade och går fort
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Spelar in %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Röstmeddelande</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

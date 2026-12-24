@@ -3754,6 +3754,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Đang ghi âm %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Tin nhắn thoại</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

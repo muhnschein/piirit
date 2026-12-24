@@ -3773,6 +3773,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>রেকর্ড হচ্ছে %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>ভয়েস বার্তা</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

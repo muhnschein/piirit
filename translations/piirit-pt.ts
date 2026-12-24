@@ -3777,6 +3777,11 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>A gravar %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Mensagem de voz</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>

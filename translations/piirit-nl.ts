@@ -3769,6 +3769,11 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Opname %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Spraakbericht</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
