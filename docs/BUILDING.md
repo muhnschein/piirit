@@ -206,7 +206,7 @@ Release = `rpm.yml` run for a version, on `main`:
 
 Builds with spec's `Release: 1`, not run-number stamp. Refuses version ≠ spec, dispatch off `main`, `sfos_version` ≠ `build-in-container.sh` default (rebuild's SDK). Second runner rebuilds same commit meanwhile, as `docs/VERIFYING.md` tells users (`verify-release.sh`, Podman, other TZ, umask); `compare` job: not byte-identical = no release.
 
-Rehearsal: dispatch with `rehearse` ticked, any branch. Same cold build, rebuild, compare; tags and publishes nothing. Use when release path changed. Publishes GitHub release `v<version>`: device RPM, `SHA256SUMS`, `CHANGELOG.md` section as text (`scripts/release-notes.sh`; missing fails run). Debug/source RPMs stay run artifacts.
+Rehearsal: dispatch with `rehearse` ticked, any branch. Same cold build, rebuild, compare; tags and publishes nothing; together with a version, or on a `v*` tag, refused. Use when release path changed. Publishes GitHub release `v<version>`: device RPM, `SHA256SUMS`, `CHANGELOG.md` section as text (`scripts/release-notes.sh`; missing fails run). Debug/source RPMs stay run artifacts.
 
 Harbour intake by hand: upload release RPM; `docs/HARBOUR.md` = what validator will say.
 

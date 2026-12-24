@@ -89,6 +89,10 @@ jobs:
       # new SDK): a tag, derived if missing.
       - name: Name the SDK image this build wants
         run: |
+          # A rehearsal publishes nothing: with a version, or on its tag, it would.
+          if [ -n "$REHEARSE" ] && { [ -n "$RELEASE" ] || [[ $GITHUB_REF == refs/tags/v* ]]; }; then
+            echo "::error::rehearse and release are both asked for; pick one"; exit 1
+          fi
           [[ $SFOS =~ ^[0-9]+(\.[0-9]+){3}$ ]] || {
             echo "::error::sfos_version '$SFOS' is not a dotted version"; exit 1; }
           # `reproduce` rebuilds on build-in-container.sh's default SDK only.
@@ -367,7 +371,7 @@ jobs:
   # (scripts/release-notes.sh).
   release:
     needs: [rpm, compare]
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+    if: ${{ !inputs.rehearse && (startsWith(github.ref, 'refs/tags/v') || inputs.release != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
