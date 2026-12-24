@@ -2,7 +2,8 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "."
 import "../js/Media.js" as Media
-import "../js/Format.js" as Format
+// Not `Format`: Silica's, which knows phone's 12/24-hour setting.
+import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
 
@@ -216,9 +217,10 @@ Item {
     /// Footer: pinned, edited, time, progress. Built once.
     readonly property string footerText: (root.isPinned ? "📌 " : "")
                                          + (root.isEdited ? qsTr("Edited") + " · " : "")
-                                         + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
+                                         + Format.formatDate(new Date(root.sentAt * 1000),
+                                                             Formatter.TimeValue)
                                          + (root.isOutgoing
-                                            ? " " + Format.stateMark(root.deliveryState) : "")
+                                            ? " " + AppFormat.stateMark(root.deliveryState) : "")
 
     /// Body lines before page takes over (a paragraph). Not lifted in place: open body made row
     /// taller than view, unscrollable.

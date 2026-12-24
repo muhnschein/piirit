@@ -44,6 +44,8 @@ ViewPlaceholder 1.0 ViewPlaceholder.qml
 singleton Theme 1.0 Theme.qml
 singleton Screen 1.0 Screen.qml
 singleton Clipboard 1.0 Clipboard.qml
+singleton Format 1.0 Format.qml
+Formatter 1.0 Formatter.qml
 TruncationMode 1.0 TruncationMode.qml
 PageStatus 1.0 PageStatus.qml
 PageStackAction 1.0 PageStackAction.qml

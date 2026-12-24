@@ -3,7 +3,8 @@ import QtQuick 2.5
 import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import "../js/Media.js" as Media
-import "../js/Format.js" as Format
+// Not `Format`: Silica's, which knows phone's 12/24-hour setting.
+import "../js/Format.js" as AppFormat
 import "../js/Speech.js" as Speech
 import "../js/Transcription.js" as Transcription
 import Piirit 1.0
@@ -409,7 +410,7 @@ Item {
                             font.pixelSize: Theme.fontSizeExtraSmall
                             truncationMode: TruncationMode.Fade
                             textFormat: Text.PlainText
-                            text: tile.held ? Format.readableSize(model.file_bytes) : ""
+                            text: tile.held ? AppFormat.readableSize(model.file_bytes) : ""
                         }
                     }
                 }
@@ -603,8 +604,8 @@ Item {
                         name: model.loaded
                               ? model.sender_name + " · "
                                 + (model.date_group <= 2
-                                   ? Qt.formatTime(new Date(model.timestamp * 1000),
-                                                   Qt.DefaultLocaleShortDate)
+                                   ? Format.formatDate(new Date(model.timestamp * 1000),
+                                                       Formatter.TimeValue)
                                    : Qt.formatDate(new Date(model.timestamp * 1000),
                                                    Qt.DefaultLocaleShortDate))
                               : ""
@@ -664,7 +665,7 @@ Item {
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 color: Theme.secondaryColor
                                 textFormat: Text.PlainText
-                                text: Format.readableSize(model.file_bytes)
+                                text: AppFormat.readableSize(model.file_bytes)
                             }
                         }
 

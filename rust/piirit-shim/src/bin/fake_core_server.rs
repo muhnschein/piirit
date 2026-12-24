@@ -1016,12 +1016,16 @@ fn wordy(msg: u64) -> String {
 }
 
 /// Send time: 2023-11-14T22:13:20Z, a day later, for day separator. Own fn: placeholder row
-/// takes day from marker, filled row from message; must agree.
+/// takes day from marker, filled row from message; must agree. `PIIRIT_FAKE_SENT_AT`: later
+/// ones' instead.
 fn message_timestamp(msg: u64) -> i64 {
     if msg == 1 {
         1_700_000_000
     } else {
-        1_700_090_000
+        std::env::var("PIIRIT_FAKE_SENT_AT")
+            .ok()
+            .and_then(|seconds| seconds.parse().ok())
+            .unwrap_or(1_700_090_000)
     }
 }
 

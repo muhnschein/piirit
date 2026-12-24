@@ -3175,6 +3175,48 @@ fn console_writes(source: &str) -> Vec<(usize, &str)> {
     lines_at(source, found)
 }
 
+/// Time of day comes from Silica's `Format.formatDate(when, Formatter.TimeValue)`: only it
+/// reads phone's 12/24-hour setting (#572). `Format.js` under Silica's name hides it.
+#[test]
+fn a_time_of_day_follows_the_phones_clock_setting() {
+    const OWN_FORMAT: [&str; 6] = [
+        "formatTime(",
+        "formatDateTime(",
+        "toLocaleTimeString(",
+        "toLocaleString(",
+        "h:mm",
+        "getHours(",
+    ];
+    let mut asked = 0;
+    let mut offenders = Vec::new();
+    for file in qml_and_scripts() {
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
+        let silicas = code.contains("Formatter.TimeValue");
+        asked += usize::from(silicas);
+        for (number, line) in code.lines().enumerate() {
+            if OWN_FORMAT.iter().any(|own| line.contains(own))
+                || (silicas && line.trim_end().ends_with("as Format"))
+            {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+    assert!(
+        asked >= 4,
+        "only {asked} files show a time of day; scan lost them"
+    );
+    assert!(
+        offenders.is_empty(),
+        "these write a time of day their own way, or hide Silica's `Format`:\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
 #[test]
 fn qml_writes_nothing_to_the_console() {
