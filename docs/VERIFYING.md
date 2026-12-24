@@ -45,8 +45,8 @@ $ podman system migrate
 ```
 
 Widens the range you have. Don't add a second one (`usermod --add-subuids`):
-Podman refuses to start when the two overlap. Other users listed in those files:
-their ranges must not start inside yours.
+Podman refuses to start when the two overlap. Added one already: delete that line
+first. Other users listed in those files: their ranges must not start inside yours.
 
 ## An RPM from elsewhere
 
