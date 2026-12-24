@@ -7,6 +7,8 @@
 //! Rest is parla's profile dialog: relays and address (`relays.rs`; own-address relay
 //! first), relay and phone status: space on device, per-relay connection, mailbox quota.
 //! Name is a field under picture, nothing under it.
+//!
+//! Slow core: fields closed till profile is in (load fills them).
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(
@@ -142,6 +144,10 @@ fn the_profile_page_round_trips_the_profile() {
     let temp = std::env::temp_dir().join(format!("piirit-profile-page-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // First load's name read held.
+    let hold = temp.join("hold");
+    std::fs::write(&hold, "\"get_config\",\"params\":[1,\"displayname\"]")
+        .expect("write the hold file");
 
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
@@ -150,6 +156,7 @@ fn the_profile_page_round_trips_the_profile() {
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         // Profile core lists, so profiles page row for it exists to watch.
         std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
     }
 
     piirit_shim::register_qml_types();
@@ -216,7 +223,25 @@ fn the_profile_page_round_trips_the_profile() {
         record!("listed", call!("listProfiles"));
     });
 
+    let (asked, lifted) = (journal.clone(), hold.clone());
+    plan.until(1, 30, move |last| unsafe {
+        let reading = common::calls(&asked).iter().any(|(method, params)| {
+            method == "get_config"
+                && params.pointer("/1").and_then(Value::as_str) == Some("displayname")
+        });
+        if !reading && !last {
+            return false;
+        }
+        record!("loaded-early", get!("profile", "loaded"));
+        record!("name-early", get!("profileNameField", "readOnly"));
+        record!("bio-early", get!("profileBioField", "readOnly"));
+        let _ = std::fs::remove_file(&lifted);
+        true
+    });
+
     plan.after(2, move || unsafe {
+        record!("name-loaded", get!("profileNameField", "readOnly"));
+        record!("bio-loaded", get!("profileBioField", "readOnly"));
         // Row before anything typed.
         record!("listed-before", listed!());
         // Relay and phone status, as parla's dialog shows. Address: first relay row's.
@@ -328,6 +353,19 @@ fn the_profile_page_round_trips_the_profile() {
         value("load"),
         "ok",
         "the profile page did not load. {context}"
+    );
+    assert_eq!(
+        [
+            "loaded-early",
+            "name-early",
+            "bio-early",
+            "name-loaded",
+            "bio-loaded"
+        ]
+        .map(value),
+        ["false", "true", "true", "false", "false"],
+        "name and bio should take typing once the profile is in, not before: the load \
+         writes over it. {context}"
     );
     assert_page_says_what_the_relay_said(&steps, &context);
     assert_eq!(
