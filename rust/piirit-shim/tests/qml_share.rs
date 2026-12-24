@@ -26,6 +26,7 @@ struct StackProbe {
     log_changed: qt_signal!(),
     push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
     replace: qt_method!(fn(&mut self, page: QString, properties: QVariantMap)),
+    find: qt_method!(fn(&mut self, test: QVariant) -> QVariant),
     pop: qt_method!(fn(&mut self)),
 }
 
@@ -64,6 +65,12 @@ impl StackProbe {
 
     fn replace(&mut self, page: QString, properties: QVariantMap) {
         self.note("replace", &page, &properties);
+    }
+
+    /// No page here answers a search; chat open below: `qml_quick_actions_window.rs`.
+    #[allow(clippy::unused_self)]
+    fn find(&mut self, _test: QVariant) -> QVariant {
+        QVariant::default()
     }
 
     fn pop(&mut self) {
@@ -136,6 +143,8 @@ const PROBE_QML: &str = r"
             window.item.shareInto(path, words)
             return 'ok'
         }
+        // What every play button plays through.
+        function sounds() { return typeof window.item.sounds.toggle }
         function openIt(chatId, name, path, words) {
             window.item.openShared(chatId, name, path, words)
             return 'ok'
@@ -224,6 +233,7 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
     });
 
     plan.after(2, move || unsafe {
+        record!("sounds", call!("sounds"));
         // No profile yet: no chat to ask about.
         record!(
             "no-profile",
@@ -297,6 +307,11 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
         value("load-window"),
         "ok",
         "the window did not load. {context}"
+    );
+    assert_eq!(
+        value("sounds"),
+        "function",
+        "the window has no player: play buttons do nothing. {context}"
     );
     assert_eq!(
         value("no-profile-stack"),

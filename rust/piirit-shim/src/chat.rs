@@ -252,6 +252,8 @@ pub struct ChatMessages {
     pub draft: qt_property!(QString; NOTIFY draft_changed),
     /// Emitted on draft load or write.
     pub draft_changed: qt_signal!(),
+    /// Core said what chat's draft is, or can't: `draft` has it, none if empty.
+    pub draft_read: qt_signal!(),
     /// Set draft; empty clears.
     pub save_draft: qt_method!(fn(&mut self, text: QString)),
 
@@ -865,21 +867,22 @@ impl ChatMessages {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
+            self.draft_read();
             return;
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |text: String| {
             let Some(this) = ptr.as_pinned() else { return };
-            // Reader moved on or typed meanwhile: keep newer.
-            if this.borrow().chat_id != chat_id || !this.borrow().draft.to_string().is_empty() {
+            if this.borrow().chat_id != chat_id {
                 return;
             }
-            if text.is_empty() {
-                return;
+            // Typed meanwhile: keep newer.
+            if this.borrow().draft.to_string().is_empty() && !text.is_empty() {
+                this.borrow_mut().draft = text.into();
+                this.borrow().draft_changed();
             }
-            this.borrow_mut().draft = text.into();
-            this.borrow().draft_changed();
+            this.borrow().draft_read();
         });
 
         let mut turn = DraftTurn::take(account_id, chat_id);

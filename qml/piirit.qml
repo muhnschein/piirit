@@ -84,8 +84,18 @@ ApplicationWindow {
         })
     }
 
-    /// Open share's chat, replacing picker: back goes to before share.
+    /// Open share's chat, replacing picker: back goes to before share. Chat open below: back to
+    /// it, else its unsent words would be there twice.
     function openShared(chatId, chatName, filePath, text) {
+        var open = pageStack.find(function (page) {
+            return typeof page.addShared === "function" && page.chatId === chatId
+                   && page.accountId === appWindow.accountId
+        })
+        if (open) {
+            open.addShared(filePath, text)
+            pageStack.pop(open)
+            return
+        }
         pageStack.replace(Qt.resolvedUrl("pages/ConversationPage.qml"), {
             accountId: appWindow.accountId,
             chatId: chatId,

@@ -95,6 +95,11 @@ Page {
                 page.draftApplied = true
             }
         }
+        // Shared text goes after what waits here unsent.
+        onDraft_read: {
+            page.addShared("", page.sharedText)
+            page.sharedText = ""
+        }
     }
 
     // Handed over as page is built, not on Active: one page of fifty, usually
@@ -110,13 +115,26 @@ Page {
 
     Component.onCompleted: {
         messages.chat_id = page.chatId
-        // Before draft arrives, which fills only an empty field: draft kept.
         if (page.sharedFile.length > 0) {
             page.attach(page.sharedFile)
             page.sendWhenReady = page.sendShared
         }
-        if (page.sharedText.length > 0) {
-            page.fillField(page.sharedText)
+    }
+
+    /// Share onto what is here: file on bar, text after unsent words (under an edit: those kept
+    /// for after it).
+    function addShared(file, text) {
+        page.attach(file)
+        if (text.length === 0) {
+            return
+        }
+        page.commitWord()
+        var unsent = page.editing ? page.stashedDraft : textField.text
+        var whole = unsent.length > 0 ? unsent + "\n" + text : text
+        if (page.editing) {
+            page.stashedDraft = whole
+        } else {
+            page.fillField(whole)
         }
     }
 

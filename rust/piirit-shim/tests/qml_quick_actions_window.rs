@@ -4,6 +4,7 @@
 //! (backup, restore, code shown or read), anywhere in stack. Tap is read against settings
 //! and handed to chat list with what it needs (camera action: whether that side sends at
 //! once). Unknown kind: goes nowhere. Notification tap: window's adaptor hands chat to list.
+//! Share into chat that is open below: that page takes it.
 //! Bus name taken only once share target's objects are up (share sheet starts app, #373).
 
 // Qt harness: see qml_startup.rs.
@@ -47,6 +48,24 @@ const PROBE_QML: &str = r"
                 }
                 return null
             }
+            property string moves: ''
+            function pop(page) { moves += 'pop:' + page.objectName + ';' }
+            function replace(url, properties) { moves += 'replace:' + properties.chatId + ';' }
+        }
+        // Conversation's half of a share: `ConversationPage.addShared`.
+        QtObject {
+            id: openChat
+            property int accountId: 1
+            property int chatId: 7
+            objectName: 'openChat'
+            function addShared(file, text) { pageStack.moves += file + '|' + text + ';' }
+        }
+        function share(accountId, chatId) {
+            pageStack.held.pages = [backup, openChat, chats]
+            pageStack.moves = ''
+            loader.item.accountId = accountId
+            loader.item.openShared(chatId, 'chat', '/tmp/a.png', 'look')
+            return pageStack.moves
         }
         QtObject { id: backup; objectName: 'backup'; property bool pausesQuickActions: true }
         QtObject { id: conversation; objectName: 'conversation' }
@@ -255,6 +274,10 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         record!("tap-held", call!("tap", QString::from("right")));
         record!("back-to-two", call!("count", 2));
 
+        record!("share-open", call!("share", 1, 7));
+        record!("share-other", call!("share", 1, 8));
+        record!("share-profile", call!("share", 2, 7));
+
         // Unknown kind: goes nowhere.
         record!("set-odd", set!("left", "teapot", 0, 0));
         record!("tap-odd", call!("tap", QString::from("left")));
@@ -415,6 +438,20 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         value("tap-right-not-now"),
         format!("{before_camera}selfie-video|0|0|false;selfie-video|0|0|true;photo|0|0|false;"),
         "one side's send-at-once reached the other side's action. {context}"
+    );
+    assert_eq!(
+        (
+            value("share-open"),
+            value("share-other"),
+            value("share-profile")
+        ),
+        (
+            "/tmp/a.png|look;pop:openChat;".to_string(),
+            "replace:8;".to_string(),
+            "replace:7;".to_string()
+        ),
+        "a share into the chat that is open below did not go to its page, or one into another \
+         chat did. {context}"
     );
     assert_eq!(
         value("plain"),
