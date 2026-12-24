@@ -19,8 +19,8 @@ Page {
 
     allowedOrientations: page.recording || page.stopping ? page.orientation
                                                          : Viewfinder.allOrientations
-    // Finger sliding over picture would end video. Done: else Silica fades page out, no slide.
-    backNavigation: !page.filming || page.done
+    // Page gone = camera gone, file unwritten. Done: else Silica fades page out, no slide.
+    backNavigation: !page.making || page.done
 
     /// Path of picture or video made.
     signal picked(string path)
@@ -32,13 +32,15 @@ Page {
     /// Closes after reporting. False if caller replaces this page: pop would take
     /// that too (see ChatPickerPage `closeOnPick`).
     property bool closeOnPick: true
-    /// Cover quick action would pop recording; fine once reported.
-    readonly property bool pausesQuickActions: (page.recording || page.stopping) && !page.done
+    /// Cover quick action would pop page and what it makes; fine once reported.
+    readonly property bool pausesQuickActions: page.making && !page.done
     /// Video being recorded: recorder's word.
     readonly property bool recording:
         camera.videoRecorder.recorderState === page.recordingState
     /// Video recording or finishing: camera runs in background.
     readonly property bool filming: page.recording || page.stopping
+    /// Capture not written yet: leaving loses it.
+    readonly property bool making: page.filming || page.taking
     /// App in front. Writable: tests set it.
     property bool appActive: Qt.application.state === Qt.ApplicationActive
     /// Page on screen (Silica keeps it active in background).
@@ -348,6 +350,14 @@ Page {
         }
     }
 
+    // Camera that never answers must not keep reader here; shutter free for another try.
+    Timer {
+        objectName: "takingLimit"
+        interval: 5000
+        running: page.taking && !page.done
+        onTriggered: page.taking = false
+    }
+
     SequentialAnimation {
         id: selfTimer
         objectName: "selfTimer"
@@ -473,7 +483,7 @@ Page {
             }
         }
     }
-    // Swiped back before picture was written.
+    // Taken off stack with what it held.
     Component.onDestruction: {
         if (page.held !== null) {
             var file = page.fileAt(page.held)

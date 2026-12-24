@@ -1,5 +1,5 @@
 //! Call comes in over camera page: video being recorded is handed over once page is back, call
-//! page left alone (issue #598). No back swipe while recording.
+//! page left alone (issue #598). No way out while recording or while a picture is written.
 
 // Qt harness: see qml_capture.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
@@ -39,10 +39,15 @@ const PROBE_QML: &str = r"
         }
         function camera() { return find(loader.item, 'camera') }
         function tap(name) { find(loader.item, name).clicked(); return '' + loader.item.recording }
-        function swipe() { return loader.item.backNavigation ? 'leaves' : 'held' }
+        // Swipe back, cover quick action.
+        function swipe() {
+            if (loader.item.backNavigation === loader.item.pausesQuickActions) { return 'differ' }
+            return loader.item.backNavigation ? 'leaves' : 'held'
+        }
         function target() { return '' + camera().videoRecorder.outputLocation }
         function still() { return '' + camera().imageCapture.requested }
         function saved() { camera().imageCapture.saved(); return answer() }
+        function failed() { camera().imageCapture.failed(); return answer() }
         function answer() { return 'picked=' + picked + ' pops=' + pageStack.pops }
         // Call page slides over.
         function covered() {
@@ -87,9 +92,9 @@ const PROBE_QML: &str = r"
 
 const MP4: &[u8] = b"\x00\x00\x00\x1cftypisom\x00\x00\x02\x00isomiso2mp41";
 
-#[test]
-fn what_the_camera_made_waits_for_the_call_page_to_go() {
-    let temp = common::temp_tree("capture-call");
+/// Run `test` with probe's functions, `call(name, arguments)`.
+fn with_probe(name: &str, test: impl FnOnce(&mut dyn FnMut(&str, &[&str]) -> String)) {
+    let temp = common::temp_tree(name);
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -101,14 +106,28 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
-    let mut call = |name: &str, args: &[&str]| {
+    test(&mut |name, args| {
         let args: Vec<QVariant> = args.iter().map(|a| QString::from(*a).into()).collect();
         QString::from_qvariant(engine.invoke_method(name.into(), &args))
             .map(|value| value.to_string())
             .unwrap_or_default()
-    };
+    });
+}
+
+const NOTHING: &str = "picked= pops=0";
+
+#[test]
+fn a_video_waits_for_the_call_page_to_go() {
+    with_probe("capture-call", video);
+}
+
+#[test]
+fn a_picture_is_not_lost_to_a_quick_way_out() {
+    with_probe("capture-still", picture);
+}
+
+fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let page = common::page_url("CapturePage.qml");
-    let nothing = "picked= pops=0";
 
     // Video.
     assert_eq!(call("load", &[&page]), "ok");
@@ -118,9 +137,9 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     assert_eq!(call("swipe", &[]), "held");
     let file = call("target", &[]).replace("file://", "");
     std::fs::write(&file, MP4).expect("write the video");
-    assert_eq!(call("covered", &[]), nothing);
+    assert_eq!(call("covered", &[]), NOTHING);
     assert_eq!(call("running", &[]), "true", "file cut off by camera stop");
-    assert_eq!(call("finish", &[]), nothing, "call page popped");
+    assert_eq!(call("finish", &[]), NOTHING, "call page popped");
     assert_eq!(call("timer", &["stopFallback"]), "false", "still waiting");
     assert_eq!(call("running", &[]), "false", "camera on under call page");
     assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
@@ -134,7 +153,7 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     call("tap", &["shutter"]);
     let file = call("target", &[]).replace("file://", "");
     std::fs::write(&file, MP4).expect("write the video");
-    assert_eq!(call("covered", &[]), nothing);
+    assert_eq!(call("covered", &[]), NOTHING);
     assert_eq!(call("timer", &["stopFallback"]), "false", "still waiting");
     assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
 
@@ -145,7 +164,7 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     let file = call("target", &[]).replace("file://", "");
     std::fs::write(&file, MP4).expect("write the video");
     call("covered", &[]);
-    assert_eq!(call("fire", &["stopFallback"]), nothing);
+    assert_eq!(call("fire", &["stopFallback"]), NOTHING);
     assert_eq!(call("timer", &["giveUp"]), "false", "video forgotten later");
     assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
 
@@ -155,11 +174,11 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     call("tap", &["shutter"]);
     call("nameless", &[]);
     call("covered", &[]);
-    assert_eq!(call("fire", &["stopFallback"]), nothing);
+    assert_eq!(call("fire", &["stopFallback"]), NOTHING);
     assert_eq!(call("running", &[]), "false", "camera on under call page");
-    assert_eq!(call("fire", &["giveUp"]), nothing);
+    assert_eq!(call("fire", &["giveUp"]), NOTHING);
     assert_eq!(call("look", &[]), "running=false filming=true said=0");
-    assert_eq!(call("back", &[]), nothing);
+    assert_eq!(call("back", &[]), NOTHING);
     assert_eq!(call("look", &[]), "running=true filming=false said=1");
 
     // Recorder wrote nothing: said once back, camera ready for another try.
@@ -171,22 +190,8 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     call("covered", &[]);
     call("finish", &[]);
     assert_eq!(call("look", &[]), "running=false filming=true said=0");
-    assert_eq!(call("back", &[]), nothing);
+    assert_eq!(call("back", &[]), NOTHING);
     assert_eq!(call("look", &[]), "running=true filming=false said=1");
-
-    // Picture written after call page came.
-    assert_eq!(call("load", &[&page]), "ok");
-    call("tap", &["shutter"]);
-    let file = call("still", &[]);
-    call("covered", &[]);
-    assert_eq!(call("saved", &[]), nothing, "call page popped");
-    assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
-
-    // Picture written while reader is already swiping back: still theirs, nothing more popped.
-    assert_eq!(call("load", &[&page]), "ok");
-    call("tap", &["shutter"]);
-    let file = call("still", &[]);
-    assert_eq!(call("gone", &[]), format!("picked={file} pops=0"));
 
     // Recording ended by system, page still up.
     assert_eq!(call("load", &[&page]), "ok");
@@ -194,9 +199,52 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     call("tap", &["shutter"]);
     let file = call("target", &[]).replace("file://", "");
     std::fs::write(&file, MP4).expect("write the video");
-    assert_eq!(call("taken", &[]), nothing, "file not finished yet");
+    assert_eq!(call("taken", &[]), NOTHING, "file not finished yet");
     assert_eq!(
         call("fire", &["stopFallback"]),
         format!("picked={file} pops=1")
     );
+}
+
+fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
+    let page = common::page_url("CapturePage.qml");
+
+    // Picture written after call page came.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    let file = call("still", &[]);
+    call("covered", &[]);
+    assert_eq!(call("saved", &[]), NOTHING, "call page popped");
+    assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
+
+    // Picture being written: page gone now takes it along (camera shut down with it).
+    assert_eq!(call("load", &[&page]), "ok");
+    assert_eq!(call("timer", &["takingLimit"]), "false");
+    call("tap", &["shutter"]);
+    assert_eq!(call("swipe", &[]), "held");
+    let file = call("still", &[]);
+    assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+    assert_eq!(call("swipe", &[]), "leaves");
+    assert_eq!(call("timer", &["takingLimit"]), "false");
+
+    // Not written: free to leave at once.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    assert_eq!(call("failed", &[]), NOTHING);
+    assert_eq!(call("swipe", &[]), "leaves");
+
+    // Camera never answers: free after a while; late picture still counts.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    assert_eq!(call("timer", &["takingLimit"]), "true", "reader trapped");
+    assert_eq!(call("fire", &["takingLimit"]), NOTHING);
+    assert_eq!(call("swipe", &[]), "leaves");
+    let file = call("still", &[]);
+    assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+
+    // Picture written while page slides out: still theirs, nothing more popped.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    let file = call("still", &[]);
+    assert_eq!(call("gone", &[]), format!("picked={file} pops=0"));
 }
