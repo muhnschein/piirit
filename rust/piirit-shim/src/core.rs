@@ -109,54 +109,81 @@ const UNREAD_EVENT_KINDS: &[&str] = &[
 /// Kinds `relay` turns into typed signals. Keep in step by hand.
 const SIGNALLED_EVENT_KINDS: &[&str] = &["ConfigureProgress", "Error", "ImexProgress"];
 
-/// Remove thumbnails of files `events` say are gone. Core keeps a deleted message's file for a day
-/// if written or read in the last hour, and doesn't say which: thumbnails of all such files go,
-/// one still needed is made again.
-fn forget_thumbnails(rpc: &Arc<RpcClient>, events: &[CoreEvent]) {
+/// Remove thumbnails of files `events` name as gone; accounts that lost unnamed ones go to `lost`,
+/// for [`forget_recent`].
+fn forget_thumbnails(events: &[CoreEvent], lost: &tokio::sync::mpsc::UnboundedSender<u32>) {
     let mut gone: Vec<String> = Vec::new();
-    let mut accounts: BTreeSet<u32> = BTreeSet::new();
     for event in events {
         match json::str_at(&event.event, "kind") {
             "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_string()),
             "MsgDeleted" | "ChatDeleted" => {
-                accounts.insert(event.context_id);
+                lost.send(event.context_id).ok();
             }
             _ => {}
         }
     }
-    if gone.is_empty() && accounts.is_empty() {
-        return;
-    }
-    let rpc = rpc.clone();
-    tokio::spawn(async move {
-        for account in accounts {
-            let mut files = blob_files(&rpc, account).await;
-            files.retain(|file| crate::thumbnails::is_recent(file));
-            gone.append(&mut files);
-        }
+    if !gone.is_empty() {
         tokio::task::spawn_blocking(move || {
             for file in &gone {
                 crate::thumbnails::forget(file);
             }
         });
-    });
+    }
 }
 
-/// Files in `account_id`'s blob dir; none if unreadable.
-async fn blob_files(rpc: &RpcClient, account_id: u32) -> Vec<String> {
+/// Core keeps a deleted message's file for a day if written or read in the last hour, and doesn't
+/// say which: thumbnails of all such files go, one still needed is made again.
+async fn forget_recent(rpc: Arc<RpcClient>, accounts: Vec<u32>) {
+    for account in accounts.into_iter().collect::<BTreeSet<u32>>() {
+        let files = blob_files(&rpc, account, crate::thumbnails::is_recent).await;
+        tokio::task::spawn_blocking(move || {
+            for file in &files {
+                crate::thumbnails::forget(file);
+            }
+        })
+        .await
+        .ok();
+    }
+}
+
+/// `work` on what arrives, one round at a time: all that came during a round shares the next.
+async fn in_rounds<T, W>(
+    mut arriving: tokio::sync::mpsc::UnboundedReceiver<T>,
+    work: impl Fn(Vec<T>) -> W,
+) where
+    W: std::future::Future<Output = ()>,
+{
+    let mut round = Vec::new();
+    while arriving.recv_many(&mut round, usize::MAX).await > 0 {
+        work(std::mem::take(&mut round)).await;
+    }
+}
+
+/// `wanted` files in `account_id`'s blob dir; none if unreadable.
+async fn blob_files(rpc: &RpcClient, account_id: u32, wanted: fn(&str) -> bool) -> Vec<String> {
     let dir = rpc
         .call::<_, Option<String>>("get_blob_dir", (account_id,))
-        .await
-        .ok()
-        .flatten();
-    let Some(Ok(mut entries)) = dir.map(std::fs::read_dir) else {
-        return Vec::new();
-    };
-    let mut files = Vec::new();
-    while let Some(Ok(entry)) = entries.next() {
-        files.push(entry.path().to_string_lossy().into_owned());
+        .await;
+    match dir {
+        Ok(Some(dir)) => files_in(dir, wanted).await,
+        _ => Vec::new(),
     }
-    files
+}
+
+/// `wanted` files in `dir`. Off the workers: thousands of files, slow storage.
+async fn files_in(dir: String, wanted: fn(&str) -> bool) -> Vec<String> {
+    tokio::task::spawn_blocking(move || {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        entries
+            .map_while(Result::ok)
+            .map(|entry| entry.path().to_string_lossy().into_owned())
+            .filter(|file| wanted(file))
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// Cross to Qt thread only if `core_event` or `relay` reads it.
@@ -787,9 +814,14 @@ impl DeltaChatCore {
         });
         runtime.spawn_untracked(async move {
             let (mut events, _handle) = spawn_event_loop(rpc.clone());
+            let (lost, losing) = tokio::sync::mpsc::unbounded_channel();
+            let cleaner = rpc.clone();
+            tokio::spawn(in_rounds(losing, move |accounts| {
+                forget_recent(cleaner.clone(), accounts)
+            }));
             let mut arrived = Vec::new();
             while events.recv_many(&mut arrived, EVENT_BATCH_LIMIT).await > 0 {
-                forget_thumbnails(&rpc, &arrived);
+                forget_thumbnails(&arrived, &lost);
                 let batch: Vec<CoreEvent> = arrived
                     .drain(..)
                     .filter(|event| {
@@ -937,7 +969,7 @@ impl DeltaChatCore {
 
         runtime.spawn(async move {
             // Core drops whole dir, naming no file: listed while there.
-            let files = blob_files(&rpc, account_id).await;
+            let files = blob_files(&rpc, account_id, |_| true).await;
             let result = rpc
                 .call::<_, ()>("remove_account", (account_id,))
                 .await
@@ -1801,9 +1833,9 @@ pub(crate) fn reconcile_rows<T, K>(
 #[cfg(test)]
 mod tests {
     use super::{
-        core_version_of, is_relayed, last_words, reconcile_accounts, restart_delay, resume_account,
-        server_path, AccountItem, AccountListModel, BUNDLED_SERVER, HANDLED_EVENT_KINDS,
-        RESTART_DELAY_MAX, RESTART_DELAY_MIN, RESTART_LIMIT,
+        core_version_of, files_in, in_rounds, is_relayed, last_words, reconcile_accounts,
+        restart_delay, resume_account, server_path, AccountItem, AccountListModel, BUNDLED_SERVER,
+        HANDLED_EVENT_KINDS, RESTART_DELAY_MAX, RESTART_DELAY_MIN, RESTART_LIMIT,
     };
 
     #[test]
@@ -1820,6 +1852,60 @@ mod tests {
         ]) {
             assert!(is_relayed(kind), "{kind:?} would never reach the app");
         }
+    }
+
+    #[test]
+    fn a_big_folder_is_not_read_on_a_worker() {
+        thread_local!(static WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+        WORKER.set(true);
+        let dir = std::env::temp_dir().join(format!("piirit-files-in-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("folder");
+        for name in ["old.jpg", "new.jpg"] {
+            std::fs::write(dir.join(name), "x").expect("file");
+        }
+        let folder = dir.to_string_lossy().into_owned();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .build()
+            .expect("runtime");
+        let files = runtime.block_on(async {
+            // Only blocking thread taken: a scan that goes on is on the worker.
+            let (free, taken) = std::sync::mpsc::channel::<()>();
+            tokio::task::spawn_blocking(move || taken.recv().ok());
+            let scan = tokio::spawn(files_in(folder.clone(), |file| {
+                assert!(!WORKER.get(), "file checked on a worker");
+                file.ends_with("new.jpg")
+            }));
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+            assert!(!scan.is_finished(), "folder read on a worker");
+            drop(free);
+            scan.await.expect("scan")
+        });
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(files, [format!("{folder}/new.jpg")]);
+    }
+
+    #[test]
+    fn what_arrives_during_a_round_shares_the_next() {
+        let (send, arriving) = tokio::sync::mpsc::unbounded_channel();
+        send.send(0).expect("sent");
+        let send = std::cell::RefCell::new(Some(send));
+        let rounds = std::cell::RefCell::new(Vec::new());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
+        runtime.block_on(in_rounds(arriving, |round| {
+            rounds.borrow_mut().push(round);
+            let send = send.take();
+            async move {
+                if let Some(send) = send {
+                    (1..=300).for_each(|n| send.send(n).expect("sent"));
+                }
+            }
+        }));
+        assert_eq!(rounds.into_inner(), [vec![0], (1..=300).collect()]);
     }
 
     #[test]
