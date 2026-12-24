@@ -118,6 +118,12 @@ const PROBE_QML: &str = r"
             pageStack.currentPage = on === 'yes' ? chat.item : null
             return chat.item.errorMessage
         }
+        // Page with no place for it (Settings): what window said instead, and how often.
+        function saidOverPage() {
+            pageStack.currentPage = named
+            var notice = findIn(target.item, 'shareNotice')
+            return notice.shown + ' ' + notice.shownText
+        }
         function field(text) {
             var item = findIn(chat.item, 'messageField')
             if (text.length > 0) { item.text = text }
@@ -274,6 +280,12 @@ fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
     probe.call("inFront", &["yes"]);
     assert_eq!(probe.call("share", &["shareText", &contact]), "activate;");
     assert_eq!(probe.call("inFront", &["no"]), "not saved");
+    assert_eq!(probe.call("saidOverPage", &[]), "0 ");
+    assert_eq!(probe.call("share", &["shareText", &contact]), "activate;");
+    assert_eq!(
+        probe.call("saidOverPage", &[]),
+        "1 The file could not be saved."
+    );
     std::fs::remove_file(&captures).expect("file gone");
     std::fs::create_dir_all(&captures).expect("captures back");
 }

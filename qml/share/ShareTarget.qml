@@ -1,6 +1,8 @@
 import QtQuick 2.0
+import Sailfish.Silica 1.0
 import Nemo.DBus 2.0
 import Piirit 1.0
+import "../js/Errors.js" as Errors
 
 /*
  * What platform hands app on share, to window. Sheet lists `X-Share-Methods` of desktop file,
@@ -56,14 +58,22 @@ Item {
     // Where shared contact is written: core takes files.
     Captures {
         id: captures
-        // Nothing to pick a chat for: page in front says why.
+        // Nothing to pick a chat for: page in front says why, window where it has no place for it.
         onError: {
             appWindow.activate()
             var page = appWindow.pageStack.currentPage
             if (page && page.errorMessage !== undefined) {
                 page.errorMessage = message
+            } else {
+                notice.text = Errors.words(message)
+                notice.show()
             }
         }
+    }
+
+    Notice {
+        id: notice
+        objectName: "shareNotice"
     }
 
     /// File name for contact card or note handed over as text; empty: it is text.
