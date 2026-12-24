@@ -7,7 +7,7 @@
 //!
 //! Fake core holds first read till burst reached Qt thread: all of it comes while read is out.
 
-// Qt harness: see download_limit.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;

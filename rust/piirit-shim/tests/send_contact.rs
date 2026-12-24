@@ -4,14 +4,10 @@
 //! Card file is a capture (cache dir, discardable once sent) whose name says nothing of the
 //! contact: file names travel, and the reader's nickname for someone is not for others.
 
-// Qt harness: see chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::{json, Value};
 
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -53,82 +49,40 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn a_contact_goes_out_as_the_card_the_core_wrote_and_arrives_as_a_contact() {
-    let temp = std::env::temp_dir().join(format!("piirit-send-contact-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let probe = Probe::new("send-contact");
+    let cache = probe.temp().join("cache");
+    let mut probe = probe.env("XDG_CACHE_HOME", &cache).core().start();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let steps = common::Steps::default();
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            QString::from_qvariant((*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            ))
-            .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    probe.after(1, move |qml| qml.load(PROBE_QML));
+    probe.after(2, move |qml| {
+        call!(qml, "rename");
     });
-    plan.after(2, move || unsafe {
-        call!("rename");
-    });
-    plan.after(2, move || unsafe {
+    probe.after(2, move |qml| {
         // Nobody: core refuses, nothing written.
-        call!("make", 999);
+        call!(qml, "make", 999);
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "nobody", call!("path"));
-        common::record(&recorded, "nobody-error", call!("error"));
-        call!("make", 11);
+    probe.after(2, move |qml| {
+        qml.record("nobody", call!(qml, "path"));
+        qml.record("nobody-error", call!(qml, "error"));
+        call!(qml, "make", 11);
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        let path = call!("path");
-        let card = std::fs::read_to_string(path.to_string()).unwrap_or_default();
-        common::record(&recorded, "path", path);
-        common::record(&recorded, "card", card.into());
-        call!("send");
+    probe.after(2, move |qml| {
+        let path = call!(qml, "path");
+        let card = std::fs::read_to_string(&path).unwrap_or_default();
+        qml.record("path", path);
+        qml.record("card", card);
+        call!(qml, "send");
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "sent-row", call!("newest"));
-        common::record(&recorded, "error", call!("error"));
-        call!("discard");
-        (*engine_ptr).quit();
+    probe.after(2, move |qml| {
+        qml.record("sent-row", call!(qml, "newest"));
+        qml.record("error", call!(qml, "error"));
+        call!(qml, "discard");
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label);
+    let value = |label: &str| probe.value(label);
 
     assert_eq!(
         value("nobody"),
@@ -140,10 +94,11 @@ fn a_contact_goes_out_as_the_card_the_core_wrote_and_arrives_as_a_contact() {
         "the core's refusal to write a card went unreported"
     );
 
-    let path = std::path::Path::new(value("path"));
+    let path = value("path");
+    let path = std::path::Path::new(&path);
     assert_eq!(
         path.parent(),
-        Some(temp.join("cache/piirit/piirit/captures").as_path()),
+        Some(cache.join("piirit/piirit/captures").as_path()),
         "the card is not a capture, so the chat cannot discard it once sent: {path:?}"
     );
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -172,7 +127,7 @@ fn a_contact_goes_out_as_the_card_the_core_wrote_and_arrives_as_a_contact() {
         "the sent card could not be discarded: it would sit in the cache"
     );
 
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
     let params_of = |method: &str| -> Vec<Value> {
         calls
             .iter()
@@ -195,7 +150,7 @@ fn a_contact_goes_out_as_the_card_the_core_wrote_and_arrives_as_a_contact() {
     // (accountId, chatId, text, file, filename, location, quotedMessageId).
     assert_eq!(
         (sends[0].get(1), sends[0].get(3).and_then(Value::as_str)),
-        (Some(&json!(1)), Some(value("path"))),
+        (Some(&json!(1)), Some(value("path").as_str())),
         "the send did not carry the card file into the open chat: {sends:?}"
     );
 }

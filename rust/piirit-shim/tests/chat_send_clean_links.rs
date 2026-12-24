@@ -2,14 +2,10 @@
 //!
 //! Dconf setting. Model rewrites text before core; peer and own bubble show cleaned link.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::{call, Probe};
 
 const DIRTY: &str = "see https://example.org/page?utm_source=mail&id=7&fbclid=x now";
 const CLEAN: &str = "see https://example.org/page?id=7 now";
@@ -34,61 +30,19 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn links_are_cleaned_on_the_way_out_only_when_asked() {
-    let temp = std::env::temp_dir().join(format!("piirit-clean-links-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    let mut probe = Probe::new("clean-links").core().start();
+    probe.after(1, |qml| qml.load(PROBE_QML));
+    probe.after(2, |qml| {
+        call!(qml, "sendAsTyped", DIRTY);
     });
-    plan.after(2, move || unsafe {
-        call!("sendAsTyped", QString::from(DIRTY));
+    probe.after(2, |qml| {
+        call!(qml, "sendCleaned", DIRTY);
     });
-    plan.after(2, move || unsafe {
-        call!("sendCleaned", QString::from(DIRTY));
-    });
-    plan.after(2, move || unsafe {
-        (*engine_ptr).quit();
-    });
+    probe.settle(2);
+    probe.run();
 
-    plan.run();
-    engine.exec();
-
-    let sent: Vec<String> = common::calls(&journal)
+    let sent: Vec<String> = probe
+        .calls()
         .into_iter()
         .filter(|(method, _)| method == "misc_send_msg")
         .filter_map(|(_, params)| {

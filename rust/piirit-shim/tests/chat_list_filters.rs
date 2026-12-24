@@ -2,7 +2,7 @@
 //!
 //! Filtering loaded rows finds only on-screen chats; archived is a disjoint list.
 
-// Qt harness: see chat_list.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;

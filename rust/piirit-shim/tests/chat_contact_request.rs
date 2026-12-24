@@ -4,14 +4,10 @@
 //! it an ordinary chat: shape re-read, field and sending back. Block and delete leave nothing to
 //! show: model says `closed`, page leaves. Each a whole-chat call core takes as `(account, chat)`.
 
-// Qt harness allows: unsafe `env::set_var` pre-Qt, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::json;
 
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -57,86 +53,34 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn a_contact_request_is_accepted_blocked_or_deleted_from_its_conversation() {
-    let temp = std::env::temp_dir().join(format!("piirit-contact-request-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "1,2,3");
+    let mut probe = Probe::new("contact-request")
+        .env("PIIRIT_FAKE_REQUESTS", "1,2,3")
         // Chat 201 exists: ordinary chat beside requests.
-        std::env::set_var("PIIRIT_FAKE_MANY_CHATS", "1");
-    }
+        .env("PIIRIT_FAKE_MANY_CHATS", "1")
+        .core()
+        .load(PROBE_QML)
+        .start();
 
-    piirit_shim::register_qml_types();
+    probe.after(2, move |qml| qml.record("open", call!(qml, "open")));
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(2, move || unsafe {
-        record!("open", call!("open"));
+    probe.after(2, move |qml| {
+        qml.record("request", call!(qml, "requestShape"));
+        qml.record("group", call!(qml, "groupShape"));
+        qml.record("plain", call!(qml, "plainShape"));
+        qml.record("accept", call!(qml, "accept"));
+        qml.record("decline", call!(qml, "decline"));
     });
 
-    plan.after(2, move || unsafe {
-        record!("request", call!("requestShape"));
-        record!("group", call!("groupShape"));
-        record!("plain", call!("plainShape"));
-        record!("accept", call!("accept"));
-        record!("decline", call!("decline"));
+    probe.after(3, move |qml| {
+        qml.record("accepted", call!(qml, "requestShape"));
+        qml.record("closings", call!(qml, "closings"));
     });
 
-    plan.after(3, move || unsafe {
-        record!("accepted", call!("requestShape"));
-        record!("closings", call!("closings"));
-        (*engine_ptr).quit();
-    });
+    probe.run();
 
-    plan.run();
-    engine.exec();
-
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let context = format!("steps: {steps:?}");
+    let value = |label: &str| probe.value(label);
+    let context = format!("steps: {:?}", probe.steps());
 
     assert_eq!(value("open"), "ok", "the chats were not opened. {context}");
     // request / can send / can call.
@@ -169,7 +113,7 @@ fn a_contact_request_is_accepted_blocked_or_deleted_from_its_conversation() {
         "a request that was turned down did not close its conversation. {context}"
     );
 
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
     for (method, chat) in [("accept_chat", 1), ("delete_chat", 2), ("block_chat", 3)] {
         assert!(
             calls

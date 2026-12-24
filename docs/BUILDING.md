@@ -43,6 +43,7 @@ cargo install --locked cargo-nextest
 1. **Transport unit**: fake stdio server.
 2. **Protocol-contract**: recording double journals requests; pins call sequence per onboarding action.
 3. **Qt event-loop**: `QT_QPA_PLATFORM=offscreen`.
+   - New test: `common::Probe` (`tests/common/probe.rs`) makes temp dir, env, engine, fake core, records steps; test holds probe QML, steps, asserts. Older tests still set all that up by hand.
    - Steps scheduled by `common::Plan` (`rust/piirit-shim/tests/common/mod.rs`): each a set wait after one before *ended*; `until` polls a condition. Fixed times from start let an overrunning step pull next one in right behind it, before async answer lands (flaked on loaded runners).
    - `after` also waits till core settled (`piirit_shim::core_settled`: server spawned, no `CoreRuntime::spawn` task unfinished, answer handed to Qt included, no timed call open, 100 ms quiet): late core or slow answer under load delays step, not fails it. Step acting while call held open: `after_busy`. Task living as long as server or sleeping on clock: `spawn_untracked`, or every step waits it out.
    - Fake core holds, not sleeps, when step must act mid-call: `PIIRIT_FAKE_HOLD` (answers), `PIIRIT_FAKE_SLOW_GATE` (relay, backup, transfer), `PIIRIT_FAKE_SEND_GATE` (send's reply), `PIIRIT_FAKE_LATE_ARRIVAL` (message); test removes file once its step ran. Clock knobs (`*_DELAY_MS`) only for races played out inside one step or inside fake core: app's own round trip (event to Qt, next ask) takes what it takes.

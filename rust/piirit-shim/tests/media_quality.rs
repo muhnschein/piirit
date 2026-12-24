@@ -6,14 +6,10 @@
 //! Core reads it only when recoding an outgoing picture. See `media.rs`; recoding pinned in
 //! `deltachat-jsonrpc/tests/real_server.rs`.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -40,59 +36,19 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_quality_is_written_to_each_account_when_set_and_when_the_list_is_read() {
-    let temp = std::env::temp_dir().join(format!("piirit-media-quality-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
+    let mut probe = Probe::new("media-quality").core().load(PROBE_QML).start();
 
     // Changed once the first write has had time to land. Balanced is the
     // default, so this is also the case a plain `0` has to survive: it is
     // handed over rather than left unsaid, and the core is told.
-    plan.after(4, move || unsafe {
-        call!("change", 1);
+    probe.after(4, move |qml| {
+        call!(qml, "change", 1);
     });
-    plan.after(3, move || unsafe {
-        (*engine_ptr).quit();
-    });
+    probe.settle(3);
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
     let written: Vec<(u64, String)> = calls
         .iter()
         .filter(|(method, params)| {

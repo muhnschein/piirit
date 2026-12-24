@@ -2,7 +2,7 @@
 //! landing while reader is at newest owe read receipts, as rows there at open do; rows landing
 //! while scrolled away don't.
 
-// Qt harness: see chat_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use std::collections::BTreeSet;

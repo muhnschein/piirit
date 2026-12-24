@@ -4,14 +4,10 @@
 //! footer mark read them. Core announces an unsave only for the copy's chat, so the original's
 //! row must be re-read on the answer.
 
-// Qt harness: see chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::{json, Value};
 
 mod common;
+use common::{call, Probe};
 
 /// Chat the fake core calls Saved Messages (`PIIRIT_FAKE_SELF_TALK`).
 const SAVED_CHAT: u32 = 7;
@@ -75,79 +71,40 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn saving_copies_into_saved_messages_and_unsaving_deletes_the_copy() {
-    let temp = std::env::temp_dir().join(format!("piirit-save-message-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", SAVED_CHAT.to_string());
+    let mut probe = Probe::new("save-message")
+        .env("PIIRIT_FAKE_SELF_TALK", SAVED_CHAT.to_string())
         // Core's per-message event: what takes the copy's row out.
-        std::env::set_var("PIIRIT_FAKE_MSG_DELETED", "1");
-    }
+        .env("PIIRIT_FAKE_MSG_DELETED", "1")
+        .core()
+        .start();
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let steps = common::Steps::default();
-
-    macro_rules! call {
-        ($name:expr) => {{
-            QString::from_qvariant((*engine_ptr).invoke_method($name.into(), &[]))
-                .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-    });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "kinds", call!("kinds"));
-        common::record(&recorded, "before", call!("savedAs"));
+    probe.after(1, move |qml| qml.load(PROBE_QML));
+    probe.after(2, move |qml| {
+        qml.record("kinds", call!(qml, "kinds"));
+        qml.record("before", call!(qml, "savedAs"));
         // Not saved: nothing to delete.
-        call!("unsave");
-        call!("save");
+        call!(qml, "unsave");
+        call!(qml, "save");
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "saved", call!("savedAs"));
-        common::record(&recorded, "copies", call!("copyRows"));
-        call!("showOriginal");
+    probe.after(2, move |qml| {
+        qml.record("saved", call!(qml, "savedAs"));
+        qml.record("copies", call!(qml, "copyRows"));
+        call!(qml, "showOriginal");
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "elsewhere", call!("original"));
-        call!("unsave");
+    probe.after(2, move |qml| {
+        qml.record("elsewhere", call!(qml, "original"));
+        call!(qml, "unsave");
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
-        common::record(&recorded, "unsaved", call!("savedAs"));
-        common::record(&recorded, "copies-after", call!("copyRows"));
-        common::record(&recorded, "error", call!("error"));
-        (*engine_ptr).quit();
+    probe.after(2, move |qml| {
+        qml.record("unsaved", call!(qml, "savedAs"));
+        qml.record("copies-after", call!(qml, "copyRows"));
+        qml.record("error", call!(qml, "error"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label);
+    let value = |label: &str| probe.value(label);
 
     assert_eq!(
         value("kinds"),
@@ -187,7 +144,7 @@ fn saving_copies_into_saved_messages_and_unsaving_deletes_the_copy() {
     );
     assert_eq!(value("error"), "", "saving or unsaving reported an error");
 
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
     let params_of = |method: &str| -> Vec<Value> {
         calls
             .iter()

@@ -13,13 +13,8 @@
 //! Not covered: holding from page-leave vs restoring on return, a one-frame
 //! difference that offscreen Qt cannot paint. That half confirmed on device, where reported.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 /// Long enough to have somewhere to be other than the ends.
 const MESSAGES: u32 = 117;
@@ -118,104 +113,58 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_page_opened_over_a_conversation_gives_the_reader_their_place_back() {
-    let temp = std::env::temp_dir().join(format!("piirit-return-{}", std::process::id()));
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
+    let mut probe = Probe::new("return")
+        .env("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string())
+        .core()
+        .stubs()
+        .load(PROBE_QML)
+        .start();
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.add_import_path(QString::from(
-        common::stubs_dir().to_string_lossy().into_owned(),
-    ));
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    probe.after(1, move |qml| {
+        qml.record(
             "load",
             call!(
+                qml,
                 "load",
-                QString::from(common::page_url_in(&tree, "ConversationPage.qml")),
+                common::page_url_in(&tree, "ConversationPage.qml"),
                 1,
                 1
             ),
-        ));
+        );
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("active", call!("setStatus", 2)));
+    probe.after(2, move |qml| {
+        qml.record("active", call!(qml, "setStatus", 2));
     });
-    plan.after(2, move || unsafe {
+    probe.after(2, move |qml| {
         // Back up history, where a picture worth opening is.
-        (*steps_ptr).push(("scrolled", call!("scrollTo", 20)));
+        qml.record("scrolled", call!(qml, "scrollTo", 20));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("before", call!("middleId")));
+    probe.after(1, move |qml| {
+        qml.record("before", call!(qml, "middleId"));
         // Page goes over this one: Deactivating, view loses place, Active again on return.
-        (*steps_ptr).push(("leaving", call!("setStatus", 3)));
-        (*steps_ptr).push((
-            "remembered-row",
-            call!("get", QString::from("rememberedRow")),
-        ));
-        (*steps_ptr).push(("forgotten", call!("forget")));
-        (*steps_ptr).push(("returning", call!("setStatus", 2)));
-        (*steps_ptr).push(("straight-back", call!("middleId")));
+        qml.record("leaving", call!(qml, "setStatus", 3));
+        qml.record("remembered-row", call!(qml, "get", "rememberedRow"));
+        qml.record("forgotten", call!(qml, "forget"));
+        qml.record("returning", call!(qml, "setStatus", 2));
+        qml.record("straight-back", call!(qml, "middleId"));
     });
-    plan.after(0, move || unsafe {
+    probe.after(0, move |qml| {
         // Rows laid out again as page settles: moves reader off where put; hold answers it
         // in same turn.
-        (*steps_ptr).push(("relayout", call!("relayout")));
-        (*steps_ptr).push(("after", call!("middleId")));
-        (*engine_ptr).quit();
+        qml.record("relayout", call!(qml, "relayout"));
+        qml.record("after", call!(qml, "middleId"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    assert_outcome(&steps);
+    assert_outcome(&probe);
 }
 
 /// Run's outcome, out of test body.
-fn assert_outcome(steps: &[(&str, String)]) {
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let context = format!("steps: {steps:?}");
+fn assert_outcome(probe: &Probe) {
+    let value = |label: &str| probe.value(label);
+    let context = format!("steps: {:?}", probe.steps());
 
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
     assert_ne!(

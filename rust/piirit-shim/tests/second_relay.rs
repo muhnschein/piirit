@@ -4,13 +4,8 @@
 //! Account list has none since 2.61; `configured_addr` refused since 2.66. Mailbox
 //! shown = that relay's quota bar, not a later relay's.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -28,52 +23,17 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_row_and_the_mailbox_are_the_profiles_own_relay() {
-    let temp = std::env::temp_dir().join(format!("piirit-second-relay-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    let mut probe = Probe::new("second-relay")
+        .env("PIIRIT_FAKE_ACCOUNTS", "1")
         // Set up on this relay first, so own address (core 2.66+); another added since.
-        std::env::set_var("PIIRIT_FAKE_OLDER_RELAY", "ada@old.example.net");
-    }
+        .env("PIIRIT_FAKE_OLDER_RELAY", "ada@old.example.net")
+        .core()
+        .load(PROBE_QML)
+        .start();
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        call!("refresh");
-        call!("watch", 1);
+    probe.after(1, move |qml| {
+        call!(qml, "refresh");
+        call!(qml, "watch", 1);
     });
 
     let listed = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
@@ -81,8 +41,9 @@ fn the_row_and_the_mailbox_are_the_profiles_own_relay() {
     let listed_at_end = listed.clone();
     let answers_at_end = answers.clone();
 
-    plan.after(3, move || unsafe {
-        *listed.borrow_mut() = (*core_ptr)
+    probe.after(3, move |qml| {
+        *listed.borrow_mut() = qml
+            .core()
             .pinned()
             .borrow()
             .account_list
@@ -90,18 +51,16 @@ fn the_row_and_the_mailbox_are_the_profiles_own_relay() {
             .iter()
             .find(|row| row.account_id == 1)
             .map_or_else(|| "<not listed>".to_string(), |row| row.addr.to_string());
-        answers.borrow_mut().push(call!("address"));
-        answers.borrow_mut().push(call!("percent"));
-        answers.borrow_mut().push(call!("words"));
-        (*engine_ptr).quit();
+        answers.borrow_mut().push(call!(qml, "address"));
+        answers.borrow_mut().push(call!(qml, "percent"));
+        answers.borrow_mut().push(call!(qml, "words"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
     let listed = listed_at_end.borrow().clone();
     let answers = answers_at_end.borrow().clone();
-    let methods = common::methods(&journal);
+    let methods = probe.methods();
     assert_eq!(
         listed, "ada@old.example.net",
         "the profiles page's row does not name the profile's own address, \

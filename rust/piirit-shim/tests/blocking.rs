@@ -4,13 +4,8 @@
 //! `get_blocked_contacts` only. Block = row moves between lists.
 //! Checks both calls and other list hearing via core event.
 
-// Qt harness allows: unsafe `env::set_var` pre-Qt, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 /// Writable contacts and blocked lists.
 /// Only first reloaded by hand; second hears via core event.
@@ -80,82 +75,28 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn blocking_moves_a_contact_between_the_two_lists() {
-    let temp = std::env::temp_dir().join(format!("piirit-blocking-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let mut probe = Probe::new("blocking").core().start();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-    });
+    probe.after(1, move |qml| qml.load(PROBE_QML));
     // Block done by now.
-    plan.after(3, move || unsafe {
-        record!("ordinary-after-block", call!("ordinaryIds"));
-        record!("blocked-after-block", call!("blockedIds"));
-        record!("unblock", call!("letBackIn"));
+    probe.after(3, move |qml| {
+        qml.record("ordinary-after-block", call!(qml, "ordinaryIds"));
+        qml.record("blocked-after-block", call!(qml, "blockedIds"));
+        qml.record("unblock", call!(qml, "letBackIn"));
     });
-    plan.after(3, move || unsafe {
-        record!("ordinary-after-unblock", call!("ordinaryIds"));
-        record!("blocked-after-unblock", call!("blockedIds"));
-        record!("report", call!("report"));
-        (*engine_ptr).quit();
+    probe.after(3, move |qml| {
+        qml.record("ordinary-after-unblock", call!(qml, "ordinaryIds"));
+        qml.record("blocked-after-unblock", call!(qml, "blockedIds"));
+        qml.record("report", call!(qml, "report"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let calls = common::calls(&journal);
+    let value = |label: &str| probe.value(label);
+    let calls = probe.calls();
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
-    let context = format!("steps: {steps:?}, calls: {names:?}");
+    let context = format!("steps: {:?}, calls: {names:?}", probe.steps());
     let params_of = |method: &str| -> Vec<serde_json::Value> {
         calls
             .iter()

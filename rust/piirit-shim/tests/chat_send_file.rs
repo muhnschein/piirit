@@ -6,14 +6,10 @@
 //! Pinned vs real core: `deltachat-jsonrpc/tests/real_server.rs`. Here: shim fills slots from
 //! picker, incl. `file://` (URL property core can't open).
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::{call, Probe};
 
 /// `Repeater` reads rows; `QAbstractListModel` gives JS nothing.
 const PROBE_QML: &str = r"
@@ -47,64 +43,29 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_picked_file_reaches_the_core_and_comes_back_on_the_row() {
-    let temp = std::env::temp_dir().join(format!("piirit-send-file-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let mut probe = Probe::new("send-file").core().start();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-    });
-    plan.after(2, move || unsafe {
-        (*engine_ptr).invoke_method("sendPhoto".into(), &[]);
+    probe.after(1, move |qml| qml.load(PROBE_QML));
+    probe.after(2, move |qml| {
+        qml.ask("sendPhoto", &[]);
     });
 
-    let mut photo_row = String::new();
-    let photo_ptr: *mut String = std::ptr::addr_of_mut!(photo_row);
-    plan.after(2, move || unsafe {
-        let value = (*engine_ptr).invoke_method("newest".into(), &[]);
-        *photo_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).invoke_method("sendUrl".into(), &[]);
+    probe.after(2, move |qml| {
+        qml.record("photo_row", call!(qml, "newest"));
+        qml.ask("sendUrl", &[]);
     });
 
-    let mut report = String::new();
-    let report_ptr: *mut String = std::ptr::addr_of_mut!(report);
-    plan.after(2, move || unsafe {
-        (*engine_ptr).invoke_method("sendNothing".into(), &[]);
-        let error = (*engine_ptr).invoke_method("error".into(), &[]);
-        *report_ptr = QString::from_qvariant(error)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).quit();
+    probe.after(2, move |qml| {
+        qml.ask("sendNothing", &[]);
+        qml.record("report", call!(qml, "error"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
+    let photo_row = probe.value("photo_row");
+    let report = probe.value("report");
 
-    let sends: Vec<(String, Value)> = common::calls(&journal)
+    let sends: Vec<(String, Value)> = probe
+        .calls()
         .into_iter()
         .filter(|(method, _)| method == "misc_send_msg" || method == "send_msg")
         .collect();

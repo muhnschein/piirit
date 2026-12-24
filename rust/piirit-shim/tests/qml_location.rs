@@ -3,7 +3,7 @@
 //!
 //! Stubs: no layout, no position. Whether the phone finds itself is a device question.
 
-// Qt harness: see chat_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use std::cell::RefCell;

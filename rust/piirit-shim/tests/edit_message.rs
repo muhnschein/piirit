@@ -3,7 +3,7 @@
 //! Core `send_edit_request` takes message and new text. Row re-read, marked edited, before page
 //! hears `edited`. Refusal leaves row as was. Model's flag decides if Edit is offered.
 
-// Qt harness: see message_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;

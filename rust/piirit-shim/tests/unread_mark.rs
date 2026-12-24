@@ -4,7 +4,7 @@
 //! later, so a line tracking *current* unread would vanish unseen. Pinned: question
 //! asked, answer reaches QML, reading chat leaves line put.
 
-// Qt harness: see chat_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;

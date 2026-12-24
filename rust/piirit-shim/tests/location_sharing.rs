@@ -3,7 +3,7 @@
 //! Real core's shapes pinned in `deltachat-jsonrpc/tests/real_server.rs`. Here: what shim asks of
 //! core, what QML sees. Map app's serving: `webxdc_map.rs`.
 
-// Qt harness: see chat_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use std::cell::RefCell;
