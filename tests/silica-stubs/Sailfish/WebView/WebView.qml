@@ -40,6 +40,12 @@ Item {
         }
     }
 
+    // Touch ends app itself reported: each call's points, `x,y;`.
+    property string touchEnds: ""
+    function synthTouchEnd(touches) {
+        touchEnds += touches.map(function (at) { return at.x + "," + at.y }).join(" ") + ";"
+    }
+
     function reload() {}
     function stop() {}
     function goBack() {}

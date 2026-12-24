@@ -21,6 +21,11 @@ Page {
 
     WebScale {}
 
+    WebTouchEnd {
+        host: page
+        web: view
+    }
+
     property int accountId
     property int messageId
 

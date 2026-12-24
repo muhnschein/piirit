@@ -1214,6 +1214,27 @@ fn every_web_view_file_sets_the_scale() {
     assert_eq!(views, 3, "web view files changed: count them here");
 }
 
+/// Web view page swiped away over its view stays in memory unless engine hears touch ended (#493).
+/// Call view is not under a finger: call page's controls lie over it.
+#[test]
+fn every_web_view_page_reports_the_touch_end() {
+    let mut pages = 0;
+    for file in qml_files() {
+        let code = without_comments_or_strings(&fs::read_to_string(&file).expect("read qml"));
+        let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !(code.contains(" Page { id: page ") && code.contains(" WebView { id: view ")) {
+            continue;
+        }
+        pages += 1;
+        assert!(
+            code.contains(" WebTouchEnd { host: page web: view } "),
+            "{} has a web view but no WebTouchEnd",
+            file.display()
+        );
+    }
+    assert_eq!(pages, 2, "web view pages changed: count them here");
+}
+
 /// Web view QML loaded only after `core.prepare_web_engine()`: first engine init picks profile;
 /// plugin's own, on first compile, puts it on wiped tmpfs (#406). Call view: loader gated.
 #[test]
