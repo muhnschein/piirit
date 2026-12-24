@@ -634,6 +634,13 @@ mod tests {
                 format!("<a href=\"piirit-ask:https://example.org/{path}\">{label}</a>"),
                 true,
             )),
+            1 => (word(), path()).prop_map(|(label, path)| (
+                format!("[{label}](https://example.org/{path}_({label}))"),
+                format!(
+                    "<a href=\"piirit-ask:https://example.org/{path}_({label})\">{label}</a>"
+                ),
+                true,
+            )),
             // Address that would end its own attribute, or the tag.
             1 => word().prop_map(|label| (
                 format!("[{label}](https://example.org/'\"<>)"),

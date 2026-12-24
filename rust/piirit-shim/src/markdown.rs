@@ -8,6 +8,8 @@
 //! `<img src="https://tracker/p.gif">` stays text (hence plain labels, `tests/qml_syntax.rs`).
 //! Links reach network only on tap. Rendered or off; no marker-stripping mode.
 
+use std::collections::HashMap;
+
 use crate::links::url_spans;
 
 /// Message as `Text.StyledText`: escaped, Markdown to Qt tags; "" when that is the text as
@@ -262,35 +264,43 @@ fn link_span(line: &str, at: usize, searches: &mut Searches, out: &mut String) -
         return None;
     }
     let url_start = close.saturating_add(2);
-    let url_end = searches
-        .paren
-        .find(url_start, |from| next_byte(bytes, from, b')'))?;
-    let text = line.get(text_start..close)?;
-    let url_typed = line.get(url_start..url_end)?;
-    if text.is_empty() {
-        return None;
-    }
     // Skip leading spaces; none left: no URL.
     let url_from = searches.url.find(url_start, |from| {
         next_char(line, from, |c| !c.is_whitespace())
     })?;
-    let url = line.get(url_from..url_end)?;
-    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
-        return None;
-    }
     // Word after space inside URL: no link. Remembered: rereading per opener is quadratic on
     // repeated `[x](https://`.
-    let space = searches
+    let next_word = searches
         .space
         .find(url_from, |from| next_char(line, from, char::is_whitespace))
-        .filter(|space| *space < url_end);
-    if let Some(space) = space {
-        let word = searches
-            .after_space
-            .find(space, |from| next_char(line, from, |c| !c.is_whitespace()));
-        if word.is_some_and(|word| word < url_end) {
-            return None;
-        }
+        .and_then(|space| {
+            searches
+                .after_space
+                .find(space, |from| next_char(line, from, |c| !c.is_whitespace()))
+        });
+    let in_url = |end: &usize| !next_word.is_some_and(|word| word < *end);
+    // Its own `)`: address may hold pairs. Not closed before next word: next one.
+    let url_end = searches
+        .pairs
+        .get_or_insert_with(|| paren_pairs(bytes))
+        .get(&url_start)
+        .copied()
+        .filter(in_url)
+        .or_else(|| {
+            searches
+                .paren
+                .find(url_start, |from| next_byte(bytes, from, b')'))
+        })
+        .filter(in_url)?;
+    let text = line.get(text_start..close)?;
+    let url_typed = line.get(url_start..url_end)?;
+    let url = line.get(url_from..url_end)?;
+    if text.is_empty()
+        || !(url.starts_with("https://")
+            || url.starts_with("http://")
+            || url.starts_with("mailto:"))
+    {
+        return None;
     }
     let url = url.trim_end();
     if text.trim() == url {
@@ -444,6 +454,22 @@ fn is_word(c: Option<char>) -> bool {
     c.is_some_and(char::is_alphanumeric)
 }
 
+/// Index of each `)` that closes a `(`, by index after that `(`.
+fn paren_pairs(line: &[u8]) -> HashMap<usize, usize> {
+    let mut open = Vec::new();
+    let mut pairs = HashMap::new();
+    for (index, byte) in line.iter().enumerate() {
+        if *byte == b'(' {
+            open.push(index.saturating_add(1));
+        } else if *byte == b')' {
+            if let Some(start) = open.pop() {
+                pairs.insert(start, index);
+            }
+        }
+    }
+    pairs
+}
+
 /// Next `byte` in `line` from `from`.
 fn next_byte(line: &[u8], from: usize, byte: u8) -> Option<usize> {
     let offset = line.get(from..)?.iter().position(|b| *b == byte)?;
@@ -465,7 +491,9 @@ struct Searches {
     word: Seek,
     /// Next `]`: end of link text.
     bracket: Seek,
-    /// Next `)`: end of URL.
+    /// `paren_pairs`, once a link asks.
+    pairs: Option<HashMap<usize, usize>>,
+    /// Next `)`: end of URL whose own is missing.
     paren: Seek,
     /// Next non-space: URL start.
     url: Seek,
@@ -706,6 +734,8 @@ mod tests {
         assert_eq!(styled(&brackets), brackets);
         let spaced = format!("{}a]({})", "[".repeat(5000), " ".repeat(5000));
         assert_eq!(styled(&spaced), spaced);
+        let links = format!("{})", "[x](https://".repeat(5000));
+        assert!(styled(&links).ends_with("</a>"));
         // Nothing to emphasise up to a far closer.
         let marks = format!("{}_", "__!".repeat(20_000));
         assert_eq!(styled(&marks), marks);
@@ -748,6 +778,32 @@ mod tests {
             "[x](javascript:alert(1))"
         );
         assert_eq!(styled("[x](file:///etc/passwd)"), "[x](file:///etc/passwd)");
+    }
+
+    #[test]
+    fn a_labelled_link_keeps_the_parentheses_of_its_address() {
+        let link = |address: &str| format!("<a href=\"piirit-ask:{address}\">x</a>");
+        for (text, rendered) in [
+            (
+                "([x](https://w.example/Mercury_(planet))) b)",
+                format!("({}) b)", link("https://w.example/Mercury_(planet)")),
+            ),
+            (
+                "[x](https://w.example/a_(b_(c))?d=(e)) (f)",
+                format!("{} (f)", link("https://w.example/a_(b_(c))?d=(e)")),
+            ),
+            // Opened, never closed.
+            (
+                "[x](https://w.example/a_(b)",
+                link("https://w.example/a_(b"),
+            ),
+            (
+                "([x](https://w.example/a_(b) and c)",
+                format!("({} and c)", link("https://w.example/a_(b")),
+            ),
+        ] {
+            assert_eq!(render(text), rendered);
+        }
     }
 
     #[test]
