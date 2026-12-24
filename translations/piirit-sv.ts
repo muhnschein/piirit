@@ -2862,9 +2862,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Visa Markdown-formatering</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formaterar *fetstil*, _kursiv_ och `kod` i meddelanden.</translation>
+        <translation>Formaterar **fetstil**, _kursiv_ och `kod` i meddelanden.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3676,6 +3676,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>För att förbättra säkerheten ytterligare stöder Delta Chat inte längre att skicka och ta emot okrypterade meddelanden.
 
 Om du tidigare använde okrypterade chattar är de inte förlorade och går fortfarande att läsa. Använd en vanlig e-postapp för att fortsätta skicka och ta emot okrypterad e-post.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Platsströmning aktiverad.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Platsströmning inaktiverad.</translation>
     </message>
 </context>
 <context>

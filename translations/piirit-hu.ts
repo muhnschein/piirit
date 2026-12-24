@@ -2848,9 +2848,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Markdown-formázás megjelenítése</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formázza az üzenetekben a *félkövér*, _dőlt_ és `kód` részeket.</translation>
+        <translation>Formázza az üzenetekben a **félkövér**, _dőlt_ és `kód` részeket.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3657,6 +3657,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>A biztonság további javítása érdekében a Delta Chat már nem támogatja a titkosítatlan üzenetek küldését és fogadását.
 
 Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretnél küldeni és fogadni, használj egy hagyományos e-mail-alkalmazást.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Folyamatos helymegosztás engedélyezve.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Folyamatos helymegosztás letiltva.</translation>
     </message>
 </context>
 <context>

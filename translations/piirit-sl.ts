@@ -2894,9 +2894,9 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <translation>Prikaži oblikovanje Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Oblikuje *krepko*, _ležeče_ in `kodo` v sporočilih.</translation>
+        <translation>Oblikuje **krepko**, _ležeče_ in `kodo` v sporočilih.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3706,6 +3706,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Za še boljšo varnost Delta Chat ne podpira več pošiljanja in prejemanja nešifriranih sporočil.
 
 Če ste v preteklosti uporabljali nešifrirane klepete, niso izgubljeni in jih je še vedno mogoče brati. Če želite tudi v prihodnje pošiljati in prejemati nešifrirano e-pošto, uporabite običajno aplikacijo za e-pošto.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Deljenje lokacije v živo je vklopljeno.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Deljenje lokacije v živo je izklopljeno.</translation>
     </message>
 </context>
 <context>

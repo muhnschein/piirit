@@ -2866,9 +2866,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>മാർക്ക്ഡൗൺ രൂപപ്പെടുത്തൽ കാണിക്കുക</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>സന്ദേശങ്ങളിൽ *ബോൾഡ്*, _ഇറ്റാലിക്_, `കോഡ്` എന്നിവ രൂപപ്പെടുത്തുന്നു.</translation>
+        <translation>സന്ദേശങ്ങളിൽ **ബോൾഡ്**, _ഇറ്റാലിക്_, `കോഡ്` എന്നിവ രൂപപ്പെടുത്തുന്നു.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3676,6 +3676,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>സുരക്ഷ കൂടുതൽ മെച്ചപ്പെടുത്താൻ, എൻക്രിപ്റ്റ് ചെയ്യാത്ത സന്ദേശങ്ങൾ അയയ്ക്കുന്നതും സ്വീകരിക്കുന്നതും Delta Chat ഇനി പിന്തുണയ്ക്കുന്നില്ല.
 
 മുമ്പ് നിങ്ങൾ എൻക്രിപ്റ്റ് ചെയ്യാത്ത ചാറ്റുകൾ ഉപയോഗിച്ചിരുന്നെങ്കിൽ, അവ നഷ്ടപ്പെട്ടിട്ടില്ല, വായിക്കാനാകും. ഇനിയും എൻക്രിപ്റ്റ് ചെയ്യാത്ത ഇമെയിൽ അയയ്ക്കാനും സ്വീകരിക്കാനും ഒരു സാധാരണ ഇമെയിൽ ആപ്പ് ഉപയോഗിക്കുക.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>ലൊക്കേഷൻ സ്ട്രീമിംഗ് ഓണായി.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>ലൊക്കേഷൻ സ്ട്രീമിംഗ് ഓഫായി.</translation>
     </message>
 </context>
 <context>

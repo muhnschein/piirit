@@ -2880,9 +2880,9 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Rādīt Markdown noformējumu</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Ziņās noformē *treknrakstu*, _slīprakstu_ un `kodu`.</translation>
+        <translation>Ziņās noformē **treknrakstu**, _slīprakstu_ un `kodu`.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3691,6 +3691,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Lai vēl vairāk uzlabotu drošību, Delta Chat vairs neatbalsta nešifrētu ziņojumu sūtīšanu un saņemšanu.
 
 Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām ir lasāmas. Lai arī turpmāk sūtītu un saņemtu nešifrētus e-pastus, izmantojiet parastu e-pasta lietotni.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Atrašanās vietas straumēšana ieslēgta.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Atrašanās vietas straumēšana izslēgta.</translation>
     </message>
 </context>
 <context>

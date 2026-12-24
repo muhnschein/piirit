@@ -2862,9 +2862,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Εμφάνιση μορφοποίησης Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Μορφοποιεί *έντονα*, _πλάγια_ και `κώδικα` στα μηνύματα.</translation>
+        <translation>Μορφοποιεί **έντονα**, _πλάγια_ και `κώδικα` στα μηνύματα.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3672,6 +3672,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Για ακόμη μεγαλύτερη ασφάλεια, το Delta Chat δεν υποστηρίζει πλέον την αποστολή και λήψη μη κρυπτογραφημένων μηνυμάτων.
 
 Αν χρησιμοποιούσατε μη κρυπτογραφημένες συνομιλίες στο παρελθόν, δεν έχουν χαθεί και παραμένουν αναγνώσιμες. Για να συνεχίσετε να στέλνετε και να λαμβάνετε μη κρυπτογραφημένα email, χρησιμοποιήστε μια κανονική εφαρμογή email.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Η αναμετάδωση τοποθεσίας ενεργοποιήθηκε.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Η αναμετάδωση τοποθεσίας απενεργοποιήθηκε.</translation>
     </message>
 </context>
 <context>

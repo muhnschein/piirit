@@ -2862,9 +2862,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Показване на форматиране с Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Форматира *удебелен*, _курсив_ и `код` в съобщенията.</translation>
+        <translation>Форматира **удебелен**, _курсив_ и `код` в съобщенията.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3672,6 +3672,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>За още по-добра сигурност Delta Chat вече не поддържа изпращане и получаване на некриптирани съобщения.
 
 Ако в миналото сте използвали некриптирани чатове, те не са изгубени и остават четими. За да продължите да изпращате и получавате некриптирани имейли, използвайте обикновено имейл приложение.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Поточното излъчване на местоположението е разрешено.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Поточното излъчване на местоположението е деактивирано.</translation>
     </message>
 </context>
 <context>
