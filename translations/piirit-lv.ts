@@ -1013,10 +1013,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Lejupielādēt</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Dzēst</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Dzēš</translation>
@@ -1031,10 +1027,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Atvērt</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Saglabāt</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Rediģēt</translation>
     </message>
@@ -1047,24 +1039,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Atšifrēt</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Atspraust</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Piespraust</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Saglabāt ziņu</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Noņemt no saglabātajām</translation>
     </message>
     <message>
         <source>Show in chat</source>

@@ -86,7 +86,7 @@ const PROBE_QML: &str = r"
             if (!row) { return 'missing:' + rowName }
             var item = findIn(row.menu, itemName)
             if (!item) { return 'missing:' + itemName }
-            item.clicked()
+            row.menu.tap(item)
             return 'ok'
         }
     }

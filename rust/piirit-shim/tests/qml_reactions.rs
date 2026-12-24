@@ -119,7 +119,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var found = findAll(row.menu, 'reactionOption', [])
             if (index >= found.length) { return 'missing' }
-            found[index].choose()
+            row.menu.tap(found[index])
             return 'ok'
         }
         // The '+' after the emoji: the picker, for the message the menu
@@ -129,7 +129,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
             if (!more) { return 'missing' }
-            more.choose()
+            row.menu.tap(more)
             return 'ok'
         }
         function moreVisible() {
@@ -158,7 +158,7 @@ const PROBE_QML: &str = r"
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
             var picker = findIn(row.menu, 'reactionPicker')
-            return picker ? '' + picker.slots : 'missing'
+            return picker ? '' + picker.count : 'missing'
         }
         function pickerVisible() {
             var row = findIn(list.item, 'messageRow')

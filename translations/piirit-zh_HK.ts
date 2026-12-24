@@ -1001,10 +1001,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>下載</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>刪除</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>正在刪除</translation>
@@ -1019,10 +1015,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>開啟</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>儲存</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>編輯</translation>
     </message>
@@ -1035,24 +1027,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>轉寫</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>取消釘選</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>釘選</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>儲存訊息</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>取消保存</translation>
     </message>
     <message>
         <source>Show in chat</source>

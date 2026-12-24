@@ -13,6 +13,7 @@ mod common;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     Item {
         width: 540
         height: 900
@@ -42,6 +43,8 @@ const PROBE_QML: &str = r"
             rows.append(base)
         }
         function load(url) {
+            // See-through, as on phones.
+            Theme.secondaryColor = '#99a0a0a0'
             row(1, {})
             // Saved before: copy 55 sits in Saved Messages.
             row(2, { saved_message_id: 55 })
@@ -91,7 +94,7 @@ const PROBE_QML: &str = r"
             seen.sort(function(a, b) { return a.y - b.y })
             return seen
         }
-        /// Save, Unsave, Show in chat, star: as offered on one row.
+        /// Save, Unsave, Show in chat, bookmark: as offered on one row.
         function offers(index) {
             var rows = rowsInOrder()
             if (index >= rows.length) { return 'missing:row' }
@@ -99,42 +102,38 @@ const PROBE_QML: &str = r"
             var out = []
             for (var i = 0; i < names.length; i++) {
                 var item = findIn(rows[index].menu, names[i])
-                out.push(item ? '' + item.visible : 'missing')
+                out.push('' + (item !== null && item.visible))
             }
             var mark = findIn(rows[index], 'savedMark')
             out.push(mark ? '' + mark.visible : 'missing')
             return out.join(' ')
         }
-        function labels() {
+        /// Words of Show in chat; drawing on saved row's mark.
+        function shown() {
             var rows = rowsInOrder()
-            var names = ['saveMessageItem', 'unsaveMessageItem', 'originalItem']
-            var out = []
-            for (var i = 0; i < names.length; i++) {
-                var item = findIn(rows[0].menu, names[i])
-                out.push(item ? item.text : 'missing')
-            }
-            return out.join('|')
+            return findIn(rows[0].menu, 'originalItem').text + '|'
+                   + ('' + findIn(rows[1], 'savedMark').source).split('?file=')[1]
+                       .split('/').pop()
         }
         function pick(index, name) {
             var rows = rowsInOrder()
             if (index >= rows.length) { return 'missing:row' }
             var item = findIn(rows[index].menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            rows[index].menu.tap(item)
             return 'ok'
         }
         function raisedSignals() { return raised }
-        /// Pin item on a row, chat taking pins: 'visible:words'.
+        /// Pin on offer on a row, chat taking pins.
         function pinOffer(index) {
             list.item.canPin = true
-            var item = findIn(rowsInOrder()[index].menu, 'pinItem')
-            return item ? item.visible + ':' + item.text : 'missing'
+            return '' + (findIn(rowsInOrder()[index].menu, 'pinItem') !== null)
         }
         function setSelfTalk(on) { list.item.selfTalk = on; return 'ok' }
 
-        /// One bubble alone: 'room made for star / star inside bubble, clear of the time'.
+        /// One bubble alone: 'room made for bookmark / bookmark inside bubble, clear of the time'.
         /// Pinned: '/ 📌 still leads footer text'.
-        function starFits(url, saved, pinned) {
+        function markFits(url, saved, pinned) {
             single.source = ''
             single.setSource(url, {
                 width: 540, messageText: 'k', isEdited: true, isOutgoing: true,
@@ -191,7 +190,7 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
     });
     let recorded = steps.clone();
     plan.after(1, move || unsafe {
-        common::record(&recorded, "labels", call!("labels"));
+        common::record(&recorded, "shown", call!("shown"));
         common::record(&recorded, "plain", call!("offers", 0));
         common::record(&recorded, "saved", call!("offers", 1));
         common::record(&recorded, "notice", call!("offers", 2));
@@ -210,15 +209,15 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         let bubble = QString::from(common::component_url("MessageDelegate.qml"));
         common::record(
             &recorded,
-            "star",
-            call!("starFits", bubble.clone(), true, false),
+            "mark",
+            call!("markFits", bubble.clone(), true, false),
         );
         common::record(
             &recorded,
-            "no-star",
-            call!("starFits", bubble.clone(), false, false),
+            "no-mark",
+            call!("markFits", bubble.clone(), false, false),
         );
-        common::record(&recorded, "star-pin", call!("starFits", bubble, true, true));
+        common::record(&recorded, "mark-pin", call!("markFits", bubble, true, true));
         (*engine_ptr).quit();
     });
 
@@ -231,20 +230,20 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
     assert_eq!(
-        value("labels"),
-        "Save message|Unsave|Show in chat",
-        "the menu's words changed. {context}"
+        value("shown"),
+        "Show in chat|bookmark-on.svg&ink=%2399a0a0a0&lit=%2399a0a0a0&inkStrength=0.6&litStrength=0.6",
+        "the way to the original changed its words, or the saved mark its drawing. {context}"
     );
-    // Save, Unsave, Show in chat, star.
+    // Save, Unsave, Show in chat, bookmark.
     assert_eq!(
         value("plain"),
         "true false false false",
-        "an unsaved message offers Save only, and wears no star. {context}"
+        "an unsaved message offers Save only, and wears no bookmark. {context}"
     );
     assert_eq!(
         value("saved"),
         "false true false true",
-        "a saved message offers Unsave in Save's place, and wears the star. {context}"
+        "a saved message offers Unsave in Save's place, and wears the bookmark. {context}"
     );
     assert_eq!(
         value("notice"),
@@ -258,7 +257,7 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
     );
     assert_eq!(
         value("saved-pin"),
-        "true:Pin",
+        "true",
         "a saved message must still offer Pin: save and pin are separate. {context}"
     );
     assert_eq!(
@@ -277,19 +276,19 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         "each item names its message; the way back names the original, not the copy. {context}"
     );
     assert_eq!(
-        value("star"),
+        value("mark"),
         "true true true true",
-        "the star does not fit: room in bubble / shown / inside bubble before the time / footer \
+        "the bookmark does not fit: room in bubble / shown / inside bubble before the time / footer \
          wider than the narrowest bubble, else this proves nothing. {context}"
     );
     assert_eq!(
-        value("no-star"),
+        value("no-mark"),
         "true true true true",
-        "an unsaved bubble drew the star or lost its footer. {context}"
+        "an unsaved bubble drew the bookmark or lost its footer. {context}"
     );
     assert_eq!(
-        value("star-pin"),
+        value("mark-pin"),
         "true true true true true",
-        "saved and pinned: star must sit before 📌 and time, with room for both. {context}"
+        "saved and pinned: bookmark must sit before 📌 and time, with room for both. {context}"
     );
 }

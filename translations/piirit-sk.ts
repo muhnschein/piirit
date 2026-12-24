@@ -1013,10 +1013,6 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Stiahnuť</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Odstrániť</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Odstraňuje sa</translation>
@@ -1031,10 +1027,6 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Otvoriť</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Uložiť</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Upraviť</translation>
     </message>
@@ -1047,24 +1039,6 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Prepísať</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Odopnúť</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Pripnúť</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Uložiť správu</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Zrušiť uloženie</translation>
     </message>
     <message>
         <source>Show in chat</source>

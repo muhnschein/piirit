@@ -122,8 +122,7 @@ const PROBE_QML: &str = r"
             loader.item.canPin = true
             var row = findIn(loader.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var item = findIn(row.menu, 'pinItem')
-            return item ? '' + item.visible : 'missing'
+            return '' + (findIn(row.menu, 'pinItem') !== null)
         }
         function clearRaised() { raised = ''; return 'ok' }
         function setCanDeleteForEveryone(can) {
@@ -172,7 +171,8 @@ const PROBE_QML: &str = r"
             if (!row.menu) { return 'no-menu' }
             var item = findIn(row.menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            // Words even where not offered; a finger never reaches those.
+            if (item.clicked) { item.clicked() } else { row.menu.tap(item) }
             return 'ok'
         }
         function get(property) { return '' + loader.item[property] }

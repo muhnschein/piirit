@@ -132,7 +132,7 @@ const PROBE_QML: &str = r"
             if (!row) { return 'missing:row:' + messageId }
             var item = findIn(row.menu, 'deleteItem')
             if (!item) { return 'missing:deleteItem' }
-            item.clicked()
+            row.menu.tap(item)
             return 'ok'
         }
         /// Whether the platform's countdown is up over that message.

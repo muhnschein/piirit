@@ -1001,10 +1001,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Letöltés</translation>
     </message>
     <message>
-        <source>Delete</source>
-        <translation>Törlés</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Törlés folyamatban</translation>
@@ -1019,10 +1015,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Megnyitás</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Mentés</translation>
-    </message>
-    <message>
         <source>Edit</source>
         <translation>Szerkesztés</translation>
     </message>
@@ -1035,24 +1027,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transcribe</source>
         <extracomment>Turns a voice message into text on the phone.</extracomment>
         <translation>Átírás</translation>
-    </message>
-    <message>
-        <source>Unpin</source>
-        <translation>Kitűzés megszüntetése</translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation>Kitűzés</translation>
-    </message>
-    <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Üzenet mentése</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Mentés megszüntetése</translation>
     </message>
     <message>
         <source>Show in chat</source>

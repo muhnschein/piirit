@@ -81,20 +81,25 @@ const PROBE_QML: &str = r"
             }
             return null
         }
-        // Row's menu entry; row known by its bubble.
-        function pinItem(text) {
+        // Row's menu; row known by its bubble.
+        function menuOf(text) {
             var rows = findAll(loader.item, 'messageRow', [])
             for (var i = 0; i < rows.length; i++) {
                 var shown = findIn(rows[i], 'messageDelegate')
                 if (shown && shown.messageText === text) {
-                    return findIn(rows[i].menu, 'pinItem')
+                    return rows[i].menu
                 }
             }
             return null
         }
+        function pickPin(text) {
+            var menu = menuOf(text)
+            menu.tap(findIn(menu, 'pinItem') || findIn(menu, 'unpinItem'))
+        }
         function offer(text) {
-            var item = pinItem(text)
-            return item ? item.visible + ':' + item.text : 'missing'
+            var menu = menuOf(text)
+            var names = ['pinItem', 'unpinItem']
+            return names.filter(function(name) { return findIn(menu, name) !== null }).join()
         }
         function bar() {
             var strip = findIn(loader.item, 'pinnedBar')
@@ -122,12 +127,12 @@ const PROBE_QML: &str = r"
                 var list = findIn(page, 'messageList')
                 var strip = findIn(page, 'pinnedBar')
                 if (phase === 'start') {
-                    if (!pinItem('message 120')) { return }
+                    if (!menuOf('message 120')) { return }
                     note('bar-at-open', bar())
                     note('offer', offer('message 120'))
                     note('can-edit', list.canEdit)
                     note('oldest-built-at-open', bubble('message 1') !== null)
-                    pinItem('message 120').clicked()
+                    pickPin('message 120')
                     phase = 'asked'
                 } else if (phase === 'asked') {
                     // Nothing pinned before the answer.
@@ -138,7 +143,7 @@ const PROBE_QML: &str = r"
                 } else if (phase === 'pinned') {
                     var newest = bubble('message 120')
                     if (!strip.shown || !newest || !newest.isPinned
-                            || !pinItem('You pinned a message.')) { return }
+                            || !menuOf('You pinned a message.')) { return }
                     note('pinned-bar', bar())
                     note('pinned-footer',
                          findIn(newest, 'footerLabel').text.indexOf('📌') === 0)
@@ -163,10 +168,12 @@ const PROBE_QML: &str = r"
                     phase = 'back'
                 } else if (phase === 'back') {
                     var again = bubble('message 120')
-                    if (!again || !again.isFound || !pinItem('message 120')) { return }
+                    // Row is lit at once, bar's text comes from core.
+                    if (!again || !again.isFound || !menuOf('message 120')
+                            || bar().indexOf('1/2') < 0) { return }
                     note('back-bar', bar())
                     pageStack.log = ''
-                    pinItem('message 120').clicked()
+                    pickPin('message 120')
                     note('unpin-asked', pageStack.log)
                     question.accepted()
                     phase = 'unpinned'
@@ -286,7 +293,7 @@ fn a_message_is_pinned_from_its_menu_and_the_bar_goes_to_it() {
         ),
         (
             "offer",
-            "true:Pin",
+            "pinItem",
             "a message in a chat one can write to does not offer Pin",
         ),
         (
@@ -322,12 +329,12 @@ fn a_message_is_pinned_from_its_menu_and_the_bar_goes_to_it() {
         ),
         (
             "pinned-offer",
-            "true:Unpin",
+            "unpinItem",
             "a pinned message does not offer Unpin",
         ),
         (
             "notice-offer",
-            "false:Pin",
+            "",
             "the core's notice offers Pin, which the core refuses",
         ),
         (
@@ -367,7 +374,7 @@ fn a_message_is_pinned_from_its_menu_and_the_bar_goes_to_it() {
         ),
         (
             "unpinned-offer",
-            "true:Pin",
+            "pinItem",
             "an unpinned message does not offer Pin again",
         ),
         (
@@ -377,7 +384,7 @@ fn a_message_is_pinned_from_its_menu_and_the_bar_goes_to_it() {
         ),
         (
             "cannot-offer",
-            "false:Pin",
+            "",
             "a chat that cannot be written to offers Pin",
         ),
     ] {
