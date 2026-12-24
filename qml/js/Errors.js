@@ -7,6 +7,11 @@ function words(reason) {
     if (/\(os error (28|122)\)|database or disk is full/.test(reason)) {
         return qsTr("The storage is full.")
     }
+    // Backup not written: folder takes no file (first), or its writing broke off. Core (2.73) has
+    // paths, codes behind it; it logs them too.
+    if (/^(could not export database|Exporting backup to file failed): /.test(reason)) {
+        reason = "not saved"
+    }
     switch (reason) {
     case "not started":
         return qsTr("Piirit is not ready. Please try again, or restart Piirit.")

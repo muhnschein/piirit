@@ -44,8 +44,12 @@ const PROBE_QML: &str = r"
             failed('core database', 'database or disk is full: Error code 13: '
                    + 'database or disk is full')
             failed('core quota', 'Disk quota exceeded (os error 122)')
-            failed('core other', 'Exporting backup to file failed: '
+            failed('core closed folder', 'could not export database: failed to attach backup '
+                   + 'database: unable to open database: /nowhere/a.db: Error code 14: '
+                   + 'unable to open database file')
+            failed('core folder', 'Exporting backup to file failed: '
                    + 'Permission denied (os error 13)')
+            failed('core other', 'No such file or directory (os error 2)')
         }
         // Pages that show it outside the banner.
         function onPage(url, name) {
@@ -110,7 +114,7 @@ fn the_reader_is_told_in_plain_words() {
     });
     plan.until(1, 20, move |last| unsafe {
         let now = (call("profileSaid", &[]), call("said", &[]));
-        let done = (!now.0.is_empty() && now.1.matches('|').count() == 6) || last;
+        let done = (!now.0.is_empty() && now.1.matches('|').count() == 8) || last;
         if done {
             *told_ptr = now;
             for (page, label) in [
@@ -138,8 +142,10 @@ fn the_reader_is_told_in_plain_words() {
             "add: Some people could not be added.",
             "code: This is not an invite code or invite link.",
             "core backup: The storage is full.",
+            "core closed folder: The file could not be saved.",
             "core database: The storage is full.",
-            "core other: Exporting backup to file failed: Permission denied (os error 13)",
+            "core folder: The file could not be saved.",
+            "core other: No such file or directory (os error 2)",
             "core quota: The storage is full.",
             "save: The file could not be saved.",
         ]
