@@ -48,9 +48,9 @@ const PROBE_QML: &str = r"
         function still() { return '' + camera().imageCapture.requested }
         function saved() { camera().imageCapture.saved(); return answer() }
         function failed() { camera().imageCapture.failed(); return answer() }
-        // Answers for the capture before the last.
-        function lateSaved() { camera().imageCapture.imageSaved(camera().imageCapture.asked - 1, 'late'); return answer() }
-        function lateFailed() { camera().imageCapture.captureFailed(camera().imageCapture.asked - 1, 'late'); return answer() }
+        // Capture before the last lands, as camerabin says it: under the newest one's id.
+        function lateSaved(path) { camera().imageCapture.imageSaved(camera().imageCapture.asked, path); return answer() }
+        function nextName() { return '' + find(loader.item, 'captures').new_path('photo', 'jpg') }
         function busy() { camera().imageCapture.busy = true; return 'ok' }
         function answer() { return 'picked=' + picked + ' pops=' + pageStack.pops }
         // Call page slides over.
@@ -217,6 +217,13 @@ fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     );
 }
 
+/// Names go by the second; retry comes five later.
+fn until_named_anew(call: &mut dyn FnMut(&str, &[&str]) -> String, old: &str) {
+    while call("nextName", &[]) == old {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let page = common::page_url("CapturePage.qml");
 
@@ -277,25 +284,37 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let file = call("still", &[]);
     assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
 
-    // Tried again: answers to the picture given up are not the new one's.
+    // Tried again: picture given up is not the new one.
     assert_eq!(call("load", &[&page]), "ok");
     call("tap", &["shutter"]);
+    let old = call("still", &[]);
     call("fire", &["takingLimit"]);
+    until_named_anew(call, &old);
     call("tap", &["shutter"]);
-    assert_eq!(call("lateFailed", &[]), NOTHING);
+    let late = call("lateSaved", &[&old]);
+    assert_eq!(late, NOTHING, "old picture taken for new");
     assert_eq!(call("swipe", &[]), "held", "new picture given up");
-    assert_eq!(call("lateSaved", &[]), NOTHING, "old picture taken for new");
+    let file = call("still", &[]);
+    assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+
+    // Tried again at once after a failure: same name, new picture.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    call("failed", &[]);
+    call("tap", &["shutter"]);
     let file = call("still", &[]);
     assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
 
     // Second try refused, first still being written: first counts.
     assert_eq!(call("load", &[&page]), "ok");
     call("tap", &["shutter"]);
+    let file = call("still", &[]);
     call("fire", &["takingLimit"]);
+    until_named_anew(call, &file);
     call("busy", &[]);
     call("tap", &["shutter"]);
     assert_eq!(call("swipe", &[]), "leaves");
-    assert_eq!(call("lateSaved", &[]), "picked=late pops=1");
+    assert_eq!(call("lateSaved", &[&file]), format!("picked={file} pops=1"));
 
     // Picture written while page slides out: still theirs, nothing more popped.
     assert_eq!(call("load", &[&page]), "ok");
