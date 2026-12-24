@@ -302,6 +302,10 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
             call!("load", QString::from(common::component_url("ScanView.qml")))
         );
         call!("setActive", true);
+        call!("setActive", false);
+        // Only stopped, it could not come back: see CapturePage `unloadCamera`.
+        record!("camera-away", get!("camera", "cameraState"));
+        call!("setActive", true);
         // Tap: plain autofocus on point under finger for a while,
         // then lock off, continuous back.
         record!(
@@ -668,6 +672,11 @@ fn assert_scan(steps: &[(&str, String)]) {
         value("grabbing-before"),
         "false",
         "frames are grabbed before the view is on screen. {context}"
+    );
+    assert_eq!(
+        value("camera-away"),
+        "0",
+        "a camera out of sight is not unloaded. {context}"
     );
     assert_eq!(
         value("camera-active"),
