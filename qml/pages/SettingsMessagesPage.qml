@@ -174,9 +174,9 @@ Page {
         }
         // Else rows show through error text.
         clip: errorBanner.visible
-        contentHeight: column.height + Theme.paddingLarge
+        contentHeight: column.pageHeight + Theme.paddingLarge
 
-        Column {
+        PageColumn {
             id: column
             width: parent.width
             spacing: Theme.paddingMedium
