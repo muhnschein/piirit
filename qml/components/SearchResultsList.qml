@@ -10,6 +10,8 @@ SilicaListView {
 
     /// Source SearchResults object.
     property QtObject search
+    /// `search` was asked for the words in the field; false while reader still types.
+    property bool asked: true
 
     /// `messageId` 0 = chat; else open at that message.
     signal chatActivated(int chatId, string chatName, int messageId)
@@ -40,7 +42,7 @@ SilicaListView {
         objectName: "searchResult"
         contentHeight: resultBody.height
         // Rows of the query before: not what the words say.
-        enabled: root.search.loaded
+        enabled: root.asked && root.search.loaded
 
         SearchResultRow {
             id: resultBody
