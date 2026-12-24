@@ -5,6 +5,7 @@ import "../js/Media.js" as Media
 // Not `Format`: Silica's, which knows phone's 12/24-hour setting.
 import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
+import "../js/Code.js" as Code
 import "../js/Emoji.js" as Emoji
 import "../js/Links.js" as Links
 
@@ -180,7 +181,8 @@ Item {
                                         && root.styledText.length > 0
     /// Body per setting.
     readonly property string shownText: root.drawsStyled
-                                        ? root.styledText
+                                        ? Code.coloured(root.styledText,
+                                                        Theme.secondaryHighlightColor)
                                         : root.messageText
 
     /// Few emoji, nothing else: drawn big, own layout (Emoji.js `bigLayout`). Not a file's

@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Piirit 1.0
 import "../components"
+import "../js/Code.js" as Code
 import "../js/Emoji.js" as Emoji
 import "../js/Links.js" as Links
 
@@ -54,7 +55,8 @@ Page {
                                         && whole.styled_text.length > 0
     /// Body as setting wants.
     readonly property string shownText: page.drawsStyled
-                                        ? whole.styled_text
+                                        ? Code.coloured(whole.styled_text,
+                                                        Theme.secondaryHighlightColor)
                                         : whole.text
     /// Same, emoji as pictures; "" if none.
     readonly property string emojiText: Emoji.inText(page.shownText, page.drawsStyled,

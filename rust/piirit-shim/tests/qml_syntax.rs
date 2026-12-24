@@ -741,6 +741,35 @@ fn uncompared(value: &str) -> String {
         .join(" ")
 }
 
+/// Shim's rendering holds `<tt>`, which `StyledText` skips: drawn only with code coloured.
+#[test]
+fn every_rendered_message_marks_its_code() {
+    let mut drawn = 0;
+    let mut offenders = Vec::new();
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read qml");
+        for (index, line) in text.lines().enumerate() {
+            let line = line.trim();
+            // Property's own definition, hand-over to row, test for empty.
+            if !(line.contains(".styled_text") || line.contains(".styledText"))
+                || line.starts_with("styledText:")
+                || line.contains(".length")
+            {
+                continue;
+            }
+            drawn += 1;
+            if !line.contains("Code.coloured(") {
+                offenders.push(format!("{}:{}: {line}", file.display(), index + 1));
+            }
+        }
+    }
+    assert!(drawn >= 2, "bubble and message page draw it: {drawn}");
+    assert!(
+        offenders.is_empty(),
+        "inline code not marked: {offenders:#?}"
+    );
+}
+
 /// Every label drawing someone's name draws its emoji as Twemoji (Emoji.js `inText` or
 /// `drawn`): Sailfish's font has few, so a name shows boxes on one page, pictures on next.
 /// Label's text binding must name a property its file builds from `Emoji.`.
