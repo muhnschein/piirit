@@ -1394,6 +1394,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>The storage is full.</source>
         <translation>La memoria è piena.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Impossibile raggiungere il server. Controlla la tua connessione a Internet.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

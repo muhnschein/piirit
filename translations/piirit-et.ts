@@ -1394,6 +1394,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>The storage is full.</source>
         <translation>Salvestusruum on täis.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Serveriga ei õnnestunud ühendust luua. Palun kontrolli oma internetiühendust.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

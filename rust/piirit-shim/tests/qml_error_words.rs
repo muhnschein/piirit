@@ -49,6 +49,13 @@ const PROBE_QML: &str = r"
                    + 'unable to open database file')
             failed('core folder', 'Exporting backup to file failed: '
                    + 'Permission denied (os error 13)')
+            // As core and GStreamer say it on a German phone.
+            failed('core offline', 'Konfiguration fehlgeschlagen. Fehler: Could not find DNS '
+                   + 'resolutions for relay.invalid:443. Check server hostname and your network')
+            failed('core refused', 'Konfiguration fehlgeschlagen. Fehler: All connection '
+                   + 'attempts failed: 192.0.2.1:443: Connection refused (os error 111)')
+            failed('core unreachable', 'Network is unreachable (os error 101)')
+            failed('recorder', 'Internal data stream error.')
             failed('core other', 'No such file or directory (os error 2)')
         }
         // Pages that show it outside the banner.
@@ -114,7 +121,7 @@ fn the_reader_is_told_in_plain_words() {
     });
     plan.until(1, 20, move |last| unsafe {
         let now = (call("profileSaid", &[]), call("said", &[]));
-        let done = (!now.0.is_empty() && now.1.matches('|').count() == 8) || last;
+        let done = (!now.0.is_empty() && now.1.matches('|').count() == 12) || last;
         if done {
             *told_ptr = now;
             for (page, label) in [
@@ -145,8 +152,12 @@ fn the_reader_is_told_in_plain_words() {
             "core closed folder: The file could not be saved.",
             "core database: The storage is full.",
             "core folder: The file could not be saved.",
+            "core offline: The server could not be reached. Please check your internet connection.",
             "core other: No such file or directory (os error 2)",
             "core quota: The storage is full.",
+            "core refused: The server could not be reached. Please check your internet connection.",
+            "core unreachable: The server could not be reached. Please check your internet connection.",
+            "recorder: The file could not be saved.",
             "save: The file could not be saved.",
         ]
     );

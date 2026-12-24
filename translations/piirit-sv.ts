@@ -1394,6 +1394,11 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>The storage is full.</source>
         <translation>Lagringsutrymmet är fullt.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Det gick inte att nå servern. Kontrollera din internetanslutning.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

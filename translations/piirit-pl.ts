@@ -1400,6 +1400,11 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <source>The storage is full.</source>
         <translation>Pamięć jest pełna.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Nie udało się połączyć z serwerem. Sprawdź połączenie z internetem.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

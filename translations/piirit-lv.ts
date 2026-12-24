@@ -1400,6 +1400,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>The storage is full.</source>
         <translation>Krātuve ir pilna.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Neizdevās izveidot savienojumu ar serveri. Lūdzu, pārbaudiet interneta savienojumu.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

@@ -1394,6 +1394,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The storage is full.</source>
         <translation>स्टोरेज भरले आहे.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>सर्व्हरशी कनेक्ट होता आले नाही. कृपया तुमचे इंटरनेट कनेक्शन तपासा.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

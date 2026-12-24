@@ -1394,6 +1394,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>The storage is full.</source>
         <translation>O armazenamento está cheio.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Não foi possível contactar o servidor. Verifique a sua ligação à internet.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

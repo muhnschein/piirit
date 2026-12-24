@@ -7,6 +7,17 @@ function words(reason) {
     if (/\(os error (28|122)\)|database or disk is full/.test(reason)) {
         return qsTr("The storage is full.")
     }
+    // Core (2.73), any language: no name found, or no address answered (ENETUNREACH, ETIMEDOUT,
+    // ECONNREFUSED, EHOSTUNREACH).
+    if (/Could not find DNS resolutions for|All connection attempts failed|\(os error (101|110|111|113)\)/
+            .test(reason)) {
+        //: Shown when a new profile or relay cannot be set up because the server does not answer.
+        return qsTr("The server could not be reached. Please check your internet connection.")
+    }
+    // GStreamer: recorder could not write on.
+    if (/^Internal data stream error/.test(reason)) {
+        reason = "not saved"
+    }
     // Backup not written: folder takes no file (first), or its writing broke off. Core (2.73) has
     // paths, codes behind it; it logs them too.
     if (/^(could not export database|Exporting backup to file failed): /.test(reason)) {

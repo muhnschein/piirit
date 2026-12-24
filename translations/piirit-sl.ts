@@ -1406,6 +1406,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>The storage is full.</source>
         <translation>Shramba je polna.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Povezava s strežnikom ni uspela. Preverite internetno povezavo.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

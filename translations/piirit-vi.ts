@@ -1388,6 +1388,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>The storage is full.</source>
         <translation>Bộ nhớ đã đầy.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Không kết nối được với máy chủ. Vui lòng kiểm tra kết nối internet của bạn.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

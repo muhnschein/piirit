@@ -1400,6 +1400,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>The storage is full.</source>
         <translation>Úložiště je plné.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>K serveru se nepodařilo připojit. Zkontrolujte prosím připojení k internetu.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

@@ -1394,6 +1394,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>The storage is full.</source>
         <translation>El almacenamiento está lleno.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>No se pudo conectar con el servidor. Comprueba tu conexión a internet.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

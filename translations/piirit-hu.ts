@@ -1388,6 +1388,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>The storage is full.</source>
         <translation>A tárhely megtelt.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>A kiszolgáló nem érhető el. Kérjük, ellenőrizze az internetkapcsolatát.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

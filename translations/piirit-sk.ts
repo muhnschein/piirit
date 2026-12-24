@@ -1400,6 +1400,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>The storage is full.</source>
         <translation>Úložisko je plné.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>K serveru sa nepodarilo pripojiť. Skontrolujte pripojenie k internetu.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

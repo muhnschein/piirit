@@ -1388,6 +1388,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The storage is full.</source>
         <translation>儲存空間已滿。</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>無法連接伺服器。請檢查你的互聯網連線。</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

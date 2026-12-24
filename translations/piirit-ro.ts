@@ -1400,6 +1400,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>The storage is full.</source>
         <translation>Spațiul de stocare este plin.</translation>
     </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Serverul nu a putut fi contactat. Verifică conexiunea la internet.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
