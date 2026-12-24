@@ -138,6 +138,17 @@ fn what_the_camera_made_waits_for_the_call_page_to_go() {
     assert_eq!(call("timer", &["stopFallback"]), "false", "still waiting");
     assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
 
+    // Recorder answers only as the camera stops; call page stays longer than any timer.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["modeOption1"]);
+    call("tap", &["shutter"]);
+    let file = call("target", &[]).replace("file://", "");
+    std::fs::write(&file, MP4).expect("write the video");
+    call("covered", &[]);
+    assert_eq!(call("fire", &["stopFallback"]), nothing);
+    assert_eq!(call("timer", &["giveUp"]), "false", "video forgotten later");
+    assert_eq!(call("back", &[]), format!("picked={file} pops=1"));
+
     // Recorder never answers: as with nothing written, below.
     assert_eq!(call("load", &[&page]), "ok");
     call("tap", &["modeOption1"]);
