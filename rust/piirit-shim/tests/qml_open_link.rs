@@ -495,8 +495,42 @@ fn the_host_a_link_opens_is_on_the_dialogs_first_screen() {
             "bank.example.evil.example|true",
         ),
         ("https://2130706433/", "127.0.0.1|true"),
+        // Lookalikes: Cyrillic `а`; U+2215 for `/`; U+3002, a full stop to DNS (#464).
+        ("https://b\u{430}nk.com/", "xn--bnk-6cd.com|true"),
+        (
+            "https://bank.com\u{2215}login.example.com/",
+            "bank.xn--comlogin-0f7d.example.com|true",
+        ),
+        (
+            "https://bank.com\u{3002}evil.example/",
+            "bank.com.evil.example|true",
+        ),
+        // Real names too, whatever their top domain.
+        (
+            "https://B\u{dc}CHER.example:8443/",
+            "xn--bcher-kva.example|true",
+        ),
+        (
+            "https://b\u{fc}cher.de/\u{fc}?\u{fc}",
+            "xn--bcher-kva.de|true",
+        ),
+        (
+            "https://\u{4f8b}\u{5b50}.\u{6d4b}\u{8bd5}/",
+            "xn--fsqu00a.xn--0zwm56d|true",
+        ),
+        ("https://b\u{fc}cher.de./", "xn--bcher-kva.de|true"),
+        // Cherokee: lower-cased first, letters Qt's IDNA refuses.
+        (
+            "https://\u{13aa}\u{13e2}\u{13e2}\u{13de}\u{13ac}.com/",
+            "xn--g9de3mpaa.com|true",
+        ),
+        // ASCII all along, path in other script.
+        ("https://example.org/\u{430}", "example.org|true"),
         // Qt can't parse it: opens nothing, not offered.
         ("https://a@b@evil.example/", "|false"),
+        // As Qt 5.6 hands over label it refuses; opens nothing.
+        ("https:///.com/", "|false"),
+        ("https:///bank..com/", "|false"),
         ("mailto:ada@example.org", "|true"),
     ];
     let got: Vec<(&str, String)> = cases
