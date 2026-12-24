@@ -15,7 +15,7 @@ use qmetaobject::*;
 
 use download::{Fetch, FetchEvent, Hasher};
 use files::ModelSpec;
-use hub::Shown;
+use hub::{Reading, Shown};
 use schedule::Conditions;
 
 pub(crate) use hub::{connected, epoch, follow, matching, previews, Change, Previews};
@@ -477,6 +477,8 @@ pub struct Transcript {
 
     /// Queue now, ahead of automatic jobs. `any_language`: skip language check.
     pub transcribe: qt_method!(fn(&mut self, any_language: bool)),
+    /// Queue now, as spoken in a selected language, whatever is detected: likeliest of them.
+    pub transcribe_selected: qt_method!(fn(&mut self)),
     /// Drop from queue or stop run.
     pub cancel: qt_method!(fn(&mut self)),
 
@@ -513,7 +515,17 @@ impl Transcript {
 
     /// Queue now.
     pub fn transcribe(&mut self, any_language: bool) {
-        hub::transcribe((self.account_id, self.message_id), any_language);
+        let reading = if any_language {
+            Reading::Detected
+        } else {
+            Reading::Checked
+        };
+        hub::transcribe((self.account_id, self.message_id), reading);
+    }
+
+    /// Queue now, in a selected language.
+    pub fn transcribe_selected(&mut self) {
+        hub::transcribe((self.account_id, self.message_id), Reading::Selected);
     }
 
     /// Drop or stop.

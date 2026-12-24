@@ -1,6 +1,7 @@
 //! Voice message transcript under its player: every state the States board draws, from the
 //! transcript's state plus app-wide model, power and timing. Each shows its line and its one
-//! button; button asks for a transcription with or without the language check; a running one
+//! button; button asks for a transcription with or without the language check; a refused one
+//! has a second, in the selected languages; a running one
 //! stops on tap; a long one folds (six lines and "Show all" in chat, three and tap in Audio
 //! list); a voice file not yet on phone shows nothing.
 //!
@@ -28,6 +29,9 @@ const PROBE_QML: &str = r"
             loader.item.transcribeRequested.connect(function (anyLanguage) {
                 asked += 'transcribe:' + anyLanguage + ';'
             })
+            loader.item.transcribeSelectedRequested.connect(function () {
+                asked += 'selected;'
+            })
             loader.item.stopRequested.connect(function () { asked += 'stop;' })
             return 'ok'
         }
@@ -37,7 +41,7 @@ const PROBE_QML: &str = r"
             var base = {
                 transcriptState: 0, manual: false, permille: 0, text: '',
                 language: '', hasFile: true, modelState: 2, modelPermille: 0,
-                powerSaving: false, charging: false, mode: 0,
+                powerSaving: false, charging: false, mode: 0, selected: 'de',
                 compact: false, unfolded: false
             }
             var own = JSON.parse(json)
@@ -96,6 +100,13 @@ const PROBE_QML: &str = r"
             if (!node) { return 'missing:' + name }
             node.clicked()
             return 'ok'
+        }
+        // Item as high as its last button's end, that one below state line.
+        function buttonsInside() {
+            var button = findIn(loader.item, 'transcriptSelectedButton')
+            var line = findIn(loader.item, 'transcriptStatusArea')
+            return '' + (button.y >= line.y + line.height
+                         && button.y + button.height === loader.item.height)
         }
         function busy() { return '' + findIn(loader.item, 'transcriptBusy').running }
         function tappable(name) { return '' + findIn(loader.item, name).enabled }
@@ -236,9 +247,20 @@ fn each_state_shows_its_line_and_its_button() {
             call!("click", QString::from("transcriptButton")),
         );
         common::record(&s, "9-asked", call!("heard"));
-        // Greyed language: nothing to pick, so no button.
+        common::record(
+            &s,
+            "9-selected-tap",
+            call!("click", QString::from("transcriptSelectedButton")),
+        );
+        common::record(&s, "9-selected-asked", call!("heard"));
+        show!(r#"{"transcriptState": 5, "language": "es", "selected": "en,de"}"#);
+        common::record(&s, "9-several", call!("drawn"));
+        show!(r#"{"transcriptState": 5, "language": "es", "selected": "en,de,fi"}"#);
+        common::record(&s, "9-many", call!("drawn"));
+        // Greyed language: read badly, so only in selected one.
         show!(r#"{"transcriptState": 5, "language": "lt"}"#);
         common::record(&s, "9-greyed", call!("drawn"));
+        common::record(&s, "9-greyed-inside", call!("buttonsInside"));
 
         show!(r#"{"transcriptState": 4}"#);
         common::record(&s, "10-nospeech", call!("drawn"));
@@ -330,12 +352,22 @@ fn each_state_shows_its_line_and_its_button() {
         (
             "9-other",
             "other|This voice message seems to be in Español, which is not selected.|\
-             Transcribe anyway|-|-|no|no|visible",
+             Transcribe in Español|-|Transcribe in Deutsch;|no|no|visible",
+        ),
+        (
+            "9-several",
+            "other|This voice message seems to be in Español, which is not selected.|\
+             Transcribe in Español|-|Transcribe in English, Deutsch;|no|no|visible",
+        ),
+        (
+            "9-many",
+            "other|This voice message seems to be in Español, which is not selected.|\
+             Transcribe in Español|-|Transcribe in a selected language;|no|no|visible",
         ),
         (
             "9-greyed",
             "other|This voice message seems to be in Lietuvių, which is not selected.|\
-             -|-|-|no|no|visible",
+             -|-|Transcribe in Deutsch;|no|no|visible",
         ),
         (
             "10-nospeech",
@@ -387,7 +419,17 @@ fn each_state_shows_its_line_and_its_button() {
     assert_eq!(
         value("9-asked"),
         "transcribe:true;",
-        "Transcribe anyway did not skip the language check. {context}"
+        "the first button did not skip the language check. {context}"
+    );
+    assert_eq!(
+        value("9-selected-asked"),
+        "transcribe:true;selected;",
+        "the second button did not ask for the selected language. {context}"
+    );
+    assert_eq!(
+        value("9-greyed-inside"),
+        "true",
+        "the second button covers the line above, or sticks out of the bubble. {context}"
     );
     assert_eq!(
         value("11-asked"),

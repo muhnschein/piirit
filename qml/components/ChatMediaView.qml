@@ -4,6 +4,8 @@ import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import "../js/Media.js" as Media
 import "../js/Format.js" as Format
+import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 import Piirit 1.0
 
 /*
@@ -527,14 +529,22 @@ Item {
                         MenuItem {
                             objectName: "transcribeItem"
                             // As conversation's row menu.
+                            readonly property var again: preview.transcript !== null
+                                ? Speech.readAgainIn(preview.transcript.state,
+                                                     preview.transcript.language,
+                                                     view.transcriber.languages) : []
                             visible: preview.transcript !== null
                                      && (preview.transcript.state === 0
                                          || preview.transcript.state === 6
                                          || (preview.transcript.state === 1
-                                             && !preview.transcript.manual))
+                                             && !preview.transcript.manual)
+                                         || again.length > 0)
                             //: Turns a voice message into text on the phone.
-                            text: qsTr("Transcribe")
-                            onClicked: preview.transcript.transcribe(false)
+                            text: again.length > 0 ? Transcription.transcribeIn(again)
+                                                   : qsTr("Transcribe")
+                            onClicked: again.length > 0
+                                       ? preview.transcript.transcribe_selected()
+                                       : preview.transcript.transcribe(false)
                         }
                         MenuItem {
                             objectName: "openItem"

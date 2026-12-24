@@ -22,6 +22,7 @@ const PROBE_QML: &str = r"
 
         QtObject {
             id: transcriber
+            property string languages: 'en'
             property bool enabled: true
             property int model_state: 2
             property int model_permille: 0

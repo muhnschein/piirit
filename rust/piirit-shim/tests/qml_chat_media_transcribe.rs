@@ -35,6 +35,7 @@ const PROBE_QML: &str = r"
             property bool charging: false
             property bool charger_ready: false
             property int mode: 0
+            property string languages: 'en,de'
             signal chat_counted(int account_id, int chat_id, int count)
             signal store_changed()
             function count_chat(accountId, chatId) {
@@ -59,6 +60,7 @@ const PROBE_QML: &str = r"
                 function transcribe(anyLanguage) {
                     calls += 'transcribe:' + message_id + ':' + anyLanguage + ';'
                 }
+                function transcribe_selected() { calls += 'selected:' + message_id + ';' }
                 function cancel() {}
             }
         }
@@ -129,11 +131,16 @@ const PROBE_QML: &str = r"
             var t = preview.transcript
             return t ? t.account_id + '/' + t.message_id : 'none'
         }
-        function setDone(rowName) {
+        function setDone(rowName, language) {
             var t = findIn(findIn(loader.item, rowName), 'attachment').transcript
             t.state = 3
             t.text = 'See you at eight.'
+            t.language = language
             return 'ok'
+        }
+        function pick(rowName, itemName) {
+            findIn(findIn(loader.item, rowName).menu, itemName).clicked()
+            return findIn(findIn(loader.item, rowName).menu, itemName).text
         }
         function pulley() {
             var menu = findIn(loader.item, 'transcribePulley')
@@ -271,7 +278,21 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         common::record(&s, "pull", call!("click", q!("transcribeChatItem")));
         common::record(&s, "pulled", call!("heard"));
 
-        common::record(&s, "done", call!("setDone", q!("mediaRow13")));
+        // Read as Spanish, not selected.
+        common::record(&s, "misread", call!("setDone", q!("mediaRow13"), q!("es")));
+        common::record(
+            &s,
+            "misread-transcribe",
+            call!("offered", q!("mediaRow13"), q!("transcribeItem")),
+        );
+        common::record(
+            &s,
+            "misread-pick",
+            call!("pick", q!("mediaRow13"), q!("transcribeItem")),
+        );
+        common::record(&s, "misread-asked", call!("heard"));
+
+        common::record(&s, "done", call!("setDone", q!("mediaRow13"), q!("de")));
         common::record(
             &s,
             "done-copy",
@@ -360,6 +381,19 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         value("pulled"),
         "transcribe_chat:1/2;",
         "the pulley did not ask to transcribe this chat. {context}"
+    );
+    assert_eq!(
+        (
+            value("misread-transcribe"),
+            value("misread-pick"),
+            value("misread-asked")
+        ),
+        (
+            "true".to_string(),
+            "Transcribe in English, Deutsch".to_string(),
+            "selected:13;".to_string()
+        ),
+        "a row read in a language not selected is not offered in the selected ones. {context}"
     );
     assert_eq!(
         (value("done-copy"), value("done-transcribe")),

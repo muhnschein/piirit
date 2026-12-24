@@ -281,6 +281,20 @@ fn languages_are_detected_chosen_or_given() {
 }
 
 #[test]
+fn a_language_said_to_be_spoken_is_never_refused() {
+    let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    for language in ["en", "da"] {
+        let certain = Options {
+            languages: vec![language.into()],
+            certain: true,
+            ..Options::default()
+        };
+        let outcome = engine.transcribe(&one_second(), &certain, &NO_STOP, &mut |_| false);
+        assert_eq!(outcome, Err(Error::Cancelled), "{language}: under way");
+    }
+}
+
+#[test]
 fn too_little_sound_is_no_speech() {
     let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
     for samples in [Vec::new(), vec![0.0; 800]] {
@@ -414,6 +428,7 @@ fn a_background_run_is_pinned_and_lowered_on_its_own_threads_only() {
         languages: vec!["en".into()],
         cpus: vec![0],
         background: true,
+        ..Options::default()
     };
     let mut during = Vec::new();
     let result = engine.transcribe(&jfk(), &options, &NO_STOP, &mut |_| {

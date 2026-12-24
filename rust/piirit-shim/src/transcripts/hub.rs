@@ -118,6 +118,17 @@ fn never_voice(message: &Value) -> bool {
         && json::str_at(message, "viewType") != "Voice"
 }
 
+/// Language a run takes the voice message to be in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reading {
+    /// Selected one; another detected: refused.
+    Checked,
+    /// Detected one, selected or not.
+    Detected,
+    /// Likeliest selected one, whatever detected.
+    Selected,
+}
+
 struct Job {
     key: Key,
     chat: u32,
@@ -125,7 +136,7 @@ struct Job {
     path: PathBuf,
     kind: Kind,
     seq: u64,
-    any_language: bool,
+    reading: Reading,
 }
 
 impl Job {
@@ -274,7 +285,7 @@ impl Hub {
     }
 
     /// Queue `found` as `kind`; tap on queued job moves it up. False: nothing changed.
-    fn enqueue(&mut self, found: &Found, kind: Kind, any_language: bool) -> bool {
+    fn enqueue(&mut self, found: &Found, kind: Kind, reading: Reading) -> bool {
         if !schedule::keeps(kind, &self.conditions)
             || self
                 .running
@@ -293,7 +304,9 @@ impl Hub {
                 job.kind = Kind::Manual;
                 job.seq = seq;
             }
-            job.any_language |= any_language;
+            if reading != Reading::Checked {
+                job.reading = reading;
+            }
             return true;
         }
         self.queue.push(Job {
@@ -303,7 +316,7 @@ impl Hub {
             path: found.path.clone(),
             kind,
             seq,
-            any_language,
+            reading,
         });
         true
     }
@@ -582,11 +595,12 @@ pub(crate) fn pump() {
     let cancel = Arc::new(AtomicBool::new(false));
     let sent = with(|hub| {
         let options = Options {
-            languages: if job.any_language {
+            languages: if job.reading == Reading::Detected {
                 Vec::new()
             } else {
                 hub.languages.clone()
             },
+            certain: job.reading == Reading::Selected,
             cpus: piirit_speech::big_cores(),
             background: job.kind != Kind::Manual,
         };
@@ -712,24 +726,32 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
 fn write(row: Row) {
     let key = (row.account, row.msg);
     with(|hub| hub.skip.insert(key));
-    let reply = queued_callback(move |row: Option<Row>| {
-        apply(key, row);
+    let reply = queued_callback(move |row: Row| {
+        apply(key, Some(row));
         tell(Change::Message(key));
         count_moved();
     });
     match with(Hub::store) {
         Some(store) => store.send(move |store| {
+            // Read again without words: earlier transcript stays.
+            let earlier = store.get(row.account, row.msg).ok().flatten();
+            if let Some(earlier) =
+                earlier.filter(|earlier| earlier.state == STATE_DONE && row.state != STATE_DONE)
+            {
+                reply(earlier);
+                return;
+            }
             if let Err(err) = store.put(&row) {
                 eprintln!("piirit: storing a transcript: {err}");
             }
-            reply(Some(row));
+            reply(row);
         }),
-        None => reply(Some(row)),
+        None => reply(row),
     }
 }
 
 /// Tap: queue ahead of automatic jobs.
-pub(crate) fn transcribe(key: Key, any_language: bool) {
+pub(crate) fn transcribe(key: Key, reading: Reading) {
     if key.0 == 0 || key.1 == 0 {
         return;
     }
@@ -743,7 +765,7 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
                     path: PathBuf::new(),
                 },
                 Kind::Manual,
-                any_language,
+                reading,
             );
         let running = hub.running.as_ref().is_some_and(|run| run.job.key == key);
         (hub.conditions.enabled, moved, running)
@@ -762,7 +784,7 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
     };
     let done = queued_callback(move |found: Result<Option<Found>, String>| match found {
         Ok(Some(found)) => {
-            if with(|hub| hub.enqueue(&found, Kind::Manual, any_language)) {
+            if with(|hub| hub.enqueue(&found, Kind::Manual, reading)) {
                 refresh(key);
                 count_moved();
                 pump();
@@ -792,7 +814,7 @@ fn tapped(key: Key) -> Job {
         path: PathBuf::new(),
         kind: Kind::Manual,
         seq: 0,
-        any_language: false,
+        reading: Reading::Checked,
     }
 }
 
@@ -820,7 +842,7 @@ pub(crate) fn arrived(account: u32, msg: u32) {
     let done = queued_callback(move |found: Option<Found>| {
         let queued = with(|hub| {
             if let Some(found) = found {
-                hub.enqueue(&found, Kind::New, false)
+                hub.enqueue(&found, Kind::New, Reading::Checked)
             } else {
                 hub.skip.insert(key);
                 false
@@ -1022,7 +1044,7 @@ fn queue_all(found: &[Found], kind: Kind) {
     let queued: Vec<Key> = with(|hub| {
         found
             .iter()
-            .filter(|found| hub.enqueue(found, kind, false))
+            .filter(|found| hub.enqueue(found, kind, Reading::Checked))
             .map(|found| found.key)
             .collect()
     });

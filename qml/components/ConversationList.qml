@@ -1,5 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -634,15 +636,24 @@ SilicaListView {
                 }
                 MenuItem {
                     objectName: "transcribeItem"
+                    /// Names, if refused or read in a language not selected; else none.
+                    readonly property var again: messageRow.transcript !== null
+                        ? Speech.readAgainIn(messageRow.transcript.state,
+                                             messageRow.transcript.language,
+                                             root.transcriber.languages) : []
                     // Not done, not under way; failed tries again.
                     visible: messageRow.transcript !== null
                              && (messageRow.transcript.state === 0
                                  || messageRow.transcript.state === 6
                                  || (messageRow.transcript.state === 1
-                                     && !messageRow.transcript.manual))
+                                     && !messageRow.transcript.manual)
+                                 || again.length > 0)
                     //: Turns a voice message into text on the phone.
-                    text: qsTr("Transcribe")
-                    onClicked: messageRow.transcript.transcribe(false)
+                    text: again.length > 0 ? Transcription.transcribeIn(again)
+                                           : qsTr("Transcribe")
+                    onClicked: again.length > 0
+                               ? messageRow.transcript.transcribe_selected()
+                               : messageRow.transcript.transcribe(false)
                 }
                 MenuItem {
                     objectName: "openItem"

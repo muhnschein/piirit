@@ -504,8 +504,10 @@ Item {
                     charging: root.transcriber !== null
                               && root.transcriber.charger_ready === true
                     mode: root.transcriber !== null ? root.transcriber.mode : 0
+                    selected: root.transcriber !== null ? root.transcriber.languages : ""
                     compact: root.compactTranscript
                     onTranscribeRequested: voiceText.source.transcribe(anyLanguage)
+                    onTranscribeSelectedRequested: voiceText.source.transcribe_selected()
                     onStopRequested: voiceText.source.cancel()
                 }
             }

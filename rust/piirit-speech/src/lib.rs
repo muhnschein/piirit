@@ -68,6 +68,8 @@ impl std::error::Error for Error {}
 pub struct Options {
     /// Whisper codes (`en`, `fi`) speech may be in; empty = any.
     pub languages: Vec<String>,
+    /// Speech is in one of `languages`, whatever detection says: likeliest of them.
+    pub certain: bool,
     /// Cores to run on, by id; empty = any. [`big_cores`] gives fastest.
     pub cpus: Vec<u32>,
     /// Idle priority for this run's threads: background jobs yield to UI.
@@ -187,6 +189,7 @@ impl Engine {
                         cancel,
                         asked,
                         selected: &options.languages,
+                        certain: options.certain,
                         stop: None,
                     };
                     let (code, spoken, error) = speech.run(job, &mut hooks);
@@ -398,9 +401,12 @@ enum Decision {
 }
 
 /// Language to transcribe in, or why not.
-fn decide(selected: &[String], detected: &[(&str, f32)]) -> Decision {
-    if selected.is_empty() {
-        return likeliest(detected, |_| true).map_or(Decision::Unknown, Decision::Speak);
+fn decide(selected: &[String], certain: bool, detected: &[(&str, f32)]) -> Decision {
+    if selected.is_empty() || certain {
+        return likeliest(detected, |code| {
+            selected.is_empty() || selected.iter().any(|wanted| wanted == code)
+        })
+        .map_or(Decision::Unknown, Decision::Speak);
     }
     choose_language(selected, detected)
 }
@@ -474,6 +480,7 @@ struct Hooks<'a> {
     /// Caller's stop flag.
     asked: &'a AtomicBool,
     selected: &'a [String],
+    certain: bool,
     stop: Option<Stop>,
 }
 
@@ -523,7 +530,7 @@ extern "C" fn on_choose(
             })
             .collect()
     };
-    let stop = match decide(hooks.selected, &detected) {
+    let stop = match decide(hooks.selected, hooks.certain, &detected) {
         Decision::Speak(index) => return i32::try_from(index).unwrap_or(-1),
         Decision::Other(index) => detected
             .get(index)
@@ -847,19 +854,41 @@ mod tests {
     #[test]
     fn any_language_is_the_likeliest_and_one_given_follows_the_rule_for_several() {
         let detected = [("en", 0.2), ("fi", 0.7), ("de", 0.1)];
-        assert_eq!(decide(&codes(&[]), &detected), Decision::Speak(1));
+        assert_eq!(decide(&codes(&[]), false, &detected), Decision::Speak(1));
         // Regression (device run 41883450707): only English picked, German clip came out
         // as English. Unselected language over twice as likely: reported.
-        assert_eq!(decide(&codes(&["de"]), &detected), Decision::Other(1));
         assert_eq!(
-            decide(&codes(&["en"]), &[("en", 0.4), ("de", 0.6)]),
+            decide(&codes(&["de"]), false, &detected),
+            Decision::Other(1)
+        );
+        assert_eq!(
+            decide(&codes(&["en"]), false, &[("en", 0.4), ("de", 0.6)]),
             Decision::Speak(0)
         );
         // Several: rule above.
-        assert_eq!(decide(&codes(&["en", "de"]), &detected), Decision::Other(1));
+        assert_eq!(
+            decide(&codes(&["en", "de"]), false, &detected),
+            Decision::Other(1)
+        );
         // Equals: first.
         let even = [("sv", 0.4), ("fi", 0.4), ("de", 0.2)];
-        assert_eq!(decide(&codes(&[]), &even), Decision::Speak(0));
+        assert_eq!(decide(&codes(&[]), false, &even), Decision::Speak(0));
+    }
+
+    /// #591: German selected, short German clip taken for another language.
+    #[test]
+    fn a_clip_said_to_be_in_a_selected_language_is_spoken_in_the_likeliest_of_them() {
+        for wrong in ["da", "en"] {
+            let detected = [(wrong, 0.6), ("fr", 0.1), ("de", 0.2)];
+            let selected = codes(&["fr", "de"]);
+            assert_eq!(decide(&selected, false, &detected), Decision::Other(0));
+            assert_eq!(decide(&selected, true, &detected), Decision::Speak(2));
+        }
+        // Codes engine doesn't know: nothing to speak in.
+        assert_eq!(
+            decide(&codes(&["xx"]), true, &[("en", 0.9)]),
+            Decision::Unknown
+        );
     }
 
     #[test]

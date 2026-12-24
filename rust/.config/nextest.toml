@@ -36,7 +36,7 @@ speech-engine = { max-threads = 1 }
 webxdc-host = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "binary_id(piirit-speech::engine) | binary_id(piirit-shim::transcripts_engine) | binary_id(piirit-shim::transcripts_stop)"
+filter = "binary_id(piirit-speech::engine) | binary_id(piirit-shim::transcripts_engine) | binary_id(piirit-shim::transcripts_reading) | binary_id(piirit-shim::transcripts_stop)"
 test-group = "speech-engine"
 
 # Same app (acc 1, msg 5) in each: one stopping, other starting would answer its probe.

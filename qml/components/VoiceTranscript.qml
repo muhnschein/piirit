@@ -1,9 +1,11 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 
 /*
- * Voice message's transcript under its player: text, state line, one button. Plain
+ * Voice message's transcript under its player: text, state line, one button, a second one
+ * when refused for its language. Plain
  * properties: parent binds them from `Transcript` and `Transcriber`; tests set each.
  * Draws nothing until file is on phone. Bindings, not Column: see AttachmentPreview.
  */
@@ -31,11 +33,15 @@ Item {
     property bool charging: false
     /// Auto-transcribe: 0 never, 1 while charging, 2 always.
     property int mode: 0
+    /// `Transcriber.languages`.
+    property string selected: ""
     /// Audio list: folds to three lines, tap unfolds. Chat: six, "Show all".
     property bool compact: false
 
     /// Button: queue now; `anyLanguage` skips language check.
     signal transcribeRequested(bool anyLanguage)
+    /// Second button: queue now, as spoken in a selected language.
+    signal transcribeSelectedRequested()
     /// Running line tapped: stop.
     signal stopRequested()
 
@@ -129,7 +135,8 @@ Item {
             return qsTr("Transcribe now")
         case "other":
             // Only if that language could be picked.
-            return Speech.isAvailable(root.language) ? qsTr("Transcribe anyway") : ""
+            return Speech.isAvailable(root.language)
+                    ? Transcription.transcribeIn([root.languageName]) : ""
         case "failed":
             return qsTr("Try again")
         default:
@@ -138,7 +145,7 @@ Item {
     }
 
     visible: root.drawn !== "hidden"
-    height: root.drawn === "hidden" ? 0 : button.y + button.height
+    height: root.drawn === "hidden" ? 0 : selectedButton.y + selectedButton.height
 
     /// Button pressed.
     function act() {
@@ -253,9 +260,27 @@ Item {
         objectName: "transcriptButton"
         readonly property bool shown: root.buttonText.length > 0
         y: bar.y + bar.height + (button.shown ? Theme.paddingSmall : 0)
+        // Language names may outgrow bubble: button fades its text.
+        width: Math.min(implicitWidth, root.width)
         visible: button.shown
         height: button.shown ? implicitHeight : 0
         text: root.buttonText
         onClicked: root.act()
+    }
+
+    // Detection is often wrong on short messages. Greyed language found: only button.
+    Button {
+        id: selectedButton
+        objectName: "transcriptSelectedButton"
+        readonly property var names:
+            root.drawn === "other"
+            ? Speech.readAgainIn(root.transcriptState, root.language, root.selected) : []
+        readonly property bool shown: selectedButton.names.length > 0
+        y: button.y + button.height + (selectedButton.shown ? Theme.paddingSmall : 0)
+        width: Math.min(implicitWidth, root.width)
+        visible: selectedButton.shown
+        height: selectedButton.shown ? implicitHeight : 0
+        text: selectedButton.shown ? Transcription.transcribeIn(selectedButton.names) : ""
+        onClicked: root.transcribeSelectedRequested()
     }
 }
