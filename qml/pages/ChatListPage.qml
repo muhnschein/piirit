@@ -1113,6 +1113,8 @@ Page {
             objectName: "searchResults"
             visible: page.searching
             search: searchModel
+            // Query follows the field by `searchDebounce`.
+            asked: searchModel.query === searchField.text
             anchors {
                 top: heading.bottom
                 left: parent.left

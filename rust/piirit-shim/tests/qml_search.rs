@@ -236,6 +236,8 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         record!("rows-tappable", get!("searchResult", "enabled"));
         std::fs::write(&hold, "search_messages").expect("drop hold file");
         type_in("ch");
+        // Not asked yet: `searchDebounce` runs.
+        record!("typed-tappable", get!("searchResult", "enabled"));
     });
     plan.after(1, move || unsafe {
         record!("held-rows", call!("listed"));
@@ -379,10 +381,11 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     assert_eq!(
         (
             value("rows-tappable").as_str(),
+            value("typed-tappable").as_str(),
             value("held-tappable").as_str(),
             value("held-nothing").as_str()
         ),
-        ("true", "false", "false"),
+        ("true", "false", "false", "false"),
         "a result of the query before could be tapped under the new one. {context}"
     );
     assert_ne!(value("rows-before-away"), "", "{context}");
