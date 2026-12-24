@@ -250,6 +250,8 @@ Page {
             right: parent.right
             bottom: errorBanner.top
         }
+        // Blank page paints white, reason over it does not show.
+        opacity: page.blocked ? 0 : 1
         url: page.address
         onUrlChanged: page.keepInside()
         onLoadedChanged: {
@@ -279,11 +281,10 @@ Page {
         }
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        visible: !page.drew
+        visible: !page.drew || page.blocked
         font.pixelSize: Theme.fontSizeExtraSmall
         color: Theme.secondaryColor
         textFormat: Text.PlainText
-        // Reason stays here: banner clears in seconds, leaving blank view unexplained.
         //: Shown while a webxdc app is being made ready to run.
         text: page.errorMessage.length > 0 ? page.errorMessage
                                            : qsTr("Starting the app")
@@ -306,7 +307,8 @@ Page {
             right: parent.right
             bottom: parent.bottom
         }
-        text: page.errorMessage
+        // No app drawn: reason stands in `webxdcWaiting`, and stays.
+        text: page.drew && !page.blocked ? page.errorMessage : ""
         onDismissed: page.errorMessage = ""
     }
 }

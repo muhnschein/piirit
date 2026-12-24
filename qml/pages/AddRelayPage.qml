@@ -250,7 +250,8 @@ Page {
                 objectName: "errorBanner"
                 width: parent.width
                 text: page.errorMessage
-                onDismissed: page.errorMessage = ""
+                // Kept: page's only trace of the failure.
+                timeout: 0
             }
         }
     }

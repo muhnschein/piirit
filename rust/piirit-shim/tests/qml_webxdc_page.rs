@@ -149,7 +149,12 @@ const PROBE_QML: &str = r"
             var view = findIn(loader.item, 'webxdcView')
             if (!view) { return 'missing:webxdcView' }
             view.recvAsyncMessage('piirit:unguarded', {})
-            return '' + view.url + '|' + loader.item.errorMessage
+            // Blank page in the app's place loads too.
+            loader.item.drew = true
+            return '' + view.url + '|' + view.opacity + '|'
+                   + findIn(loader.item, 'webxdcWaiting').visible + '|'
+                   + findIn(loader.item, 'webxdcWaiting').text + '|'
+                   + findIn(loader.item, 'errorBanner').text
         }
         function frames() {
             var view = findIn(loader.item, 'webxdcView')
@@ -321,8 +326,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             "serving-said",
             call!("get", QString::from("webxdcWaiting"), QString::from("text"))
         );
-        // Reason shown on page: banner clears itself in seconds; a never-drawn view would say
-        // nothing.
+        // Reason in the page's middle; banner empty until app draws.
         record!(
             "failed",
             call!("fail", QString::from("cannot serve the app: no such file"))
@@ -338,6 +342,10 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                 QString::from("webxdcWaiting"),
                 QString::from("visible")
             )
+        );
+        record!(
+            "failed-banner",
+            call!("get", QString::from("errorBanner"), QString::from("text"))
         );
         record!(
             "failed-busy",
@@ -579,9 +587,9 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     );
     assert_eq!(
         value("unguarded"),
-        "about:blank|Piirit could not block this app's internet access.",
+        "about:blank|0|true|Piirit could not block this app's internet access.|",
         "a view the guard reported as still holding WebRTC kept its app, or \
-         said nothing. {context}"
+         did not say so for good. {context}"
     );
     assert_eq!(
         value("unguarded-url"),
@@ -634,6 +642,11 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         value("failed-shown"),
         "true",
         "the reason an app will not open is not on the screen. {context}"
+    );
+    assert_eq!(
+        value("failed-banner"),
+        "",
+        "the banner takes the reason with it as it clears itself. {context}"
     );
     assert_eq!(
         value("failed-busy"),

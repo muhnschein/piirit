@@ -66,6 +66,9 @@ Item {
         color: root.toneColor
         font.pixelSize: Theme.fontSizeSmall
         wrapMode: Text.Wrap
+        // Relay's answer may be a whole web page.
+        maximumLineCount: 10
+        elide: Text.ElideRight
     }
 
     MouseArea {
