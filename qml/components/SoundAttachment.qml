@@ -158,6 +158,8 @@ Item {
         manual: voiceText.source !== null && voiceText.source.manual === true
         permille: voiceText.source !== null ? voiceText.source.permille : 0
         text: voiceText.source !== null ? voiceText.source.text : ""
+        words: voiceText.source !== null ? voiceText.source.words : ""
+        position: root.current ? root.position : -1
         language: voiceText.source !== null ? voiceText.source.language : ""
         modelState: root.transcriber !== null ? root.transcriber.model_state : 0
         modelPermille: root.transcriber !== null ? root.transcriber.model_permille : 0

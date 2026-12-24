@@ -40,7 +40,7 @@ const PROBE_QML: &str = r#"
             onCore_event: transcriber.handle_event(context_id, kind, payload_json)
         }
         function view(t) {
-            return t.state + ':' + (t.manual ? 'm' : 'a') + ':' + t.text + ':'
+            return t.state + ':' + (t.manual ? 'm' : 'a') + ':' + t.text + t.words + ':'
                 + (t.error !== '' ? 'error' : '')
         }
         function report() {
@@ -80,6 +80,7 @@ fn row(account: u32, msg: u32, text: &str) -> store::Row {
         model: "ggml-small-q5_1.bin".into(),
         text: text.into(),
         error: String::new(),
+        words: "[[0, 100]]".into(),
         updated: 1_700_000_100,
     }
 }
@@ -319,7 +320,7 @@ fn check(log: &[(&'static str, String)], calls: &[(String, serde_json::Value)], 
     // Model at right size: ready without fetching. Sweep keeps live rows only.
     expect(
         "swept",
-        "2|3:a:hello there:|3:a:hello there:|3:a:second profile:|",
+        "2|3:a:hello there[[0, 100]]:|3:a:hello there[[0, 100]]:|3:a:second profile[[0, 100]]:|",
         "1/13=3,2/13=3",
         "rows of a deleted message and a removed profile go at start; live ones show",
     );
@@ -332,19 +333,19 @@ fn check(log: &[(&'static str, String)], calls: &[(String, serde_json::Value)], 
     );
     expect(
         "counted with row",
-        "2|3:a:hello there:|3:a:hello there:|3:a:second profile:|1/2=0;",
+        "2|3:a:hello there[[0, 100]]:|3:a:hello there[[0, 100]]:|3:a:second profile[[0, 100]]:|1/2=0;",
         "1/13=3,2/13=3",
         "a chat whose voice message has a transcript has none left to do",
     );
     expect(
         "profile removed",
-        "2|3:a:hello there:|3:a:hello there:|0:a::|1/2=0;",
+        "2|3:a:hello there[[0, 100]]:|3:a:hello there[[0, 100]]:|0:a::|1/2=0;",
         "1/13=3",
         "removing a profile drops its transcripts",
     );
     expect(
         "counted without row",
-        "2|3:a:hello there:|3:a:hello there:|0:a::|1/2=0;2/2=1;",
+        "2|3:a:hello there[[0, 100]]:|3:a:hello there[[0, 100]]:|0:a::|1/2=0;2/2=1;",
         "1/13=3",
         "a voice message without transcript is counted",
     );

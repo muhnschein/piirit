@@ -52,6 +52,11 @@ fn row(account: u32, msg: u32, state: u32, text: &str) -> Row {
         } else {
             String::new()
         },
+        words: if state == DONE {
+            "[[0, 120], [5, 480]]".into()
+        } else {
+            String::new()
+        },
         updated: 1_800_000_000,
     }
 }
@@ -118,6 +123,48 @@ fn a_row_is_kept_per_message_and_rewritten_in_place() {
         .query_row("SELECT COUNT(*) FROM transcripts", [], |row| row.get(0))
         .unwrap();
     assert_eq!(rows, 2);
+}
+
+#[test]
+fn a_store_from_before_word_times_keeps_its_rows_and_takes_times() {
+    let scratch = Scratch::new("schema-1");
+    // As Piirit 2.6.0 made it.
+    Connection::open(scratch.file())
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE transcripts (
+                 id INTEGER PRIMARY KEY, account INTEGER NOT NULL, msg INTEGER NOT NULL,
+                 chat INTEGER NOT NULL, timestamp INTEGER NOT NULL, state INTEGER NOT NULL,
+                 language TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+                 text TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+                 updated INTEGER NOT NULL, UNIQUE (account, msg)
+             );
+             INSERT INTO transcripts VALUES
+                 (1, 1, 13, 7, 1700000013, 3, 'en', 'ggml-small-q5_1.bin', 'an old one', '',
+                  1800000000);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    let old = Row {
+        words: String::new(),
+        ..row(1, 13, DONE, "an old one")
+    };
+    // Twice: second opening finds column there.
+    for _ in 0..2 {
+        let store = Store::open(&scratch.file()).unwrap();
+        assert_eq!(store.get(1, 13).unwrap(), Some(old.clone()));
+        store.put(&row(1, 14, DONE, "a new one")).unwrap();
+        assert_eq!(
+            store.get(1, 14).unwrap(),
+            Some(row(1, 14, DONE, "a new one"))
+        );
+        // Older version again, in between.
+        Connection::open(scratch.file())
+            .unwrap()
+            .pragma_update(None, "user_version", 1)
+            .unwrap();
+    }
+    assert_eq!(search(&scratch.file(), "new"), [(1, 14)]);
 }
 
 #[test]
