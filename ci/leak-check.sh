@@ -4,7 +4,7 @@
 # qmetaobject's cpp! glue (all built with ASan). Timing tests can fail only here
 # (ASan ~2-3x slower); a real leak ends in an LSan report with allocation stack.
 # Misses memory still reachable at exit and un-rebuilt libs (Qt, glib, real
-# core in own process). Deliberate Qt leaks: ci/lsan.supp (read reasons first).
+# core in own process, speech engine). Deliberate Qt leaks: ci/lsan.supp (read reasons first).
 #
 # Nightly only (`-Zsanitizer`; `-Zbuild-std` so std is instrumented too).
 # Pinned: weekly fails on our code, not nightly's. Move on purpose, like
@@ -38,8 +38,14 @@ trap 'rm -rf "$wrappers"' EXIT
 for pair in cc:gcc c++:g++; do
     name=${pair%%:*}
     compiler=${pair#*:}
-    printf '#!/bin/sh\nexec %s -fsanitize=address -fno-omit-frame-pointer "$@"\n' \
-        "$compiler" >"$wrappers/$name"
+    # Speech engine stays plain: GCC links a dlopen()ed .so to its own libasan, and
+    # ASan aborts at a second runtime. Leaks in it still show, overruns don't.
+    # nodelete: unloaded, ggml's own statics would count as lost.
+    cat >"$wrappers/$name" <<EOF
+#!/bin/sh
+[ "\$CARGO_PKG_NAME" = piirit-speech ] && exec $compiler -Wl,-z,nodelete "\$@"
+exec $compiler -fsanitize=address -fno-omit-frame-pointer "\$@"
+EOF
     chmod +x "$wrappers/$name"
 done
 # Plain CC/CXX, not cc crate's CC_<triple>: host is target here.
