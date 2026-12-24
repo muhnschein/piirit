@@ -2927,6 +2927,19 @@ fn signed(overridden: &str, contact: QString) -> QString {
     }
 }
 
+/// Day core lists message under, as its day markers: by sort time (saved copy keeps its original's
+/// `timestamp`). Sort time 0: chat's opening notice, no marker. None in send's short object.
+fn day_listed(message: &serde_json::Value, timestamp: i64) -> i64 {
+    match message
+        .get("sortTimestamp")
+        .and_then(serde_json::Value::as_i64)
+    {
+        Some(0) => 0,
+        Some(sorted) => local_day_number(sorted),
+        None => local_day_number(timestamp),
+    }
+}
+
 /// One row from core's message object.
 fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
     let timestamp = json::i64_at(message, "timestamp");
@@ -2965,7 +2978,7 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // Contact 1 is DC_CONTACT_ID_SELF.
         is_outgoing,
         timestamp,
-        day_number: local_day_number(timestamp),
+        day_number: day_listed(message, timestamp),
         state,
         // Set at build, rebuilt on change; playing GIF keeps its runs, unscrolled-to one still new.
         is_new: !is_outgoing && UNSEEN_STATES.contains(&state),
@@ -3448,6 +3461,13 @@ mod tests {
         assert_eq!(row.sender_name.to_string(), "~Bob");
         assert_eq!(row.quote_author.to_string(), "~Bob");
         assert!(renamed(&[&row], 10, &"Robert".into()).is_empty());
+    }
+
+    #[test]
+    fn the_notice_a_chat_opens_with_stands_under_no_day() {
+        // As core stores "Messages are end-to-end encrypted.".
+        let notice = json!({"timestamp": 1_700_000_000, "sortTimestamp": 0});
+        assert_eq!(row_from(5, &notice).day_number, 0);
     }
 
     #[test]

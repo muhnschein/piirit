@@ -1,4 +1,5 @@
-//! What a message row takes from core: sender's name (renamed; not in the group).
+//! What a message row takes from core: sender's name (renamed; not in the group), day it is listed
+//! under.
 
 // Qt harness: see chat_actions.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -26,9 +27,11 @@ const PROBE_QML: &str = r"
             Item {
                 property string sender: model.sender_name
                 property string quoted: model.quote_author
+                property int day: model.day_number
                 property bool filled: model.loaded
             }
         }
+        property string listed: ''
         function open(id) { chat.chat_id = id; info.chat_id = id }
         // Contact 10 wrote these; '' until fetched.
         function sender() {
@@ -42,6 +45,17 @@ const PROBE_QML: &str = r"
                 out.push(rows.itemAt(i).sender + '<' + rows.itemAt(i).quoted)
             }
             return out.join(' ')
+        }
+        // Row 5 of 30: not among the 20 a chat opens with, so listed first, fetched on ask.
+        function days() {
+            var row = rows.itemAt(5)
+            if (!row) { return '' }
+            if (!row.filled) {
+                listed = 'listed=' + row.day
+                chat.hydrate(0, 9)
+                return ''
+            }
+            return listed + ' fetched=' + row.day
         }
     }
 ";
@@ -118,6 +132,17 @@ fn a_sender_who_is_not_in_the_group_is_marked() {
         run("outsider", 2, sed, &["sender"]).0,
         "~Bob",
         "the message of somebody who is not in the group is signed like a member's"
+    );
+}
+
+#[test]
+fn a_saved_copy_stays_under_the_day_it_was_saved() {
+    // Core's answers for a copy: saved 2023-12-01 (marker, sort time), sent 2023-11-15.
+    let sed = r#"s/"kind":"dayMarker","timestamp":[0-9]*/"kind":"dayMarker","timestamp":1701432000/g; s/"overrideSenderName":null/"overrideSenderName":null,"sortTimestamp":1701432000/g"#;
+    assert_eq!(
+        run("saved-day", 1, sed, &["days"]).0,
+        "listed=19692 fetched=19692",
+        "the row leaves the day core lists it under for the day the original was sent"
     );
 }
 

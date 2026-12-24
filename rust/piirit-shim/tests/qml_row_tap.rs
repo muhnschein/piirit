@@ -114,6 +114,17 @@ const PROBE_QML: &str = r"
             raised = ''
             return was
         }
+        // Footer of a message core lists `days` after the day it was sent: saved copy.
+        function footer(days) {
+            var saved = row('Text', '', 'Done')
+            var sent = new Date(saved.timestamp * 1000)
+            saved.day_number = Date.UTC(sent.getFullYear(), sent.getMonth(), sent.getDate())
+                               / 86400000 + days
+            rows.set(0, saved)
+            var text = findIn(findIn(list.item, 'messageRow'), 'footerLabel').text
+            var date = Qt.formatDate(sent, Qt.DefaultLocaleShortDate)
+            return text.replace(date, 'DATE').replace(Qt.formatTime(sent, 'hh:mm'), 'TIME')
+        }
         // Menu entries that would copy the message elsewhere.
         function copies() {
             var row = findIn(list.item, 'messageRow')
@@ -254,6 +265,8 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
     });
     plan.after(1, move || unsafe {
         record!("here-copies", call!("copies"));
+        record!("footer", call!("footer", 0));
+        record!("footer-saved", call!("footer", 10));
         call!("showLink", false);
     });
     plan.after(1, move || unsafe {
@@ -362,6 +375,11 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         (value("link-tap"), value("words-tap")),
         ("ask:https://a.example".to_string(), String::new()),
         "a tap on a link did not follow it, or one beside it did. {context}"
+    );
+    assert_eq!(
+        (value("footer"), value("footer-saved")),
+        ("TIME".to_string(), "DATE TIME".to_string()),
+        "a message listed under another day than its own does not say when it was sent. {context}"
     );
     assert_eq!(
         value("notice-link-tap"),

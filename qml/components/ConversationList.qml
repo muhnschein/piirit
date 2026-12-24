@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Format.js" as Format
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -942,6 +943,8 @@ SilicaListView {
                 isFound: root.foundMessageId === model.message_id
                 deliveryState: model.state
                 sentAt: model.timestamp
+                sentOtherDay: model.day_number > 0
+                              && !Format.sentOnDay(model.timestamp, model.day_number)
                 senderName: model.sender_name
                 senderColor: model.sender_color
                 showSender: root.showSender

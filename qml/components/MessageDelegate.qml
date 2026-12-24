@@ -115,6 +115,8 @@ Item {
     property int deliveryState: 0
     // Unix seconds.
     property double sentAt: 0
+    /// Heading above isn't day it was sent: footer has date too.
+    property bool sentOtherDay: false
     property string senderName: ""
     property string senderColor: ""
     // Groups and Saved Messages name speaker.
@@ -242,6 +244,9 @@ Item {
     /// Footer: pinned, edited, time, progress. Built once.
     readonly property string footerText: (root.isPinned ? "📌 " : "")
                                          + (root.isEdited ? qsTr("Edited") + " · " : "")
+                                         + (root.sentOtherDay
+                                            ? Qt.formatDate(new Date(root.sentAt * 1000),
+                                                            Qt.DefaultLocaleShortDate) + " " : "")
                                          + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
                                          + (root.isOutgoing
                                             ? " " + Format.stateMark(root.deliveryState) : "")
