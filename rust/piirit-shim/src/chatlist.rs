@@ -10,7 +10,7 @@ use deltachat_jsonrpc::RpcClient;
 use qmetaobject::*;
 use serde_json::json;
 
-use crate::chat::{chat_is_group, is_group_info};
+use crate::chat::{chat_is_group, is_group_info, is_leavable};
 use crate::core::connection;
 use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
@@ -639,9 +639,21 @@ impl ChatList {
         self.act(chat_id, "set_chat_visibility", json!(["Normal"]));
     }
 
-    /// Delete chat and messages on device.
+    /// Delete chat and messages on device. Group or followed channel left first (reference
+    /// clients): else others keep account in, next message brings it back.
     pub fn delete_chat(&mut self, chat_id: u32) {
-        self.act(chat_id, "delete_chat", serde_json::Value::Null);
+        let account_id = self.account_id;
+        if account_id == 0 || chat_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let done = self.row_callback(chat_id);
+        runtime.spawn(async move {
+            done(leave_and_delete(&rpc, account_id, chat_id).await);
+        });
     }
 
     /// Call `method` on `(account, chat)` plus `extra`, then refresh row (core doesn't
@@ -1208,6 +1220,24 @@ async fn listed_entries(
     .map_err(|err| err.to_string())
 }
 
+/// Leave if leavable, then delete. Not left: not deleted, or nobody could leave it any more.
+async fn leave_and_delete(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<(), String> {
+    let chat = (account_id, chat_id);
+    // Asked now, not read off row: request may be accepted, group left since. Unreadable: delete.
+    let leavable = rpc
+        .call::<_, serde_json::Value>("get_full_chat_by_id", chat)
+        .await
+        .is_ok_and(|info| is_leavable(&info));
+    if leavable {
+        rpc.call::<_, ()>("leave_group", chat)
+            .await
+            .map_err(|err| err.to_string())?;
+    }
+    rpc.call::<_, ()>("delete_chat", chat)
+        .await
+        .map_err(|err| err.to_string())
+}
+
 /// Chats the contact is in, in core's order.
 async fn contact_entries(
     rpc: &RpcClient,
@@ -1265,6 +1295,9 @@ pub(crate) async fn chat_items(
                         json::str_at(&item, "chatType"),
                         "OutBroadcast" | "InBroadcast"
                     ),
+                    is_member: json::flag(&item, "isSelfInGroup")
+                        && !json::flag(&item, "isContactRequest")
+                        && matches!(json::str_at(&item, "chatType"), "Group" | "InBroadcast"),
                     // Listing's to say: `start_refresh`.
                     is_archived: false,
                     color: json::text(&item, "color"),

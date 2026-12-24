@@ -982,7 +982,10 @@ Page {
                         }
                         MenuItem {
                             objectName: "deleteItem"
-                            text: qsTr("Delete")
+                            text: model.is_member
+                                  //: Row menu in the chat list, on a group or channel the reader is
+                                  //: in: leaves it, then deletes it from this device.
+                                  ? qsTr("Leave and delete") : qsTr("Delete")
                             // Page told, not row: arrivals recreate rows, killing waits.
                             onClicked: {
                                 doomedChats.ask(model.chat_id)

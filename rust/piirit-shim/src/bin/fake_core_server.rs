@@ -2804,7 +2804,8 @@ async fn serve() {
                     }));
                     ok(&id, &Value::Null)
                 }
-                "leave_group" => {
+                // Refused: still in.
+                "leave_group" if !failing => {
                     let account = account_id();
                     let chat = positional(1)
                         .as_u64()
@@ -3381,6 +3382,9 @@ async fn serve() {
                                 "isPinned": chat == 1,
                                 "isContactRequest": u32::try_from(chat)
                                     .is_ok_and(|chat| state.is_request(chat)),
+                                // Core's list: true for any chat but one left.
+                                "isSelfInGroup": u32::try_from(chat)
+                                    .is_ok_and(|chat| !state.left_groups.contains(&chat)),
                             }),
                         );
                     }
