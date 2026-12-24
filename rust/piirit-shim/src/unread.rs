@@ -128,7 +128,7 @@ pub(crate) async fn mark(
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Mark};
+    use super::{Kind, Mark, MessageListItem};
 
     fn of(newest_first: &[Kind], fresh: usize) -> Option<(u32, Vec<u32>, usize)> {
         // Newest of ten is 10.
