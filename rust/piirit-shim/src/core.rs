@@ -271,6 +271,10 @@ pub struct DeltaChatCore {
 
     /// All accounts known to core.
     pub account_list: qt_property!(RefCell<AccountListModel>; CONST),
+    /// Configured ones in `account_list`: failed "Add profile" leaves an account that is none.
+    pub profile_count: qt_property!(u32; NOTIFY profile_count_changed),
+    /// `profile_count` changed.
+    pub profile_count_changed: qt_signal!(),
 
     /// Core `download_limit`: attachments over this many bytes fetched on request; 0: all. Future
     /// messages only. Reader's, all accounts: written on set and on list reads to accounts lacking
@@ -1096,6 +1100,10 @@ impl DeltaChatCore {
                         let resume_account_id = resume_account(&items, selected);
                         let ids: Vec<u32> = items.iter().map(|item| item.account_id).collect();
                         reconcile_accounts(&mut this.borrow_mut().account_list.borrow_mut(), items);
+                        if this.borrow().profile_count != configured_count {
+                            this.borrow_mut().profile_count = configured_count;
+                            this.borrow().profile_count_changed();
+                        }
                         this.borrow().apply_settings(&ids);
                         this.borrow()
                             .accounts_refreshed(configured_count, resume_account_id);
