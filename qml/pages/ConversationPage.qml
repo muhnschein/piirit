@@ -511,9 +511,13 @@ Page {
         onClicked: page.openInfo()
     }
 
-    //: Under a group's name, over its messages. %n is how many
-    //: people are in the group.
-    readonly property string memberSubtitle: messages.is_group && messages.member_count > 0
+    // Followed channel: core names its owner and reader only, no count to show.
+    readonly property string memberSubtitle: messages.is_channel_reader
+                                             //: Under the name of a channel the reader follows.
+                                             ? qsTr("Channel")
+                                             : messages.is_group && messages.member_count > 0
+                                             //: Under a group's name, over its messages. %n is how many
+                                             //: people are in the group.
                                              ? qsTr("%n member(s)", "", messages.member_count)
                                              : ""
     //: Under the name of a chat that is an unanswered contact request.

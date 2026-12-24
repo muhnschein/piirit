@@ -96,6 +96,9 @@ Page {
 
     /// Members page holds Add members and Invite: reachable while empty too (new own channel).
     readonly property bool offersGrowth: chat.can_edit || chat.is_own_channel
+    /// Followed channel: core names its owner and reader only, not its followers.
+    readonly property bool showsMembers: (chat.member_count > 0 || page.offersGrowth)
+                                         && (!chat.is_channel || chat.is_own_channel)
 
     function showMembers() {
         pageStack.push(Qt.resolvedUrl("MembersPage.qml"), {
@@ -116,11 +119,11 @@ Page {
         pageStack.push(Qt.resolvedUrl("EditGroupPage.qml"), { chat: chat })
     }
 
-    // Own page with platform accept, not countdown: no way back unless re-added,
+    // Own page with platform accept, not countdown: way back needs a member or the invite,
     // and pull-down countdown easy to miss.
     function confirmLeave() {
         var dialog = pageStack.push(Qt.resolvedUrl("LeaveGroupDialog.qml"),
-                                    { groupName: chat.name })
+                                    { groupName: chat.name, channel: chat.is_channel })
         if (dialog) {
             dialog.accepted.connect(function() {
                 chat.leave()
@@ -163,13 +166,14 @@ Page {
             }
             MenuItem {
                 objectName: "leaveButton"
-                visible: chat.can_edit
-                text: qsTr("Leave group")
+                visible: chat.can_leave
+                //: Pulley on the page of a channel the reader follows.
+                text: chat.is_channel ? qsTr("Leave channel") : qsTr("Leave group")
                 onClicked: page.confirmLeave()
             }
             MenuItem {
                 objectName: "deleteChat"
-                visible: !chat.can_edit
+                visible: !chat.can_leave
                 text: qsTr("Delete chat")
                 onClicked: page.deleteChat()
             }
@@ -292,7 +296,7 @@ Page {
 
             SectionHeader {
                 objectName: "membersHeader"
-                visible: chat.member_count > 0 || page.offersGrowth
+                visible: page.showsMembers
                 //: Over the row to a group's members.
                 text: qsTr("Members")
             }
@@ -301,7 +305,7 @@ Page {
             BackgroundItem {
                 id: membersRow
                 objectName: "membersRow"
-                visible: chat.member_count > 0 || page.offersGrowth
+                visible: page.showsMembers
                 width: parent.width
                 height: Theme.itemSizeMedium
                 onClicked: page.showMembers()
