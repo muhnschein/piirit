@@ -56,8 +56,10 @@ Page {
     property bool done: false
     /// Still asked for, not yet written: Qt 5.6 `CameraCapture` has no `capturing`.
     property bool taking: false
-    /// Newest picture asked for; answers to one given up before it don't count. -1: any does.
-    property int request: -1
+    /// Picture asked for last, and those given up for a newer one. By path: camerabin answers
+    /// for an older one under the newest one's id.
+    property string asked: ""
+    property var givenUp: []
     /// Seconds counted here: recorder's duration reads 0 on device.
     property int seconds: 0
     property string errorMessage: ""
@@ -167,16 +169,13 @@ Page {
 
         imageCapture {
             onImageSaved: {
-                if (page.awaits(requestId)) {
+                if (page.givenUp.indexOf(path) < 0) {
                     page.report(path)
                 }
             }
             onCaptureFailed: {
-                if (page.awaits(requestId)) {
-                    page.taking = false
-                    page.request = -1
-                    page.errorMessage = message
-                }
+                page.taking = false
+                page.errorMessage = message
             }
         }
 
@@ -344,12 +343,15 @@ Page {
             var path = captures.new_path("photo", "jpg")
             if (path.length > 0) {
                 blink.restart()
-                page.request = -1
                 page.taking = true
-                var asked = camera.imageCapture.captureToLocation(path)
+                camera.imageCapture.captureToLocation(path)
                 // Refused inside the call (camera busy with the one before): that one still counts.
                 if (page.taking) {
-                    page.request = asked
+                    // One that left no file in this second had the same name.
+                    page.givenUp = page.givenUp.concat(page.asked).filter(function (old) {
+                        return old !== path
+                    })
+                    page.asked = path
                 }
             }
         } else if (page.recording) {
@@ -363,10 +365,6 @@ Page {
                 camera.videoRecorder.record()
             }
         }
-    }
-
-    function awaits(requestId) {
-        return page.request === -1 || page.request === requestId
     }
 
     // Camera that never answers must not keep reader here; shutter free for another try.

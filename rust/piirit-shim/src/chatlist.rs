@@ -1175,13 +1175,14 @@ impl Owed {
 
         // Muted chat's row says anybody's words: whose reply is up has to be known by id.
         for chat_id in self.taking_over.iter().filter(|_| self.mentions) {
-            let muted = ChatList::row_of(rows, &notices, *chat_id)
-                .is_some_and(|row| row.is_muted && row.is_group && row.unread_count > 0);
-            if !muted {
+            let Some(row) = ChatList::row_of(rows, &notices, *chat_id)
+                .filter(|row| row.is_muted && row.is_group && row.unread_count > 0)
+            else {
                 continue;
-            }
-            let unread = unread_messages(rpc, account_id, *chat_id).await?;
-            let replies = mentions(rpc, account_id, unread).await?;
+            };
+            let newest = newest_messages(rpc, account_id, *chat_id, row.unread_count).await?;
+            let replies = mentions(rpc, account_id, newest).await?;
+            let replies = fresh(rpc, account_id, replies).await?;
             if !replies.is_empty() {
                 put_in(&mut self.told, *chat_id, &replies);
                 notices.recovered.insert(*chat_id, replies);
@@ -1293,26 +1294,40 @@ fn put_in(told: &mut Arrivals, chat_id: u32, replies: &[u32]) {
     }
 }
 
-/// Chat's unread messages, oldest first; newest 500 at most.
-async fn unread_messages(
+/// Chat's newest messages, oldest first, `unread` ones and some between them; 500 at most.
+async fn newest_messages(
     rpc: &RpcClient,
     account_id: u32,
     chat_id: u32,
+    unread: u32,
 ) -> Result<Vec<u32>, String> {
-    let first: Option<u32> = rpc
-        .call("get_first_unread_message_of_chat", (account_id, chat_id))
-        .await
-        .map_err(|err| err.to_string())?;
-    let Some(first) = first else {
-        return Ok(Vec::new());
-    };
-    let ids: Vec<u32> = message_entries(rpc, account_id, chat_id)
-        .await?
+    let entries = message_entries(rpc, account_id, chat_id).await?;
+    let wanted = usize::try_from(unread)
+        .unwrap_or(500)
+        .saturating_add(50)
+        .min(500);
+    let older = entries.len().saturating_sub(wanted);
+    Ok(entries[older..]
         .iter()
         .map(|entry| entry.message_id)
-        .collect();
-    let unread = ids.iter().position(|id| *id == first).unwrap_or(ids.len());
-    Ok(ids[unread.max(ids.len().saturating_sub(500))..].to_vec())
+        .collect())
+}
+
+/// Those of `messages` nobody has seen or marked read.
+async fn fresh(rpc: &RpcClient, account_id: u32, messages: Vec<u32>) -> Result<Vec<u32>, String> {
+    if messages.is_empty() {
+        return Ok(messages);
+    }
+    let read: HashMap<u32, serde_json::Value> = rpc
+        .call("get_messages", (account_id, &messages))
+        .await
+        .map_err(|err| err.to_string())?;
+    // `DC_STATE_IN_FRESH`.
+    let fresh = |id: &u32| {
+        read.get(id)
+            .is_some_and(|message| json::u32_opt(message, "state") == Some(10))
+    };
+    Ok(messages.into_iter().filter(fresh).collect())
 }
 
 /// Those of `messages` quoting account's own (`deltachat-android` mention). Text-only quote could
