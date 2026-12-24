@@ -176,7 +176,8 @@ pub(crate) fn links(input: &str) {
             "span is no link: {input:?} {spans:?}"
         );
         assert!(
-            !link.contains([' ', '\t', '\n', '\r', '<', '>', '"', '\'']),
+            !link.contains(|c: char| c.is_whitespace() || "<>\"“”„«»".contains(c))
+                && !link.ends_with(['\'', '‘', '’']),
             "link runs past its end: {input:?} {spans:?}"
         );
         let cleaned = clean_url(link);
@@ -799,7 +800,7 @@ mod tests {
             select(vec!["https", "http"]),
             select(SITES),
             // Brackets a link opens are its own.
-            "(/[a-z0-9_-]{1,5}){0,3}(/Foo_\\(bar\\))?",
+            "(/[a-z0-9_-]{1,5}){0,3}(/Joe's_\\(bar\\))?",
             // Amazon's click source, a path segment.
             proptest::option::of("/ref=[a-z0-9_]{1,5}"),
             vec(param, 0..6),
@@ -852,6 +853,10 @@ mod tests {
             ("", ","),
             ("<", ">"),
             ("\"", "\""),
+            ("'", "'."),
+            ("“", "”"),
+            ("„", "“,"),
+            ("«", "»"),
             ("[", "]"),
             ("(", ")!"),
         ]);
@@ -867,7 +872,7 @@ mod tests {
         let tokens = vec(
             (
                 prop_oneof![2 => word, 1 => linked],
-                select(vec![" ", "\n", "\t"]),
+                select(vec![" ", "\n", "\t", "\u{a0}", "\u{3000}"]),
             ),
             0..8,
         );

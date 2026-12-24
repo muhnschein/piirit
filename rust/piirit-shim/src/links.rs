@@ -240,27 +240,38 @@ fn url_start(text: &str, from: usize) -> Option<usize> {
     None
 }
 
-/// End of link at `start`: whitespace, quote or angle bracket. Trailing punctuation is
-/// sentence's; `)`/`]` too unless opened.
+/// End of link at `start`: whitespace, double quote (curly, angled too) or angle bracket.
+/// Trailing punctuation is sentence's; `)`/`]` too unless opened. Single quote stays (`Joe's`)
+/// but in host, last, or closing one before link.
 fn url_end(text: &str, start: usize) -> usize {
-    let tail = text.as_bytes().get(start..).unwrap_or_default();
+    let tail = text.get(start..).unwrap_or_default();
     let mut link = tail
-        .split(|byte| {
-            matches!(
-                byte,
-                b' ' | b'\t' | b'\n' | b'\r' | b'<' | b'>' | b'"' | b'\''
-            )
-        })
+        .split(|c: char| c.is_whitespace() || "<>\"“”„«»".contains(c))
         .next()
         .unwrap_or_default();
+    let quoted = text.get(..start).unwrap_or_default().ends_with(['\'', '‘']);
+    // After `://`.
+    let host = link.find("//").map_or(0, |at| at.saturating_add(2));
+    let past_host = link
+        .get(host..)
+        .and_then(|rest| rest.find(['/', '?', '#']))
+        .map_or(link.len(), |at| at.saturating_add(host));
+    let closing = link.match_indices(['\'', '’']).find(|(at, quote)| {
+        let after = at.saturating_add(quote.len());
+        let next = link.get(after..).and_then(|rest| rest.chars().next());
+        *at < past_host || (quoted && !next.is_some_and(char::is_alphanumeric))
+    });
+    if let Some((quote, _)) = closing {
+        link = link.get(..quote).unwrap_or_default();
+    }
     // Closers counted once; recount per char was quadratic.
     let mut parens = unopened(link, b'(', b')');
     let mut brackets = unopened(link, b'[', b']');
-    while let Some((&last, shorter)) = link.split_last() {
+    while let Some(last) = link.chars().next_back() {
         let unopened = match last {
-            b'.' | b',' | b';' | b':' | b'!' | b'?' => None,
-            b')' => Some(&mut parens),
-            b']' => Some(&mut brackets),
+            '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '‘' | '’' => None,
+            ')' => Some(&mut parens),
+            ']' => Some(&mut brackets),
             _ => break,
         };
         if let Some(count) = unopened {
@@ -269,18 +280,18 @@ fn url_end(text: &str, start: usize) -> usize {
             }
             *count = count.saturating_sub(1);
         }
-        link = shorter;
+        link = link.strip_suffix(last).unwrap_or_default();
     }
     start.saturating_add(link.len())
 }
 
 /// Closers beyond openers in `span`.
-fn unopened(span: &[u8], open: u8, close: u8) -> usize {
+fn unopened(span: &str, open: u8, close: u8) -> usize {
     let (mut opens, mut closes) = (0_usize, 0_usize);
-    for byte in span {
-        if *byte == open {
+    for byte in span.bytes() {
+        if byte == open {
             opens = opens.saturating_add(1);
-        } else if *byte == close {
+        } else if byte == close {
             closes = closes.saturating_add(1);
         }
     }
@@ -448,6 +459,57 @@ mod tests {
         // Not a link: no `://`.
         assert_eq!(clean_text("httpx and http:/x"), "httpx and http:/x");
         assert_eq!(clean_text(""), "");
+    }
+
+    #[test]
+    fn an_apostrophe_is_part_of_a_link_and_a_quote_around_it_is_not() {
+        for (text, link) in [
+            ("https://example.org/Joe's_Pizza", "https://example.org/Joe's_Pizza"),
+            ("https://example.org/Joe’s?a=1", "https://example.org/Joe’s?a=1"),
+            ("'https://example.org/foo'.", "https://example.org/foo"),
+            ("‘https://example.org/foo’", "https://example.org/foo"),
+            ("“https://example.org/foo”", "https://example.org/foo"),
+            ("“https://example.org/foo”—there", "https://example.org/foo"),
+            ("„https://example.org/foo“", "https://example.org/foo"),
+            ("f('https://example.org/foo').x", "https://example.org/foo"),
+            ("'https://example.org/Joe's':1", "https://example.org/Joe's"),
+            ("https://example.org's page", "https://example.org"),
+            ("‘See https://example.org/foo’", "https://example.org/foo"),
+            ("‘https://example.org/foo’—there", "https://example.org/foo"),
+            (
+                "https://example.org/boys'/foo",
+                "https://example.org/boys'/foo",
+            ),
+            ("«https://example.org/foo»", "https://example.org/foo"),
+            ("»https://example.org/foo«,", "https://example.org/foo"),
+            ("“(https://example.org/foo_(bar)).”", "https://example.org/foo_(bar)"),
+        ] {
+            let found: Vec<&str> = url_spans(text)
+                .into_iter()
+                .map(|(start, end)| &text[start..end])
+                .collect();
+            assert_eq!(found, [link], "{text}");
+        }
+        assert_eq!(
+            clean_text("“https://example.org/?utm_source=x” she said"),
+            "“https://example.org/” she said"
+        );
+        assert_eq!(
+            clean_text("['https://a.example/?utm_source=x','https://b.example/?utm_source=y',1]"),
+            "['https://a.example/','https://b.example/',1]"
+        );
+    }
+
+    #[test]
+    fn any_space_ends_a_link_before_the_next_word() {
+        // No-break, narrow no-break, ideographic: next word went with last parameter.
+        for space in ['\u{a0}', '\u{202f}', '\u{3000}'] {
+            let text = format!("https://example.org/?utm_source=feed{space}meet at 5");
+            assert_eq!(
+                clean_text(&text),
+                format!("https://example.org/{space}meet at 5")
+            );
+        }
     }
 
     #[test]
