@@ -93,6 +93,8 @@ const PROBE_QML: &str = r"
             loader.item.setMode(1)
             return camera().deviceId === 'front-0' || loader.item.mode === 1 ? 'turned' : 'kept'
         }
+        // 0 unloaded, 1 only stopped, 2 on.
+        function state() { return '' + camera().cameraState }
         function timer(name) { return '' + find(loader.item, name).running }
         function look() {
             return 'running=' + camera().running + ' filming=' + loader.item.filming
@@ -258,9 +260,22 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     call("covered", &[]);
     assert_eq!(call("running", &[]), "true", "stopped under call page");
 
+    // Stopped only and started again, it breaks memory on a phone: unloaded out of sight.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("front", &["no"]);
+    assert_eq!(call("state", &[]), "0", "only stopped in background");
+    call("front", &["yes"]);
+    assert_eq!(call("state", &[]), "2");
+    call("covered", &[]);
+    assert_eq!(call("state", &[]), "0", "only stopped under call page");
+    call("back", &[]);
+    assert_eq!(call("state", &[]), "2");
+    call("tap", &["shutter"]);
+    call("covered", &[]);
+
     // Camera out of sight goes once nothing is being written.
     call("fire", &["takingLimit"]);
-    assert_eq!(call("running", &[]), "false", "runs under call page");
+    assert_eq!(call("state", &[]), "0", "runs under call page");
     assert_eq!(call("load", &[&page]), "ok");
     call("tap", &["shutter"]);
     call("front", &["no"]);
