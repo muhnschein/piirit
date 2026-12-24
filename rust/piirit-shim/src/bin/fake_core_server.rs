@@ -182,6 +182,8 @@ struct State {
     /// `PIIRIT_FAKE_SCRIPT` set: messages keep read state, list rows count and preview them,
     /// chats belong to one account ([`script_owner`]). Off: suite's stateless answers.
     scripted: bool,
+    /// Scripted `late`: calls got after they rang out.
+    late_calls: std::collections::BTreeSet<u32>,
     /// Scripted `garble`: `get_messages` answers left to break.
     garbled: u32,
     /// Scripted: unread incoming by message, 10 fresh or 13 noticed; absent is seen.
@@ -802,6 +804,10 @@ impl State {
         if self.scripted {
             message["state"] = json!(self.state_of(msg));
         }
+        if self.late_calls.contains(&msg) {
+            message["receivedTimestamp"] =
+                json!(message["timestamp"].as_i64().unwrap_or_default() + 300);
+        }
         message
     }
 
@@ -850,6 +856,8 @@ impl State {
     /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
     /// (TEXT: quoted id), `edit`, `delete`. Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
     /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
+    /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
+    /// MSG` peer hangs up, `refuse MSG` declined on another device.
     /// `mark N`: event of account 0 carrying N, so test knows app got everything before it.
     fn script(&mut self, line: &str) {
         self.seed_chats();
@@ -876,6 +884,7 @@ impl State {
                 self.content_changed("MsgsChanged", id, msg);
             }
             "garble" => self.garbled = id,
+            "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
             "draft" => {
                 self.drafts.insert(id, text.unwrap_or_default());
                 self.content_changed("MsgsChanged", id, 0);
@@ -948,6 +957,40 @@ impl State {
         }
     }
 
+    fn script_call(&mut self, verb: &str, id: u32) {
+        let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
+        if matches!(verb, "call" | "late") {
+            let call = FakeCall {
+                incoming: true,
+                has_video: false,
+                offer: "v=0 fake-offer".to_string(),
+                accepted: false,
+                state: "Alerting",
+            };
+            let msg = self.add_call(1, id, call);
+            self.unread.insert(msg, 10);
+            if verb == "late" {
+                self.late_calls.insert(msg);
+            }
+            if rings && verb == "late" {
+                self.content_changed("IncomingMsg", id, msg);
+            } else if rings && !self.is_request(id) {
+                let offer = json!({"place_call_info": "v=0 fake-offer", "has_video": false});
+                self.call_event(1, "IncomingCall", msg, &offer);
+            }
+            return;
+        }
+        if let Some(call) = self.calls.get_mut(&id) {
+            call.state = if verb == "giveup" {
+                "Missed"
+            } else {
+                "Declined"
+            };
+            self.call_changed(1, id);
+            self.call_event(1, "CallEnded", id, &json!({}));
+        }
+    }
+
     /// Peer's message; `answer`: `text` is quoted one's id.
     fn arrive(&mut self, chat: u32, answer: bool, text: Option<String>) {
         self.next_message_id += 1;
@@ -992,11 +1035,17 @@ impl State {
                 vec![changed, listed, row]
             }
             "block" => {
-                // `Contact::mark_noticed`, no word of it.
-                for msg in self.chats.get(&chat).into_iter().flatten() {
-                    self.unread.remove(msg);
+                let mut told = json!({"kind": "ContactsChanged", "contactId": 10});
+                if self.is_channel(chat) {
+                    // Channel itself: nothing read.
+                    told = json!({"kind": "ChatModified", "chatId": chat});
+                } else {
+                    // `Contact::mark_noticed`, no word of it.
+                    for msg in self.chats.get(&chat).into_iter().flatten() {
+                        self.unread.remove(msg);
+                    }
                 }
-                vec![json!({"kind": "ContactsChanged", "contactId": 10}), listed]
+                vec![told, listed]
             }
             _ => {
                 self.chats.remove(&chat);

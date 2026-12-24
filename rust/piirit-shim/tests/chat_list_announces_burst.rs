@@ -89,6 +89,7 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
         std::env::set_var("PIIRIT_FAKE_ITEMS_GATE", &gate);
+        std::env::set_var("PIIRIT_FAKE_CHANNELS", "8");
         // Reader's own, in chat 2.
         std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
@@ -377,23 +378,23 @@ fn a_chat_archived_blocked_or_deleted_takes_its_notification_along() {
     let seen = looks(
         "list-announces-gone",
         &[
-            Do::Script("arrive 2\narrive 4\narrive 5\narrive 7\nmark 1\n"),
+            Do::Script("arrive 2\narrive 4\narrive 5\narrive 7\narrive 8\nmark 1\n"),
             Do::Look,
-            Do::Script("archive 2\nblock 4\ndrop 5\nmark 2\n"),
+            Do::Script("archive 2\nblock 4\ndrop 5\nblock 8\nmark 2\n"),
             Do::Look,
         ],
         |call| {
-            let up = [2, 4, 5, 7].map(|chat| call("note", &[QVariant::from(chat)]));
+            let up = [2, 4, 5, 7, 8].map(|chat| call("note", &[QVariant::from(chat)]));
             up.join(" ")
         },
     );
     assert_eq!(
         seen,
         [
-            "true/1 true/1 true/1 true/1",
-            "false/1 false/1 false/1 true/1"
+            "true/1 true/1 true/1 true/1 true/1",
+            "false/1 false/1 false/1 true/1 false/1"
         ],
-        "chat 2 archived, 4 blocked, 5 deleted: theirs go, chat 7's stays."
+        "chat 2 archived, 4 and channel 8 blocked, 5 deleted: theirs go, chat 7's stays."
     );
 }
 

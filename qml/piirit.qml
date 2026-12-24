@@ -147,6 +147,7 @@ ApplicationWindow {
         id: callCenter
         objectName: "callCenter"
         stack: pageStack
+        chatList: appWindow.chatList
         onRaise: appWindow.activate()
         // Missed-call notification: open its chat, looked up first (may be deleted).
         onChatRequested: {
@@ -154,6 +155,11 @@ ApplicationWindow {
                 appWindow.chatList.showChat(accountId, chatId, true)
             }
         }
+    }
+
+    Connections {
+        target: appWindow.chatList
+        onChatSeen: callCenter.chatSeen(accountId, chatId)
     }
 
     /// Phone's position to core while a chat gets it live.
