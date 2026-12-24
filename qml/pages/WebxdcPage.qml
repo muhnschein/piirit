@@ -243,6 +243,7 @@ Page {
     ConversationHeader {
         id: header
         objectName: "webxdcHeader"
+        portrait: page.orientation === Orientation.Portrait
         title: page.heading.length > 0 ? page.heading
                : app.name.length > 0 ? app.name : page.appName
         subtitle: page.subheading
