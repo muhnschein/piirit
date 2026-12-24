@@ -8,7 +8,8 @@
 //!   this app's reason, not core's protocol words;
 //! - failed import takes its account (unlike refused signup): half-written
 //!   account is useless, and next attempt would reuse any unconfigured one;
-//! - transfer given up answers nobody; core's process stopped on held account.
+//! - transfer given up answers nobody; core's process stopped on held account;
+//! - given up before the transfer started (account or code still asked): never starts.
 
 // Qt harness: `unsafe` `set_var` pre-Qt (`unused_unsafe`: edition 2024 only);
 // `borrow_as_ptr`.
@@ -53,6 +54,7 @@ const PROBE_QML: &str = r"
     ";
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
     let temp = std::env::temp_dir().join(format!("piirit-restore-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
@@ -61,6 +63,8 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
     // Slow transfer held till reader gave up.
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
+    let hold = temp.join("hold");
+    let _ = std::fs::remove_file(&hold);
 
     // SAFETY: single-threaded; set before Qt and server.
     unsafe {
@@ -68,6 +72,7 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", &accounts);
         std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
     }
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
@@ -127,7 +132,7 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
                 .restore_from_device(QString::from("DCBACKUP2:slow.example"));
         }
     });
-    let cancel = core_ptr;
+    let cancel = core_ptr.clone();
     plan.after_busy(1, move || {
         if let Some(this) = cancel.as_pinned() {
             this.borrow_mut().cancel_ongoing();
@@ -146,6 +151,26 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
         let _ = std::fs::remove_file(&gate);
         true
     });
+    given_up_while_held(
+        &mut plan,
+        &core_ptr,
+        &journal,
+        &hold,
+        ("get_all_accounts", "\"get_all_accounts\""),
+        |core| core.restore_from_file(QString::from("/tmp/dropped-backup.tar")),
+    );
+    // No account made for a file given up: next attempt makes its own.
+    let added = std::rc::Rc::new(std::cell::Cell::new(0));
+    let (adds, seen) = (added.clone(), journal.clone());
+    plan.after(1, move || adds.set(count(&seen, "add_account")));
+    given_up_while_held(
+        &mut plan,
+        &core_ptr,
+        &journal,
+        &hold,
+        ("check_qr", "DCBACKUP2:dropped.example"),
+        |core| core.restore_from_device(QString::from("DCBACKUP2:dropped.example")),
+    );
 
     let engine_ptr: *const QmlEngine = &engine;
     plan.after(1, move || {
@@ -164,9 +189,57 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
     let calls = common::calls(&journal);
     let context = format!("signals: {summary}\ncalls: {calls:?}");
 
+    assert_eq!(
+        added.get(),
+        4,
+        "an account was made for an import given up before it had one. {context}"
+    );
     assert_signals(&summary, &context);
     assert_imports_and_io(&calls, &context);
     assert_nothing_half_kept(&calls, &context);
+}
+
+/// How often core was asked `method`.
+fn count(journal: &std::path::Path, method: &str) -> usize {
+    common::methods(journal)
+        .iter()
+        .filter(|name| *name == method)
+        .count()
+}
+
+/// Reader gives up while core still owes an answer asked before the import: `held` names its
+/// method and text of its request.
+fn given_up_while_held(
+    plan: &mut common::Plan,
+    core: &QPointer<DeltaChatCore>,
+    journal: &std::path::Path,
+    gate: &std::path::Path,
+    held: (&'static str, &'static str),
+    begin: impl Fn(&mut DeltaChatCore) + 'static,
+) {
+    let (method, text) = held;
+    let before = std::rc::Rc::new(std::cell::Cell::new(0));
+    let (starting, asked, holding) = (core.clone(), before.clone(), gate.to_path_buf());
+    let seen = journal.to_path_buf();
+    plan.after(1, move || {
+        asked.set(count(&seen, method));
+        std::fs::write(&holding, text).expect("write the hold file");
+        if let Some(this) = starting.as_pinned() {
+            begin(&mut this.borrow_mut());
+        }
+    });
+    let (cancel, holding) = (core.clone(), gate.to_path_buf());
+    let seen = journal.to_path_buf();
+    plan.until(1, 30, move |last| {
+        if count(&seen, method) == before.get() && !last {
+            return false;
+        }
+        if let Some(this) = cancel.as_pinned() {
+            this.borrow_mut().cancel_ongoing();
+        }
+        let _ = std::fs::remove_file(&holding);
+        true
+    });
 }
 
 /// Two profiles arrived (second on own account); transfers reported, ending in
@@ -220,7 +293,7 @@ fn assert_imports_and_io(calls: &[(String, Value)], context: &str) {
             .collect()
     };
     // By account: 1 first profile; 2 failed file; 3 arrived; 4 given up. Core
-    // never reuses ids.
+    // never reuses ids. Those given up before the start: none.
     assert_eq!(
         of("get_backup"),
         vec![
@@ -279,7 +352,8 @@ fn assert_nothing_half_kept(calls: &[(String, Value)], context: &str) {
         .collect();
     assert_eq!(
         stopped,
-        vec![4],
-        "the transfer given up on was not stopped. {context}"
+        vec![4, 5],
+        "the transfer given up on, and the one whose code was still being read, \
+         were not stopped. {context}"
     );
 }
