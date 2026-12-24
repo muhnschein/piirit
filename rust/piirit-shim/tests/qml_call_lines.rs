@@ -1,0 +1,127 @@
+//! Video call's lines come back when there is something to say: connection lost (#578), neither
+//! camera opens (#328).
+
+// Qt harness: see qml_call_video.rs.
+#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+
+use qmetaobject::*;
+
+mod common;
+
+const PROBE_QML: &str = r"
+    import QtQuick 2.0
+    Item {
+        // The window's call, as far as its page reads it: connected for a minute.
+        QtObject {
+            id: phoneCall
+            property string state: 'connected'
+            property string end_reason: ''
+            property string url: ''
+            property string peer_name: 'Anna'
+            property string peer_avatar: ''
+            property real connected_at: Date.now() / 1000 - 60
+            property bool has_video: true
+            property bool muted: false
+            property bool camera: true
+            property bool camera_unavailable: false
+            property bool rear_camera: false
+            property bool local_video: true
+            property bool remote_video: true
+            property bool local_painted: true
+            property bool remote_painted: true
+            signal ended(string reason)
+            signal video_changed()
+        }
+        Loader { id: holder; width: 540; height: 960 }
+        function named(node, name) {
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = named(kids[i], name)
+                if (hit) { return hit }
+            }
+            return null
+        }
+        function load(url, video) {
+            phoneCall.local_video = phoneCall.remote_video = video
+            holder.setSource('', {})
+            holder.setSource(url, { call: phoneCall })
+            return holder.status === Loader.Ready ? 'ok' : 'load-failed'
+        }
+        // Five seconds without a touch: tuck's timer runs out if it was running.
+        function idle() {
+            var tuck = named(holder.item, 'tuck')
+            if (tuck.running) { tuck.triggered() }
+            return 'ok'
+        }
+        function tap() { named(holder.item, 'callViewShield').clicked(null); return 'ok' }
+        function cameraFails(yes) {
+            phoneCall.camera_unavailable = yes
+            phoneCall.camera = !yes
+            return 'ok'
+        }
+        // Said, and clear of status, switches.
+        function failure() {
+            var line = named(holder.item, 'cameraFailure')
+            var row = named(holder.item, 'callSwitches')
+            var clear = line.y + line.height <= row.y || line.y >= row.y + row.height
+            return line.visible && clear ? line.text : 'nothing'
+        }
+        function connection(state) { phoneCall.state = state; return 'ok' }
+        function seen() {
+            var status = named(holder.item, 'callStatus')
+            return status.visible ? status.text : 'nothing'
+        }
+    }
+";
+
+#[test]
+fn a_video_call_says_what_went_wrong_over_its_pictures() {
+    // SAFETY: single-threaded; set before Qt starts.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    }
+    piirit_shim::register_qml_types();
+    common::register_dbus_enum();
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
+    engine.load_data(QByteArray::from(PROBE_QML));
+    let mut ask = |name: &str, args: &[QVariant]| -> String {
+        let answer = engine.invoke_method(name.into(), args);
+        QString::from_qvariant(answer)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let word = |value: &str| QVariant::from(QString::from(value));
+    let page = word(&common::page_url("CallPage.qml"));
+
+    for video in [false, true] {
+        ask("connection", &[word("connected")]);
+        assert_eq!(ask("load", &[page.clone(), video.into()]), "ok");
+        ask("idle", &[]);
+        ask("connection", &[word("reconnecting")]);
+        assert_eq!(ask("seen", &[]), "Reconnecting…", "video: {video}");
+        // Nor put away by a tap, nor by time.
+        ask("tap", &[]);
+        ask("idle", &[]);
+        assert_eq!(ask("seen", &[]), "Reconnecting…", "video: {video}");
+    }
+    // Back: time puts them away again.
+    ask("connection", &[word("connected")]);
+    ask("idle", &[]);
+    ask("connection", &[word("connected")]);
+    assert_eq!(ask("failure", &[]), "nothing");
+    ask("cameraFails", &[true.into()]);
+    assert_eq!(ask("failure", &[]), "Camera unavailable.");
+    ask("idle", &[]);
+    assert_eq!(ask("failure", &[]), "nothing");
+    ask("tap", &[]);
+    assert_eq!(ask("failure", &[]), "Camera unavailable.");
+
+    // Voice call: stays.
+    ask("cameraFails", &[false.into()]);
+    assert_eq!(ask("load", &[page, false.into()]), "ok");
+    ask("cameraFails", &[true.into()]);
+    ask("idle", &[]);
+    assert_eq!(ask("failure", &[]), "Camera unavailable.");
+}
