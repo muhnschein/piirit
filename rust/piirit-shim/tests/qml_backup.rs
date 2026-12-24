@@ -7,7 +7,7 @@
 //! refuses stopped export; reader's own doing, not news). Written backup ends page: button gone,
 //! chats attached right, so way on is a swipe.
 //!
-//! Writes run refused, stopped, written: written one ends page, so button asks come first.
+//! Writes run refused, stopped, stopped too late (core wrote it anyway: file removed), written: written one ends page, so button asks come first.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(
@@ -141,6 +141,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     let good = temp.join("Documents");
     let refused = temp.join("fail-Documents");
     let slow = temp.join("slow-Documents");
+    let late = temp.join("slow-deaf-Documents");
     // Slow write held open till test removes it.
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
@@ -263,21 +264,11 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         true
     });
     // Slow write ends once core told to stop: answers after reader gave up.
-    let stopped = journal.clone();
-    plan.until(1, 30, move |last| {
-        if !common::methods(&stopped)
-            .iter()
-            .any(|m| m == "stop_ongoing_process")
-            && !last
-        {
-            return false;
-        }
-        let _ = std::fs::remove_file(&gate);
-        true
-    });
+    plan.until(1, 30, ends_once_stopped(&journal, &gate, 1));
 
-    // Past slow write's answer, which arrives after cancel.
-    let good_path = good.to_string_lossy().into_owned();
+    // Past slow write's answer, which arrives after cancel. Then one core finishes all the same.
+    let late_path = late.to_string_lossy().into_owned();
+    let held = gate.clone();
     plan.after(4, move || unsafe {
         record!("after-cancel", get!("errorLabel", "text"));
         record!("idle", get!("backup", "running"));
@@ -285,6 +276,26 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
             "still-nothing",
             call!("pageProperty", QString::from("writtenPath"))
         );
+        std::fs::write(&held, "").expect("write the gate file");
+        call!("setDocuments", QString::from(late_path.clone()));
+        record!("write-late", call!("click", QString::from("writeButton")));
+    });
+    plan.until(1, 30, move |last| unsafe {
+        if get!("backup", "permille") == "0" && !last {
+            return false;
+        }
+        record!("cancel-late", call!("click", QString::from("cancelButton")));
+        true
+    });
+    plan.until(1, 30, ends_once_stopped(&journal, &gate, 2));
+
+    let good_path = good.to_string_lossy().into_owned();
+    plan.after(2, move || unsafe {
+        record!(
+            "late-nothing",
+            call!("pageProperty", QString::from("writtenPath"))
+        );
+        record!("late-idle", get!("backup", "running"));
         record!(
             "documents",
             call!("setDocuments", QString::from(good_path.clone()))
@@ -418,7 +429,43 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         "the stopped write never ended. {context}"
     );
 
-    assert_exports(&calls, &good, &refused, &slow, &context);
+    assert_eq!(
+        (
+            value("cancel-late").as_str(),
+            value("late-nothing").as_str(),
+            value("late-idle").as_str()
+        ),
+        ("ok", "", "false"),
+        "a write stopped too late was announced, or never ended. {context}"
+    );
+    // Folder is there: core wrote into it.
+    assert_eq!(
+        std::fs::read_dir(&late).map(Iterator::count).ok(),
+        Some(0),
+        "the whole profile was left on the phone after its backup was cancelled. {context}"
+    );
+
+    assert_exports(&calls, [&refused, &slow, &late, &good], &context);
+}
+
+/// Lets slow write end once core was told to stop `times`: answers after reader gave up.
+fn ends_once_stopped(
+    journal: &std::path::Path,
+    gate: &std::path::Path,
+    times: usize,
+) -> impl FnMut(bool) -> bool {
+    let (journal, gate) = (journal.to_path_buf(), gate.to_path_buf());
+    move |last| {
+        let stops = common::methods(&journal)
+            .iter()
+            .filter(|method| *method == "stop_ongoing_process")
+            .count();
+        if stops < times && !last {
+            return false;
+        }
+        let _ = std::fs::remove_file(&gate);
+        true
+    }
 }
 
 /// File page names: a `.tar` in the folder, really there. Core names backups itself; page finds
@@ -442,15 +489,9 @@ fn assert_written(path: &str, said: &str, folder: &std::path::Path, context: &st
     );
 }
 
-/// Every write went to `export_backup` on this account, in folder pointed at; the abandoned one
-/// was stopped in core.
-fn assert_exports(
-    calls: &[(String, Value)],
-    good: &std::path::Path,
-    refused: &std::path::Path,
-    slow: &std::path::Path,
-    context: &str,
-) {
+/// Every write went to `export_backup` on this account, in folder pointed at; abandoned ones
+/// were stopped in core.
+fn assert_exports(calls: &[(String, Value)], folders: [&std::path::Path; 4], context: &str) {
     let exports: Vec<(u64, String)> = calls
         .iter()
         .filter(|(method, _)| method == "export_backup")
@@ -467,11 +508,7 @@ fn assert_exports(
         .collect();
     assert_eq!(
         exports,
-        vec![
-            (1, refused.to_string_lossy().into_owned()),
-            (1, slow.to_string_lossy().into_owned()),
-            (1, good.to_string_lossy().into_owned()),
-        ],
+        folders.map(|folder| (1, folder.to_string_lossy().into_owned())),
         "the exports, in order, each on the profile the page was given. \
          {context}"
     );
@@ -482,8 +519,8 @@ fn assert_exports(
         .collect();
     assert_eq!(
         stopped,
-        vec![1],
-        "the write the reader gave up on was not stopped in the core. \
+        vec![1, 1],
+        "a write the reader gave up on was not stopped in the core. \
          {context}"
     );
 }
