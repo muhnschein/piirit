@@ -18,6 +18,11 @@ Page {
 
     WebScale {}
 
+    WebTouchEnd {
+        host: page
+        web: view
+    }
+
     property int accountId
 
     /// App chosen, at this path.
@@ -91,7 +96,7 @@ Page {
             top: header.bottom
             left: parent.left
             right: parent.right
-            bottom: fromPhone.top
+            bottom: errorBanner.top
         }
         url: page.storeUrl
         // Committed navigation: downloads don't land here, redirects to .xdc do.
@@ -139,11 +144,12 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left
             right: parent.right
-            bottom: parent.bottom
+            bottom: fromPhone.top
         }
         text: page.errorMessage
         onDismissed: page.errorMessage = ""

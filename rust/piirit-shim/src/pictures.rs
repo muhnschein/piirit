@@ -19,6 +19,7 @@ use qmetaobject::{QByteArray, QString};
 
 cpp! {{
     #include <QtCore/QBuffer>
+    #include <QtCore/QList>
     #include <QtCore/QUrl>
     #include <QtGui/QImage>
     #include <QtGui/QImageReader>
@@ -43,13 +44,41 @@ cpp! {{
                ? requested : natural.boundedTo(QSize(256, 256));
     }
 
+    // Most pixels read from a peer's picture, 64 MB decoded. Delta Chat sends 512 a side.
+    static const qint64 PIIRIT_MOST_PIXELS = 1 << 24;
+
+    // Peer's picture worth reading: plain raster, size known and sane. Core stores a profile
+    // picture unchecked; drawn as SVG it could cost any amount of memory (Qt 5.6 has no limit).
+    // Format first: asking an SVG's size parses it.
+    static bool piirit_drawable(QImageReader &reader, bool own) {
+        static const QList<QByteArray> raster = {"png", "jpeg", "gif", "webp", "bmp"};
+        if (!raster.contains(reader.format())) {
+            return false;
+        }
+        QSize natural = reader.size();
+        return own || (!natural.isEmpty()
+                       && qint64(natural.width()) * natural.height() <= PIIRIT_MOST_PIXELS);
+    }
+
+    // `source`'s middle (or top) in `want`'s proportions, at `want`. Cut before scaling: a
+    // narrow picture scaled whole is thousands of times its tile.
+    static QImage piirit_cover(const QImage &source, const QSize &want, bool top) {
+        QSize part = want.scaled(source.size(), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+        return source.copy((source.width() - part.width()) / 2,
+                           top ? 0 : (source.height() - part.height()) / 2,
+                           part.width(), part.height())
+                     .scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+
     // Decode, scale, crop per recipe; pixels to Rust. Null: fallback.
     static QImage piirit_picture(const QString &id, const QSize &requested) {
         QString file;
-        int kind = rust!(PiiritPictures_kind [id: &QString as "const QString &", file: &mut QString as "QString &"] -> i32 as "int" {
+        bool own = false;
+        int kind = rust!(PiiritPictures_kind [id: &QString as "const QString &", file: &mut QString as "QString &", own: &mut bool as "bool &"] -> i32 as "int" {
             match Recipe::parse(&id.to_string()) {
                 Some(recipe) => {
                     *file = QString::from(recipe.file.as_str());
+                    *own = recipe.own;
                     recipe.kind as i32
                 }
                 None => -1,
@@ -80,6 +109,10 @@ cpp! {{
             reader.setDevice(&stored);
         } else {
             reader.setFileName(piirit_local(file));
+        }
+        // Ink and emoji are app's own art; the rest comes from peers.
+        if (kind != 1 && kind != 3 && !piirit_drawable(reader, own)) {
+            return QImage();
         }
         // Decode at drawn size (12 MP photo = 48 MB for 200 px circle): covering draw in own
         // proportions, never above natural.
@@ -112,19 +145,12 @@ cpp! {{
         QImage scaled;
         if (kind == 2) {
             scaled = source.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        } else if (kind == 0) {
+        } else if (kind == 0 || kind == 5) {
             // Middle of long side, whole short: as `PreserveAspectCrop`.
-            QImage cover = source.scaled(want, Qt::KeepAspectRatioByExpanding,
-                                         Qt::SmoothTransformation);
-            scaled = cover.copy((cover.width() - want.width()) / 2,
-                                (cover.height() - want.height()) / 2,
-                                want.width(), want.height());
+            scaled = piirit_cover(source, want, false);
         } else if (kind == 4) {
             // Page: top kept, where title is.
-            QImage cover = source.scaled(want, Qt::KeepAspectRatioByExpanding,
-                                         Qt::SmoothTransformation);
-            scaled = cover.copy((cover.width() - want.width()) / 2, 0,
-                                want.width(), want.height());
+            scaled = piirit_cover(source, want, true);
         } else {
             scaled = source.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
@@ -256,6 +282,8 @@ pub enum Kind {
     Emoji = 3,
     /// Office file's stored first page (`page_preview.rs`), top of it.
     Page = 4,
+    /// Whole face, square corners: cover's call picture.
+    Photo = 5,
 }
 
 /// Colour as straight channels.
@@ -306,6 +334,7 @@ impl Colour {
 /// Draw spec: kind, then `encodeURIComponent`-encoded `key=value` pairs.
 ///
 /// - `file`: path or `file:` URL.
+/// - `own=1`: picked on this phone (a camera's 50 megapixels and more): any size.
 /// - `grey=1`: colour removed (a face).
 /// - `tint`, `strength`: tint over the face or grey emoji, part of the way. Emoji also takes
 ///   tint's alpha (`#aarrggbb`, as QML writes a see-through colour): drawn as faint as text.
@@ -320,6 +349,8 @@ pub struct Recipe {
     pub kind: Kind,
     /// File it is made from.
     pub file: String,
+    /// Reader's own pick, not a peer's: no limit on size.
+    pub own: bool,
     /// Drawn without colour.
     pub grey: bool,
     /// Laid over the face, and how much.
@@ -347,6 +378,7 @@ impl Recipe {
             "blur" => Kind::Blur,
             "emoji" => Kind::Emoji,
             "page" => Kind::Page,
+            "photo" => Kind::Photo,
             _ => return None,
         };
         let mut pairs = Vec::new();
@@ -389,6 +421,7 @@ impl Recipe {
         Some(Self {
             kind,
             file,
+            own: get("own") == Some("1"),
             grey: get("grey") == Some("1"),
             tint,
             fade,
@@ -410,7 +443,7 @@ impl Recipe {
             Kind::Ink => self.colour_ink(pixels, width, height, stride),
             Kind::Blur => blur(pixels, width, height, stride, self.radius),
             Kind::Emoji => self.grey_emoji(pixels, width, height, stride),
-            Kind::Page => {}
+            Kind::Page | Kind::Photo => {}
         }
     }
 

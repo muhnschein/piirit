@@ -331,8 +331,8 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             "saved-notice",
             call!(
                 "flagOf",
-                QString::from("noticeLabel"),
-                QString::from("text")
+                QString::from("notice"),
+                QString::from("shownText")
             ),
         ));
         (*steps_ptr).push((

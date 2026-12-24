@@ -16,6 +16,8 @@ Rectangle {
     property string ownColor
     /// Picture path; empty: none.
     property string picturePath
+    /// Picked on this phone just now: drawn whatever its size, unlike a peer's.
+    property bool ownPick: false
     /// Grey, desaturated: cover grid.
     property bool monochrome: false
     /// Ambience `Theme.highlightColor` disc, not own; picture tinted with it. Cover marks who wrote
@@ -117,6 +119,7 @@ Rectangle {
         // went white squares).
         source: avatar.picturePath.length > 0 && avatar.width > 0
                 ? "image://piirit/face?file=" + encodeURIComponent(avatar.picturePath)
+                  + (avatar.ownPick ? "&own=1" : "")
                   + (avatar.monochrome ? "&grey=1" : "")
                   + (avatar.highlight
                      ? "&tint=" + encodeURIComponent("" + Theme.highlightColor) + "&strength=0.75"

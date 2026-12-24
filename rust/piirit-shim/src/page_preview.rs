@@ -1,8 +1,8 @@
-//! Office file's own first-page picture, as its writer stored it: ODF
-//! `Thumbnails/thumbnail.png` (always, from `LibreOffice`), OOXML `docProps/thumbnail.*` (some
-//! writers). Bytes only; Qt decodes (`pictures.rs`, kind `page`).
+//! Picture a zip carries of itself: ODF `Thumbnails/thumbnail.png` (always, from `LibreOffice`),
+//! OOXML `docProps/thumbnail.*` (some writers), webxdc app's icon. Bytes only; Qt decodes
+//! (`pictures.rs`, kind `page`). App's name too, before core has the file.
 //!
-//! Zip read here, not a zip crate: one named entry, stored or deflated, is all needed
+//! Zip read here, not a zip crate: a few named entries, stored or deflated, are all needed
 //! (`zip` 2.x pulls deps past Rust 1.75). Peer's file: every size capped, every offset checked.
 
 use std::fs::File;
@@ -10,15 +10,17 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 /// Where writers put it, most wanted first. EMF/WMF left out: Qt can't draw them.
-const NAMES: [&str; 4] = [
+const NAMES: [&str; 6] = [
     "Thumbnails/thumbnail.png",
     "docProps/thumbnail.jpeg",
     "docProps/thumbnail.jpg",
     "docProps/thumbnail.png",
+    "icon.png",
+    "icon.jpg",
 ];
 
-/// Thumbnail bigger than this is no thumbnail.
-const MAX_PICTURE: usize = 4 << 20;
+/// Entry bigger than this is no thumbnail, no manifest.
+const MAX_ENTRY: usize = 4 << 20;
 /// Central directory past this: not an office file worth reading.
 const MAX_DIRECTORY: usize = 1 << 20;
 /// End record (22) plus longest comment.
@@ -28,34 +30,81 @@ const END_RECORD: u32 = 0x0605_4b50;
 const DIRECTORY_ENTRY: u32 = 0x0201_4b50;
 const LOCAL_HEADER: u32 = 0x0403_4b50;
 
-/// `path`'s stored first-page picture (PNG or JPEG bytes); `None` if not a zip, none stored,
-/// encrypted, or past a cap.
+/// `path`'s stored picture (PNG or JPEG bytes); `None` if not a zip, none stored, encrypted, or
+/// past a cap.
 #[must_use]
 pub fn embedded(path: &Path) -> Option<Vec<u8>> {
-    let mut file = File::open(path).ok()?;
-    let length = file.metadata().ok()?.len();
-    let tail_length = length.min(MAX_TAIL);
-    let tail = read_at(&mut file, length.checked_sub(tail_length)?, tail_length)?;
-    let (directory_at, directory_length) = end_record(&tail)?;
-    if directory_length > MAX_DIRECTORY {
-        return None;
-    }
-    let directory = read_at(&mut file, directory_at, directory_length as u64)?;
-    let entry = NAMES.iter().find_map(|name| find_entry(&directory, name))?;
-    let header = read_at(&mut file, entry.header_at, 30)?;
-    if u32_at(&header, 0)? != LOCAL_HEADER {
-        return None;
-    }
-    let data_at = entry
-        .header_at
-        .checked_add(30)?
-        .checked_add(u64::from(u16_at(&header, 26)?))?
-        .checked_add(u64::from(u16_at(&header, 28)?))?;
-    let packed = read_at(&mut file, data_at, entry.packed as u64)?;
-    unpack(&packed, entry.method, entry.size)
+    let mut zip = Zip::open(path)?;
+    NAMES.iter().find_map(|name| zip.read(name))
 }
 
-/// Directory entry of the wanted picture.
+/// Webxdc app's name from its manifest, empty if it gives none; `None`: no app, core sends it as
+/// a file (no `index.html`).
+#[must_use]
+pub fn app_name(path: &Path) -> Option<String> {
+    let mut zip = Zip::open(path)?;
+    find_entry(&zip.directory, "index.html")?;
+    let manifest = zip.read("manifest.toml").unwrap_or_default();
+    Some(manifest_name(&String::from_utf8_lossy(&manifest)).unwrap_or_default())
+}
+
+/// Top-level `name = "…"` of a manifest. Not a TOML reader: one key, one-line string.
+fn manifest_name(manifest: &str) -> Option<String> {
+    let value = manifest
+        .lines()
+        .map(str::trim)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| line.strip_prefix("name")?.trim_start().strip_prefix('='))?
+        .trim_start();
+    if let Some(literal) = value.strip_prefix('\'') {
+        return literal.split_once('\'').map(|(name, _)| name.to_string());
+    }
+    // Basic string: JSON's escapes, bar two nobody names an app with.
+    let mut strings = serde_json::Deserializer::from_str(value).into_iter::<String>();
+    strings.next()?.ok()
+}
+
+/// Zip open for reading named entries.
+struct Zip {
+    file: File,
+    directory: Vec<u8>,
+}
+
+impl Zip {
+    fn open(path: &Path) -> Option<Self> {
+        let mut file = File::open(path).ok()?;
+        let length = file.metadata().ok()?.len();
+        let tail_length = length.min(MAX_TAIL);
+        let tail = read_at(&mut file, length.checked_sub(tail_length)?, tail_length)?;
+        let (directory_at, directory_length) = end_record(&tail)?;
+        if directory_length > MAX_DIRECTORY {
+            return None;
+        }
+        let directory = read_at(&mut file, directory_at, directory_length as u64)?;
+        Some(Self { file, directory })
+    }
+
+    /// `name`'s bytes; `None` if absent, encrypted, or past the cap.
+    fn read(&mut self, name: &str) -> Option<Vec<u8>> {
+        let entry = find_entry(&self.directory, name)?;
+        if entry.packed > MAX_ENTRY {
+            return None;
+        }
+        let header = read_at(&mut self.file, entry.header_at, 30)?;
+        if u32_at(&header, 0)? != LOCAL_HEADER {
+            return None;
+        }
+        let data_at = entry
+            .header_at
+            .checked_add(30)?
+            .checked_add(u64::from(u16_at(&header, 26)?))?
+            .checked_add(u64::from(u16_at(&header, 28)?))?;
+        let packed = read_at(&mut self.file, data_at, entry.packed as u64)?;
+        unpack(&packed, entry.method, entry.size)
+    }
+}
+
+/// Directory entry of a wanted file.
 #[derive(Debug, PartialEq, Eq)]
 struct Entry {
     method: u16,
@@ -77,7 +126,7 @@ fn end_record(tail: &[u8]) -> Option<(u64, usize)> {
     Some((u64::from(offset), usize::try_from(length).ok()?))
 }
 
-/// `name`'s entry in `directory`, if there, unencrypted, within caps.
+/// `name`'s entry in `directory`, if there and unencrypted.
 fn find_entry(directory: &[u8], name: &str) -> Option<Entry> {
     let mut at = 0_usize;
     while u32_at(directory, at) == Some(DIRECTORY_ENTRY) {
@@ -95,7 +144,7 @@ fn find_entry(directory: &[u8], name: &str) -> Option<Entry> {
             let packed = usize::try_from(packed).ok()?;
             let size = usize::try_from(size).ok()?;
             // Bit 0: encrypted.
-            if flags & 1 != 0 || packed > MAX_PICTURE {
+            if flags & 1 != 0 {
                 return None;
             }
             return Some(Entry {
@@ -113,11 +162,11 @@ fn find_entry(directory: &[u8], name: &str) -> Option<Entry> {
     None
 }
 
-/// Stored or deflated bytes, exactly `size` long, at most [`MAX_PICTURE`]; anything else `None`.
+/// Stored or deflated bytes, exactly `size` long, at most [`MAX_ENTRY`]; anything else `None`.
 fn unpack(packed: &[u8], method: u16, size: usize) -> Option<Vec<u8>> {
     let bytes = match method {
         0 => packed.to_vec(),
-        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(packed, MAX_PICTURE).ok()?,
+        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(packed, MAX_ENTRY).ok()?,
         _ => return None,
     };
     (bytes.len() == size && !bytes.is_empty()).then_some(bytes)
@@ -265,6 +314,55 @@ mod tests {
     }
 
     #[test]
+    fn an_app_gives_its_icon_and_name() {
+        let app = |manifest: &str| {
+            zip(
+                &[
+                    stored("index.html", b"<html/>"),
+                    deflated("manifest.toml", manifest.as_bytes()),
+                    stored("icon.png", PNG),
+                ],
+                b"",
+            )
+        };
+        let name = |test: &str, bytes: &[u8]| {
+            let path = written(test, bytes);
+            let found = app_name(&path);
+            std::fs::remove_file(&path).expect("removed");
+            found
+        };
+        assert_eq!(read("app-icon", &app("")).as_deref(), Some(PNG));
+        for (manifest, wanted) in [
+            ("name = \"Checklist\"\n", "Checklist"),
+            (
+                "source_code_url = \"x\"\r\n  name=\"Say \\\"hi\\\"\" # quotes\r\n",
+                "Say \"hi\"",
+            ),
+            ("name = 'C:\\Töne'", "C:\\Töne"),
+            ("names = \"no\"\nname = \"yes\"", "yes"),
+            ("[other]\nname = \"not the app's\"", ""),
+            ("name = 7", ""),
+            ("name = \"cut", ""),
+            ("", ""),
+        ] {
+            assert_eq!(
+                name("app-name", &app(manifest)).as_deref(),
+                Some(wanted),
+                "{manifest}"
+            );
+        }
+        // Core sends it as a file: no page to run.
+        let hollow = zip(&[stored("manifest.toml", b"name = \"Checklist\"")], b"");
+        assert_eq!(name("no-page", &hollow), None);
+        assert_eq!(name("no-zip", b"hello"), None);
+        // One big page, as games are.
+        let mut page = stored("index.html", b"<html/>");
+        page.data = vec![b'x'; MAX_ENTRY + 1];
+        page.size = page.data.len();
+        assert_eq!(name("big-page", &zip(&[page], b"")).as_deref(), Some(""));
+    }
+
+    #[test]
     fn a_comment_holding_the_end_signature_does_not_mislead() {
         let mut comment = b"note ".to_vec();
         comment.extend(END_RECORD.to_le_bytes());
@@ -296,7 +394,7 @@ mod tests {
         lying.size = PNG.len() + 1;
         assert_eq!(read("lying", &zip(&[lying], b"")), None);
         let mut big = stored("Thumbnails/thumbnail.png", PNG);
-        big.size = MAX_PICTURE + 1;
+        big.size = MAX_ENTRY + 1;
         assert_eq!(read("big", &zip(&[big], b"")), None);
         let empty = stored("Thumbnails/thumbnail.png", b"");
         assert_eq!(read("empty", &zip(&[empty], b"")), None);

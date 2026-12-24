@@ -286,20 +286,19 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         common::record(&s, "notice-tap", call!("heard"));
     });
 
-    // Sharing bar: nothing unless sharing; stop asks.
+    // Sharing bar: nothing unless sharing; tap asks. Alone on its row, or beside a pinned message.
     let s = steps.clone();
     plan.after(1, move || {
         let bar = common::component_url("SharingBar.qml");
         call!("load", bar.clone(), "{}");
         common::record(&s, "bar-idle", call!("own", "visible"));
         common::record(&s, "bar-idle-height", call!("own", "height"));
-        call!("load", bar.clone(), r#"{"sharing": true}"#);
-        call!("watch", "stopRequested");
+        call!("load", bar.clone(), r#"{"sharing": true, "rowWidth": 540}"#);
+        call!("watch", "clicked");
         common::record(&s, "bar-on", call!("own", "visible"));
-        common::record(&s, "bar-words", call!("get", "sharingLabel", "text"));
-        common::record(&s, "bar-no-end", call!("get", "sharingLeft", "visible"));
-        call!("tap", "stopSharingButton");
-        common::record(&s, "bar-stop", call!("heard"));
+        common::record(&s, "bar-no-end", call!("get", "sharingLabel", "text"));
+        call!("run", "clicked");
+        common::record(&s, "bar-tap", call!("heard"));
         // Time left, against a set clock: 1000 s now.
         let mut left = Vec::new();
         for until in [1030, 2000, 4599, 4600, 5500, 6400, 87_400, 900] {
@@ -308,10 +307,22 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
                 bar.clone(),
                 format!(r#"{{"sharing": true, "until": {until}, "now": 1000000}}"#)
             );
-            left.push(call!("get", "sharingLeft", "text").to_string());
+            left.push(format!(
+                "{}{}",
+                call!("get", "sharingLabel", "text"),
+                call!("get", "sharingLeft", "text")
+            ));
+            call!("set", "compact", "true");
+            left.push(call!("get", "sharingLabel", "text").to_string());
         }
         common::record(&s, "bar-left", left.join("|").into());
         call!("set", "stalled", "true");
+        common::record(
+            &s,
+            "bar-stalled-compact",
+            call!("get", "sharingLabel", "text"),
+        );
+        call!("set", "compact", "");
         common::record(&s, "bar-stalled", call!("get", "sharingLabel", "text"));
     });
 
@@ -546,20 +557,34 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         "bar keeps room while nothing is shared.",
     );
     expect("bar-on", "true", "bar hides while sharing.");
-    expect("bar-words", "You are sharing your location", "");
-    expect("bar-no-end", "false", "time left shown with no end known.");
+    expect(
+        "bar-no-end",
+        "Sharing location",
+        "time left shown with no end known.",
+    );
     expect(
         "bar-left",
-        "1 minute(s) left|17 minute(s) left|60 minute(s) left|1 hour(s) left\
-         |1 hour(s) left|2 hour(s) left|24 hour(s) left|1 minute(s) left",
+        "Sharing location · 1 min left|1 min\
+         |Sharing location · 17 min left|17 min\
+         |Sharing location · 60 min left|60 min\
+         |Sharing location · 1 h left|1 h\
+         |Sharing location · 1 h left|1 h\
+         |Sharing location · 2 h left|2 h\
+         |Sharing location · 24 h left|24 h\
+         |Sharing location · 1 min left|1 min",
         "time left not minutes rounded up under an hour, hours rounded after.",
     );
     expect(
         "bar-stalled",
-        "Your location is not being sent. Is location turned on in Settings?",
+        "Location is not being sent",
         "bar says sharing while nothing goes out.",
     );
-    expect("bar-stop", "stopRequested();", "bar's stop asked nothing.");
+    expect(
+        "bar-stalled-compact",
+        "Not sent",
+        "bar beside a pinned message counts time while nothing goes out.",
+    );
+    expect("bar-tap", "clicked();", "tap on the bar asked nothing.");
 
     expect("dialog", "ok", "dialog did not load.");
     expect(

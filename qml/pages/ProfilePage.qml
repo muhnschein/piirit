@@ -189,7 +189,14 @@ Page {
     }
 
     SilicaFlickable {
-        anchors.fill: parent
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: errorBanner.top
+        }
+        // Else rows show through error text.
+        clip: errorBanner.visible
         contentHeight: column.height + Theme.paddingLarge
 
         // Only with picture; off picture (no delete under finger).
@@ -504,36 +511,32 @@ Page {
     }
 
     Banner {
+        id: errorBanner
         objectName: "errorBanner"
         anchors {
             left: parent.left
             right: parent.right
-            bottom: notice.top
+            bottom: parent.bottom
         }
         text: page.errorMessage
         timeout: 8
         onDismissed: page.errorMessage = ""
     }
 
-    Banner {
+    Notice {
         id: notice
         objectName: "notice"
-        labelObjectName: "noticeLabel"
-        tone: "info"
-        timeout: 2
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-        onDismissed: notice.text = ""
+        duration: Notice.Short
+        // Drawn over window: clear of error text.
+        verticalOffset: -errorBanner.height
+        text: qsTr("Saved")
     }
 
     Connections {
         target: profile
         // Quiet save confirmation.
         onSaved: {
-            notice.show(qsTr("Saved"))
+            notice.show()
             // Account list doesn't signal name/picture change: reread for
             // profiles page (reconciled in place, core.rs).
             core.refresh_accounts()

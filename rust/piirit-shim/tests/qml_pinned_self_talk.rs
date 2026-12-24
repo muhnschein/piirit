@@ -151,6 +151,11 @@ const PROBE_QML: &str = r"
                 } else if (phase === 'reshown') {
                     if (endGap(list) !== 0) { return }
                     note('reshown', list.height)
+                    page.attach('/tmp/a file.pdf')
+                    phase = 'attached'
+                } else if (phase === 'attached') {
+                    if (endGap(list) !== 0) { return }
+                    note('attached', list.height)
                     phase = 'done'
                 }
             }
@@ -256,14 +261,15 @@ fn saved_messages_pin_without_a_question() {
         "",
         "pinning a saved message asked about everyone in a chat of one. {context}"
     );
-    // View at newest each time (probe waits on it): bar taking room must not push newest under
+    // View at newest each time (probe waits on it): bar or file card taking room must not push newest under
     // the edge. Heights show room was taken at all.
     let height = |label: &str| step(label).parse::<f64>().unwrap_or(0.0);
     assert!(
         height("with-bar") > 0.0
             && height("without-bar") > height("with-bar")
-            && height("reshown") < height("without-bar"),
-        "the bar takes no room from the messages, so this run says nothing about the view \
+            && height("reshown") < height("without-bar")
+            && (1.0..height("reshown")).contains(&height("attached")),
+        "a bar or a picked file's card takes no room, so this run says nothing about the view \
          keeping its place. {context}"
     );
     let pins: Vec<String> = common::calls(&journal)

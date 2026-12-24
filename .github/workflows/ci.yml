@@ -56,8 +56,9 @@ jobs:
           submodules: true
       # QtQuick runtime plugin (-dev omits it), lrelease (translation test),
       # QAudioRecorder (voice recorder), QtQuick.Window (chat search test),
-      # libpulse (mic watch), pulseaudio + utils (its test's sound server).
-      - run: ./ci/apt-install.sh qtbase5-dev qtdeclarative5-dev qtmultimedia5-dev qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-window2 qttools5-dev-tools libqt5svg5 libpulse-dev libsqlite3-dev pulseaudio pulseaudio-utils
+      # libpulse (mic watch), pulseaudio + utils (its test's sound server),
+      # Noto (Indian scripts in the width test, else boxes).
+      - run: ./ci/apt-install.sh qtbase5-dev qtdeclarative5-dev qtmultimedia5-dev qtdeclarative5-dev-tools qml-module-qtquick2 qml-module-qtquick-window2 qttools5-dev-tools libqt5svg5 libpulse-dev libsqlite3-dev pulseaudio pulseaudio-utils fonts-noto-core
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rust

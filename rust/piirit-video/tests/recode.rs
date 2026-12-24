@@ -5,7 +5,7 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use piirit_video::{plan, probe, recode, synth, AudioCodec, Outcome, VideoCodec, BALANCED};
 
@@ -134,4 +134,92 @@ fn a_file_that_is_not_a_video_is_an_error_not_a_crash() {
     };
     let result = recode(&junk, &scratch.file("out.mp4"), &target, |_| true);
     assert!(result.is_err(), "{result:?}");
+}
+
+/// Where each box of `kind` starts (its length field).
+fn boxes(file: &[u8], kind: [u8; 4]) -> Vec<usize> {
+    (4..file.len().saturating_sub(4))
+        .filter(|&at| file.get(at..at + 4) == Some(&kind[..]))
+        .map(|at| at - 4)
+        .collect()
+}
+
+fn number(file: &[u8], at: usize) -> usize {
+    let bytes = file[at..at + 4].try_into().expect("four bytes");
+    usize::try_from(u32::from_be_bytes(bytes)).expect("fits")
+}
+
+fn put(file: &mut [u8], at: usize, value: usize) {
+    let value = u32::try_from(value).expect("fits");
+    file[at..at + 4].copy_from_slice(&value.to_be_bytes());
+}
+
+/// `clip` with `count` samples claimed for each track, and its first track `tracks` times.
+fn claiming(clip: &Path, count: usize, tracks: usize) -> Vec<u8> {
+    let mut file = std::fs::read(clip).expect("read the clip");
+    for at in boxes(&file, *b"stsz") {
+        put(&mut file, at + 12, 1);
+        put(&mut file, at + 16, count);
+    }
+    for at in boxes(&file, *b"stsc") {
+        put(&mut file, at + 20, count);
+    }
+    let moov = boxes(&file, *b"moov")[0];
+    let track = boxes(&file, *b"trak")[0];
+    let track = track..track + number(&file, track);
+    let copies = file[track.clone()].repeat(tracks - 1);
+    let grown = number(&file, moov) + copies.len();
+    put(&mut file, moov, grown);
+    file.splice(track.end..track.end, copies);
+    file
+}
+
+/// Header says how many samples there are, and opening believes it whatever the file weighs.
+/// Every reader refuses, rather than taking the memory or going on with a file it saw as empty.
+#[test]
+fn a_file_that_claims_too_many_samples_is_refused_by_every_reader() {
+    let scratch = Scratch::new("claims");
+    let clip = scratch.file("clip.mp4");
+    synth(&clip, (320, 240), 1, 500_000, 0, true).expect("make a clip");
+    let claims = scratch.file("claims.mp4");
+    std::fs::write(&claims, claiming(&clip, 10_000_000, 1)).expect("write the file");
+    let target = piirit_video::Target {
+        width: 320,
+        height: 240,
+        video_bit_rate: 200_000,
+        audio_bit_rate: 0,
+        duration_ms: 1000,
+        copied_audio_bit_rate: 0,
+    };
+
+    let refused = [
+        probe(&claims).unwrap_err(),
+        piirit_video::sound(&claims, 16_000, 16_000).unwrap_err(),
+        recode(&claims, &scratch.file("out.mp4"), &target, |_| true).unwrap_err(),
+    ];
+    assert_eq!(
+        refused, ["open: Cannot allocate memory"; 3],
+        "opened, then failed on what it read"
+    );
+
+    // The next file is read as ever.
+    probe(&clip).expect("probe the clip");
+    let heard = piirit_video::sound(&clip, 16_000, 160_000).expect("hear the clip");
+    assert!(heard.len() > 8_000, "{} samples", heard.len());
+}
+
+/// Hours of recording open; the limit is on all tracks together.
+#[test]
+fn a_track_of_a_million_samples_opens_and_ten_of_them_do_not() {
+    let scratch = Scratch::new("tracks");
+    let clip = scratch.file("clip.mp4");
+    synth(&clip, (320, 240), 1, 500_000, 0, false).expect("make a clip");
+    let long = scratch.file("long.mp4");
+    std::fs::write(&long, claiming(&clip, 1_000_000, 1)).expect("write the file");
+    let many = scratch.file("many.mp4");
+    std::fs::write(&many, claiming(&clip, 1_000_000, 10)).expect("write the file");
+
+    let probe_long = probe(&long).expect("a long recording opens");
+    assert_eq!((probe_long.width, probe_long.height), (320, 240));
+    probe(&many).unwrap_err();
 }

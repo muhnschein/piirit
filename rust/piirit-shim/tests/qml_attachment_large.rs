@@ -1,8 +1,8 @@
 //! File over core's recommended size is said to be large, and sent.
 //!
 //! Conversation asks core for largest recommended attachment (`sys.msgsize_max_recommended`, see
-//! `media.rs`). One constant for all relays, though many take more (issue #101). File past it gets
-//! a notice; send stays on. Pictures get no notice: core recodes them.
+//! `media.rs`). One constant for all relays, though many take more (issue #101). File past it says
+//! so on its card; send stays on. Pictures say nothing: core recodes them.
 //!
 //! Fake ceiling 1 KB (`PIIRIT_FAKE_MSGSIZE_MAX`): test files stay small.
 
@@ -141,7 +141,7 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     });
 
     plan.after(2, move || unsafe {
-        probe!("bar-before", "largeFileBar", "visible");
+        probe!("bar-before", "attachmentBar", "tooLarge");
         (*steps_ptr).push((
             "attach-video",
             call!("attach", QString::from(video_path.as_str())),
@@ -149,8 +149,9 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     });
 
     plan.after(1, move || unsafe {
-        probe!("bar-after", "largeFileBar", "visible");
-        probe!("bar-text", "largeFileLabel", "text");
+        probe!("bar-after", "attachmentBar", "tooLarge");
+        probe!("bar-name", "pendingAttachmentLabel", "text");
+        probe!("bar-text", "attachmentDetailLabel", "text");
         probe!("send-enabled", "sendButton", "enabled");
         (*steps_ptr).push(("type", call!("type", QString::from("look at this"))));
         probe!("send-enabled-with-caption", "sendButton", "enabled");
@@ -158,8 +159,8 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     });
 
     plan.after(2, move || unsafe {
-        // Sent: bar and notice gone.
-        probe!("bar-after-send", "largeFileBar", "visible");
+        // Sent: card gone.
+        probe!("bar-after-send", "attachmentBar", "visible");
         (*steps_ptr).push((
             "attach-picture",
             call!("attach", QString::from(picture_path.as_str())),
@@ -167,7 +168,7 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     });
 
     plan.after(1, move || unsafe {
-        probe!("bar-for-picture", "largeFileBar", "visible");
+        probe!("bar-for-picture", "attachmentDetailLabel", "text");
         probe!("send-enabled-for-picture", "sendButton", "enabled");
         (*engine_ptr).quit();
     });
@@ -204,11 +205,11 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     // refuse.
     assert_eq!(
         value("bar-text"),
-        "At 4.1 kB, this file is bigger than the 1.0 kB most relays accept. \
-         Sending may fail.",
-        "the notice does not say how big the file is, how big the core \
+        "4.1 kB. Over 1.0 kB, sending may fail.",
+        "the card does not say how big the file is, how big the core \
          recommends, and that the send may fail. {context}"
     );
+    assert_eq!(value("bar-name"), "holiday clip.mp4", "{context}");
     // Issue #101: recommendation is core's, same for all relays; a warning only.
     assert_eq!(
         value("send-enabled"),
@@ -248,13 +249,13 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     assert_eq!(
         value("bar-after-send"),
         "false",
-        "the notice outlived the file it is about. {context}"
+        "the card outlived the file it is about. {context}"
     );
 
     // Core recodes pictures before sending: phone size says nothing about what leaves.
     assert_eq!(
         value("bar-for-picture"),
-        "false",
+        "Picture · 4.1 kB",
         "a picture was warned about for its size, which the core is about to \
          change. {context}"
     );

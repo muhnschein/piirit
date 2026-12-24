@@ -178,7 +178,7 @@ Page {
             onActualLocationChanged: page.checkVideo()
             // Pipeline refusal shown only here: state stays stopped. Backend's text is
             // English and technical: own words.
-            onError: page.errorMessage = qsTr("The video could not be saved")
+            onError: notice.show()
         }
     }
 
@@ -374,7 +374,7 @@ Page {
             if (page.stopping && !page.done) {
                 page.stopping = false
                 page.videoWanted = false
-                page.errorMessage = qsTr("The video could not be saved")
+                notice.show()
                 if (page.shown) {
                     camera.start()
                 }
@@ -415,7 +415,7 @@ Page {
             // on). Said; camera stays for another try.
             if (file.length === 0) {
                 page.stopping = false
-                page.errorMessage = qsTr("The video could not be saved")
+                notice.show()
                 return
             }
         }
@@ -782,16 +782,19 @@ Page {
         onGridChosen: Settings.cameraGrid = on
     }
 
-    // Under settings row, dark behind: picture may be bright.
-    Rectangle {
-        anchors.fill: errorBanner
-        visible: errorBanner.visible
-        color: Qt.rgba(0, 0, 0, 0.6)
+    // Under settings row; Silica keeps it off the cutout.
+    Notice {
+        id: notice
+        objectName: "notice"
+        anchor: Notice.Top
+        verticalOffset: Theme.itemSizeSmall
+        text: qsTr("The video could not be saved")
     }
 
+    // Under settings row too.
     Banner {
-        id: errorBanner
         objectName: "errorBanner"
+        overPicture: true
         anchors {
             left: parent.left
             right: parent.right

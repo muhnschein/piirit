@@ -293,8 +293,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
     plan.after(1, move || unsafe {
         record!("gone-stack", call!("stackLog"));
         record!(
-            "gone-banner",
-            call!("get", QString::from("errorBanner"), QString::from("text"))
+            "gone-notice",
+            call!(
+                "get",
+                QString::from("goneNotice"),
+                QString::from("shownText")
+            )
         );
         // Chat of the other profile.
         record!("elsewhere", act!("chat", 2, 2));
@@ -505,7 +509,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         "a deleted chat was opened. {context}"
     );
     assert_eq!(
-        value("gone-banner"),
+        value("gone-notice"),
         "That chat no longer exists.",
         "a deleted chat is not said to be gone. {context}"
     );

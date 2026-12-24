@@ -131,6 +131,8 @@ Page {
                 right: parent.right
                 bottom: parent.bottom
             }
+            // Else rows draw outside box: see NewChatPage.
+            clip: true
             model: contacts.rows
 
             delegate: ListItem {

@@ -210,6 +210,7 @@ fn the_new_group_page_makes_the_group_it_shows() {
         );
         record!("picture-offered", get!("removePicture", "visible"));
         record!("avatar-picture", get!("groupAvatar", "picturePath"));
+        record!("avatar-own", get!("groupAvatar", "ownPick"));
         record!("add-members-row", get!("addMembersButton", "visible"));
     });
 
@@ -311,6 +312,11 @@ fn assert_outcome(steps: &[(&str, String)], calls: &[(String, Value)]) {
         value("picture-offered"),
         "true",
         "a chosen picture cannot be removed again. {context}"
+    );
+    assert_eq!(
+        value("avatar-own"),
+        "true",
+        "a photo of one's own is held to the size limit for other people's. {context}"
     );
     assert_eq!(
         value("avatar-picture"),

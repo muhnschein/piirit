@@ -1498,11 +1498,30 @@ async fn offline_round_trip_against_real_core() {
         Some("File"),
         "the core took a card without key for a contact: {sent_keyless:?}"
     );
+    // Same before sending: picked card's preview goes by `key` (piirit-shim attached_file.rs).
+    let read: Vec<Value> = client
+        .call("parse_vcard", (card_path.to_string_lossy().into_owned(),))
+        .await
+        .expect("parse_vcard");
+    assert_eq!(read[0].get("key"), Some(&Value::Null), "{read:?}");
     let card: String = client
         .call("make_vcard", (sender_id, vec![1]))
         .await
         .expect("make_vcard of self");
     std::fs::write(&card_path, &card).expect("write vcard");
+    let read: Vec<Value> = client
+        .call("parse_vcard", (card_path.to_string_lossy().into_owned(),))
+        .await
+        .expect("parse_vcard");
+    for field in ["displayName", "addr", "color", "key"] {
+        assert!(
+            read[0]
+                .get(field)
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.is_empty()),
+            "a picked contact card has no {field}: {read:?}"
+        );
+    }
     let sent_card = send_file(&client, sender_id, saved, &card_path, "me.vcf").await;
     assert_eq!(
         sent_card.get("viewType").and_then(Value::as_str),

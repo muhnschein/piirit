@@ -221,24 +221,49 @@
 <context>
     <name>AttachmentBar</name>
     <message>
-        <source>Sending %1</source>
-        <extracomment>Shown above the message field once a file has been picked. %1 is the file name.</extracomment>
-        <translation>%1 ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ</translation>
-    </message>
-    <message>
-        <source>Making video smaller for sending: %1%</source>
-        <extracomment>Shown above the message field while a picked video is made smaller, which happens before it is sent so that relays take it. %1 is how much of it is done, as a number from 0 to 100. Keep it short: it shares a line with a button on a phone.</extracomment>
-        <translation>ಕಳುಹಿಸಲು ವೀಡಿಯೊ ಚಿಕ್ಕದಾಗಿಸಲಾಗುತ್ತಿದೆ: %1%</translation>
-    </message>
-    <message>
         <source>%1 → ~%2</source>
-        <extracomment>Under the line saying a picked video is being made smaller: %1 is what the video weighs as picked, %2 what it is planned to come out at, each such as &quot;24 MB&quot;. The second is a guess until it is made, hence the tilde.</extracomment>
+        <extracomment>Under &quot;Making video smaller&quot;: %1 is what the video weighs as picked, %2 what it is planned to come out at, each such as &quot;24 MB&quot;. The second is a guess until it is made, hence the tilde.</extracomment>
         <translation>%1 → ~%2</translation>
     </message>
     <message>
         <source>%1 → %2</source>
-        <extracomment>Under the line saying a picked video is sent, once it has been made smaller: %1 is what the video weighed as picked, %2 what is sent, each such as &quot;24 MB&quot;.</extracomment>
+        <extracomment>Under a picked video&apos;s name, once it has been made smaller: %1 is what it weighed as picked, %2 what is sent, each such as &quot;24 MB&quot;.</extracomment>
         <translation>%1 → %2</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <extracomment>Type of a file about to be sent, before its size: &quot;Picture · 2.4 MB&quot;.</extracomment>
+        <translation>ಚಿತ್ರ</translation>
+    </message>
+    <message>
+        <source>Video</source>
+        <extracomment>Type of a file about to be sent, before its size: &quot;Video · 9 MB&quot;.</extracomment>
+        <translation>ವೀಡಿಯೊ</translation>
+    </message>
+    <message>
+        <source>Audio</source>
+        <extracomment>Type of a file about to be sent, a song or recording: &quot;Audio · 3.1 MB&quot;.</extracomment>
+        <translation>ಆಡಿಯೊ</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <extracomment>Type of a file about to be sent, a webxdc app: &quot;App · 86 kB&quot;.</extracomment>
+        <translation>ಅಪ್ಲಿಕೇಶನ್</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <extracomment>Type of a file about to be sent, none of picture, video, audio: &quot;File · 18 MB&quot;.</extracomment>
+        <translation>ಫೈಲ್</translation>
+    </message>
+    <message>
+        <source>Making video smaller</source>
+        <extracomment>On the file above the message field, while a picked video is made smaller so that relays take it. A bar behind it shows how far along it is.</extracomment>
+        <translation>ವೀಡಿಯೊ ಚಿಕ್ಕದಾಗುತ್ತಿದೆ</translation>
+    </message>
+    <message>
+        <source>%1. Over %2, sending may fail.</source>
+        <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
+        <translation>%1. %2 ಗಿಂತ ಹೆಚ್ಚಿದ್ದರೆ ಕಳುಹಿಸುವುದು ವಿಫಲವಾಗಬಹುದು.</translation>
     </message>
 </context>
 <context>
@@ -1051,16 +1076,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Lost the connection to the Delta Chat core. Reconnecting…</source>
         <translation>Delta Chat ಕೋರ್‌ನೊಂದಿಗಿನ ಸಂಪರ್ಕ ಕಡಿದುಹೋಗಿದೆ. ಮರುಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ…</translation>
-    </message>
-    <message>
-        <source>Even made smaller, this file is bigger than the %1 most relays accept. Sending may fail.</source>
-        <extracomment>Shown above the message field when a video is being made smaller for sending and is still bigger than Delta Chat recommends. The file is still sent. %1 is the recommended largest size, such as &quot;24 MB&quot;.</extracomment>
-        <translation>ಚಿಕ್ಕದಾಗಿಸಿದ ನಂತರವೂ ಈ ಫೈಲ್ ಹೆಚ್ಚಿನ ರಿಲೇಗಳು ಸ್ವೀಕರಿಸುವ %1 ಗಿಂತ ದೊಡ್ಡದಾಗಿದೆ. ಕಳುಹಿಸುವುದು ವಿಫಲವಾಗಬಹುದು.</translation>
-    </message>
-    <message>
-        <source>At %1, this file is bigger than the %2 most relays accept. Sending may fail.</source>
-        <extracomment>Shown above the message field when the attached file is bigger than Delta Chat recommends. The file is still sent. %1 is the file&apos;s size and %2 the recommended largest size, each such as &quot;24 MB&quot;.</extracomment>
-        <translation>%1 ಗಾತ್ರದ ಈ ಫೈಲ್ ಹೆಚ್ಚಿನ ರಿಲೇಗಳು ಸ್ವೀಕರಿಸುವ %2 ಗಿಂತ ದೊಡ್ಡದಾಗಿದೆ. ಕಳುಹಿಸುವುದು ವಿಫಲವಾಗಬಹುದು.</translation>
     </message>
     <message>
         <source>Contact request</source>
@@ -2454,11 +2469,12 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ReplyBar</name>
     <message>
         <source>Replying to %1</source>
+        <extracomment>Above the message field while answering a message; its text is under it. %1 is who wrote it.</extracomment>
         <translation>%1 ಗೆ ಉತ್ತರ</translation>
     </message>
     <message>
         <source>Editing message</source>
-        <extracomment>Above the message field while a sent message&apos;s text is being changed; the message&apos;s text follows.</extracomment>
+        <extracomment>Above the message field while a sent message&apos;s text is being changed; the message&apos;s text is under it.</extracomment>
         <translation>ಸಂದೇಶವನ್ನು ಸಂಪಾದಿಸಲಾಗುತ್ತಿದೆ</translation>
     </message>
 </context>
@@ -2964,29 +2980,39 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>SharingBar</name>
     <message>
-        <source>You are sharing your location</source>
-        <translation>ನೀವು ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಹಂಚಿಕೊಳ್ಳುತ್ತಿದ್ದೀರಿ</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n minute(s) left</source>
-        <extracomment>Time until live location sharing ends, under an hour.</extracomment>
-        <translation>
-            <numerusform>%n ನಿಮಿಷ ಬಾಕಿ</numerusform>
-            <numerusform>%n ನಿಮಿಷಗಳು ಬಾಕಿ</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n hour(s) left</source>
-        <extracomment>Time until live location sharing ends, an hour or more.</extracomment>
-        <translation>
-            <numerusform>%n ಗಂಟೆ ಬಾಕಿ</numerusform>
-            <numerusform>%n ಗಂಟೆಗಳು ಬಾಕಿ</numerusform>
-        </translation>
+        <source>%1 min</source>
+        <extracomment>Time until live location sharing ends, under an hour, beside a pin: shortest form for minutes.</extracomment>
+        <translation>%1 ನಿಮಿ</translation>
     </message>
     <message>
-        <source>Your location is not being sent. Is location turned on in Settings?</source>
+        <source>%1 min left</source>
+        <extracomment>Time until live location sharing ends, under an hour, after &quot;Sharing location · &quot;. Shortest form for minutes: it shares one line on a phone.</extracomment>
+        <translation>%1 ನಿಮಿ ಬಾಕಿ</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <extracomment>Time until live location sharing ends, an hour or more, beside a pin: shortest form for hours.</extracomment>
+        <translation>%1 ಗಂ</translation>
+    </message>
+    <message>
+        <source>%1 h left</source>
+        <extracomment>Time until live location sharing ends, an hour or more, after &quot;Sharing location · &quot;. Shortest form for hours: it shares one line on a phone.</extracomment>
+        <translation>%1 ಗಂ ಬಾಕಿ</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <extracomment>Live location on, but the phone hands no position: nothing goes out. Beside a location mark; shortest form.</extracomment>
+        <translation>ಕಳುಹಿಸಲಾಗುತ್ತಿಲ್ಲ</translation>
+    </message>
+    <message>
+        <source>Location is not being sent</source>
         <extracomment>Live location on, but the phone hands no position: nothing goes out.</extracomment>
-        <translation>ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತಿಲ್ಲ. ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಸ್ಥಳ ಆನ್ ಆಗಿದೆಯೇ?</translation>
+        <translation>ಸ್ಥಳವನ್ನು ಕಳುಹಿಸಲಾಗುತ್ತಿಲ್ಲ</translation>
+    </message>
+    <message>
+        <source>Sharing location</source>
+        <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
+        <translation>ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತಿದೆ</translation>
     </message>
 </context>
 <context>

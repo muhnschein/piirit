@@ -214,6 +214,7 @@ Page {
                     initial: nameField.text
                     ownColor: ""
                     picturePath: page.picturePath
+                    ownPick: true
                 }
 
                 Rectangle {
