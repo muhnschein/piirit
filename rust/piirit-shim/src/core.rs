@@ -332,6 +332,9 @@ pub struct DeltaChatCore {
     /// IDLE timeout (5 min); this reconnects now.
     pub maybe_network: qt_method!(fn(&mut self)),
 
+    /// Whether an update replaced app's files since it started. See `update.rs`.
+    pub was_updated: qt_method!(fn(&self) -> bool),
+
     /// Default chatmail server's `dcaccount:` payload.
     pub default_provider_qr: qt_method!(fn(&mut self) -> QString),
 
@@ -1308,6 +1311,11 @@ impl DeltaChatCore {
         runtime.spawn(async move {
             rpc.call_unit::<()>("maybe_network").await.ok();
         });
+    }
+
+    /// Whether app's installed files are newer than running app.
+    pub fn was_updated(&self) -> bool {
+        crate::update::replaced()
     }
 
     /// `dcaccount:` payload, default chatmail server.
