@@ -2105,8 +2105,8 @@ impl ChatMessages {
             }
         }
         self.rows_changed();
-        // Cleared once gone: failed send keeps reply.
-        if quoted != 0 {
+        // Cleared once gone: failed send keeps reply, as does one picked meanwhile.
+        if quoted != 0 && self.quoted_message_id == quoted {
             self.quoted_message_id = 0;
             self.quote_changed();
         }
