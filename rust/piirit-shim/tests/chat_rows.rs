@@ -1,4 +1,4 @@
-//! What a message row takes from core: sender's name (not in the group).
+//! What a message row takes from core: sender's name (renamed; not in the group).
 
 // Qt harness: see chat_actions.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -25,6 +25,7 @@ const PROBE_QML: &str = r"
             model: chat.rows
             Item {
                 property string sender: model.sender_name
+                property string quoted: model.quote_author
                 property bool filled: model.loaded
             }
         }
@@ -33,6 +34,14 @@ const PROBE_QML: &str = r"
         function sender() {
             var row = rows.itemAt(rows.count - 1)
             return row && row.filled ? row.sender : ''
+        }
+        function rename() { info.rename_contact(10, 'Countess') }
+        function names() {
+            var out = []
+            for (var i = 0; i < rows.count; i++) {
+                out.push(rows.itemAt(i).sender + '<' + rows.itemAt(i).quoted)
+            }
+            return out.join(' ')
         }
     }
 ";
@@ -109,5 +118,24 @@ fn a_sender_who_is_not_in_the_group_is_marked() {
         run("outsider", 2, sed, &["sender"]).0,
         "~Bob",
         "the message of somebody who is not in the group is signed like a member's"
+    );
+}
+
+#[test]
+fn a_rename_reaches_the_messages_and_quotes_on_screen() {
+    let sed = r#"s/"quote":null/"quote":{"text":"earlier","authorDisplayName":"Ada Lovelace"}/g"#;
+    let (names, calls) = run("renamed", 2, sed, &["rename", "names"]);
+    assert!(names.contains("Countess<Countess"), "{names}");
+    assert!(
+        !names.contains("Ada"),
+        "contact renamed, rows keep the old name: {names}"
+    );
+    let after = calls
+        .iter()
+        .skip_while(|name| *name != "change_contact_name");
+    assert_eq!(
+        after.filter(|name| *name == "get_messages").count(),
+        0,
+        "messages were fetched again for a name: {calls:?}"
     );
 }
