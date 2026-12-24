@@ -1334,6 +1334,51 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Bu bir davet kodu veya davet bağlantısı değil.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Bazı kişiler eklenemedi.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Grup oluşturuldu, ancak bazı kişiler eklenemedi.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Grup oluşturuldu, ancak resmi ayarlanamadı.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Kanal oluşturuldu, ancak resmi ayarlanamadı.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Dosya kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Depolama alanı dolu olduğu için dosya kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit hazır değil. Lütfen yeniden deneyin veya Piirit&apos;i yeniden başlatın.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Yanıt gelmedi. Yeniden denemeden önce lütfen işlemin tamamlanıp tamamlanmadığını kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Hiçbir şey kaydedilmedi.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

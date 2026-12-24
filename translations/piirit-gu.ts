@@ -1340,6 +1340,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>આ આમંત્રણ કોડ કે આમંત્રણ લિંક નથી.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>કેટલાક લોકોને ઉમેરી શકાયા નથી.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>જૂથ બનાવવામાં આવ્યું, પણ કેટલાક લોકોને ઉમેરી શકાયા નથી.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>જૂથ બનાવવામાં આવ્યું, પણ તેનું ચિત્ર સેટ કરી શકાયું નથી.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>ચેનલ બનાવવામાં આવી, પણ તેનું ચિત્ર સેટ કરી શકાયું નથી.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>ફાઇલ સાચવી શકાઈ નથી.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>સ્ટોરેજ ભરાઈ ગયું હોવાથી ફાઇલ સાચવી શકાઈ નથી.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit તૈયાર નથી. કૃપા કરીને ફરી પ્રયાસ કરો અથવા Piirit ફરી શરૂ કરો.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>કોઈ જવાબ મળ્યો નથી. ફરી પ્રયાસ કરતા પહેલાં કૃપા કરીને તપાસો કે કામ થયું છે કે નહીં.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>કંઈ રેકોર્ડ થયું નથી.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

@@ -1334,6 +1334,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>这不是邀请码，也不是邀请链接。</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>无法添加部分成员。</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>群组已创建，但无法添加部分成员。</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>群组已创建，但无法设置群组图片。</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>频道已创建，但无法设置频道图片。</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>无法保存文件。</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>存储空间已满，无法保存文件。</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit 尚未就绪。请重试，或重新启动 Piirit。</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>没有收到回应。重试之前，请先检查是否已经成功。</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>没有录到任何内容。</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

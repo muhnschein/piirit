@@ -1336,6 +1336,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>ఇది ఆహ్వాన కోడ్ లేదా ఆహ్వాన లింక్ కాదు.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>కొంతమందిని చేర్చలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>గుంపు సృష్టించబడింది, కానీ కొంతమందిని చేర్చలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>గుంపు సృష్టించబడింది, కానీ దాని చిత్రాన్ని సెట్ చేయలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>ఛానల్ సృష్టించబడింది, కానీ దాని చిత్రాన్ని సెట్ చేయలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>ఫైల్‌ను సేవ్ చేయలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>స్టోరేజ్ నిండినందున ఫైల్‌ను సేవ్ చేయలేకపోయాం.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit సిద్ధంగా లేదు. దయచేసి మళ్లీ ప్రయత్నించండి లేదా Piirit ను మళ్లీ ప్రారంభించండి.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>సమాధానం రాలేదు. మళ్లీ ప్రయత్నించే ముందు పని జరిగిందో లేదో దయచేసి చూడండి.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>ఏదీ రికార్డ్ కాలేదు.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

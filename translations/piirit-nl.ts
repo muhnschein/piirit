@@ -1336,6 +1336,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Dit is geen uitnodigingscode of uitnodigingslink.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Sommige mensen konden niet worden toegevoegd.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>De groep is aangemaakt, maar sommige mensen konden niet worden toegevoegd.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>De groep is aangemaakt, maar de afbeelding kon niet worden ingesteld.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Het kanaal is aangemaakt, maar de afbeelding kon niet worden ingesteld.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Het bestand kon niet worden opgeslagen.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Het bestand kon niet worden opgeslagen omdat de opslag vol is.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit is niet klaar. Probeer het opnieuw of start Piirit opnieuw.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Er kwam geen antwoord. Controleer of het gelukt is voordat je het opnieuw probeert.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Er is niets opgenomen.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

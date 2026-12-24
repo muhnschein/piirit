@@ -1340,6 +1340,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>ഇത് ക്ഷണക്കോഡോ ക്ഷണ ലിങ്കോ അല്ല.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>ചിലരെ ചേർക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>ഗ്രൂപ്പ് സൃഷ്ടിച്ചു, പക്ഷേ ചിലരെ ചേർക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>ഗ്രൂപ്പ് സൃഷ്ടിച്ചു, പക്ഷേ അതിന്റെ ചിത്രം സജ്ജമാക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>ചാനൽ സൃഷ്ടിച്ചു, പക്ഷേ അതിന്റെ ചിത്രം സജ്ജമാക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>ഫയൽ സംരക്ഷിക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>സ്റ്റോറേജ് നിറഞ്ഞതിനാൽ ഫയൽ സംരക്ഷിക്കാനായില്ല.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit തയ്യാറല്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ Piirit വീണ്ടും തുടങ്ങുക.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>മറുപടി ലഭിച്ചില്ല. വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് കാര്യം നടന്നോ എന്ന് ദയവായി പരിശോധിക്കുക.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>ഒന്നും റെക്കോർഡ് ചെയ്തില്ല.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

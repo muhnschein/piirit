@@ -1340,6 +1340,51 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Das ist kein Einladungscode oder Einladungslink.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Einige Personen konnten nicht hinzugefügt werden.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Die Gruppe wurde erstellt, aber einige Personen konnten nicht hinzugefügt werden.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Die Gruppe wurde erstellt, aber ihr Bild konnte nicht festgelegt werden.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Der Kanal wurde erstellt, aber sein Bild konnte nicht festgelegt werden.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Die Datei konnte nicht gespeichert werden.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Die Datei konnte nicht gespeichert werden, weil der Speicher voll ist.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit ist nicht bereit. Bitte versuche es noch einmal oder starte Piirit neu.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Es kam keine Antwort. Bitte prüfe, ob es geklappt hat, bevor du es noch einmal versuchst.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Es wurde nichts aufgenommen.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

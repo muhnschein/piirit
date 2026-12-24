@@ -1336,6 +1336,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>இது அழைப்புக் குறியீடோ அழைப்பு இணைப்போ அல்ல.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>சிலரைச் சேர்க்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>குழு உருவாக்கப்பட்டது, ஆனால் சிலரைச் சேர்க்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>குழு உருவாக்கப்பட்டது, ஆனால் அதன் படத்தை அமைக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>சேனல் உருவாக்கப்பட்டது, ஆனால் அதன் படத்தை அமைக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>கோப்பைச் சேமிக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>சேமிப்பிடம் நிரம்பியுள்ளதால் கோப்பைச் சேமிக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit தயாராக இல்லை. மீண்டும் முயலுங்கள் அல்லது Piirit-ஐ மறுதொடக்கம் செய்யுங்கள்.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>பதில் வரவில்லை. மீண்டும் முயல்வதற்கு முன் வேலை முடிந்ததா எனச் சரிபாருங்கள்.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>எதுவும் பதிவாகவில்லை.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

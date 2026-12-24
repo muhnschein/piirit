@@ -1336,6 +1336,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Dette er ikke en invitationskode eller et invitationslink.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Nogle personer kunne ikke tilføjes.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Gruppen blev oprettet, men nogle personer kunne ikke tilføjes.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Gruppen blev oprettet, men billedet kunne ikke tilføjes.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Kanalen blev oprettet, men billedet kunne ikke tilføjes.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Filen kunne ikke gemmes.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Filen kunne ikke gemmes, fordi lagerpladsen er fuld.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit er ikke klar. Prøv igen, eller genstart Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Der kom ikke noget svar. Tjek, om det lykkedes, før du prøver igen.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Der blev ikke optaget noget.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

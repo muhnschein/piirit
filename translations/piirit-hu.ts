@@ -1330,6 +1330,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Ez nem meghívókód vagy meghívó hivatkozás.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Néhány személyt nem sikerült hozzáadni.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>A csoport létrejött, de néhány személyt nem sikerült hozzáadni.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>A csoport létrejött, de a képét nem sikerült beállítani.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>A csatorna létrejött, de a képét nem sikerült beállítani.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>A fájlt nem sikerült menteni.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>A fájlt nem sikerült menteni, mert a tárhely megtelt.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>A Piirit nem áll készen. Próbálja újra, vagy indítsa újra a Piiritet.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Nem érkezett válasz. Mielőtt újra megpróbálja, ellenőrizze, hogy sikerült-e.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nem készült felvétel.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

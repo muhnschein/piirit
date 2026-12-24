@@ -1330,6 +1330,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Đây không phải là mã mời hay liên kết mời.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Không thể thêm một số người.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Nhóm đã được tạo, nhưng không thể thêm một số người.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Nhóm đã được tạo, nhưng không thể đặt ảnh nhóm.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Kênh đã được tạo, nhưng không thể đặt ảnh kênh.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Không thể lưu tệp.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Không thể lưu tệp vì bộ nhớ đã đầy.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit chưa sẵn sàng. Vui lòng thử lại hoặc khởi động lại Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Không có phản hồi. Vui lòng kiểm tra xem đã thành công chưa trước khi thử lại.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Không ghi được gì.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

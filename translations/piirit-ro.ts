@@ -1342,6 +1342,51 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Acesta nu este un cod sau un link de invitație.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Unele persoane nu au putut fi adăugate.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Grupul a fost creat, dar unele persoane nu au putut fi adăugate.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Grupul a fost creat, dar imaginea lui nu a putut fi setată.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Canalul a fost creat, dar imaginea lui nu a putut fi setată.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Fișierul nu a putut fi salvat.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Fișierul nu a putut fi salvat, deoarece spațiul de stocare este plin.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit nu este pregătit. Încearcă din nou sau repornește Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Nu a venit niciun răspuns. Verifică dacă a funcționat înainte de a încerca din nou.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nu s-a înregistrat nimic.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>

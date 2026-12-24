@@ -1346,6 +1346,51 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Toto není kód ani odkaz pozvánky.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Některé lidi se nepodařilo přidat.</translation>
+    </message>
+    <message>
+        <source>The group was created, but some people could not be added.</source>
+        <translation>Skupina byla vytvořena, ale některé lidi se nepodařilo přidat.</translation>
+    </message>
+    <message>
+        <source>The group was created, but its picture could not be set.</source>
+        <translation>Skupina byla vytvořena, ale její obrázek se nepodařilo nastavit.</translation>
+    </message>
+    <message>
+        <source>The channel was created, but its picture could not be set.</source>
+        <translation>Kanál byl vytvořen, ale jeho obrázek se nepodařilo nastavit.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Soubor se nepodařilo uložit.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Soubor se nepodařilo uložit, protože úložiště je plné.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit není připraven. Zkuste to prosím znovu, nebo Piirit restartujte.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Nepřišla žádná odpověď. Než to zkusíte znovu, zkontrolujte prosím, zda se to podařilo.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nic se nenahrálo.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
