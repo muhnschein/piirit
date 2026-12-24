@@ -219,11 +219,25 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
     );
 }
 
-/// Phone's notifications of an earlier run, core up long before chat list. Chat 2 has a message
-/// unread, 5 too (muted, archived), 1 read elsewhere, 9 deleted. Answers chats and counts still
-/// shown; again after chat 2's next message came and was deleted; whether reader's draft there
-/// is then said.
-fn left_behind(name: &str, off: bool) -> [String; 3] {
+/// What a test does once chat list is up.
+#[derive(Clone, Copy)]
+enum Do {
+    /// Script lines for fake.
+    Script(&'static str),
+    /// Swiped away: that chat's.
+    Swipe(i32),
+}
+
+/// Phone's notifications of an earlier run, one per `chats`, core up long before chat list.
+/// `before`: script lines from while app was away. Answers what phone holds with list up, then
+/// after each of `steps`.
+fn left_behind(
+    name: &str,
+    off: bool,
+    chats: &[(i32, &str)],
+    before: &str,
+    steps: &[Do],
+) -> Vec<String> {
     let temp = common::temp_tree(name);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let script = temp.join("script");
@@ -236,12 +250,14 @@ fn left_behind(name: &str, off: bool) -> [String; 3] {
             std::fs::rename(&whole, &script).expect("drop the script");
         }
     };
-    write("arrive 2 See you\nmute 5\narchive 5\narrive 5 Later\n");
+    write(before);
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+        // Reader's own, in chat 2.
+        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
@@ -267,8 +283,8 @@ fn left_behind(name: &str, off: bool) -> [String; 3] {
     let text = |value: &str| QVariant::from(QString::from(value));
     let page = text(&common::page_url("ChatListPage.qml"));
 
-    for (chat, name) in [(1, "Bo"), (2, "Ada"), (5, "Cy"), (9, "Eli")] {
-        call("older", &[1.into(), chat.into(), text(name)]);
+    for (chat, name) in chats {
+        call("older", &[1.into(), (*chat).into(), text(name)]);
     }
     if off {
         call("off", &[]);
@@ -278,13 +294,7 @@ fn left_behind(name: &str, off: bool) -> [String; 3] {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let shown = move || {
-        let held = call("held", &[]);
-        let notes = held.split(" | ").filter(|note| !note.is_empty());
-        let notes = notes.map(|note| note.split(' ').take(2).collect::<Vec<_>>().join(" "));
-        notes.collect::<Vec<_>>().join(", ")
-    };
-    let seen = std::rc::Rc::new(std::cell::RefCell::new(<[String; 3]>::default()));
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let keep = std::rc::Rc::clone(&seen);
     let mut plan = common::Plan::default();
     let core_box = std::rc::Rc::new(core_box);
@@ -293,21 +303,20 @@ fn left_behind(name: &str, off: bool) -> [String; 3] {
     plan.after(2, move || {
         assert_eq!(call("load", &[page, 1.into()]), "ok");
     });
-    let kept = std::rc::Rc::clone(&keep);
     let write = std::rc::Rc::new(write);
-    let next = std::rc::Rc::clone(&write);
+    for &step in steps {
+        let kept = std::rc::Rc::clone(&keep);
+        let write = std::rc::Rc::clone(&write);
+        plan.after(2, move || {
+            kept.borrow_mut().push(call("held", &[]));
+            match step {
+                Do::Script(lines) => write(lines),
+                Do::Swipe(chat) => drop(call("swipe", &[1.into(), chat.into()])),
+            }
+        });
+    }
     plan.after(2, move || {
-        kept.borrow_mut()[0] = shown();
-        next("arrive 2 Now\ndelete 103\n");
-    });
-    let kept = std::rc::Rc::clone(&keep);
-    plan.after(2, move || {
-        kept.borrow_mut()[1] = shown();
-        write("draft 2 Hm\n");
-    });
-    plan.after(2, move || {
-        let drafted = call("held", &[]).contains("Hm");
-        keep.borrow_mut()[2] = drafted.to_string();
+        keep.borrow_mut().push(call("held", &[]));
         unsafe { (*engine_ptr).quit() }
     });
     plan.run();
@@ -315,17 +324,82 @@ fn left_behind(name: &str, off: bool) -> [String; 3] {
     seen.take()
 }
 
+/// Chat 2 has a message unread, 5 too (muted, archived), 1 read elsewhere, 9 deleted.
+const CHATS: &[(i32, &str)] = &[(1, "Bo"), (2, "Ada"), (5, "Cy"), (9, "Eli")];
+const AWAY: &str = "arrive 2 See you\nmute 5\narchive 5\narrive 5 Later\n";
+
 #[test]
 fn what_was_read_while_the_app_was_away_leaves_the_phone() {
-    let seen = left_behind("notifications-left-behind", false);
-    // Count of what is unread now: chat 2's first.
-    assert_eq!(seen, ["1:2 x3, 1:5 x3", "1:2 x1, 1:5 x3", "false"]);
+    let seen = left_behind(
+        "notifications-left-behind",
+        false,
+        CHATS,
+        AWAY,
+        &[
+            Do::Script("arrive 2 Now\ndelete 103\n"),
+            Do::Script("draft 2 Hm\n"),
+        ],
+    );
+    // Count of what is unread now: chat 2's first; reader's draft there never said.
+    let left = "1:2 x1 chat 2/Ada Lovelace: See you  | 1:5 x3 Cy/  loud";
+    assert_eq!(seen, ["1:2 x3 Ada/  loud | 1:5 x3 Cy/  loud", left, left]);
 }
 
 #[test]
 fn a_start_with_notifications_off_clears_what_is_left() {
+    let seen = left_behind(
+        "notifications-left-off",
+        true,
+        CHATS,
+        AWAY,
+        &[Do::Script("arrive 2 Now\n")],
+    );
+    assert_eq!(seen, ["", ""]);
+}
+
+/// Reply to reader left up, in a muted group; `older` says no words, so none may show.
+#[test]
+fn a_muted_groups_reply_taken_over_never_says_another_message() {
+    let seen = left_behind(
+        "notifications-left-muted",
+        false,
+        &[(2, "Ada")],
+        "mute 2\nanswer 2 10\n",
+        &[
+            Do::Script("arrive 2 Not for you\nedit 102 Not for you either\n"),
+            // Reply since, deleted again.
+            Do::Script("answer 2 10\n"),
+            Do::Script("delete 103\n"),
+        ],
+    );
+    let left = "1:2 x3 Ada/  loud";
+    let next = "1:2 x4 chat 2/Ada Lovelace: message 103  loud";
+    assert_eq!(seen, [left, left, next, ""]);
+}
+
+#[test]
+fn a_message_swiped_away_is_not_said_again_when_the_next_is_deleted() {
+    let seen = left_behind(
+        "notifications-swiped",
+        false,
+        &[],
+        "",
+        &[
+            Do::Script("arrive 4 Private\n"),
+            Do::Swipe(4),
+            Do::Script("arrive 4 Oops\n"),
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let up = |words: &str| format!("1:4 x1 chat 4/{words}  loud");
     assert_eq!(
-        left_behind("notifications-left-off", true),
-        ["", "", "false"]
+        seen,
+        [
+            String::new(),
+            up("Private"),
+            String::new(),
+            up("Oops"),
+            String::new()
+        ]
     );
 }

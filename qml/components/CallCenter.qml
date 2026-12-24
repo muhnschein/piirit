@@ -95,9 +95,12 @@ Item {
         }
     }
 
-    /// Reader opened that chat, or came back to it.
+    /// Reader opened that chat, or came back to it. Not as call screen leaves it: call missed
+    /// meanwhile stays announced.
     function chatSeen(accountId, chatId) {
-        missedCalls.withdraw(accountId, chatId)
+        if (center.page === null) {
+            missedCalls.withdraw(accountId, chatId)
+        }
     }
 
     /// `told`: core said it as a message too, which chat list notifies for its own profile.

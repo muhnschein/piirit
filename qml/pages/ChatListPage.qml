@@ -143,7 +143,8 @@ Page {
         // Not "not on": dconf undefined till read.
         off: Settings.notificationsEnabled === false
         onTookOver: chats.note_shown(chatId)
-        onChatSeen: page.chatSeen(page.accountId, chatId)
+        onDismissed: chats.note_dismissed(chatId)
+        onAppActiveChanged: page.tellSeen()
         detail: Settings.notificationDetail
     }
 
@@ -241,15 +242,23 @@ Page {
         // Reader went on elsewhere: late jump would surprise.
         page.tapWaiting = null
         notifier.viewingChatId = chatId
+        page.tellSeen()
     }
 
-    /// As Notifier.qml's, for missed calls: window takes it.
+    /// Reader opened chat, or came back to it: window takes its missed call down.
     signal chatSeen(int accountId, int chatId)
 
-    /// Reader has that chat before them.
+    function tellSeen() {
+        if (page.viewing(page.accountId, notifier.viewingChatId)) {
+            page.chatSeen(page.accountId, notifier.viewingChatId)
+        }
+    }
+
+    /// Reader has that chat before them, no page (gallery, contact) over it.
     function viewing(accountId, chatId) {
-        return notifier.appActive && accountId === page.accountId
-                && notifier.viewingChatId === chatId
+        var top = pageStack.currentPage
+        return notifier.appActive && !!top && top.holdsChat === true
+                && top.accountId === accountId && top.chatId === chatId
     }
 
     /// That chat's page gone (back may land off list). Page below may have told already.
