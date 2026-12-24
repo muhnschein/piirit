@@ -203,8 +203,10 @@ pub fn plan(probe: &Probe, file_bytes: u64, media_quality: i32, limit: u64) -> O
         duration_ms: probe.duration_ms,
         copied_audio_bit_rate,
     };
-    // Under a fifth smaller: not worth the picture cost.
-    (target.predicted_bytes().saturating_mul(5) < file_bytes.saturating_mul(4)).then_some(target)
+    let predicted = target.predicted_bytes();
+    let made_to_fit = limit > 0 && file_bytes > limit && predicted <= limit;
+    // Under a fifth smaller: not worth the picture cost, unless only that makes it fit.
+    (made_to_fit || predicted.saturating_mul(5) < file_bytes.saturating_mul(4)).then_some(target)
 }
 
 /// `width` x `height` scaled to fit `long_side`; never up; sides even.
@@ -724,6 +726,38 @@ mod tests {
         assert_eq!(plan(&probe, bytes, BALANCED, bytes), None);
         // ... worse: a third of that, worth making.
         assert!(plan(&probe, bytes, WORSE, bytes).is_some());
+    }
+
+    /// #582: camera clips of 1:57 to 2:18 went out over the limit, a fifth not to be saved.
+    #[test]
+    fn a_video_a_little_over_the_limit_is_made_to_fit() {
+        for seconds in 110..=145 {
+            let probe = Probe {
+                duration_ms: seconds * 1000,
+                width: 1280,
+                height: 720,
+                rotation: 0,
+                video_codec: VideoCodec::H264,
+                video_bit_rate: 1_500_000,
+                audio_codec: AudioCodec::Aac,
+                audio_bit_rate: 64_000,
+            };
+            let bytes = 1_564_000 * seconds / 8;
+            let made = plan(&probe, bytes, BALANCED, LIMIT);
+            assert_eq!(made.is_some(), bytes > LIMIT, "{seconds} s");
+            let sent = made.map_or(bytes, |target| target.predicted_bytes());
+            assert!(sent <= LIMIT, "{seconds} s: {sent}");
+        }
+    }
+
+    #[test]
+    fn a_video_over_the_limit_that_cannot_fit_is_not_recoded_for_little() {
+        // Ten minutes at 740 kbit/s: 700 + 128 would not even be smaller.
+        let (mut probe, _) = phone_minute();
+        probe.duration_ms = 10 * 60_000;
+        let bytes = 740_000 / 8 * 600;
+        assert!(bytes > LIMIT);
+        assert_eq!(plan(&probe, bytes, BALANCED, LIMIT), None);
     }
 
     #[test]
