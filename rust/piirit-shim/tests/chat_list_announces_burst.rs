@@ -1,8 +1,6 @@
-//! Arrival landing while list's refresh is out is announced from rows read after it, not from
-//! that refresh's: notification said chat's previous message, or nothing for a new chat. Chat
-//! read before list reads its row, or while that answer is on the way: no banner, older
-//! notification goes. Message opening with quote lines announced and restated by its own words
-//! after them (#496).
+//! What notifications say and when they go, over a burst of core events: message's own words
+//! (#549), not its row's; muted group's reply to reader through archived too (#550); archived,
+//! blocked, deleted, read chat's one goes (#473); opening quote lines skipped (#496).
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -21,6 +19,7 @@ const PROBE_QML: &str = r"
         ChatList {
             id: chats
             account_id: 1
+            notify_mentions: true
             onMessage_arrived: {
                 announced += chat_id + ':' + sender + ':' + preview + '|'
                 if (notifier.item) { notifier.item.arrived(chat_id, chat_name, sender, preview, picture) }
@@ -49,6 +48,7 @@ const PROBE_QML: &str = r"
         function loaded() { return chats.count > 0 ? 'yes' : 'no' }
         function got() { return '' + marked }
         function heard() { return announced }
+        function archived(on) { chats.archived = on; return 'ok' }
         // One chat's notification: up, banners popped.
         function note(chatId) {
             var note = notifier.item.notes[chatId]
@@ -71,6 +71,8 @@ enum Do {
     /// Waits till that read is in, answer held.
     Held,
     Release,
+    /// Archived filter.
+    Archived(bool),
     /// `look` once all is quiet.
     Look,
 }
@@ -87,6 +89,8 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
         std::env::set_var("PIIRIT_FAKE_ITEMS_GATE", &gate);
+        // Reader's own, in chat 2.
+        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
 
     piirit_shim::register_qml_types();
@@ -147,6 +151,9 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
             Do::Release => {
                 let at = gate.clone();
                 plan.after_busy(0, move || std::fs::remove_file(&at).expect("open the gate"));
+            }
+            Do::Archived(on) => {
+                plan.after_busy(0, move || drop(call("archived", &[on.into()])));
             }
             Do::Look => {
                 let look = std::rc::Rc::clone(&look);
@@ -288,4 +295,203 @@ fn a_reply_opening_with_quote_lines_is_announced_by_its_own_words() {
         Some("EDITED reply|"),
         "the edited reply's notification did not say its new words. After each look: {seen:?}"
     );
+}
+
+/// Plays `steps`, answers what `look` said each time.
+fn looks(
+    name: &str,
+    steps: &[Do],
+    look: impl Fn(&dyn Fn(&str, &[QVariant]) -> String) -> String + 'static,
+) -> Vec<String> {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let keep = std::rc::Rc::clone(&seen);
+    play(name, steps, move |call| keep.borrow_mut().push(look(call)));
+    seen.take()
+}
+
+#[test]
+fn a_notification_says_the_message_that_arrived_not_the_chats_draft() {
+    let seen = looks(
+        "list-announces-draft",
+        &[
+            Do::Script("draft 4 half typed\narrive 4 Are you coming?\nmark 1\n"),
+            Do::Look,
+            Do::Script("edit 101 Are you coming too?\nmark 2\n"),
+            Do::Look,
+            // Both of one refresh; last one taken back.
+            Do::Script("arrive 4 First\narrive 4 Second\nsay 4 On my way\nmark 3\n"),
+            Do::Look,
+            Do::Script("delete 103\nmark 4\n"),
+            Do::Look,
+        ],
+        |call| call("said", &[QVariant::from(4)]),
+    );
+    assert_eq!(
+        seen,
+        [
+            "Are you coming?|Are you coming?",
+            "Are you coming too?|",
+            "Second|Second",
+            "First|",
+        ],
+        "the notification of a chat holding a draft did not say its message: as it arrived, \
+         edited, after two more with reader's own after them, and with the last of those deleted."
+    );
+}
+
+#[test]
+fn a_reply_to_the_reader_gets_through_a_muted_and_archived_group() {
+    let seen = looks(
+        "list-announces-archived",
+        &[
+            // Chat 2 is a group, 4 one to one.
+            Do::Script("mute 2\narchive 2\nmute 4\narchive 4\narrive 2\nanswer 4 10\nmark 1\n"),
+            Do::Look,
+            Do::Script("answer 2 10\narrive 2\nmark 2\n"),
+            Do::Look,
+            Do::Script("read 2\nmark 3\n"),
+            Do::Look,
+            Do::Script("answer 2 10\nmark 4\n"),
+            Do::Look,
+            Do::Script("drop 2\nmark 5\n"),
+            Do::Look,
+        ],
+        |call| call("heard", &[]) + &call("note", &[QVariant::from(2)]),
+    );
+    assert_eq!(
+        seen,
+        [
+            "none",
+            "2:Ada Lovelace:message 103|true/1",
+            "2:Ada Lovelace:message 103|false/1",
+            "2:Ada Lovelace:message 103|2:Ada Lovelace:message 105|true/2",
+            "2:Ada Lovelace:message 103|2:Ada Lovelace:message 105|false/2",
+        ],
+        "of a muted, archived group: a plain message, a reply to the reader with a plain message \
+         after it, that read elsewhere, one more reply, the group deleted."
+    );
+}
+
+#[test]
+fn a_chat_archived_blocked_or_deleted_takes_its_notification_along() {
+    let seen = looks(
+        "list-announces-gone",
+        &[
+            Do::Script("arrive 2\narrive 4\narrive 5\narrive 7\nmark 1\n"),
+            Do::Look,
+            Do::Script("archive 2\nblock 4\ndrop 5\nmark 2\n"),
+            Do::Look,
+        ],
+        |call| {
+            let up = [2, 4, 5, 7].map(|chat| call("note", &[QVariant::from(chat)]));
+            up.join(" ")
+        },
+    );
+    assert_eq!(
+        seen,
+        [
+            "true/1 true/1 true/1 true/1",
+            "false/1 false/1 false/1 true/1"
+        ],
+        "chat 2 archived, 4 blocked, 5 deleted: theirs go, chat 7's stays."
+    );
+}
+
+#[test]
+fn a_chat_archived_while_the_archived_filter_turns_takes_its_notification_along() {
+    let seen = looks(
+        "list-announces-filter",
+        &[
+            Do::Script("arrive 2\narrive 4\nmute 5\narchive 5\nmark 1\n"),
+            // Archived, filter tapped before the list's next answer.
+            Do::Hold,
+            Do::Script("archive 4\nmark 2\n"),
+            Do::Held,
+            Do::Archived(true),
+            Do::Release,
+            Do::Look,
+            // Filter on: from another device.
+            Do::Script("archive 2\nmark 3\n"),
+            Do::Look,
+        ],
+        |call| {
+            [2, 4]
+                .map(|chat| call("note", &[QVariant::from(chat)]))
+                .join(" ")
+        },
+    );
+    assert_eq!(seen, ["true/1 false/1", "false/1 false/1"]);
+}
+
+#[test]
+fn a_reply_arriving_as_its_group_is_archived_stays_announced() {
+    let seen = looks(
+        "list-announces-archiving",
+        &[
+            Do::Hold,
+            Do::Script("arrive 5\nmark 1\n"),
+            Do::Held,
+            Do::Script("mute 2\narchive 2\nanswer 2 10\nmark 2\n"),
+            Do::Release,
+            Do::Look,
+            // Filter to and fro: still unread there.
+            Do::Archived(true),
+            Do::Look,
+            Do::Archived(false),
+            Do::Look,
+        ],
+        |call| call("note", &[QVariant::from(2)]),
+    );
+    assert_eq!(seen, ["true/1", "true/1", "true/1"]);
+}
+
+#[test]
+fn an_arrival_outlives_a_broken_answer() {
+    let seen = looks(
+        "list-announces-garbled",
+        &[
+            Do::Script("mute 2\ngarble 1\nanswer 2 10\nmark 1\n"),
+            Do::Script("arrive 5\nmark 2\n"),
+            Do::Look,
+        ],
+        |call| {
+            [2, 5]
+                .map(|chat| call("note", &[QVariant::from(chat)]))
+                .join(" ")
+        },
+    );
+    assert_eq!(seen, ["true/1 true/1"]);
+}
+
+#[test]
+fn a_deleted_message_takes_its_notification_along_with_older_ones_unread() {
+    let seen = looks(
+        "list-announces-older",
+        &[
+            Do::Script("arrive 4 Now\nmark 1\n"),
+            // Unread again, by hand elsewhere: nothing of this run's.
+            Do::Script("delete 101\nmark 2\n"),
+            Do::Look,
+        ],
+        |call| call("note", &[QVariant::from(4)]),
+    );
+    assert_eq!(seen, ["false/1"]);
+}
+
+#[test]
+fn an_arrival_after_the_one_read_meanwhile_is_announced() {
+    let seen = looks(
+        "list-announces-partly-read",
+        &[
+            Do::Script("arrive 4 First\nmark 1\n"),
+            Do::Hold,
+            Do::Script("arrive 4 Second\nmark 2\n"),
+            Do::Held,
+            Do::Script("see 101\nmark 3\n"),
+            Do::Release,
+            Do::Look,
+        ],
+        |call| call("note", &[QVariant::from(4)]),
+    );
+    assert_eq!(seen, ["true/2"]);
 }

@@ -2555,10 +2555,22 @@ async fn saving_against(client: &RpcClient, account: u32, saved: u32) {
         );
     }
 
+    // Notification's words: message's own, prefix as row's; none once message is deleted.
+    let notice: Value = client
+        .call("get_message_notification_info", (account, original))
+        .await
+        .unwrap_or_else(|err| panic!("get_message_notification_info: {err}"));
+    assert_eq!(
+        ["summaryPrefix", "summaryText"].map(|field| notice.get(field).and_then(Value::as_str)),
+        [Some("Me"), Some("worth keeping")],
+        "{notice:?}"
+    );
+
     client
         .call::<_, ()>("delete_messages", (account, vec![copy]))
         .await
         .unwrap_or_else(|err| panic!("delete_messages on the copy: {err}"));
+    refusal(client, "get_message_notification_info", (account, copy)).await;
     let unsaved = message(original).await;
     assert!(
         unsaved.get("savedMessageId").is_some_and(Value::is_null),
