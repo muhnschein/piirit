@@ -108,11 +108,17 @@ def fetch_twemoji(workdir):
     """The SVGs, from a checkout that must be the pinned commit."""
     checkout = os.path.join(workdir, "twemoji")
     git = ["git", "-c", "advice.detachedHead=false"]
-    retried(lambda: subprocess.run(
-        git + ["clone", "--quiet", "--depth", "1", "--branch", TWEMOJI_TAG,
-               "--filter=blob:none", "--sparse", TWEMOJI_REPO, checkout],
-        check=True,
-    ))
+
+    def clone():
+        # Left by a clone that lost its second connection; git won't write into it.
+        shutil.rmtree(checkout, ignore_errors=True)
+        subprocess.run(
+            git + ["clone", "--quiet", "--depth", "1", "--branch", TWEMOJI_TAG,
+                   "--filter=blob:none", "--sparse", TWEMOJI_REPO, checkout],
+            check=True,
+        )
+
+    retried(clone)
     # Fetches the SVGs: a download too.
     retried(lambda: subprocess.run(
         git + ["-C", checkout, "sparse-checkout", "set", "assets/svg"], check=True))

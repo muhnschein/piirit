@@ -48,9 +48,12 @@ if [ -z "$bare" ]; then ok "every image pull goes through pull_image"
 else bad "image pulls tried once: $bare"; fi
 
 if command -v python3 >/dev/null 2>&1; then
-    if PYTHONDONTWRITEBYTECODE=1 python3 - "$root/scripts/fetch-emoji.py" 2>/dev/null <<'PY'
+    if PYTHONDONTWRITEBYTECODE=1 python3 - "$root/scripts/fetch-emoji.py" "$work" 2>"$work/python" <<'PY'
 import importlib.util
+import os
+import subprocess
 import sys
+import tempfile
 
 spec = importlib.util.spec_from_file_location("fetch_emoji", sys.argv[1])
 emoji = importlib.util.module_from_spec(spec)
@@ -79,9 +82,26 @@ except OSError:
     assert len(calls) == 5
 else:
     raise AssertionError("no failure")
+
+# First clone drops midway, leaving its directory: git refuses a full one.
+clones = []
+
+
+def git(command, **_):
+    if "clone" in command:
+        clones.append(os.path.exists(command[-1]))
+        os.makedirs(command[-1], exist_ok=True)
+        if len(clones) == 1:
+            raise subprocess.CalledProcessError(128, "git")
+    return subprocess.CompletedProcess(command, 0, stdout=emoji.TWEMOJI_COMMIT)
+
+
+emoji.subprocess.run = git
+emoji.fetch_twemoji(tempfile.mkdtemp(dir=sys.argv[2]))
+assert clones == [False, False]
 PY
     then ok "fetch-emoji.py tries a dropped download again"
-    else bad "fetch-emoji.py does not try a dropped download again"; fi
+    else bad "fetch-emoji.py does not try a dropped download again: $(tail -1 "$work/python")"; fi
 elif [ -n "${CI:-}" ]; then bad "python3 not found; fetch-emoji.py not checked"
 else echo "selftest: SKIP python3 not found"; fi
 
