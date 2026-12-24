@@ -3913,4 +3913,16 @@ Ak ste predtým používali nešifrované čety, nestratili sa a zostávajú či
         <translation>Nastav si profil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit bol aktualizovaný</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Reštartujte Piirit.</translation>
+    </message>
+</context>
 </TS>

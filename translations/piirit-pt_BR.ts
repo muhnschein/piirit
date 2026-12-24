@@ -3898,4 +3898,16 @@ Se você usava conversas não criptografadas, elas não foram perdidas e continu
         <translation>Configure seu perfil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>O Piirit foi atualizado</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Reinicie o Piirit.</translation>
+    </message>
+</context>
 </TS>

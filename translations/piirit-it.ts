@@ -3898,4 +3898,16 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <translation>Configura il tuo profilo</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit è stato aggiornato</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Riavvia Piirit.</translation>
+    </message>
+</context>
 </TS>

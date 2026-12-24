@@ -3898,4 +3898,16 @@ Si vous utilisiez des discussions non chiffrées, elles ne sont pas perdues et r
         <translation>Configurer votre profil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit a été mis à jour</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Redémarrez Piirit.</translation>
+    </message>
+</context>
 </TS>

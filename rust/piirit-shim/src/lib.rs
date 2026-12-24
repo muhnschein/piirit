@@ -70,6 +70,7 @@ mod second_device;
 mod signup;
 mod transcripts;
 mod transports;
+mod update;
 mod video;
 mod video_sizes;
 mod voice;
@@ -113,6 +114,7 @@ pub use crate::transcripts::{
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
+pub use crate::update::remember as remember_installed;
 pub use crate::video::{recodes_running, VideoTurn};
 pub use crate::web_profile::{prepare as prepare_web_engine, prepared as web_engine_prepared};
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};

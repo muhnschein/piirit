@@ -3928,4 +3928,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Nastavi svoj profil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit je bil posodobljen</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Znova zaženite Piirit.</translation>
+    </message>
+</context>
 </TS>

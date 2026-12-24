@@ -3898,4 +3898,16 @@ Hvis du tidligere brukte ukrypterte samtaler, er de ikke tapt og kan fortsatt le
         <translation>Sett opp profilen din</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit ble oppdatert</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Start Piirit på nytt.</translation>
+    </message>
+</context>
 </TS>

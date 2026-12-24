@@ -3898,4 +3898,16 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <translation>Seadista oma profiil</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit on uuendatud</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Taaskäivita Piirit.</translation>
+    </message>
+</context>
 </TS>

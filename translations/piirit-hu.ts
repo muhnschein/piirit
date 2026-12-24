@@ -643,7 +643,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ChatListPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsd újra a Piiritet.</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -1064,7 +1064,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ConversationPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsd újra a Piiritet.</translation>
     </message>
     <message>
         <source>No messages yet</source>
@@ -3877,6 +3877,18 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     <message>
         <source>Set up your profile</source>
         <translation>Állítsd be a profilodat</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>A Piirit frissült</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Indítsd újra a Piiritet.</translation>
     </message>
 </context>
 </TS>

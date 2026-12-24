@@ -3894,4 +3894,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Ρύθμισε το προφίλ σου</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Το Piirit ενημερώθηκε</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Επανεκκινήστε το Piirit.</translation>
+    </message>
+</context>
 </TS>

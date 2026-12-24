@@ -3879,4 +3879,16 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <translation>Thiết lập hồ sơ của bạn</translation>
     </message>
 </context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit đã được cập nhật</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Hãy khởi động lại Piirit.</translation>
+    </message>
+</context>
 </TS>

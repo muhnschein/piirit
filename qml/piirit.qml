@@ -336,6 +336,40 @@ ApplicationWindow {
     onAppActiveChanged: {
         if (appWindow.appActive) {
             appWindow.resumeIo()
+            appWindow.tellOfUpdate()
+        }
+    }
+
+    /// Reader told that app was updated under them. Once per run.
+    property bool toldOfUpdate: false
+
+    /// Update replaced the pages of running app: those not opened yet no longer fit it. Not over
+    /// a call, a backup or a page change; next return tells.
+    function tellOfUpdate() {
+        if (appWindow.toldOfUpdate || appWindow.callBusy || appWindow.quickActionsPaused
+                || pageStack.busy === true || !core.was_updated()) {
+            return
+        }
+        appWindow.toldOfUpdate = true
+        pageStack.push(updatedPage)
+    }
+
+    // Inline: a page file of its own would come from the new version.
+    Component {
+        id: updatedPage
+        Page {
+            objectName: "updatedPage"
+            allowedOrientations: Orientation.All
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: height
+                ViewPlaceholder {
+                    enabled: true
+                    //: Shown when a new version was installed while the app was open.
+                    text: qsTr("Piirit was updated")
+                    hintText: qsTr("Restart Piirit.")
+                }
+            }
         }
     }
 
