@@ -3346,6 +3346,16 @@ async fn serve() {
                         let sender = scripted
                             .filter(|chat| last.is_some() && state.is_group(*chat))
                             .map(|_| "Ada Lovelace");
+                        // Chat 2 won't load in accounts test names.
+                        if chat == 2
+                            && env_ids("PIIRIT_FAKE_LOST_ROW").contains(&u64::from(account))
+                        {
+                            items.insert(
+                                chat.to_string(),
+                                json!({"kind": "Error", "id": chat, "error": "could not load"}),
+                            );
+                            continue;
+                        }
                         items.insert(
                             chat.to_string(),
                             json!({

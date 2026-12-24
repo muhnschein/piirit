@@ -249,6 +249,10 @@ impl ChatList {
         if self.account_id != account_id {
             self.account_id = account_id;
             self.account_changed();
+            // Chat ids are per profile: no held row or answer on its way fits new one. Model
+            // keeps old rows till then (no flash); page switching hides them.
+            self.all_rows.clear();
+            self.in_flight = None;
             self.restart(Refresh::All);
         }
     }
@@ -764,7 +768,7 @@ impl ChatList {
         let ptr: QPointer<Self> = QPointer::from(self);
         queued_callback(move |rows: Vec<ChatListItem>| {
             let Some(this) = ptr.as_pinned() else { return };
-            if this.borrow().generation != generation {
+            if this.borrow().in_flight != Some(generation) {
                 return;
             }
             this.borrow_mut().all_rows = rows;

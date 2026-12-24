@@ -293,6 +293,9 @@ ApplicationWindow {
             if (!appWindow.askedForIo) {
                 appWindow.askedForIo = true
                 core.start_all_account_io()
+            } else if (appWindow.ioPaused) {
+                // Network came back while core was away: `resumeIo` found no core.
+                appWindow.resumeIo()
             }
         }
     }

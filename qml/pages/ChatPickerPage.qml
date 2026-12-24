@@ -100,7 +100,7 @@ Page {
         onTriggered: chats.query = searchField.text
     }
 
-    // Core answered, even empty (see ChatListPage).
+    // Core answered for `accountId`, even empty (see ChatListPage).
     property bool chatsLoaded: false
 
     ChatList {
@@ -115,6 +115,8 @@ Page {
     Connections {
         target: core
         onCore_event: chats.handle_event(context_id, kind, payload_json)
+        // Load asked for while core was away brought nothing.
+        onStatus_changed: if (core.status === "ready") { chats.reload() }
     }
 
     // Outside list (see ChatListPage): header field id unresolvable from page.
@@ -178,6 +180,8 @@ Page {
             bottom: banner.top
         }
         clip: true
+        // Until answer, rows are other profile's: tap would pair them with this one.
+        visible: page.chatsLoaded
         model: chats.rows
 
         // No context menu: picking is only action.

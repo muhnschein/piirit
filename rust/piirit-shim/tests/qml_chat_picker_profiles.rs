@@ -1,7 +1,8 @@
 //! Chat picker profile choice: only for callers whose chat can be any profile's. Asked for, >1
 //! profile: choice over list names list's profile as profiles page does; turning it turns list to
-//! that profile's chats, and `accountId` (read back by caller) says picked chat's profile. Not
-//! asked: no choice; forward/share send from starting profile.
+//! that profile's chats, and `accountId` (read back by caller) says picked chat's profile. Till
+//! they are in, no chat to tap: old one would pair with new profile. Not asked: no choice;
+//! forward/share send from starting profile.
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -61,9 +62,31 @@ const PROBE_QML: &str = r"
             item.clicked()
             return 'ok'
         }
+        function rowOf(node) {
+            if (node.objectName === 'pickerRow') { return node }
+            // List lays out in polish pass, never run windowless.
+            if (node.forceLayout) { node.forceLayout() }
+            for (var i = 0; i < node.children.length; i++) {
+                var row = rowOf(node.children[i])
+                if (row) { return row }
+            }
+            return null
+        }
+        // A chat reader can tap?
+        function tappable() {
+            var row = rowOf(loader.item)
+            return row && row.visible && row.enabled ? 'chat' : 'none'
+        }
+        // As after a core restart: same status, said again.
+        function coreBack() { core.status_changed(); return core.status }
         function readProfiles() { core.refresh_accounts(); return 'ok' }
     }
 ";
+
+/// How a request for this profile's chat list reads on the wire.
+fn chats_of(account: u32) -> String {
+    format!(r#""method":"get_chatlist_entries","params":[{account},"#)
+}
 
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -72,11 +95,16 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         std::env::temp_dir().join(format!("piirit-qml-picker-profiles-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
+    let hold = temp.join("hold");
+    let fail = temp.join("fail-once");
     // SAFETY: single-threaded; set pre-Qt and before server inherits. Two profiles: choice exists.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
+        std::env::set_var("PIIRIT_FAKE_LOST_ROW", "2");
     }
 
     piirit_shim::register_qml_types();
@@ -186,6 +214,59 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
 
     plan.after(1, move || unsafe {
         record!("gone-first-on", call!("page", QString::from("accountId")));
+    });
+
+    // Turned while the other profile's chats take their time.
+    let holding = hold.clone();
+    plan.after(1, move || unsafe {
+        record!("tap-before", call!("tappable"));
+        std::fs::write(&holding, chats_of(2)).expect("hold profile 2");
+        call!("click", QString::from("pickerProfile2"));
+        record!("tap-turned", call!("tappable"));
+    });
+    let holding = hold.clone();
+    plan.after_busy(1, move || unsafe {
+        record!("tap-waiting", call!("tappable"));
+        record!(
+            "waiting-loaded",
+            call!("page", QString::from("chatsLoaded"))
+        );
+        std::fs::remove_file(&holding).expect("release profile 2");
+    });
+    plan.after(1, move || unsafe {
+        record!("tap-landed", call!("tappable"));
+        // Profile 2's chat 2 won't load: profile 1's must not stand in.
+        record!("landed-count", get!("pickerChats", "count"));
+        std::fs::write(&fail, chats_of(1)).expect("fail profile 1");
+        call!("click", QString::from("pickerProfile1"));
+    });
+    plan.after(1, move || unsafe {
+        record!("tap-failed", call!("tappable"));
+        record!("failed-says", call!("page", QString::from("errorMessage")));
+        record!("core-back", call!("coreBack"));
+    });
+    let holding = hold.clone();
+    plan.after(1, move || unsafe {
+        record!("tap-back", call!("tappable"));
+        // Next: profile 1's answer on its way as reader turns to 2.
+        std::fs::write(&holding, chats_of(1)).expect("hold profile 1");
+        load!(r#"{"accountId": 1, "profileChoice": true}"#);
+    });
+    let holding = hold.clone();
+    plan.after_busy(1, move || unsafe {
+        std::fs::remove_file(&holding).expect("release profile 1");
+        // Answer waits in Qt's queue: this step holds the loop.
+        let patience = std::time::Instant::now();
+        while !piirit_shim::core_settled() && patience.elapsed().as_secs() < 20 {
+            #[allow(clippy::disallowed_methods)] // Poll's gap.
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::fs::write(&holding, chats_of(2)).expect("hold profile 2");
+        call!("click", QString::from("pickerProfile2"));
+    });
+    plan.after_busy(1, move || unsafe {
+        record!("late-loaded", call!("page", QString::from("chatsLoaded")));
+        std::fs::remove_file(&hold).expect("release profile 2");
         (*engine_ptr).quit();
     });
 
@@ -268,4 +349,36 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
          {context}"
     );
     assert_eq!(value("gone-first-on"), "1", "{context}");
+    assert_eq!(value("tap-before"), "chat", "{context}");
+    assert_eq!(
+        (
+            value("tap-turned").as_str(),
+            value("tap-waiting").as_str(),
+            value("waiting-loaded").as_str()
+        ),
+        ("none", "none", "false"),
+        "a chat of the profile turned away from can be tapped, and would \
+         be saved under the new one. {context}"
+    );
+    assert_eq!(
+        (value("tap-landed").as_str(), value("landed-count").as_str()),
+        ("chat", "1"),
+        "the list is not the new profile's own. {context}"
+    );
+    assert_ne!(value("failed-says"), "", "nothing failed. {context}");
+    assert_eq!(
+        value("tap-failed"),
+        "none",
+        "the other profile's list failed and the old one stayed. {context}"
+    );
+    assert_eq!(
+        (value("core-back").as_str(), value("tap-back").as_str()),
+        ("ready", "chat"),
+        "the list stays empty after the core came back. {context}"
+    );
+    assert_eq!(
+        value("late-loaded"),
+        "false",
+        "the old profile's late answer passed for the new one's. {context}"
+    );
 }
