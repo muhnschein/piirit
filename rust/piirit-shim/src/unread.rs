@@ -41,6 +41,8 @@ pub(crate) struct Mark {
     pub first: u32,
     /// Unread above somebody's read one, oldest first.
     pub late: Vec<u32>,
+    /// Unread besides those.
+    pub others: usize,
 }
 
 impl Mark {
@@ -57,6 +59,7 @@ impl Mark {
                     }
                     left = left.saturating_sub(1);
                     if left == 0 {
+                        mark.others = fresh.saturating_sub(mark.late.len());
                         return Some(mark);
                     }
                 }
@@ -114,6 +117,7 @@ pub(crate) async fn mark(
     Mark {
         first: first.unwrap_or_default(),
         late: Vec::new(),
+        others: fresh,
     }
 }
 
@@ -121,16 +125,19 @@ pub(crate) async fn mark(
 mod tests {
     use super::{Kind, Mark};
 
-    fn of(newest_first: &[Kind], fresh: usize) -> Option<(u32, Vec<u32>)> {
+    fn of(newest_first: &[Kind], fresh: usize) -> Option<(u32, Vec<u32>, usize)> {
         // Newest of ten is 10.
         let rows: Vec<(u32, Kind)> = (1..=10).rev().zip(newest_first.iter().copied()).collect();
-        Mark::from(&rows, fresh).map(|mark| (mark.first, mark.late))
+        Mark::from(&rows, fresh).map(|mark| (mark.first, mark.late, mark.others))
     }
 
     #[test]
     fn unread_at_the_end_is_not_late() {
         use Kind::{Fresh, Other, Read};
-        assert_eq!(of(&[Fresh, Other, Fresh, Read, Read], 2), Some((8, vec![])));
+        assert_eq!(
+            of(&[Fresh, Other, Fresh, Read, Read], 2),
+            Some((8, vec![], 2))
+        );
     }
 
     #[test]
@@ -138,7 +145,7 @@ mod tests {
         use Kind::{Fresh, Other, Read};
         assert_eq!(
             of(&[Fresh, Read, Other, Fresh, Read, Fresh], 3),
-            Some((5, vec![5, 7]))
+            Some((5, vec![5, 7], 1))
         );
     }
 
