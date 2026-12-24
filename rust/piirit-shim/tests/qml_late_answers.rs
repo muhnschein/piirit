@@ -18,6 +18,13 @@ const PROBE_QML: &str = r"
             function pushAttached(page, properties) { return null }
             function nextPage(page) { return null }
         }
+        // Stands in for window, as in `qml_share.rs`.
+        Item {
+            id: appWindow
+            property Item chatList: null
+            property var sounds: null
+            property var leftInChats: ({})
+        }
         Loader { id: loader }
         property int before: 0
         function findIn(node, name) {
@@ -107,6 +114,78 @@ const PROBE_QML: &str = r"
             leaveAndOpen()
             field().text = 'typed at once'
             field().cursorPosition = 5
+        }
+        // Send tapped the instant the old draft lands.
+        function reopenTypeAndTap() { typeAnew(); messages().draft_more.connect(tap) }
+        function reopenAttachAndTap() {
+            leaveAndOpen()
+            loader.item.attach('/nowhere/look.jpg')
+            messages().draft_more.connect(tap)
+        }
+        // Finger down before the draft lands, up long after.
+        function reopenTypeAndPress() {
+            typeAnew()
+            findIn(loader.item, 'sendButton').pressed = true
+            messages().draft_more.connect(tapLater)
+        }
+        // Old draft on screen for a while: part of the message.
+        function reopenTypeAndTapLater() {
+            typeAnew()
+            messages().draft_more.connect(tapLater)
+        }
+        // Longer than field shows: old draft is out of sight below.
+        function reopenTypeLongAndTap() {
+            typeAnew()
+            field().text = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight'
+            messages().draft_more.connect(tapLater)
+        }
+        function typeAnew() {
+            leaveAndOpen()
+            loader.item.height = 900
+            loader.item.inFront = true
+            field().text = 'on my way'
+        }
+        // Less than a line: draft fits not even alone. Tapped as it lands, and later.
+        function reopenSmallAndTapTwice() {
+            typeAnew()
+            loader.item.height = 150
+            messages().draft_more.connect(function () { tap(); tapLater() })
+        }
+        // Photo left on bar, its caption the draft.
+        function leavePhotoReopenAndTap() {
+            loader.item.attach('/nowhere/look.jpg')
+            leaveAndOpen()
+            messages().draft_more.connect(tap)
+        }
+        function reopenTypeShareAndTap() {
+            typeAnew()
+            messages().draft_more.connect(function () {
+                loader.item.addShared('', 'a link')
+                tap()
+            })
+        }
+        // As field never stores it: from elsewhere.
+        function storeOddDraft() { messages().save_draft('old\u00a0words\r\nbelow') }
+        function openTypeAndTap() {
+            loader.setSource('', {})
+            open(url)
+            field().text = 'on my way'
+            messages().draft_more.connect(tap)
+        }
+        function reopenTypeBehindAndTapLater() {
+            typeAnew()
+            loader.item.inFront = false
+            messages().draft_more.connect(tapLater)
+        }
+        function tapLater() { waiting = 'yes'; later.start() }
+        // Longer than `lateDraftSeen`.
+        Timer { id: later; interval: 3000; onTriggered: tap() }
+        property string waiting: ''
+        function isWaiting() { return waiting }
+        function tap() {
+            waiting = ''
+            findIn(loader.item, 'sendButton').pressed = false
+            findIn(loader.item, 'sendButton').clicked()
         }
         function fieldAndCursor() { return field().text + '|' + field().cursorPosition }
         function typeEditAndLeave() {
@@ -352,6 +431,9 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
             call("open", &[QString::from(url).into()]);
         });
     }
+    // Answers in, a late tap (`tapLater`) done.
+    plan.after(0, || ());
+    plan.until(1, 10, move |last| call("isWaiting", &[]).is_empty() || last);
     let (read, said) = (case.state, state.clone());
     plan.after(1, move || {
         *said.borrow_mut() = call(read, &[]);
@@ -737,6 +819,118 @@ fn words_typed_as_the_draft_is_read_are_joined_by_it() {
         last_stored(&calls).as_deref(),
         Some("typed at once\nhello there")
     );
+}
+
+/// What is sent, and field after it, where draft "hello there" lands late.
+fn sent_as_the_draft_lands(
+    name: &'static str,
+    after: &'static [&'static str],
+) -> (Vec<String>, String, Option<String>) {
+    let (field, calls) = run(&Case {
+        name,
+        first: "typeDraft",
+        held: "misc_set_draft",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after,
+        reopened: false,
+        state: "fieldText",
+    });
+    (texts_sent(&calls), field, last_stored(&calls))
+}
+
+fn texts_sent(calls: &[(String, serde_json::Value)]) -> Vec<String> {
+    calls
+        .iter()
+        .filter_map(|(name, params)| match name.as_str() {
+            "misc_send_msg" => Some(&params[2]),
+            "send_msg" => Some(&params[2]["text"]),
+            _ => None,
+        })
+        .map(|text| text.as_str().unwrap_or("none").to_string())
+        .collect()
+}
+
+const KEPT: Option<&str> = Some("hello there");
+
+#[test]
+fn a_tap_on_send_as_the_draft_lands_leaves_the_draft() {
+    let (sent, field, stored) = sent_as_the_draft_lands("late-tap", &["reopenTypeAndTap"]);
+    assert_eq!(sent, ["on my way"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_finger_on_send_before_the_draft_lands_leaves_the_draft() {
+    let (sent, _, stored) = sent_as_the_draft_lands("late-press", &["reopenTypeAndPress"]);
+    assert_eq!(sent, ["on my way"]);
+    assert_eq!(stored.as_deref(), KEPT);
+}
+
+#[test]
+fn a_file_sent_as_the_draft_lands_does_not_take_it_along() {
+    let (sent, field, stored) = sent_as_the_draft_lands("late-file", &["reopenAttachAndTap"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_below_what_the_field_shows_is_not_sent_along() {
+    let (sent, _, stored) = sent_as_the_draft_lands("late-long", &["reopenTypeLongAndTap"]);
+    assert_eq!(sent, ["one\ntwo\nthree\nfour\nfive\nsix\nseven\neight"]);
+    assert_eq!(stored.as_deref(), KEPT);
+}
+
+#[test]
+fn a_draft_too_long_for_the_field_can_be_sent_once_it_stands_alone() {
+    let (sent, field, _) = sent_as_the_draft_lands("late-small", &["reopenSmallAndTapTwice"]);
+    assert_eq!(sent, ["on my way", "hello there"]);
+    assert_eq!(field, "");
+}
+
+#[test]
+fn a_photo_left_in_a_chat_is_sent_with_its_caption() {
+    let (sent, field, _) = sent_as_the_draft_lands("late-caption", &["leavePhotoReopenAndTap"]);
+    assert_eq!(sent, ["hello there"]);
+    assert_eq!(field, "");
+}
+
+#[test]
+fn text_shared_as_the_draft_lands_is_sent_without_the_draft() {
+    let (sent, field, stored) = sent_as_the_draft_lands("late-share", &["reopenTypeShareAndTap"]);
+    assert_eq!(sent, ["on my way\na link"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_the_field_writes_otherwise_is_not_sent_along() {
+    let (field, calls) = run(&Case {
+        name: "late-odd",
+        first: "storeOddDraft",
+        held: "misc_set_draft",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after: &["openTypeAndTap"],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(texts_sent(&calls), ["on my way"]);
+    assert_eq!(field, "old words\nbelow");
+}
+
+#[test]
+fn a_draft_that_lands_while_the_app_is_behind_is_not_sent_along() {
+    let (sent, _, stored) =
+        sent_as_the_draft_lands("late-behind", &["reopenTypeBehindAndTapLater"]);
+    assert_eq!(sent, ["on my way"]);
+    assert_eq!(stored.as_deref(), KEPT);
+}
+
+#[test]
+fn a_draft_that_was_on_screen_is_sent_with_the_words_above_it() {
+    let (sent, field, _) = sent_as_the_draft_lands("late-seen", &["reopenTypeAndTapLater"]);
+    assert_eq!(sent, ["on my way\nhello there"]);
+    assert_eq!(field, "");
 }
 
 #[test]

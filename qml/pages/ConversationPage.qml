@@ -98,9 +98,17 @@ Page {
         }
         onDraft_more: {
             page.commitWord()
+            var old = page.plain(text)
             var typed = !page.editing && textField.text.trim().length > 0
             var cursor = textField.cursorPosition
-            page.setUnsent(page.joined(page.unsentWords(), text))
+            if (page.unsentWords().trim().length > 0
+                    || (page.attachmentPath.length > 0 && page.attachmentPath !== page.leftFile)) {
+                var late = page.joined(page.lateDraft, old)
+                // Changed twice: time starts anew.
+                page.lateDraft = ""
+                page.lateDraft = late
+            }
+            page.setUnsent(page.joined(page.unsentWords(), old))
             if (typed) {
                 // Typing goes on where it was, not after the old words.
                 textField.cursorPosition = cursor
@@ -163,7 +171,37 @@ Page {
             return
         }
         page.commitWord()
-        page.setUnsent(page.joined(page.unsentWords(), text))
+        var seen = page.seenWords()
+        var late = seen === page.unsentWords() ? "" : page.lateDraft
+        page.setUnsent(page.joined(page.joined(seen, page.plain(text)), late))
+    }
+
+    /// Old draft put below words, or a file, about to be sent; not seen yet. Send leaves it.
+    property string lateDraft: ""
+    Timer {
+        objectName: "lateDraftSeen"
+        interval: 2000
+        // From when it is all in sight, or stands alone; not under a finger already on send.
+        running: page.lateDraft.length > 0 && page.inFront && !page.editing && textField.visible
+                 && !sendButton.pressed && (textField.implicitHeight <= textField.height
+                                            || page.seenWords().trim().length === 0)
+        onTriggered: page.lateDraft = ""
+    }
+
+    /// As field gives text back: else `lateDraft` is not found in it.
+    function plain(text) {
+        return text.replace(/\r\n?|\u2028|\u2029/g, "\n").replace(/\u00a0/g, " ")
+    }
+
+    /// `unsentWords` without `lateDraft`; whole once words touch it.
+    function seenWords() {
+        var text = page.unsentWords()
+        var late = page.lateDraft
+        if (late.length > 0 && text === late) {
+            return ""
+        }
+        return late.length > 0 && text.slice(-late.length - 1) === "\n" + late
+               ? text.slice(0, -late.length - 1) : text
     }
 
     function takeSharedText() {
@@ -212,7 +250,7 @@ Page {
             return
         }
         page.sendCarries = carries
-        page.sendText = carries === "field" ? textField.text : ""
+        page.sendText = carries === "field" ? page.seenWords() : ""
         page.sendFile = carries !== "" ? page.attachmentPath : ""
         page.sendQuoted = messages.quoted_message_id
         send()
@@ -496,8 +534,9 @@ Page {
 
     // Seen only if app in front, page on screen, view at newest, no drag (else
     // read receipt lies). `following`: `stickToBottom` stale during drag.
-    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
-                                    && page.status === PageStatus.Active
+    /// Headless tests set it (can't change `Qt.application.state`).
+    property bool inFront: Qt.application.state === Qt.ApplicationActive
+                           && page.status === PageStatus.Active
     readonly property bool readerIsLooking: page.inFront && listView.following
 
     property string errorMessage: ""
@@ -619,6 +658,9 @@ Page {
         }
     }
 
+    /// File `takeLeft` put on bar: chat's draft is its caption.
+    property string leftFile: ""
+
     function takeLeft() {
         var key = page.accountId + "/" + page.chatId
         var kept = typeof appWindow !== "undefined" ? appWindow.leftInChats[key] : undefined
@@ -626,6 +668,7 @@ Page {
             return
         }
         var left = kept.pop()
+        page.leftFile = left.file
         page.attachmentPath = left.file
         messages.quoted_message_id = left.quoted
         page.replyBody = left.body
@@ -1393,7 +1436,7 @@ Page {
             return
         }
         // Bars cleared in `onSent`, else lost on failed send. Blank: no message.
-        var text = textField.text.trim()
+        var text = page.seenWords().trim()
         // Reader sends it, with whatever they typed.
         page.sendWhenReady = false
         if (page.attachmentPath.length > 0) {
