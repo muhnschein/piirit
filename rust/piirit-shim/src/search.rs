@@ -155,22 +155,27 @@ impl SearchResults {
             if this.borrow().generation != generation {
                 return;
             }
-            match result {
-                Ok((rows, total)) => {
-                    {
-                        let mut this_mut = this.borrow_mut();
-                        this_mut.message_total = total;
-                        // Count first: QML reads counts once rows set.
-                        this_mut.recount(&rows);
-                        this_mut.rows.borrow_mut().reset_data(rows);
-                    }
-                    this.borrow().rows_changed();
-                    if !this.borrow().loaded {
-                        this.borrow_mut().loaded = true;
-                        this.borrow().loaded_changed();
-                    }
-                }
-                Err(err) => this.borrow().error(err.into()),
+            // Failed: earlier query's rows go, but not as "Nothing found" (`loaded`).
+            let ((rows, total), failure) = match result {
+                Ok(found) => (found, None),
+                Err(err) => ((Vec::new(), 0), Some(err)),
+            };
+            let loaded = failure.is_none();
+            let loaded_changed = this.borrow().loaded != loaded;
+            {
+                let mut this_mut = this.borrow_mut();
+                this_mut.loaded = loaded;
+                this_mut.message_total = total;
+                // Count first: QML reads counts once rows set.
+                this_mut.recount(&rows);
+                this_mut.rows.borrow_mut().reset_data(rows);
+            }
+            this.borrow().rows_changed();
+            if loaded_changed {
+                this.borrow().loaded_changed();
+            }
+            if let Some(err) = failure {
+                this.borrow().error(err.into());
             }
         });
 
