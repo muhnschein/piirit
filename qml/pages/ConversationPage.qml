@@ -13,6 +13,8 @@ Page {
     property int accountId
     property int chatId
     property string chatName
+    /// Chat's own page: tap for this chat comes back to it (ChatListPage.openedChat).
+    readonly property bool holdsChat: true
     /// Search-found message to open at. 0: newest.
     property int findMessageId: 0
 
@@ -220,6 +222,9 @@ Page {
             listView.flushDeletes()
         } else if (page.status === PageStatus.Active) {
             listView.restorePlace()
+            if (page.newestWanted) {
+                page.showNewest()
+            }
             // Asked while away (media page): lands over restored place.
             page.revealIfAsked()
             page.attachInfo()
@@ -232,6 +237,15 @@ Page {
         page.findMessageId = messageId
         if (page.status === PageStatus.Active) {
             page.revealIfAsked()
+        }
+    }
+
+    /// Go to newest message (notification tapped). Off screen: kept, as `showMessage`.
+    property bool newestWanted: false
+    function showNewest() {
+        page.newestWanted = page.status !== PageStatus.Active
+        if (!page.newestWanted) {
+            listView.jumpToNewest()
         }
     }
 

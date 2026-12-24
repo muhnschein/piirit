@@ -46,7 +46,8 @@ ApplicationWindow {
     property Item chatList: null
 
     /// Page quick actions must not leave (backup, profile made/moved/joined, code shown/read);
-    /// each sets `pausesQuickActions`.
+    /// each sets `pausesQuickActions`. Notification tap waits too, unless page says `staysForTap`
+    /// false.
     readonly property bool quickActionsPaused: {
         // Re-run when stack moves. Not previousPage(currentPage): mid-pop, current is off
         // stack and Silica throws.
@@ -147,10 +148,10 @@ ApplicationWindow {
         objectName: "callCenter"
         stack: pageStack
         onRaise: appWindow.activate()
-        // Missed-call notification: open its chat, like quick action.
+        // Missed-call notification: open its chat, looked up first (may be deleted).
         onChatRequested: {
             if (appWindow.chatList !== null) {
-                appWindow.chatList.quickAction("chat", accountId, chatId)
+                appWindow.chatList.showChat(accountId, chatId, true)
             }
         }
     }
