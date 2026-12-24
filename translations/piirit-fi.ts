@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ei vielä yhteystietoja</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ei osumia</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -793,6 +797,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Ilmoitukset</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Poistu ja poista</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1108,6 +1117,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Alkuperäistä viestiä ei löydy</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanava</translation>
     </message>
 </context>
 <context>
@@ -1458,6 +1472,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>Asetukset</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Poistu kanavalta</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1549,6 +1568,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Poistutaanko ryhmästä %1? Vain jäsen voi lisätä sinut takaisin.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Poistu kanavalta</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Poistutaanko kanavalta %1? Tarvitset sen kutsun liittyäksesi uudelleen.</translation>
     </message>
 </context>
 <context>
@@ -1912,6 +1940,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Lisää yhteystieto valitsemalla keskustelulistassa &quot;QR-koodi&quot;.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ei osumia</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2010,6 +2042,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Kaikki kanavalla näkevät nimen</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Ryhmästä jäi puuttumaan: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Kuvaa ei voitu asettaa.</translation>
     </message>
 </context>
 <context>
@@ -2599,6 +2641,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>Siirretään...</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Jos toisessa laitteessa on Piirit, avaa Profiilit, paina profiilia pitkään ja napauta &quot;Lisää toinen laite&quot;.</translation>
     </message>
 </context>
 <context>

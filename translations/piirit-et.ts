@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Kontakte pole veel</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Keegi ei sobi</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -797,6 +801,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Teavitused</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Lahku ja kustuta</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1112,6 +1121,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Algset sõnumit ei leidu</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1462,6 +1476,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Settings</source>
         <translation>Seaded</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Lahku kanalist</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1553,6 +1572,15 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Kas lahkuda rühmast %1? Ainult liige saab su tagasi lisada.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Lahku kanalist</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kas lahkuda kanalist %1? Uuesti liitumiseks on vaja selle kutset.</translation>
     </message>
 </context>
 <context>
@@ -1916,6 +1944,10 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Kontakti lisamiseks kasuta vestluste loendis valikut „QR-kood“.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Keegi ei sobi</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2014,6 +2046,16 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Nime näevad kõik kanalis</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Grupp loodi, aga lisada ei õnnestunud: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Pilti ei õnnestunud määrata.</translation>
     </message>
 </context>
 <context>
@@ -2603,6 +2645,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Transferring…</source>
         <translation>Teisaldan…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Kui teises seadmes töötab Piirit, ava „Profiilid“, hoia sõrme profiilil ja puuduta „Lisa teine seade“.</translation>
     </message>
 </context>
 <context>

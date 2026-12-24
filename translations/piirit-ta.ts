@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>இன்னும் தொடர்புகள் இல்லை</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>யாரும் பொருந்தவில்லை</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -793,6 +797,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>அறிவிப்புகள்</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>வெளியேறி நீக்கு</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1108,6 +1117,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>அசல் செய்தி கிடைக்கவில்லை</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>சேனல்</translation>
     </message>
 </context>
 <context>
@@ -1458,6 +1472,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>அமைப்புகள்</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>சேனலிலிருந்து வெளியேறு</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1549,6 +1568,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 விட்டு விலகவா? உங்களை மீண்டும் சேர்க்க உறுப்பினரால் மட்டுமே முடியும்.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>சேனலிலிருந்து வெளியேறு</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 சேனலை விட்டு விலகவா? மீண்டும் சேர அதன் அழைப்பு தேவைப்படும்.</translation>
     </message>
 </context>
 <context>
@@ -1912,6 +1940,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>தொடர்பைச் சேர்க்க, அரட்டைப் பட்டியலில் &quot;QR குறியீடு&quot; ஐப் பயன்படுத்துங்கள்.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>யாரும் பொருந்தவில்லை</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2010,6 +2042,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>சேனலில் உள்ள அனைவரும் பெயரைப் பார்க்கிறார்கள்</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>%1 இல்லாமல் குழு உருவாக்கப்பட்டது.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>படத்தை அமைக்க முடியவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -2599,6 +2641,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>பரிமாற்றம்…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>மற்ற சாதனத்தில் Piirit இயங்கினால், &quot;சுயவிவரங்கள்&quot; என்பதற்குச் சென்று, சுயவிவரத்தை அழுத்திப் பிடித்து, &quot;இரண்டாவது சாதனத்தைச் சேர்&quot; என்பதைத் தட்டுங்கள்.</translation>
     </message>
 </context>
 <context>

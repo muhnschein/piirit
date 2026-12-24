@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Inga kontakter än</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ingen matchar</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -793,6 +797,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Aviseringar</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Lämna och ta bort</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -1108,6 +1117,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Original meddelandet hittas inte</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1458,6 +1472,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>Inställningar</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Lämna kanal</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1549,6 +1568,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Lämna %1? Bara en medlem kan lägga till dig igen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Lämna kanal</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Lämna %1? Du behöver kanalens inbjudan för att gå med igen.</translation>
     </message>
 </context>
 <context>
@@ -1912,6 +1940,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Använd &quot;QR-kod&quot; i chattlistan för att lägga till en kontakt.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ingen matchar</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2010,6 +2042,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Alla i kanalen ser namnet</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Gruppen skapades utan %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Bilden kunde inte läggas till.</translation>
     </message>
 </context>
 <context>
@@ -2599,6 +2641,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>Överför...</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Om den andra enheten kör Piirit, gå till Profiler, håll fingret på profilen och tryck på &quot;Lägg till en andra enhet&quot;.</translation>
     </message>
 </context>
 <context>
