@@ -1,0 +1,283 @@
+//! Message that arrived late stands above ones already read: line and `late_from` name it, and its
+//! read receipt waits till it was on screen.
+
+// Qt harness: see unread_mark.rs.
+#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+
+use piirit_shim::DeltaChatCore;
+use qmetaobject::*;
+use serde_json::Value;
+
+mod common;
+
+const PROBE_QML: &str = r"
+    import QtQuick 2.0
+    import Piirit 1.0
+    Item {
+        ChatMessages { id: messages; account_id: 1; in_front: true; onArrived: told += count }
+        property int told: 0
+        Connections {
+            target: core
+            onCore_event: messages.handle_event(context_id, kind, payload_json)
+        }
+        function open() { messages.chat_id = 1 }
+        function atEnd() { messages.hydrate(messages.count - 10, messages.count - 1) }
+        function justBelow() { messages.hydrate(2, 11) }
+        function onIt() { messages.hydrate(1, 10) }
+        // Scrolled up from the end; page covered.
+        function away() { messages.reading_history = true; messages.in_front = false }
+        function back() { messages.in_front = true }
+        function reachEnd() { messages.mark_seen_all() }
+        function down() { messages.reading_history = false }
+        function drop() { messages.delete_message(messages.late_from) }
+        function report() {
+            return 'line=' + messages.unread_from + ' late=' + messages.late_from
+                   + ' told=' + told
+        }
+    }
+";
+
+/// Chat of 30 on fake core. Reports after each of `steps`; journal's receipts beside it, as of
+/// then.
+/// `arrive N`: message lands with N below it.
+fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> {
+    let temp = common::temp_tree(name);
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let arrival = temp.join("arrival");
+    // SAFETY: single-threaded; set before Qt.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        // Messages 1 to 30: 2 is fresh, 3 to 30 are read.
+        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
+        std::env::set_var("PIIRIT_FAKE_LATE_ARRIVAL", &arrival);
+        for (key, value) in env {
+            std::env::set_var(key, value);
+        }
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(PROBE_QML));
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let reports: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let mut plan = common::Plan::default();
+    for step in steps.iter().copied() {
+        let arrival = arrival.clone();
+        // SAFETY for both blocks: fire only inside `exec()` on this thread; engine outlives it.
+        plan.after(1, move || unsafe {
+            if let Some(below) = step.strip_prefix("arrive ") {
+                // Whole at once: core watches for it.
+                let part = arrival.with_extension("part");
+                std::fs::write(&part, below).expect("write the arrival file");
+                std::fs::rename(&part, &arrival).expect("drop the arrival file");
+            } else {
+                (*engine_ptr).invoke_method(step.into(), &[]);
+            }
+        });
+        let (journal, reports) = (journal.clone(), reports.clone());
+        let arrives = step.starts_with("arrive");
+        plan.after(if arrives { 2 } else { 1 }, move || unsafe {
+            let report = (*engine_ptr).invoke_method("report".into(), &[]);
+            let report = QString::from_qvariant(report).unwrap_or_default();
+            reports.borrow_mut().push(format!(
+                "{step}: {report}{}{}",
+                receipts(&journal),
+                noticed(&journal)
+            ));
+        });
+    }
+    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.run();
+    engine.exec();
+    let reports = reports.borrow().clone();
+    reports
+}
+
+/// ` read=` ids that got a receipt; empty for none.
+fn receipts(journal: &std::path::Path) -> String {
+    let ids: std::collections::BTreeSet<u64> = common::calls(journal)
+        .into_iter()
+        .filter(|(method, _)| method == "markseen_msgs")
+        .filter_map(|(_, params)| params.get(1).and_then(Value::as_array).cloned())
+        .flatten()
+        .filter_map(|id| id.as_u64())
+        .collect();
+    if ids.is_empty() {
+        String::new()
+    } else {
+        format!(" read={ids:?}")
+    }
+}
+
+/// ` badge gone` once chat was marked noticed: then next opening finds nothing new.
+fn noticed(journal: &std::path::Path) -> &'static str {
+    let gone = common::methods(journal)
+        .iter()
+        .any(|method| method == "marknoticed_chat");
+    if gone {
+        " badge gone"
+    } else {
+        ""
+    }
+}
+
+#[test]
+fn a_late_message_gets_the_line_and_waits_for_the_reader() {
+    assert_eq!(
+        run(
+            "late-open",
+            &[],
+            &[
+                "open",
+                "atEnd",
+                "reachEnd",
+                "justBelow",
+                "away",
+                "onIt",
+                "back",
+                "down"
+            ]
+        ),
+        [
+            "open: line=2 late=2 told=0",
+            // Row filled by now, above the screen.
+            "atEnd: line=2 late=2 told=0",
+            "reachEnd: line=2 late=2 told=0",
+            "justBelow: line=2 late=2 told=0",
+            "away: line=2 late=2 told=0",
+            "onIt: line=2 late=2 told=0",
+            "back: line=2 late=0 told=0 read={2}",
+            "down: line=2 late=0 told=0 read={2} badge gone",
+        ]
+    );
+}
+
+#[test]
+fn a_late_message_on_screen_as_the_chat_opens_is_read() {
+    let reports = run("late-in-sight", &[], &["open", "onIt"]);
+    assert_eq!(
+        reports,
+        [
+            "open: line=2 late=2 told=0",
+            "onIt: line=2 late=0 told=0 read={2} badge gone"
+        ]
+    );
+}
+
+/// 2 late; 101 to 150 unread at the end, more than opening fills.
+#[test]
+fn many_unread_do_not_stay_on_the_badge_for_a_late_one() {
+    let long = [("PIIRIT_FAKE_LONG_CHAT", "150")];
+    let reports = run("late-many", &long, &["open"]);
+    assert!(
+        reports[0].starts_with("open: line=2 late=2 told=0"),
+        "{reports:?}"
+    );
+    assert!(reports[0].ends_with(" badge gone"), "{reports:?}");
+}
+
+/// All 30 read, ten newest on screen (rows 20 to 29).
+const READ: [(&str, &str); 1] = [("PIIRIT_FAKE_READ_UP_TO", "30")];
+
+#[test]
+fn a_message_landing_above_the_screen_is_late() {
+    let reports = run("late-above", &READ, &["open", "atEnd", "arrive 10", "onIt"]);
+    assert_eq!(
+        reports[2..],
+        // Not counted below; line had no place yet. Row 20, still out of sight.
+        [
+            "arrive 10: line=101 late=101 told=0 badge gone",
+            "onIt: line=101 late=101 told=0 badge gone"
+        ]
+    );
+}
+
+#[test]
+fn a_message_landing_on_the_screen_is_not_late() {
+    let reports = run("late-within", &READ, &["open", "atEnd", "arrive 9"]);
+    assert_eq!(
+        reports[2],
+        "arrive 9: line=0 late=0 told=1 read={101} badge gone"
+    );
+}
+
+#[test]
+fn a_late_message_that_is_deleted_is_no_longer_pointed_at() {
+    let reports = run("late-deleted", &[], &["open", "drop"]);
+    assert_eq!(reports[1], "drop: line=2 late=0 told=0 badge gone");
+}
+
+#[test]
+fn nothing_is_marked_read_before_the_unread_ones_are_known() {
+    let temp = common::temp_tree("late-gate");
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let hold = temp.join("hold");
+    std::fs::write(&hold, r#""get_fresh_msg_cnt""#).expect("write the hold file");
+    // SAFETY: single-threaded; set before Qt.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.set_object_property("core".into(), core_box.pinned());
+    engine.load_data(QByteArray::from(PROBE_QML));
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_ptr = std::ptr::addr_of!(core_box);
+    let early = std::rc::Rc::new(std::cell::Cell::new(false));
+    let mut plan = common::Plan::default();
+    // SAFETY for every block: fire only inside `exec()` on this thread; pointees outlive it.
+    plan.until(1, 30, move |last| unsafe {
+        let up = common::ready(&*core_ptr) || last;
+        if up {
+            (*engine_ptr).invoke_method("open".into(), &[]);
+        }
+        up
+    });
+    let has = |journal: &std::path::Path, method: &str| {
+        common::methods(journal).iter().any(|name| name == method)
+    };
+    let (asked, marked) = (journal.clone(), early.clone());
+    let mut looks = 0;
+    plan.until(1, 30, move |last| {
+        // Second look: what went out beside the held call is in the journal too.
+        looks += i32::from(has(&asked, "get_fresh_msg_cnt"));
+        if looks < 2 && !last {
+            return false;
+        }
+        marked.set(has(&asked, "marknoticed_chat"));
+        std::fs::remove_file(&hold).expect("let core answer");
+        true
+    });
+    let asked = journal.clone();
+    plan.until(1, 30, move |last| unsafe {
+        let done = has(&asked, "marknoticed_chat") || last;
+        if done {
+            (*engine_ptr).quit();
+        }
+        done
+    });
+    plan.run();
+    engine.exec();
+    assert!(
+        !early.get(),
+        "chat marked read while core was still asked what is unread"
+    );
+    assert!(has(&journal, "marknoticed_chat"), "badge stays");
+}

@@ -77,6 +77,8 @@ const PROBE_QML: &str = r"
             var item = findIn(loader.item, name)
             return item ? '' + item[property] : 'missing:' + name
         }
+        // Tap on link in bubble: delegate finds it under finger.
+        function follow(link) { loader.item.followLink(link); return 'ok' }
         // Tap on link in label, as Qt reports it.
         function tapLink(name, link) {
             var item = findIn(loader.item, name)
@@ -141,23 +143,9 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
                 QString::from(r#"{"width": 540, "messageText": "x"}"#)
             )
         );
-        record!(
-            "bubble-asked",
-            call!(
-                "tapLink",
-                QString::from("messageLabel"),
-                QString::from(asked)
-            )
-        );
+        record!("bubble-asked", call!("follow", QString::from(asked)));
         record!("bubble-asked-push", call!("pushed"));
-        record!(
-            "bubble-plain",
-            call!(
-                "tapLink",
-                QString::from("messageLabel"),
-                QString::from(direct)
-            )
-        );
+        record!("bubble-plain", call!("follow", QString::from(direct)));
         record!("bubble-plain-push", call!("pushed"));
         record!("bubble-opened", opened().join(","));
         // Message page.

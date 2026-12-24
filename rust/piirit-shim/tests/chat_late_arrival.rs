@@ -1,7 +1,6 @@
 //! Message sorting into chat middle lands in place, not appended.
 //!
-//! Core sorts a received message below newest *seen*; while reader is up in history nothing is seen,
-//! so a late or synced message lands among unread. Restarting model would drop rows.
+//! Core sorts a received message by time sent: a late or synced one lands above others. Restarting model would drop rows.
 //! Pinned: arrival = one more row; nothing else moves or empties.
 
 // Qt harness: see qml_chat_list.rs.

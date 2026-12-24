@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>還沒有聯絡人</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>沒有相符的聯絡人</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -502,6 +506,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>視訊通話來電</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>無法開啟鏡頭</translation>
     </message>
 </context>
 <context>
@@ -794,6 +803,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>通知</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>離開並刪除</translation>
     </message>
 </context>
 <context>
@@ -1108,6 +1122,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>找不到原始訊息</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>頻道</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1345,18 +1364,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>無法新增部分成員。</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>群組已建立，但無法新增部分成員。</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>群組已建立，但無法設定群組圖片。</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>頻道已建立，但無法設定頻道圖片。</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>無法儲存檔案。</translation>
     </message>
@@ -1438,6 +1445,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1，%2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>這支手機無法顯示此影片。</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1498,6 +1510,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>設定</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>離開頻道</translation>
     </message>
 </context>
 <context>
@@ -1615,6 +1632,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>離開 %1？只有成員才能把你加回來。</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>離開頻道</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>離開 %1？再次加入需要它的邀請。</translation>
     </message>
 </context>
 <context>
@@ -1974,6 +2000,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>在聊天清單中使用「QR code」來新增聯絡人。</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>沒有相符的聯絡人</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2071,6 +2101,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>頻道中的每個人都看得到名稱</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>群組已建立，但未能加入：%1。</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>無法設定圖片。</translation>
     </message>
 </context>
 <context>
@@ -2663,6 +2703,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>轉移中…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>如果另一台裝置用的是 Piirit，請進入「個人檔案」，長按該個人檔案，然後輕觸「新增第二台裝置」。</translation>
     </message>
 </context>
 <context>
@@ -3852,6 +3897,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>錄音中 %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>語音訊息</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3938,6 +3988,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit 無法阻止此應用程式存取網際網路。</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>應用程式無法傳送你的上一次變更。</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3965,6 +4020,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>設定你的設定檔</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit 已更新</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>請重新啟動 Piirit。</translation>
     </message>
 </context>
 </TS>

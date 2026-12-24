@@ -1,82 +1,22 @@
-//! Shared from elsewhere on phone. Desktop file puts app in share sheet; platform hands share
-//! to a `ShareProvider` in app (`qml/share/ShareTarget.qml`). Pinned (our part): file and text
+//! Shared from elsewhere on phone. Desktop file puts app in share sheet; platform calls app's
+//! D-Bus objects (`qml/share/ShareTarget.qml`). Pinned (our part): file, text, link and contact
 //! taken out, reach window, window asks which chat (only when a profile exists), chosen chat
-//! opens carrying them. Provider is a stub: whether phone offers app is a device question
-//! (`docs/HARBOUR.md`).
+//! opens carrying them, once: chat already open takes them on its page. Bus is a stub: whether
+//! phone offers app is a device question (`docs/HARBOUR.md`).
 
 // Qt harness: see qml_startup.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::needless_pass_by_value
-)]
+#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 
 mod common;
 
-/// Silica's `pageStack`, recorded: shared props are page props.
-#[derive(QObject, Default)]
-struct StackProbe {
-    base: qt_base_class!(trait QObject),
-    log: qt_property!(QString; NOTIFY log_changed),
-    log_changed: qt_signal!(),
-    push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
-    replace: qt_method!(fn(&mut self, page: QString, properties: QVariantMap)),
-    pop: qt_method!(fn(&mut self)),
-}
-
-impl StackProbe {
-    /// One line: page and its props. Read by name and type: `QVariantMap` has no iteration here.
-    fn note(&mut self, what: &str, page: &QString, properties: &QVariantMap) {
-        let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
-        let mut shown: Vec<String> = Vec::new();
-        let mut read = |key: &str, as_text: &dyn Fn(QVariant) -> Option<String>| {
-            if properties.contains(key.into()) {
-                let value = properties.value(key.into(), QVariant::default());
-                if let Some(text) = as_text(value) {
-                    shown.push(format!("{key}={text}"));
-                }
-            }
-        };
-        let number = |value: QVariant| u32::from_qvariant(value).map(|found| found.to_string());
-        let text = |value: QVariant| QString::from_qvariant(value).map(|found| found.to_string());
-        let flag = |value: QVariant| bool::from_qvariant(value).map(|found| found.to_string());
-        read("accountId", &number);
-        read("chatId", &number);
-        read("chatName", &text);
-        read("closeOnPick", &flag);
-        read("sharedFile", &text);
-        read("sharedText", &text);
-        let current = self.log.to_string();
-        self.log = format!("{current}{what}:{name}{{{}}};", shown.join(",")).into();
-        self.log_changed();
-    }
-
-    fn push(&mut self, page: QString, properties: QVariantMap) -> QVariant {
-        self.note("push", &page, &properties);
-        QVariant::default()
-    }
-
-    fn replace(&mut self, page: QString, properties: QVariantMap) {
-        self.note("replace", &page, &properties);
-    }
-
-    fn pop(&mut self) {
-        let current = self.log.to_string();
-        self.log = format!("{current}pop;").into();
-        self.log_changed();
-    }
-}
-
 /// Root stands in for window while `ShareTarget.qml` loads alone: a `Loader`-built component
 /// reads ids from file that loaded it, which is how it reaches `appWindow` in the real one.
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     Item {
         id: appWindow
 
@@ -84,20 +24,53 @@ const PROBE_QML: &str = r"
         property int accountId: 0
 
         function activate() { log += 'activate;' }
-        function shareInto(filePath, text) {
-            log += 'share:' + filePath + '|' + text + ';'
+        function shareInto(filePath, text) { log += 'share:' + filePath + '|' + text + ';' }
+
+        // Silica's stack: pages on it, bottom first; names, or the real chat page.
+        property QtObject pageStack: QtObject {
+            property var pages: []
+            property Item currentPage: null
+            property int depth: 0
+            property var given: ({})
+            function push(page, properties) {
+                given = properties
+                pages.push(('' + page).split('/').pop())
+                picker = asking.createObject(appWindow)
+                return picker
+            }
+            function replace(page, properties) { pages.pop(); return push(page, properties) }
+            property bool moving: false
+            function pop(to) {
+                if (moving) { return null }
+                do { pages.pop() } while (to && pages.length > 0 && pages[pages.length - 1] !== to)
+                return picker
+            }
+            function find(test) {
+                for (var i = pages.length - 1; i >= 0; i--) {
+                    var page = pages[i] === 'CallPage.qml' ? staying
+                               : typeof pages[i] === 'string' ? named : pages[i]
+                    if (test(page)) { return page }
+                }
+                return null
+            }
         }
+        property Item picker: null
+        // Any page but a chat.
+        Item { id: named; property int chatId: 3; property int accountId: 7 }
+        Item { id: staying; property bool pausesQuickActions: true }
+        Component { id: asking; Item { signal chatPicked(int chatId, string chatName) } }
 
         Loader { id: target }
         Loader { id: window }
+        Loader { id: chat }
 
-        function loadTarget(url) {
-            target.setSource(url, {})
-            return target.status === Loader.Ready ? 'ok' : 'load-failed'
-        }
-        function loadWindow(url) {
-            window.setSource(url, {})
-            return window.status === Loader.Ready ? 'ok' : 'load-failed'
+        function load(targetUrl, windowUrl, chatUrl) {
+            target.setSource(targetUrl, {})
+            window.setSource(windowUrl, {})
+            chat.setSource(chatUrl, { accountId: 7, chatId: 3, status: PageStatus.Active })
+            return [target, window, chat].every(function (one) {
+                return one.status === Loader.Ready
+            }) ? 'ok' : 'load-failed'
         }
         function findIn(node, name) {
             if (!node) { return null }
@@ -109,44 +82,84 @@ const PROBE_QML: &str = r"
             }
             return null
         }
-        // The platform handing something over, as the provider reports
-        // it: a file by path, a piece of text as data.
-        function shareFile(path) {
-            var provider = findIn(target.item, 'shareFiles')
-            if (!provider) { return 'missing:shareFiles' }
-            provider.triggered([{ type: 0, filePath: path }])
-            return 'ok'
+        /// Platform's call: a method's object, and what is shared as JSON.
+        function share(method, resources) {
+            findIn(target.item, method).share({ resources: JSON.parse(resources) })
+            var out = log
+            log = ''
+            return out
         }
-        function shareText(words) {
-            var provider = findIn(target.item, 'shareText')
-            if (!provider) { return 'missing:shareText' }
-            provider.triggered([{ type: 1, data: words }])
-            return 'ok'
-        }
-        function shareNothing() {
-            var provider = findIn(target.item, 'shareFiles')
-            if (!provider) { return 'missing:shareFiles' }
-            provider.triggered([])
-            return 'ok'
-        }
-        function said() { var out = log; log = ''; return out }
-        // The window's own side of it.
-        function setAccount(id) { window.item.accountId = id; return 'ok' }
-        function intoWindow(path, words) {
+        /// Window takes a share while `lower` is over the list (`chat`: chat 3, then names);
+        /// reader picks chat `chatId`.
+        /// Answers stack and what the new page was given.
+        function pick(account, lower, chatId, path, words) {
+            window.item.accountId = account
+            pageStack.given = {}
+            pageStack.pages = ['ChatListPage.qml'].concat(
+                lower.split(',').filter(String).map(function (name) {
+                    return name === 'chat' ? chat.item : name
+                }))
             window.item.shareInto(path, words)
-            return 'ok'
+            if (account > 0) {
+                var asked = pageStack.given
+                if (asked.accountId !== account || asked.closeOnPick !== false) {
+                    return 'wrong picker'
+                }
+                pageStack.given = {}
+                picker.chatPicked(chatId, 'Ada')
+            }
+            var names = pageStack.pages.map(function (page) {
+                return typeof page === 'string' ? page : 'open chat'
+            })
+            return names.join(',') + ' ' + JSON.stringify(pageStack.given)
         }
-        function openIt(chatId, name, path, words) {
-            window.item.openShared(chatId, name, path, words)
-            return 'ok'
+        function field(text) {
+            var item = findIn(chat.item, 'messageField')
+            if (text.length > 0) { item.text = text }
+            return item.text
         }
+        // What chats left with a reply or file unsent write to (`ConversationPage.leaveRest`).
+        function leftInChats() { return typeof window.item.leftInChats }
+        // What every play button plays through.
+        function sounds() { return typeof window.item.sounds.toggle }
+        function moving(on) { pageStack.moving = on === 'yes'; return 'ok' }
+        function attached() { return '' + chat.item.attachmentPath }
+        function named(path) { return chat.item.displayName(path) }
+        function edit(id, text) { chat.item.beginEdit(id, text); return 'ok' }
+        function cancelEdit() { chat.item.cancelEdit(); return 'ok' }
     }
 ";
 
+const PNG: &str = "/tmp/piirit-shared.png";
+const VCARD: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Lovelace;Ada\r\nEND:VCARD\r\n";
+
+struct Probe(QmlEngine);
+
+impl Probe {
+    fn call(&mut self, name: &str, args: &[&str]) -> String {
+        let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
+        let said = self.0.invoke_method(name.into(), &args);
+        QString::from_qvariant(said).unwrap_or_default().to_string()
+    }
+
+    fn pick(&mut self, account: i32, lower: &str, chat: i32, path: &str, words: &str) -> String {
+        let said = self.0.invoke_method(
+            "pick".into(),
+            &[
+                account.into(),
+                QString::from(lower).into(),
+                chat.into(),
+                QString::from(path).into(),
+                QString::from(words).into(),
+            ],
+        );
+        QString::from_qvariant(said).unwrap_or_default().to_string()
+    }
+}
+
 #[test]
-#[allow(clippy::too_many_lines)]
 fn what_is_shared_reaches_the_chat_the_reader_picks() {
-    let temp = std::env::temp_dir().join(format!("piirit-qml-share-{}", std::process::id()));
+    let temp = common::temp_tree("qml-share");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
@@ -155,167 +168,157 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     }
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(StackProbe::default());
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     common::register_dbus_enum();
     engine.set_object_property("core".into(), core_box.pinned());
-    engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.set_property(
         "rpcServerPath".into(),
         QString::from(env!("CARGO_BIN_EXE_fake-core-server")).into(),
     );
     engine.load_data(QByteArray::from(PROBE_QML));
+    let mut probe = Probe(engine);
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let target = format!("file://{}", tree.join("share/ShareTarget.qml").display());
-    let window = format!("file://{}", tree.join("piirit.qml").display());
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        record!(
-            "load-target",
-            call!("loadTarget", QString::from(target.clone()))
-        );
-        record!(
-            "file",
-            call!("shareFile", QString::from("/tmp/piirit-shared.png"))
-        );
-        record!("file-said", call!("said"));
-        record!("text", call!("shareText", QString::from("hello there")));
-        record!("text-said", call!("said"));
-        // Nothing shared: no chat to open.
-        record!("empty", call!("shareNothing"));
-        record!("empty-said", call!("said"));
-
-        record!(
-            "load-window",
-            call!("loadWindow", QString::from(window.clone()))
-        );
-    });
-
-    plan.after(2, move || unsafe {
-        // No profile yet: no chat to ask about.
-        record!(
-            "no-profile",
-            call!(
-                "intoWindow",
-                QString::from("/tmp/piirit-shared.png"),
-                QString::from("")
-            )
-        );
-        record!(
-            "no-profile-stack",
-            (*stack_ptr).pinned().borrow().log.to_string()
-        );
-        record!("account", call!("setAccount", 7));
-        record!(
-            "into",
-            call!(
-                "intoWindow",
-                QString::from("/tmp/piirit-shared.png"),
-                QString::from("")
-            )
-        );
-        record!(
-            "opened",
-            call!(
-                "openIt",
-                3,
-                QString::from("Ada"),
-                QString::from("/tmp/piirit-shared.png"),
-                QString::from("")
-            )
-        );
-        record!("stack", (*stack_ptr).pinned().borrow().log.to_string());
-        (*engine_ptr).quit();
-    });
-
-    plan.run();
-    engine.exec();
-
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let context = format!("steps: {steps:?}");
-
+    let url = |file: &str| format!("file://{}", tree.join(file).display());
     assert_eq!(
-        value("load-target"),
-        "ok",
-        "the share target did not load. {context}"
-    );
-    assert_eq!(
-        value("file-said"),
-        "activate;share:/tmp/piirit-shared.png|;",
-        "a shared file did not reach the window. {context}"
-    );
-    assert_eq!(
-        value("text-said"),
-        "activate;share:|hello there;",
-        "shared text did not reach the window. {context}"
-    );
-    assert_eq!(
-        value("empty-said"),
-        "",
-        "a share carrying nothing still opened the app. {context}"
-    );
-
-    assert_eq!(
-        value("load-window"),
-        "ok",
-        "the window did not load. {context}"
-    );
-    assert_eq!(
-        value("no-profile-stack"),
-        "",
-        "a share asked which chat to open before there was a profile to \
-         ask about. {context}"
-    );
-    let stack = value("stack");
-    assert!(
-        stack.contains("push:ChatPickerPage.qml{accountId=7,closeOnPick=false}"),
-        "the share did not ask which chat it was for, with the picker \
-         left standing for the chat to replace: {stack}. {context}"
-    );
-    assert!(
-        stack.contains(
-            "replace:ConversationPage.qml{accountId=7,chatId=3,chatName=Ada,\
-             sharedFile=/tmp/piirit-shared.png,sharedText=}"
+        probe.call(
+            "load",
+            &[
+                &url("share/ShareTarget.qml"),
+                &url("piirit.qml"),
+                &url("pages/ConversationPage.qml"),
+            ],
         ),
-        "the chosen chat was not opened carrying what was shared: {stack}. \
-         {context}"
+        "ok"
     );
+
+    what_the_platform_hands_over(&mut probe, &temp.join("cache"));
+    what_the_window_does_with_it(&mut probe);
+}
+
+fn what_the_platform_hands_over(probe: &mut Probe, cache: &std::path::Path) {
+    let took = |file: &str, text: &str| format!("activate;share:{file}|{text};");
+    // Gallery, file manager: plain path. File URL: some apps.
+    let png = format!("[\"{PNG}\"]");
+    assert_eq!(probe.call("share", &["shareFiles", &png]), took(PNG, ""));
+    let png_url = format!("[\"file://{PNG}\"]");
+    assert_eq!(
+        probe.call("share", &["shareFiles", &png_url]),
+        took(&format!("file://{PNG}"), "")
+    );
+    // Notes: text with a name of its own.
+    let note = r#"[{"data": "hello there", "name": "note.txt", "type": "text/plain"}]"#;
+    assert_eq!(
+        probe.call("share", &["shareText", note]),
+        took("", "hello there")
+    );
+    // Browser's link: no `name`, no `data` (#556). Sheet's both entries.
+    let link =
+        r#"[{"type": "text/x-url", "linkTitle": "A page", "status": "https://example.org/"}]"#;
+    for method in ["shareText", "shareFiles"] {
+        assert_eq!(
+            probe.call("share", &[method, link]),
+            took("", "https://example.org/"),
+            "{method}"
+        );
+    }
+    // Nothing shared: no chat to open.
+    assert_eq!(probe.call("share", &["shareFiles", "[]"]), "");
+    assert_eq!(probe.call("share", &["shareText", "[{}, null]"]), "");
+
+    // People's contact: a file, not its code in message field (#558). Twice: first one may wait
+    // on another chat's bar.
+    let captures = cache.join("piirit/piirit/captures");
+    let contact = serde_json::json!([
+        {"name": "AdaLovelace.vcf", "data": VCARD, "type": "text/x-vcard"}
+    ])
+    .to_string();
+    for name in ["AdaLovelace.vcf", "AdaLovelace-2.vcf"] {
+        let file = captures.join(name);
+        assert_eq!(
+            probe.call("share", &["shareText", &contact]),
+            took(&file.to_string_lossy(), "")
+        );
+        assert_eq!(std::fs::read_to_string(file).expect("card"), VCARD);
+    }
+    // Notes' vNote: a file too.
+    let vnote = serde_json::json!([{"name": "Milk.vnt", "data": "BEGIN:VNOTE"}]).to_string();
+    assert_eq!(
+        probe.call("share", &["shareText", &vnote]),
+        took(&captures.join("Milk.vnt").to_string_lossy(), "")
+    );
+    // Known by type alone.
+    let unnamed = serde_json::json!([{"data": VCARD, "type": "text/vcard"}]).to_string();
+    assert_eq!(
+        probe.call("share", &["shareText", &unnamed]),
+        took(&captures.join("contact.vcf").to_string_lossy(), "")
+    );
+}
+
+fn what_the_window_does_with_it(probe: &mut Probe) {
+    assert_eq!(probe.call("leftInChats", &[]), "object");
+    assert_eq!(probe.call("sounds", &[]), "function");
+    // No profile yet: no chat to ask about.
+    assert_eq!(probe.pick(0, "", 3, PNG, ""), "ChatListPage.qml {}");
+    // Chat not open: its page over the list, carrying the file.
+    let opened = probe.pick(7, "", 3, PNG, "");
+    let (stack, given) = opened.split_once(' ').expect("stack and properties");
+    assert_eq!(stack, "ChatListPage.qml,ConversationPage.qml");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(given).expect("properties"),
+        serde_json::json!({
+            "accountId": 7, "chatId": 3, "chatName": "Ada", "sharedFile": PNG, "sharedText": ""
+        })
+    );
+
+    // Under the picker already: back to its page, no second one (#555).
+    let back = "ChatListPage.qml,open chat {}";
+    assert_eq!(probe.pick(7, "chat", 3, PNG, ""), back);
+    assert_eq!(probe.call("attached", &[]), PNG);
+    // Named as sent (`local_path`): '%' decoded in a file URL alone (#465).
+    assert_eq!(probe.call("named", &["/tmp/a%20b.jpg"]), "a%20b.jpg");
+    assert_eq!(probe.call("named", &["file:///tmp/a%20b.jpg"]), "a b.jpg");
+    // Pages still moving, Silica refuses: picker stays, nothing taken.
+    probe.call("moving", &["yes"]);
+    assert_eq!(
+        probe.pick(7, "chat", 3, "/tmp/other.png", ""),
+        "ChatListPage.qml,open chat,ChatPickerPage.qml {}"
+    );
+    probe.call("moving", &["no"]);
+    assert_eq!(probe.call("attached", &[]), PNG);
+    // Text after what is typed; file stays.
+    probe.call("field", &["typed"]);
+    assert_eq!(probe.pick(7, "chat", 3, "", "shared"), back);
+    assert_eq!(probe.call("field", &[""]), "typed\nshared");
+    assert_eq!(probe.call("attached", &[]), PNG);
+    // Editing: edit's text untouched, share waits under it.
+    probe.0.invoke_method(
+        "edit".into(),
+        &[5.into(), QString::from("sent words").into()],
+    );
+    assert_eq!(probe.pick(7, "chat", 3, "", "more"), back);
+    assert_eq!(probe.call("field", &[""]), "sent words");
+    probe.call("cancelEdit", &[]);
+    assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore");
+
+    // Further down, under its contact's page: that page goes, words are not there twice (#601).
+    assert_eq!(probe.pick(7, "chat,ContactPage.qml", 3, "", "last"), back);
+    assert_eq!(probe.call("field", &[""]), "typed\nshared\nmore\nlast");
+
+    // Another chat, or same number in another profile: a page of its own.
+    let own = "ChatListPage.qml,open chat,ConversationPage.qml ";
+    assert!(probe.pick(7, "chat", 4, PNG, "").starts_with(own));
+    assert!(probe.pick(8, "chat", 3, PNG, "").starts_with(own));
+    // Its call over it: call page stays, closing it hangs up.
+    assert!(probe
+        .pick(7, "chat,CallPage.qml", 3, PNG, "")
+        .starts_with("ChatListPage.qml,open chat,CallPage.qml,ConversationPage.qml "));
 }

@@ -14,36 +14,55 @@ Item {
     /// Ms without fresh fix until `lost`.
     property int staleAfter: 15000
     property alias sourceName: source.objectName
-    property alias position: source.position
 
-    /// Fresh fix in hand.
-    property bool fresh: false
+    /// Fresh fix in hand: { latitude, longitude, accuracy (0 unknown), at (ms) }, null none.
+    /// Values, not source's object: that one takes stale, lost positions too.
+    property var place: null
     /// Looking, nothing fresh for `staleAfter`: location likely off.
     property bool lost: false
     /// Source refuses: location off at start, or no access. NoError is 3, not 0 (Qt's enum).
     readonly property bool failed: source.sourceError !== PositionSource.NoError || !source.valid
-    readonly property bool ready: root.fresh && !root.failed
+    readonly property bool ready: root.place !== null && !root.failed
 
     /// Fresh fix; accuracy 0 unknown.
     signal fix(real latitude, real longitude, real accuracy)
 
     function take(position) {
-        if (!position.latitudeValid || !position.longitudeValid) {
+        var place = {
+            latitude: position.coordinate.latitude,
+            longitude: position.coordinate.longitude,
+            accuracy: position.horizontalAccuracyValid ? position.horizontalAccuracy : 0,
+            at: position.timestamp.getTime()
+        }
+        // Refused: one in hand stays, for its own time.
+        if (!position.latitudeValid || !position.longitudeValid || !root.recent(place)) {
             return
         }
-        // No timestamp: NaN, not fresh.
-        if (!(Date.now() - position.timestamp.getTime() <= 60000)) {
-            return
-        }
-        root.fresh = true
+        root.place = place
         root.lost = false
         stale.restart()
-        root.fix(position.coordinate.latitude, position.coordinate.longitude,
-                 position.horizontalAccuracyValid ? position.horizontalAccuracy : 0)
+        root.fix(place.latitude, place.longitude, place.accuracy)
     }
 
+    /// No timestamp: NaN, not recent.
+    function recent(place) {
+        return Date.now() - place.at <= 60000
+    }
+
+    /// Place, if recent still: phone may have slept, timer with it.
+    function current() {
+        if (root.place !== null && !root.recent(root.place)) {
+            root.place = null
+        }
+        return root.place
+    }
+
+    /// Tests set it.
+    property bool appActive: Qt.application.state === Qt.ApplicationActive
+    onAppActiveChanged: root.current()
+
     function reset() {
-        root.fresh = false
+        root.place = null
         root.lost = false
         if (root.active) {
             stale.restart()
@@ -67,7 +86,7 @@ Item {
         id: stale
         interval: root.staleAfter
         onTriggered: {
-            root.fresh = false
+            root.place = null
             root.lost = true
         }
     }

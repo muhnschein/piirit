@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -108,6 +109,56 @@ const UNREAD_EVENT_KINDS: &[&str] = &[
 /// Kinds `relay` turns into typed signals. Keep in step by hand.
 const SIGNALLED_EVENT_KINDS: &[&str] = &["ConfigureProgress", "Error", "ImexProgress"];
 
+/// Remove thumbnails of files `events` say are gone. Core keeps a deleted message's file for a day
+/// if written or read in the last hour, and doesn't say which: thumbnails of all such files go,
+/// one still needed is made again.
+fn forget_thumbnails(rpc: &Arc<RpcClient>, events: &[CoreEvent]) {
+    let mut gone: Vec<String> = Vec::new();
+    let mut accounts: BTreeSet<u32> = BTreeSet::new();
+    for event in events {
+        match json::str_at(&event.event, "kind") {
+            "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_string()),
+            "MsgDeleted" | "ChatDeleted" => {
+                accounts.insert(event.context_id);
+            }
+            _ => {}
+        }
+    }
+    if gone.is_empty() && accounts.is_empty() {
+        return;
+    }
+    let rpc = rpc.clone();
+    tokio::spawn(async move {
+        for account in accounts {
+            let mut files = blob_files(&rpc, account).await;
+            files.retain(|file| crate::thumbnails::is_recent(file));
+            gone.append(&mut files);
+        }
+        tokio::task::spawn_blocking(move || {
+            for file in &gone {
+                crate::thumbnails::forget(file);
+            }
+        });
+    });
+}
+
+/// Files in `account_id`'s blob dir; none if unreadable.
+async fn blob_files(rpc: &RpcClient, account_id: u32) -> Vec<String> {
+    let dir = rpc
+        .call::<_, Option<String>>("get_blob_dir", (account_id,))
+        .await
+        .ok()
+        .flatten();
+    let Some(Ok(mut entries)) = dir.map(std::fs::read_dir) else {
+        return Vec::new();
+    };
+    let mut files = Vec::new();
+    while let Some(Ok(entry)) = entries.next() {
+        files.push(entry.path().to_string_lossy().into_owned());
+    }
+    files
+}
+
 /// Cross to Qt thread only if `core_event` or `relay` reads it.
 fn is_relayed(kind: &str) -> bool {
     HANDLED_EVENT_KINDS.contains(&kind)
@@ -156,11 +207,96 @@ pub fn server_pid() -> Option<u32> {
         .and_then(|(rpc, _)| rpc.pid())
 }
 
+/// Exit wait for core to take a message: photo is shrunk first, seconds on a phone, and till then
+/// is stored nowhere.
+const SEND_TAKEN_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Exit wait for stored messages to go out. Short: what is left goes on next start, and Piirit
+/// can't be opened again while this one is closing.
+const SEND_GONE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Between looks at both.
+const SEND_POLL: Duration = Duration::from_millis(50);
+
+/// `get_connectivity` below this: no network.
+const CONNECTING: u32 = 2000;
+
+/// Messages handed to core, not answered yet.
+static OPEN_SENDS: AtomicUsize = AtomicUsize::new(0);
+
+/// Account last message went from; 0: none sent this run.
+static SENT_FROM: AtomicU32 = AtomicU32::new(0);
+
+/// Qt loop is over: no page takes answers any more.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn closing() -> bool {
+    CLOSING.load(Ordering::SeqCst)
+}
+
+/// One message on its way to core; hold until answered. Exit waits for it.
+pub(crate) struct OpenSend(());
+
+impl OpenSend {
+    pub(crate) fn new(account_id: u32) -> Self {
+        OPEN_SENDS.fetch_add(1, Ordering::SeqCst);
+        SENT_FROM.store(account_id, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for OpenSend {
+    fn drop(&mut self) {
+        OPEN_SENDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Until what was sent this run is stored and, with network, out.
+async fn sends_done(rpc: &RpcClient) {
+    let account_id = SENT_FROM.load(Ordering::SeqCst);
+    if account_id == 0 {
+        return;
+    }
+    let taken = async {
+        while OPEN_SENDS.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    if tokio::time::timeout(SEND_TAKEN_TIMEOUT, taken)
+        .await
+        .is_err()
+    {
+        eprintln!("piirit: a message was not stored in time; stopping the core anyway");
+        return;
+    }
+    let gone = async {
+        // Core that can't say: no reason to stay.
+        while !rpc
+            .call_unit::<bool>("is_sending_finished")
+            .await
+            .unwrap_or(true)
+        {
+            let network: u32 = rpc
+                .call("get_connectivity", (account_id,))
+                .await
+                .unwrap_or_default();
+            if network < CONNECTING {
+                return;
+            }
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    // Late: goes out on next start.
+    tokio::time::timeout(SEND_GONE_TIMEOUT, gone).await.ok();
+}
+
 /// Stop server after Qt loop returns, bounded; else child dies only with last `RpcClient` (statics
 /// never drop). Ends live call first, telling peer: only here is window (call host) up and server
-/// not yet gone. False: a call did not end in time (or the stop itself overran).
+/// not yet gone; then waits for messages being sent. False: a call did not end in time (or the
+/// stop itself overran).
 #[must_use]
 pub fn shutdown() -> bool {
+    CLOSING.store(true, Ordering::SeqCst);
     let Some((rpc, runtime)) = CONNECTION
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -177,6 +313,7 @@ pub fn shutdown() -> bool {
         if !ended {
             eprintln!("piirit: a call did not end in time; stopping the core anyway");
         }
+        sends_done(&rpc).await;
         if let Err(err) = rpc.shutdown().await {
             eprintln!("piirit: stopping the core: {err}");
         }
@@ -185,7 +322,12 @@ pub fn shutdown() -> bool {
     });
     // Timeout quits without goodbye.
     done_rx
-        .recv_timeout(CALL_END_TIMEOUT.saturating_add(SHUTDOWN_TIMEOUT))
+        .recv_timeout(
+            CALL_END_TIMEOUT
+                .saturating_add(SEND_TAKEN_TIMEOUT)
+                .saturating_add(SEND_GONE_TIMEOUT)
+                .saturating_add(SHUTDOWN_TIMEOUT),
+        )
         .unwrap_or(false)
 }
 
@@ -271,6 +413,10 @@ pub struct DeltaChatCore {
 
     /// All accounts known to core.
     pub account_list: qt_property!(RefCell<AccountListModel>; CONST),
+    /// Configured ones in `account_list`: failed "Add profile" leaves an account that is none.
+    pub profile_count: qt_property!(u32; NOTIFY profile_count_changed),
+    /// `profile_count` changed.
+    pub profile_count_changed: qt_signal!(),
 
     /// Core `download_limit`: attachments over this many bytes fetched on request; 0: all. Future
     /// messages only. Reader's, all accounts: written on set and on list reads to accounts lacking
@@ -331,6 +477,9 @@ pub struct DeltaChatCore {
     /// Core `maybe_network` hint: wi-fi/mobile switch kills connection silently, noticed only at
     /// IDLE timeout (5 min); this reconnects now.
     pub maybe_network: qt_method!(fn(&mut self)),
+
+    /// Whether an update replaced app's files since it started. See `update.rs`.
+    pub was_updated: qt_method!(fn(&self) -> bool),
 
     /// Default chatmail server's `dcaccount:` payload.
     pub default_provider_qr: qt_method!(fn(&mut self) -> QString),
@@ -687,7 +836,7 @@ impl DeltaChatCore {
 
     /// Move profile from old app name, once. Best effort: confined app can't see old dir. Never
     /// overwrites.
-    fn adopt_legacy_accounts(legacy: &std::path::Path, wanted: &std::path::Path) {
+    fn adopt_legacy_accounts(legacy: &Path, wanted: &Path) {
         if wanted.exists() || !legacy.is_dir() {
             return;
         }
@@ -731,6 +880,7 @@ impl DeltaChatCore {
             let (mut events, _handle) = spawn_event_loop(rpc.clone());
             let mut arrived = Vec::new();
             while events.recv_many(&mut arrived, EVENT_BATCH_LIMIT).await > 0 {
+                forget_thumbnails(&rpc, &arrived);
                 let batch: Vec<CoreEvent> = arrived
                     .drain(..)
                     .filter(|event| {
@@ -874,11 +1024,18 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
+            // Core drops whole dir, naming no file: listed while there.
+            let files = blob_files(&rpc, account_id).await;
             let result = rpc
                 .call::<_, ()>("remove_account", (account_id,))
                 .await
                 .map_err(|err| err.to_string());
             done(result);
+            tokio::task::spawn_blocking(move || {
+                for file in files.iter().filter(|file| !Path::new(file).exists()) {
+                    crate::thumbnails::forget(file);
+                }
+            });
         });
     }
 
@@ -1094,6 +1251,10 @@ impl DeltaChatCore {
                         let resume_account_id = resume_account(&items, selected);
                         let ids: Vec<u32> = items.iter().map(|item| item.account_id).collect();
                         reconcile_accounts(&mut this.borrow_mut().account_list.borrow_mut(), items);
+                        if this.borrow().profile_count != configured_count {
+                            this.borrow_mut().profile_count = configured_count;
+                            this.borrow().profile_count_changed();
+                        }
                         this.borrow().apply_settings(&ids);
                         this.borrow()
                             .accounts_refreshed(configured_count, resume_account_id);
@@ -1307,6 +1468,11 @@ impl DeltaChatCore {
         runtime.spawn(async move {
             rpc.call_unit::<()>("maybe_network").await.ok();
         });
+    }
+
+    /// Whether app's installed files are newer than running app.
+    pub fn was_updated(&self) -> bool {
+        crate::update::replaced()
     }
 
     /// `dcaccount:` payload, default chatmail server.

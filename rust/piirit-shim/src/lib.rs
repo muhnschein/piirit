@@ -54,6 +54,7 @@ mod media;
 mod mic_watch;
 mod models;
 mod mute;
+mod notification_hints;
 mod page_preview;
 #[cfg(test)]
 mod parser_checks;
@@ -69,12 +70,16 @@ mod saver;
 mod search;
 mod second_device;
 mod signup;
+mod thumbnails;
 mod transcripts;
 mod transports;
+mod unread;
+mod update;
 mod video;
 mod video_sizes;
 mod voice;
 mod web_profile;
+mod webp;
 mod webxdc;
 mod webxdc_host;
 
@@ -99,6 +104,7 @@ pub use crate::location::LiveLocation;
 pub use crate::maps::LocationMap;
 pub use crate::mic_watch::{MicState, MicWatch, MicWatcher};
 pub use crate::mute::MuteState;
+pub use crate::notification_hints::NotificationHints;
 pub use crate::pictures::{install as install_pictures, render as render_picture};
 pub use crate::pinned::PinnedMessages;
 pub use crate::prefetch::ChatPrefetch;
@@ -114,12 +120,15 @@ pub use crate::transcripts::{
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
+pub use crate::update::remember as remember_installed;
 pub use crate::video::{recodes_running, VideoTurn};
 pub use crate::web_profile::{prepare as prepare_web_engine, prepared as web_engine_prepared};
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.
+#[allow(clippy::too_many_lines)] // One line per type.
 pub fn register_qml_types() {
+    webp::install();
     // `c"..."` literals need Rust 1.77; Sailfish floor is 1.75.
     let (Ok(uri), Ok(messages), Ok(list)) = (
         std::ffi::CStr::from_bytes_with_nul(b"Piirit\0"),
@@ -184,7 +193,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let Ok(attached_file) = std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0") else {
+    let (Ok(attached_file), Ok(notification_hints)) = (
+        std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0"),
+    ) else {
         return;
     };
     qmetaobject::qml_register_type::<ChatMessages>(uri, 1, 0, messages);
@@ -218,6 +230,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<VideoTurn>(uri, 1, 0, video_turn);
     qmetaobject::qml_register_type::<ContactCard>(uri, 1, 0, contact_card);
     qmetaobject::qml_register_type::<AttachedFile>(uri, 1, 0, attached_file);
+    qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

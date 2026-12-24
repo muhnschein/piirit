@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Még nincs névjegy</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Senki sem felel meg</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -502,6 +506,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Incoming video call</source>
         <translation>Bejövő videohívás</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera nem elérhető.</translation>
     </message>
 </context>
 <context>
@@ -794,6 +803,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Értesítések</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Kilépés és törlés</translation>
     </message>
 </context>
 <context>
@@ -1108,6 +1122,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Nem található az eredeti üzenet</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Csatorna</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1345,18 +1364,6 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <translation>Néhány személyt nem sikerült hozzáadni.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>A csoport létrejött, de néhány személyt nem sikerült hozzáadni.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>A csoport létrejött, de a képét nem sikerült beállítani.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>A csatorna létrejött, de a képét nem sikerült beállítani.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>A fájlt nem sikerült menteni.</translation>
     </message>
@@ -1438,6 +1445,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Ez a telefon nem tudja megjeleníteni ezt a videót.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1498,6 +1510,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Settings</source>
         <translation>Beállítások</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Kilépés a csatornából</translation>
     </message>
 </context>
 <context>
@@ -1615,6 +1632,15 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Kilép innen: %1? Csak egy tag tudja visszavenni Önt.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Kilépés a csatornából</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kilépsz innen: %1? Az újbóli csatlakozáshoz szükséged lesz a meghívójára.</translation>
     </message>
 </context>
 <context>
@@ -1974,6 +2000,10 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Névjegy hozzáadásához használja a csevegéslistában a „QR-kód” menüpontot.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Senki sem felel meg</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2071,6 +2101,16 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>A nevet a csatorna minden tagja látja</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>A csoport létrejött, de nem sikerült hozzáadni: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>A képet nem sikerült beállítani.</translation>
     </message>
 </context>
 <context>
@@ -2663,6 +2703,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Transferring…</source>
         <translation>Átvitel…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Ha a másik eszközön Piirit fut, nyisd meg a „Profilok” oldalt, tartsd nyomva a profilt, és koppints a „Második eszköz hozzáadása” lehetőségre.</translation>
     </message>
 </context>
 <context>
@@ -3852,6 +3897,11 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Felvétel %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Hangüzenet</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3938,6 +3988,11 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>A Piirit nem tudta letiltani az alkalmazás internet-hozzáférését.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Az alkalmazás nem tudta elküldeni az utolsó módosításodat.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3965,6 +4020,18 @@ Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és to
     <message>
         <source>Set up your profile</source>
         <translation>Állítsa be a profilját</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>A Piirit frissült</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Indítsd újra a Piiritet.</translation>
     </message>
 </context>
 </TS>

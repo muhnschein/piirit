@@ -3,7 +3,9 @@ import QtQuick 2.0
 // Silica multi-line field: grows with text; return inserts line break.
 // `implicitHeight` grows per line; conversation caps it at page share.
 Item {
-    property string text: ""
+    // Real editor: turns no-break space plain, as Silica's.
+    property alias text: editor.text
+    TextEdit { id: editor; visible: false }
     property string label
     property string placeholderText
     property string description
@@ -18,6 +20,10 @@ Item {
     property color placeholderColor: "#a0a0a0"
     // Read-only: no focus unless set.
     property bool focusOnClick: !readOnly
+    // As Silica's `TextBase`: item loses focus on a tap outside it, unless kept.
+    property int focusOutBehavior: FocusBehavior.ClearItemFocus
+    // Word in keyboard, not in `text` yet.
+    property bool inputMethodComposing: false
     // Selection as Silica keeps; `select` and kin set it.
     property int selectionStart: 0
     property int selectionEnd: 0

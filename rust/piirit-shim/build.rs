@@ -1,6 +1,6 @@
 //! Compile C++ of `cpp!` in `src/recorder.rs`, `src/pictures.rs`, `src/mic_watch.rs`,
-//! `src/transcripts/download.rs`, `src/video_sizes.rs`, `src/web_profile.rs`; link
-//! `QtMultimedia`, libpulse, `QtNetwork` they call.
+//! `src/transcripts/download.rs`, `src/video_sizes.rs`, `src/web_profile.rs`, `src/webp.rs`,
+//! `src/notification_hints.rs`; link `QtMultimedia`, libpulse, `QtNetwork` they call.
 //!
 //! As `piirit-app/build.rs`: against Qt qttypes found. Sailfish: target's Qt via
 //! `QT_INCLUDE_PATH`, `QT_LIBRARY_PATH`.
@@ -13,10 +13,12 @@ fn main() {
     println!("cargo:rerun-if-changed=src/recorder.rs");
     println!("cargo:rerun-if-changed=src/pictures.rs");
     println!("cargo:rerun-if-changed=src/mic_watch.rs");
+    println!("cargo:rerun-if-changed=src/notification_hints.rs");
     println!("cargo:rerun-if-changed=src/transcripts.rs");
     println!("cargo:rerun-if-changed=src/transcripts/download.rs");
     println!("cargo:rerun-if-changed=src/video_sizes.rs");
     println!("cargo:rerun-if-changed=src/web_profile.rs");
+    println!("cargo:rerun-if-changed=src/webp.rs");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR");

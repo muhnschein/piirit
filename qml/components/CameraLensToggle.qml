@@ -10,6 +10,10 @@ import "../js/Viewfinder.js" as Viewfinder
 Grid {
     id: toggle
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     /// Ids from Viewfinder.camerasFacing.
     property var cameras: []
     property string current: ""
@@ -39,13 +43,13 @@ Grid {
                 radius: width / 2
                 color: Qt.rgba(0, 0, 0, 0.3)
                 border.width: 2
-                border.color: parent.lit ? Theme.highlightColor : "white"
+                border.color: parent.lit ? toggle.highlight : "white"
             }
 
             Label {
                 objectName: "lensLabel" + index
                 anchors.centerIn: parent
-                color: parent.lit ? Theme.highlightColor : "white"
+                color: parent.lit ? toggle.highlight : "white"
                 font.pixelSize: Theme.fontSizeSmall
                 text: Viewfinder.lensLabel(toggle.labels, index)
             }

@@ -34,6 +34,8 @@ Page {
 
     /// No quick actions: jump drops code mid-read. See piirit.qml.
     readonly property bool pausesQuickActions: true
+    /// Tapped notification leaves, unless code is being acted on.
+    readonly property bool staysForTap: page.joining
 
     property int accountId
     property string errorMessage: ""

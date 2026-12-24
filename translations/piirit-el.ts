@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Δεν υπάρχουν ακόμη επαφές</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Κανείς δεν ταιριάζει</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -503,6 +507,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Εισερχόμενη βιντεοκλήση</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Η κάμερα δεν είναι διαθέσιμη.</translation>
     </message>
 </context>
 <context>
@@ -796,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Ειδοποιήσεις</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Αποχώρηση και διαγραφή</translation>
     </message>
 </context>
 <context>
@@ -1113,6 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Το αρχικό μήνυμα δεν βρέθηκε</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Κανάλι</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1351,18 +1370,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Δεν ήταν δυνατή η προσθήκη ορισμένων ατόμων.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>Η ομάδα δημιουργήθηκε, αλλά δεν ήταν δυνατή η προσθήκη ορισμένων ατόμων.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>Η ομάδα δημιουργήθηκε, αλλά δεν ήταν δυνατός ο ορισμός της εικόνας της.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>Το κανάλι δημιουργήθηκε, αλλά δεν ήταν δυνατός ο ορισμός της εικόνας του.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Δεν ήταν δυνατή η αποθήκευση του αρχείου.</translation>
     </message>
@@ -1445,6 +1452,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Αυτό το τηλέφωνο δεν μπορεί να εμφανίσει αυτό το βίντεο.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1506,6 +1518,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>Ρυθμίσεις</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Αποχώρηση από το κανάλι</translation>
     </message>
 </context>
 <context>
@@ -1623,6 +1640,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Αποχώρηση από %1; Μόνο ένα μέλος μπορεί να σας ξαναπροσθέσει.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Αποχώρηση από το κανάλι</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Αποχώρηση από το κανάλι %1; Για να συμμετάσχετε ξανά θα χρειαστείτε την πρόσκλησή του.</translation>
     </message>
 </context>
 <context>
@@ -1986,6 +2012,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Για να προσθέσετε επαφή, χρησιμοποιήστε το «Κωδικός QR» στη λίστα συνομιλιών.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Κανείς δεν ταιριάζει</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2084,6 +2114,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Όλοι στο κανάλι βλέπουν το όνομα</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Η ομάδα δημιουργήθηκε χωρίς: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Δεν ήταν δυνατός ο ορισμός της εικόνας.</translation>
     </message>
 </context>
 <context>
@@ -2677,6 +2717,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>Μεταφορά…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Αν η άλλη συσκευή τρέχει το Piirit, πήγαινε στα «Προφίλ», πάτα παρατεταμένα το προφίλ και μετά «Προσθήκη δεύτερης συσκευής».</translation>
     </message>
 </context>
 <context>
@@ -3867,6 +3912,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Εγγραφή %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Φωνητικό μήνυμα</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3953,6 +4003,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Το Piirit δεν μπόρεσε να αποκλείσει την πρόσβαση αυτής της εφαρμογής στο διαδίκτυο.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Η εφαρμογή δεν μπόρεσε να στείλει την τελευταία σου αλλαγή.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3980,6 +4035,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>Ρυθμίστε το προφίλ σας</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Το Piirit ενημερώθηκε</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Επανεκκινήστε το Piirit.</translation>
     </message>
 </context>
 </TS>

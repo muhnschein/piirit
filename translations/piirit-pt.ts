@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ainda sem contactos</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ninguém corresponde</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -503,6 +507,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Incoming video call</source>
         <translation>Chamada de vídeo recebida</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Camera indisponivel.</translation>
     </message>
 </context>
 <context>
@@ -796,6 +805,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Notificações</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Sair e eliminar</translation>
     </message>
 </context>
 <context>
@@ -1113,6 +1127,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Mensagem original não encontrada</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Canal</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1351,18 +1370,6 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <translation>Não foi possível adicionar algumas pessoas.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>O grupo foi criado, mas não foi possível adicionar algumas pessoas.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>O grupo foi criado, mas não foi possível definir a sua imagem.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>O canal foi criado, mas não foi possível definir a sua imagem.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Não foi possível guardar o ficheiro.</translation>
     </message>
@@ -1445,6 +1452,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Este telefone não consegue mostrar este vídeo.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1506,6 +1518,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Settings</source>
         <translation>Definições</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Sair do canal</translation>
     </message>
 </context>
 <context>
@@ -1623,6 +1640,15 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Sair de %1? Só um membro o pode voltar a juntar.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Sair do canal</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Sair de %1? Vai precisar do convite para voltar a entrar.</translation>
     </message>
 </context>
 <context>
@@ -1986,6 +2012,10 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Use «Código QR» na lista de conversas para adicionar um contacto.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ninguém corresponde</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2084,6 +2114,16 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Todos no canal veem o nome</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>O grupo foi criado sem %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Não foi possível definir a imagem.</translation>
     </message>
 </context>
 <context>
@@ -2677,6 +2717,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
     <message>
         <source>Transferring…</source>
         <translation>A transferir…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Se o outro dispositivo usar o Piirit, vá a Perfis, mantenha o perfil premido e toque em «Adicionar um segundo dispositivo».</translation>
     </message>
 </context>
 <context>
@@ -3867,6 +3912,11 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>A gravar %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Mensagem de voz</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3953,6 +4003,11 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>O Piirit não conseguiu bloquear o acesso à internet desta aplicação.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>A aplicação não conseguiu enviar a sua última alteração.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3980,6 +4035,18 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
     <message>
         <source>Set up your profile</source>
         <translation>Configure o seu perfil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>O Piirit foi atualizado</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Reinicie o Piirit.</translation>
     </message>
 </context>
 </TS>

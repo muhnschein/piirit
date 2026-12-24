@@ -16,12 +16,6 @@ function words(reason) {
         return qsTr("This is not an invite code or invite link.")
     case "people not added":
         return qsTr("Some people could not be added.")
-    case "group without people":
-        return qsTr("The group was created, but some people could not be added.")
-    case "group without picture":
-        return qsTr("The group was created, but its picture could not be set.")
-    case "channel without picture":
-        return qsTr("The channel was created, but its picture could not be set.")
     case "nothing was recorded":
         return qsTr("Nothing was recorded.")
     case "not saved":

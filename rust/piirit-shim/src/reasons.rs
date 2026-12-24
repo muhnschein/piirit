@@ -5,12 +5,6 @@
 pub(crate) const NOT_AN_INVITE: &str = "not an invite";
 /// Existing group took some of the picked people, or none.
 pub(crate) const PEOPLE_NOT_ADDED: &str = "people not added";
-/// New group is there, some picked people not in it.
-pub(crate) const GROUP_WITHOUT_PEOPLE: &str = "group without people";
-/// New group is there, its picture not.
-pub(crate) const GROUP_WITHOUT_PICTURE: &str = "group without picture";
-/// New channel is there, its picture not.
-pub(crate) const CHANNEL_WITHOUT_PICTURE: &str = "channel without picture";
 /// File could not be written.
 pub(crate) const NOT_SAVED: &str = "not saved";
 /// File could not be written: no space.
@@ -36,9 +30,6 @@ mod tests {
         for reason in [
             NOT_AN_INVITE,
             PEOPLE_NOT_ADDED,
-            GROUP_WITHOUT_PEOPLE,
-            GROUP_WITHOUT_PICTURE,
-            CHANNEL_WITHOUT_PICTURE,
             NOT_SAVED,
             STORAGE_FULL,
             "not started",

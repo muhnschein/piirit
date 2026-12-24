@@ -13,6 +13,8 @@ Page {
     property int accountId
     property int chatId
     property string chatName
+    /// Chat's own page: tap for this chat comes back to it (ChatListPage.openedChat).
+    readonly property bool holdsChat: true
     /// Search-found message to open at. 0: newest.
     property int findMessageId: 0
 
@@ -22,6 +24,7 @@ Page {
         account_id: page.accountId
         // Visible messages decide read.
         reading_history: !page.readerIsLooking
+        in_front: page.inFront
         // Reader setting: strip tracking params from links.
         clean_links: Settings.cleanLinks === true
         // Outgoing media quality: video shrunk to this before send.
@@ -30,6 +33,7 @@ Page {
         pending_file: page.editing ? "" : page.attachmentPath
         onError: {
             page.errorMessage = message
+            page.editWaiting = false
             // Send refused (other errors leave it running): file stays on bar, not retried; voice
             // message discarded, else lingers on phone.
             if (!messages.sending) {
@@ -38,7 +42,12 @@ Page {
                 }
                 page.dropVoice()
                 var file = page.sendFile
+                var text = page.sendText
                 page.endSend()
+                // Unsent words again, under an edit too.
+                if (text.length > 0) {
+                    messages.save_draft(page.editing ? page.stashedDraft : textField.text)
+                }
                 // Taken off bar meanwhile: nothing else knows of it.
                 if (file !== page.attachmentPath) {
                     captures.discard(file)
@@ -77,16 +86,21 @@ Page {
         onPreparing_changed: sharedSend.restart()
         onLoaded_changed: sharedSend.restart()
         // Edit is not a send: field restored after.
-        onEdited: page.finishEdit()
+        onEdited: page.finishEdit(message_id)
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
         // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
         onDraft_changed: {
             if (!page.draftApplied && !page.editing && messages.draft.length > 0
                     && textField.text.length === 0) {
-                textField.text = messages.draft
+                page.fillField(messages.draft)
                 page.draftApplied = true
             }
+        }
+        // Shared text goes after what waits here unsent.
+        onDraft_read: {
+            page.addShared("", page.sharedText)
+            page.sharedText = ""
         }
     }
 
@@ -97,19 +111,38 @@ Page {
     /// ChatListPage.capture).
     property string sharedFile: ""
     property string sharedText: ""
+    /// Said of a group just made: who, or that its picture, core refused.
+    property string madeWithout: ""
     /// Shared file sent without send button (camera quick action "send at
     /// once"). Read at creation.
     property bool sendShared: false
 
     Component.onCompleted: {
         messages.chat_id = page.chatId
-        // Before draft arrives, which fills only an empty field: draft kept.
+        // Shared file needs the bar, and goes on its own: what was left waits.
         if (page.sharedFile.length > 0) {
             page.attach(page.sharedFile)
             page.sendWhenReady = page.sendShared
+        } else {
+            page.takeLeft()
         }
-        if (page.sharedText.length > 0) {
-            textField.text = page.sharedText
+    }
+
+    /// Share onto what is here: file on bar, text after unsent words (under an edit: those kept
+    /// for after it).
+    function addShared(file, text) {
+        page.attach(file)
+        if (text.length === 0) {
+            return
+        }
+        page.commitWord()
+        var unsent = page.editing ? page.stashedDraft : textField.text
+        var whole = unsent.trim().length > 0 ? unsent + "\n" + text : text
+        if (page.editing) {
+            page.stashedDraft = whole
+            messages.save_draft(whole)
+        } else {
+            page.fillField(whole)
         }
     }
 
@@ -166,14 +199,10 @@ Page {
             messages.save_draft(page.stashedDraft)
             return
         }
-        // Word being typed, else lost with field change.
-        if (textField.activeFocus) {
-            Qt.inputMethod.commit()
-        }
+        page.commitWord()
         var rest = page.unsent(textField.text, text)
         if (rest !== textField.text) {
-            textField.text = rest
-            textField.cursorPosition = rest.length
+            page.fillField(rest)
         }
         page.storeDraft()
     }
@@ -204,6 +233,10 @@ Page {
                && appWindow.chatList.accountId === page.accountId ? appWindow.chatList : null
     }
 
+    // Swiped away, a running recording would be lost: × or send first, while they are there.
+    readonly property bool pausesQuickActions: voiceBar.recording && inputRow.offered
+    backNavigation: !page.pausesQuickActions
+
     // List place held while away, restored to pixel.
     onStatusChanged: {
         var list = page.windowList()
@@ -220,6 +253,9 @@ Page {
             listView.flushDeletes()
         } else if (page.status === PageStatus.Active) {
             listView.restorePlace()
+            if (page.newestWanted) {
+                page.showNewest()
+            }
             // Asked while away (media page): lands over restored place.
             page.revealIfAsked()
             page.attachInfo()
@@ -232,6 +268,15 @@ Page {
         page.findMessageId = messageId
         if (page.status === PageStatus.Active) {
             page.revealIfAsked()
+        }
+    }
+
+    /// Go to newest message (notification tapped). Off screen: kept, as `showMessage`.
+    property bool newestWanted: false
+    function showNewest() {
+        page.newestWanted = page.status !== PageStatus.Active
+        if (!page.newestWanted) {
+            listView.jumpToNewest()
         }
     }
 
@@ -256,11 +301,14 @@ Page {
 
     function storeDraft() {
         draftDebounce.stop()
+        // Text a send has out is no draft: page may be gone by its answer (refused: model puts it
+        // back). `sendText` is "" otherwise.
         // Not while field holds sent message: core's copy is unsent words.
-        if (page.editing) {
-            return
+        if (!page.editing) {
+            messages.save_draft(page.unsent(textField.text, page.sendText))
+        } else if (page.sendText.length > 0) {
+            messages.save_draft(page.unsent(page.stashedDraft, page.sendText))
         }
-        messages.save_draft(textField.text)
     }
 
     // Not per keystroke: one core call per character.
@@ -280,27 +328,66 @@ Page {
     property string stashedDraft: ""
     readonly property bool editing: page.editingMessageId !== 0
 
+    /// Word being typed is in keyboard, not in `text`: lost with a field change.
+    function commitWord() {
+        if (textField.activeFocus) {
+            Qt.inputMethod.commit()
+        }
+    }
+
+    /// Field takes text; typing goes on after it (new text alone leaves cursor before it).
+    function fillField(text) {
+        textField.text = text
+        textField.cursorPosition = textField.text.length
+    }
+
     function beginEdit(messageId, body) {
+        page.commitWord()
         // Second Edit keeps first stash: field holds first message's text.
         if (!page.editing) {
             page.stashedDraft = textField.text
         }
+        page.forgetSubmittedEdit()
         page.editingMessageId = messageId
         page.editingBody = body
-        textField.text = body
+        page.fillField(body)
         textField.forceActiveFocus()
     }
 
     function cancelEdit() {
+        page.commitWord()
+        page.forgetSubmittedEdit()
         page.editingMessageId = 0
         page.editingBody = ""
-        textField.text = page.stashedDraft
+        page.fillField(page.stashedDraft)
         page.stashedDraft = ""
     }
 
-    /// Edit reached core: field as on cancel.
-    function finishEdit() {
-        page.cancelEdit()
+    /// Edit core has out, of the edit in field: its message (0 none) and field as submitted.
+    property int submittedEdit: 0
+    property string submittedText: ""
+    /// No second submit till answer. Any error ends it: refusal isn't told apart.
+    property bool editWaiting: false
+
+    function forgetSubmittedEdit() {
+        page.submittedEdit = 0
+        page.submittedText = ""
+        page.editWaiting = false
+    }
+
+    /// Edit reached core: field as on cancel. Not if that edit was cancelled or left for another;
+    /// changed since: goes on.
+    function finishEdit(messageId) {
+        if (messageId !== page.submittedEdit) {
+            return
+        }
+        page.commitWord()
+        if (textField.text === page.submittedText) {
+            page.cancelEdit()
+            return
+        }
+        page.editingBody = page.submittedText
+        page.forgetSubmittedEdit()
     }
 
     // Search result: waits for model, not page. `reveal` steps back until
@@ -321,6 +408,13 @@ Page {
             }
             // Once: later reload mustn't pull reader back.
             page.findMessageId = 0
+        }
+        // Message playing was deleted, here or by its sender.
+        onRows_changed: {
+            var sounds = listView.sounds
+            if (sounds && sounds.owner === listView && messages.row_of(sounds.messageId) < 0) {
+                sounds.stop()
+            }
         }
         // Page at a time; asks again on finish until nothing left.
         onHydrating_changed: if (!messages.hydrating) listView.askForRows()
@@ -357,10 +451,9 @@ Page {
 
     // Seen only if app in front, page on screen, view at newest, no drag (else
     // read receipt lies). `following`: `stickToBottom` stale during drag.
-    readonly property bool readerIsLooking:
-        Qt.application.state === Qt.ApplicationActive
-        && page.status === PageStatus.Active
-        && listView.following
+    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
+                                    && page.status === PageStatus.Active
+    readonly property bool readerIsLooking: page.inFront && listView.following
 
     property string errorMessage: ""
     // Core going away is handled: no restart banner.
@@ -403,10 +496,13 @@ Page {
     property string attachmentPath: ""
     readonly property string attachmentName: page.displayName(page.attachmentPath)
 
-    // Decoded as shim decodes sent path (picker URLs escape spaces).
+    // Decoded as shim decodes sent path (picker URLs escape spaces, plain paths don't).
     // Undecodable escape: literal '%' in name.
     function displayName(path) {
         var name = path.substring(path.lastIndexOf('/') + 1)
+        if (path.indexOf("file://") !== 0) {
+            return name
+        }
         try {
             return decodeURIComponent(name)
         } catch (error) {
@@ -452,14 +548,41 @@ Page {
         page.pendingVoice = ""
     }
 
-    // Capture left on bar, or unanswered voice message: discarded (nothing else
-    // knows of it), unless a send is in flight (sweep in capture.rs handles
-    // that). Recoded video is model's to remove.
+    /// Reply and bar file outlive page in window, till chat is opened again or app closed (words:
+    /// core's draft). What a send has out goes with it; "bar" send has no reply.
+    function leaveRest() {
+        var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
+        var quoted = messages.sending && page.sendCarries !== "bar" ? 0 : messages.quoted_message_id
+        if (typeof appWindow === "undefined" || (file.length === 0 && quoted === 0)) {
+            return
+        }
+        // Opened by a share, page did not take what waits here: kept for a later opening.
+        var key = page.accountId + "/" + page.chatId
+        appWindow.leftInChats[key] = (appWindow.leftInChats[key] || []).concat({
+            file: file, quoted: quoted, body: page.replyBody, author: page.replyAuthor
+        })
+    }
+
+    function takeLeft() {
+        var key = page.accountId + "/" + page.chatId
+        var kept = typeof appWindow !== "undefined" ? appWindow.leftInChats[key] : undefined
+        if (!kept || kept.length === 0) {
+            return
+        }
+        var left = kept.pop()
+        page.attachmentPath = left.file
+        messages.quoted_message_id = left.quoted
+        page.replyBody = left.body
+        page.replyAuthor = left.author
+    }
+
+    // Unanswered voice message: discarded (nothing else knows of it), unless a send is in flight
+    // (sweep in capture.rs handles that). Recoded video is model's to remove.
     Component.onDestruction: {
         if (!messages.sending) {
-            page.dropAttachment()
             page.dropVoice()
         }
+        page.leaveRest()
         var list = page.windowList()
         if (list) {
             list.chatGone(page.chatId)
@@ -508,6 +631,7 @@ Page {
     ConversationHeader {
         id: conversationHeader
         objectName: "conversationHeader"
+        portrait: page.orientation === Orientation.Portrait
         title: page.chatName
         // Member count. None for one-to-one ("2") or before chat shape arrives
         // ("0 members" flicker). Request says so first.
@@ -520,9 +644,13 @@ Page {
         onClicked: page.openInfo()
     }
 
-    //: Under a group's name, over its messages. %n is how many
-    //: people are in the group.
-    readonly property string memberSubtitle: messages.is_group && messages.member_count > 0
+    // Followed channel: core names its owner and reader only, no count to show.
+    readonly property string memberSubtitle: messages.is_channel_reader
+                                             //: Under the name of a channel the reader follows.
+                                             ? qsTr("Channel")
+                                             : messages.is_group && messages.member_count > 0
+                                             //: Under a group's name, over its messages. %n is how many
+                                             //: people are in the group.
                                              ? qsTr("%n member(s)", "", messages.member_count)
                                              : ""
     //: Under the name of a chat that is an unanswered contact request.
@@ -560,7 +688,8 @@ Page {
             if (pageStack.completeAnimation) {
                 pageStack.completeAnimation()
             }
-            pageStack.pop(page)
+            // `pop(page)` goes down to `page`: no-op with it on top.
+            pageStack.pop(pageStack.previousPage(page))
         }
     }
 
@@ -632,7 +761,6 @@ Page {
         anchors.top: conversationHeader.bottom
         width: parent.width
         height: Math.max(pinnedBar.height, sharingBar.height)
-        onHeightChanged: listView.keepEnd()
 
         PinnedBar {
             id: pinnedBar
@@ -678,7 +806,8 @@ Page {
         messageCount: messages.count
         // Which rows are on screen, for model to fill.
         onHydrateRequested: messages.hydrate(first, last)
-        showSender: messages.is_group
+        // Saved copies are other people's words.
+        showSender: messages.is_group || messages.is_self_talk
         // Last-read place, from core on open.
         unreadFrom: messages.unread_from
         markdownMode: Settings.markdownMode
@@ -696,8 +825,13 @@ Page {
         onPinRequested: page.askPin(messageId, pinned)
         placeholderText: qsTr("No messages yet")
 
-        // Reaching newest marks what is there read.
-        onArrivedAtNewest: messages.mark_seen_all()
+        // Reaching newest marks what is there read. Out of sight (hold ran out): `reading_history`
+        // does on return.
+        onArrivedAtNewest: {
+            if (Qt.application.state === Qt.ApplicationActive && page.status === PageStatus.Active) {
+                messages.mark_seen_all()
+            }
+        }
         onReplyRequested: {
             messages.quoted_message_id = messageId
             page.replyBody = body
@@ -805,6 +939,26 @@ Page {
         onClicked: listView.jumpToNewest()
     }
 
+    // Message landed above ones already read, out of sight.
+    JumpButton {
+        id: lateButton
+        objectName: "lateButton"
+        up: true
+        visible: messages.late_from > 0
+                 && messages.row_of(messages.late_from) < listView.firstShown
+        anchors {
+            right: jumpButton.right
+            bottom: jumpButton.visible ? jumpButton.top : jumpButton.bottom
+            bottomMargin: jumpButton.visible ? Theme.paddingMedium : 0
+        }
+        onClicked: {
+            // As `jumpToNewest`: tap doesn't stop a flick.
+            listView.cancelFlick()
+            listView.held = false
+            listView.holdAt(messages.row_of(messages.late_from))
+        }
+    }
+
     // Between list and field (translucent would show messages).
     Banner {
         id: banner
@@ -815,11 +969,17 @@ Page {
             bottom: replyBar.top
         }
         // Core state outranks earlier failure: read now, don't wait for change.
-        text: page.coreStatusMessage.length > 0
-              ? page.coreStatusMessage : page.errorMessage
-        // Reconnect ends when status says; stopped never does.
-        timeout: page.coreStatusMessage.length > 0 ? 0 : 8
-        onDismissed: page.errorMessage = ""
+        text: page.coreStatusMessage.length > 0 ? page.coreStatusMessage
+              : page.errorMessage.length > 0 ? page.errorMessage : page.madeWithout
+        // Reconnect ends when status says; stopped never does. `madeWithout` stays till tapped.
+        timeout: page.coreStatusMessage.length > 0 || page.errorMessage.length === 0 ? 0 : 8
+        onDismissed: {
+            if (page.errorMessage.length > 0) {
+                page.errorMessage = ""
+            } else if (page.coreStatusMessage.length === 0) {
+                page.madeWithout = ""
+            }
+        }
     }
 
     // Reply or edit bar, one for both (edit isn't a send); reply returns after.
@@ -852,7 +1012,6 @@ Page {
             right: parent.right
             bottom: inputRow.top
         }
-        onHeightChanged: listView.keepEnd()
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
         fileName: page.attachmentName
@@ -897,6 +1056,8 @@ Page {
     /// What send sends. Editing: text only.
     readonly property bool hasSomethingToSend:
         textField.text.trim().length > 0
+        // Word still being typed: send commits it.
+        || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)
 
     // Tap outside tray closes it, as Silica menus. Declared here: over list and
@@ -922,6 +1083,14 @@ Page {
         chatName: page.chatName
         onAcceptClicked: messages.accept_chat()
         onDeclineClicked: page.declineRequest()
+    }
+
+    // Tap off input row takes keyboard down, as stock Messages. Tap still reaches what is there.
+    InverseMouseArea {
+        objectName: "keyboardDismiss"
+        anchors.fill: inputRow
+        enabled: textField.activeFocus
+        onClickedOutside: textField.focus = false
     }
 
     Row {
@@ -965,6 +1134,7 @@ Page {
             // media-quality bit rate.
             limitBytes: messages.attachment_limit
             mediaQuality: Settings.mediaQuality === 1 ? 1 : 0
+            callBusy: typeof appWindow !== "undefined" && appWindow.callBusy === true
             onRecorded: {
                 page.errorMessage = ""
                 page.pendingVoice = path
@@ -990,6 +1160,8 @@ Page {
                              ? qsTr("Caption") : qsTr("Message")
             // Label as placeholder.
             labelVisible: false
+            // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
+            focusOutBehavior: FocusBehavior.KeepFocus
             // Grows to a third of screen, then scrolls.
             height: Math.min(implicitHeight, page.height / 3)
             // Kept in core across restarts; chat list shows it.
@@ -1016,6 +1188,8 @@ Page {
             onContactRequested: page.pickContact()
             // `.xdc` sent as file; core makes it an app.
             onAppRequested: page.pickApp()
+            // Tray and keyboard take turns: field keeps focus over a tap outside it.
+            onOpenChanged: if (attachButton.open) textField.focus = false
         }
 
         IconButton {
@@ -1030,7 +1204,7 @@ Page {
             // File alone is a message; blank is not. Recording: stops and sends.
             // No double send (large video copy lets second tap through).
             // Shrinking video: waits for ready + reader, unless `sendWhenReady`.
-            enabled: !messages.sending
+            enabled: !messages.sending && !page.editWaiting
                      && (!page.videoPreparing || voiceBar.recording)
                      && (page.hasSomethingToSend || voiceBar.recording)
             onClicked: page.sendCurrentText()
@@ -1149,11 +1323,15 @@ Page {
         if (page.videoPreparing) {
             return
         }
+        page.commitWord()
         // Editing: change to core, field restored after; no reply or file.
         if (page.editing) {
             var changed = textField.text.trim()
-            if (changed.length > 0) {
+            if (changed.length > 0 && !page.editWaiting) {
                 page.errorMessage = ""
+                page.submittedEdit = page.editingMessageId
+                page.submittedText = textField.text
+                page.editWaiting = true
                 messages.edit_message(page.editingMessageId, changed)
             }
             return

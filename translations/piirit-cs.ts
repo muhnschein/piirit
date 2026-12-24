@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Zatím žádné kontakty</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -504,6 +508,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Incoming video call</source>
         <translation>Příchozí videohovor</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Fotoaparát je nedostupný.</translation>
     </message>
 </context>
 <context>
@@ -798,6 +807,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Oznámení</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Opustit a smazat</translation>
     </message>
 </context>
 <context>
@@ -1118,6 +1132,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Původní zpráva nenalezena</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanál</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1357,18 +1376,6 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <translation>Některé lidi se nepodařilo přidat.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>Skupina byla vytvořena, ale některé lidi se nepodařilo přidat.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>Skupina byla vytvořena, ale její obrázek se nepodařilo nastavit.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>Kanál byl vytvořen, ale jeho obrázek se nepodařilo nastavit.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Soubor se nepodařilo uložit.</translation>
     </message>
@@ -1452,6 +1459,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Tento telefon nemůže zobrazit toto video.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1514,6 +1526,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Settings</source>
         <translation>Nastavení</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Opustit kanál</translation>
     </message>
 </context>
 <context>
@@ -1631,6 +1648,15 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Opustit %1? Zpátky vás může přidat jen člen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Opustit kanál</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Opustit kanál %1? K návratu budeš potřebovat pozvánku.</translation>
     </message>
 </context>
 <context>
@@ -1998,6 +2024,10 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Kontakt přidáte pomocí „QR kód“ v seznamu chatů.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2097,6 +2127,16 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Jméno vidí všichni v kanálu</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Skupina byla vytvořena, ale nepodařilo se přidat: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Obrázek se nepodařilo nastavit.</translation>
     </message>
 </context>
 <context>
@@ -2691,6 +2731,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Transferring…</source>
         <translation>Přenášení…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Pokud na druhém zařízení běží Piirit, otevři „Profily“, podrž prst na profilu a klepni na „Přidat druhé zařízení“.</translation>
     </message>
 </context>
 <context>
@@ -3882,6 +3927,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Nahrávání %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Hlasová zpráva</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3968,6 +4018,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit nemohl zablokovat přístup této aplikace k internetu.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Aplikace nemohla odeslat tvou poslední změnu.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3995,6 +4050,18 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>Set up your profile</source>
         <translation>Nastavte si profil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit byl aktualizován</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Restartujte Piirit.</translation>
     </message>
 </context>
 </TS>

@@ -2,9 +2,6 @@
 //! contact, group or channel, joins on accept; chat opens over page tapped on, browser never.
 //! Refused, or own invite: page says so. Declined, or chat's own invite: nothing opens. Other
 //! links on invite site stay web pages (#527). In conversation and on message page.
-//!
-//! Conversation loaded from QML tree copy with `EnterKey` taken out; see
-//! `common::qml_tree_without_enter_key`. Steps wait on core's answers, not on time.
 
 // Qt harness: see qml_open_link.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -75,8 +72,12 @@ const PROBE_QML: &str = r"
             return null
         }
         function has(name) { return '' + (findIn(loader.item, name) !== null) }
-        // Tap on link in label, as Qt reports it.
-        function tap(name, link) { findIn(loader.item, name).linkActivated(link); return 'ok' }
+        // Tap on link: message page's label reports it, bubble finds it under finger.
+        function tap(name, link) {
+            var item = findIn(loader.item, name)
+            if (item.followLink) { item.followLink(link) } else { item.linkActivated(link) }
+            return 'ok'
+        }
         // Page under dialog; accepted, back on screen.
         function accept() {
             loader.item.status = PageStatus.Inactive
@@ -175,7 +176,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         (
             1,
             "chat",
-            "messageLabel",
+            "messageDelegate",
             common::page_url_in(&tree, "ConversationPage.qml"),
             r#"{"accountId": 1, "chatId": 1, "chatName": "chat 1"}"#,
         ),
@@ -266,7 +267,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         (
             3,
             "chat",
-            "messageLabel",
+            "messageDelegate",
             common::page_url_in(&tree, "ConversationPage.qml"),
             r#"{"accountId": 1, "chatId": 1, "chatName": "chat 1"}"#,
         ),

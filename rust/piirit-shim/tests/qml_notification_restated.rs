@@ -1,5 +1,6 @@
 //! Notification follows its chat once up: edited message shows edited text, deleted one comes
-//! off, and once nothing there is unread it comes down. All in place, no banner: nothing arrived.
+//! off, and once nothing there is unread it comes down. All in place, no banner, sound or
+//! vibration, light left on (#547, #548): nothing arrived.
 //! One the reader swiped away stays away until something new arrives.
 
 // Qt harness: see qml_chat_row.rs.
@@ -41,7 +42,7 @@ const PROBE_QML: &str = r"
             if (!note) { return 'none' }
             return note.summary + '/' + note.body + '/' + note.itemCount
                 + '/' + note.previewBody + '/' + note.publishCount
-                + '/' + note.isPublished
+                + '/' + note.isPublished + '/' + note.hints['x-nemo-feedback']
         }
     }
 ";
@@ -54,6 +55,7 @@ fn a_notification_follows_edits_and_deletions_in_its_chat() {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     }
 
+    piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
@@ -171,27 +173,27 @@ fn a_notification_follows_edits_and_deletions_in_its_chat() {
     assert_eq!(value("load"), "ok", "{context}");
     assert_eq!(
         value("arrived"),
-        "Ada/see you there/1/see you there/1/true",
+        "Ada/see you there/1/see you there/1/true/chat,chat_exists",
         "{context}"
     );
     assert_eq!(
         value("edited"),
-        "Ada/see you tomorrow/1//2/true",
+        "Ada/see you tomorrow/1//2/true/communication_led",
         "an edit did not change the notification in place, without a banner. {context}"
     );
     assert_eq!(
         value("unchanged"),
-        "Ada/see you tomorrow/1//2/true",
+        "Ada/see you tomorrow/1//2/true/communication_led",
         "a restatement that changes nothing published again. {context}"
     );
     assert_eq!(
         value("one-deleted"),
-        "Ada/first/1//3/true",
+        "Ada/first/1//3/true/communication_led",
         "a deleted message is still counted, or still said. {context}"
     );
     assert_eq!(
         value("all-deleted"),
-        "Ada/first/1//3/false",
+        "Ada/first/1//3/false/communication_led",
         "the notification stayed up with nothing unread under it. {context}"
     );
     assert_eq!(
@@ -201,23 +203,23 @@ fn a_notification_follows_edits_and_deletions_in_its_chat() {
     );
     assert_eq!(
         value("after-down"),
-        "Ada/first/1//3/false",
+        "Ada/first/1//3/false/communication_led",
         "a notification taken down came back up on a restatement. {context}"
     );
     assert_eq!(
         value("swiped-edited"),
-        "Ada/three/3/three/3/false",
+        "Ada/three/3/three/3/false/chat,chat_exists",
         "a notification the reader swiped away came back when a message under it was edited. \
          {context}"
     );
     assert_eq!(
         value("swiped-then-arrival"),
-        "Ada/four/1/four/4/true",
+        "Ada/four/1/four/4/true/chat,chat_exists",
         "after a swipe, the next arrival was not announced afresh, counted from one. {context}"
     );
     assert_eq!(
         value("expired-edited"),
-        "Ada/four/1/four/4/false",
+        "Ada/four/1/four/4/false/chat,chat_exists",
         "an expired notification came back when a message under it was edited. {context}"
     );
 }

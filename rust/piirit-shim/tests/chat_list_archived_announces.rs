@@ -134,10 +134,9 @@ fn an_ordinary_chats_arrival_is_announced_under_the_archived_filter() {
         "something was announced before anything arrived. {context}"
     );
     assert_eq!(value("land"), "ok", "sending failed. {context}");
-    // Fake row summary is "last in <chat>"; real core's is message text.
     assert_eq!(
         value("heard"),
-        "2:chat 2::last in 2|",
+        "2:chat 2:Ada Lovelace:message 101|",
         "an arrival in an ordinary chat was not announced while the list showed \
          archived chats. {context}"
     );

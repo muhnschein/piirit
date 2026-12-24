@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/ChatStack.js" as ChatStack
 import "../js/Media.js" as Media
 import Piirit 1.0
 
@@ -51,12 +52,13 @@ Page {
     ChatList {
         id: commonChats
         objectName: "commonChats"
+        silent: true
         onError: page.errorMessage = message
     }
 
     function loadCommonChats() {
         var shown = page.status === PageStatus.Activating || page.status === PageStatus.Active
-        if (shown && page.contactId > 9 && commonChats.contact_id === 0) {
+        if (shown && page.isPerson && commonChats.contact_id === 0) {
             commonChats.contact_id = page.contactId
             commonChats.account_id = page.accountId
         }
@@ -67,6 +69,11 @@ Page {
 
     /// The one member, lifted from row.
     property int contactId: 0
+    /// Not self or devices (core's ids up to 9): it blocks, renames, shows keys of none of those.
+    readonly property bool isPerson: page.contactId > 9
+    /// Self, devices: chat's own icon.
+    readonly property string shownPicture: page.contactId > 0 && !page.isPerson
+                                           ? chat.avatar_path : page.avatarPath
     /// Given name, empty if none.
     property string givenName: ""
     /// Name they chose.
@@ -86,11 +93,7 @@ Page {
         if (pageStack.completeAnimation) {
             pageStack.completeAnimation()
         }
-        var below = pageStack.previousPage(page)
-        if (below && below.chatId === page.chatId) {
-            below = pageStack.previousPage(below)
-        }
-        pageStack.pop(below)
+        ChatStack.leave(pageStack, page)
     }
 
     function openMedia(kind) {
@@ -245,11 +248,11 @@ Page {
 
     // Picture, full size. None if no picture: initial disc is not one.
     function showPicture() {
-        if (page.avatarPath.length === 0) {
+        if (page.shownPicture.length === 0) {
             return
         }
         pageStack.push(Qt.resolvedUrl("PicturePage.qml"), {
-            fileUrl: Media.fileUrl(page.avatarPath),
+            fileUrl: Media.fileUrl(page.shownPicture),
             fileName: ""
         })
     }
@@ -284,7 +287,7 @@ Page {
         }
         // Else rows show through error text.
         clip: errorBanner.visible
-        contentHeight: column.height + Theme.paddingLarge
+        contentHeight: column.pageHeight + Theme.paddingLarge
 
         // Delete and Block away from finger: undone only by hand.
         PullDownMenu {
@@ -293,6 +296,7 @@ Page {
 
             MenuItem {
                 objectName: "encryptionInfo"
+                visible: page.isPerson
                 //: Pulley on a contact's or group's page: opens the page with
                 //: the keys' fingerprints.
                 text: qsTr("Show encryption info")
@@ -306,19 +310,21 @@ Page {
             }
             MenuItem {
                 objectName: "blockContact"
+                visible: page.isPerson
                 text: qsTr("Block contact")
                 onClicked: page.confirmBlock()
             }
             MenuItem {
                 objectName: "shareContact"
-                // Real contacts only: ids up to 9 are self and devices. Keyless card: no use.
-                visible: page.contactId > 9 && !chat.keyless
+                // Keyless card: no use.
+                visible: page.isPerson && !chat.keyless
                 //: Pulley on a contact's page: sends this contact to another chat.
                 text: qsTr("Share")
                 onClicked: page.shareContact()
             }
             MenuItem {
                 objectName: "editName"
+                visible: page.isPerson
                 //: Pulley on a contact's page: opens the page to give them a nickname.
                 text: qsTr("Edit name")
                 onClicked: page.editName()
@@ -333,7 +339,7 @@ Page {
                         : identity.y + identity.height - identity.pictureTop
         }
 
-        Column {
+        PageColumn {
             id: column
             width: parent.width
             spacing: Theme.paddingMedium
@@ -345,24 +351,28 @@ Page {
 
             IdentityRow {
                 id: identity
-                initial: page.displayName.length > 0 ? page.displayName : page.chatName
+                initial: nameLabel.name
                 ownColor: page.contactColor
-                picturePath: page.avatarPath
+                picturePath: page.shownPicture
                 onPictureClicked: page.showPicture()
 
                 NameLabel {
+                    id: nameLabel
                     objectName: "nameLabel"
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeLarge
                     color: Theme.highlightColor
-                    name: page.displayName.length > 0 ? page.displayName : page.chatName
+                    // Self is "Me" to core; its chat has the name reader knows.
+                    name: page.contactId > 0 && !page.isPerson ? chat.name
+                          : page.displayName.length > 0 ? page.displayName : page.chatName
                 }
 
                 // Their own name, under the one given here; only when it differs.
                 NameLabel {
                     objectName: "ownNameLabel"
-                    visible: page.givenName.length > 0 && page.ownName.length > 0
+                    visible: page.isPerson
+                             && page.givenName.length > 0 && page.ownName.length > 0
                              && page.givenName !== page.ownName
                     width: parent.width
                     wrapMode: Text.Wrap
@@ -377,7 +387,7 @@ Page {
                 Label {
                     objectName: "encryptionLabel"
                     // Keyless: pulley's info says so in core's words.
-                    visible: chat.loaded && !chat.keyless
+                    visible: page.isPerson && chat.loaded && !chat.keyless
                     width: parent.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontSizeSmall
@@ -390,7 +400,6 @@ Page {
                         id: encryptionTap
                         objectName: "encryptionTap"
                         anchors.fill: parent
-                        enabled: page.contactId > 0
                         onClicked: page.showEncryption()
                     }
                 }

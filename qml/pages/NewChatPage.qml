@@ -27,12 +27,15 @@ Page {
     // Core has said who is in profile. Empty model: none, or no answer yet;
     // "No contacts yet" flashed under rows every visit.
     property bool contactsLoaded: false
+    /// Empty list is a search's. With rows, not with field: placeholder fades out over them.
+    property bool searched: false
 
     // Not bound to field: round trip per keystroke, only last answer used.
     Timer {
         id: searchDebounce
         interval: 250
-        onTriggered: contacts.query = searchField.text
+        // Trimmed: core finds nobody for a name with a space after it.
+        onTriggered: contacts.query = searchField.text.trim()
     }
 
     ContactList {
@@ -41,7 +44,12 @@ Page {
         account_id: page.accountId
         onError: page.errorMessage = message
         // Emitted once rows set.
-        onRows_changed: page.contactsLoaded = true
+        onRows_changed: {
+            page.contactsLoaded = true
+            if (contacts.count === 0) {
+                page.searched = contacts.query.length > 0
+            }
+        }
         // Open new chat above this page: job done.
         onChat_ready: navigation.replaceAbove(page.landOn || pageStack.previousPage(page),
                                               Qt.resolvedUrl("ConversationPage.qml"), {
@@ -130,8 +138,9 @@ Page {
                 objectName: "contactsPlaceholder"
                 // Not until core answered: see `contactsLoaded`.
                 enabled: page.contactsLoaded && contacts.count === 0
-                text: qsTr("No contacts yet")
-                hintText: qsTr("Use \"QR code\" in the chat list to add a contact.")
+                text: page.searched ? qsTr("Nobody matches") : qsTr("No contacts yet")
+                hintText: page.searched ? ""
+                                        : qsTr("Use \"QR code\" in the chat list to add a contact.")
             }
         }
     }

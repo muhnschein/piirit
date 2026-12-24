@@ -2,6 +2,7 @@ import QtQuick 2.0
 import QtMultimedia 5.6
 import QtSensors 5.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import Piirit 1.0
 import "../components"
 import "../js/Viewfinder.js" as Viewfinder
@@ -18,6 +19,8 @@ Page {
 
     allowedOrientations: page.recording || page.stopping ? page.orientation
                                                          : Viewfinder.allOrientations
+    // Finger sliding over picture would end video. Done: else Silica fades page out, no slide.
+    backNavigation: !page.filming || page.done
 
     /// Path of picture or video made.
     signal picked(string path)
@@ -44,6 +47,8 @@ Page {
     property bool videoWanted: false
     /// Recorder asked to stop; file on its way.
     property bool stopping: false
+    /// File made while page was covered (call): reported once page is back. Null: none.
+    property var held: null
     /// Made and reported; nothing more taken.
     property bool done: false
     /// Still asked for, not yet written: Qt 5.6 `CameraCapture` has no `capturing`.
@@ -55,6 +60,8 @@ Page {
     /// Recorder enums as values: missing in Qt 5.6 headless stub. See
     /// AttachmentPreview.
     readonly property int recordingState: 1
+    readonly property int unavailableStatus: 0
+    readonly property int loadingStatus: 2
     readonly property int recordingStatus: 5
     readonly property int finalizingStatus: 7
 
@@ -174,7 +181,14 @@ Page {
             // First Loaded after stop = file. Location set at record start by
             // backend: says nothing alone.
             onRecorderStatusChanged: page.checkVideo()
-            onRecorderStateChanged: page.checkVideo()
+            onRecorderStateChanged: {
+                // Ended by system (phone call takes camera): as if asked.
+                if (page.videoWanted && !page.stopping && !page.done
+                        && camera.videoRecorder.recorderState !== page.recordingState) {
+                    page.stopRecording()
+                }
+                page.checkVideo()
+            }
             onActualLocationChanged: page.checkVideo()
             // Pipeline refusal shown only here: state stays stopped. Backend's text is
             // English and technical: own words.
@@ -348,10 +362,10 @@ Page {
 
     function stopRecording() {
         page.stopping = true
-        camera.videoRecorder.stop()
         // Stop ignored by recorder: stopping camera finishes file (leaving page
-        // worked where button didn't).
+        // worked where button didn't). First: `stop` may report at once.
         stopFallback.restart()
+        camera.videoRecorder.stop()
     }
 
     Timer {
@@ -360,8 +374,9 @@ Page {
         interval: 2000
         onTriggered: {
             if (page.stopping && !page.done) {
-                camera.stop()
+                // First: `stop` may report at once.
                 giveUp.restart()
+                camera.stop()
             }
         }
     }
@@ -369,15 +384,11 @@ Page {
     // Nothing came: say so; reader retries, camera running.
     Timer {
         id: giveUp
+        objectName: "giveUp"
         interval: 3000
         onTriggered: {
             if (page.stopping && !page.done) {
-                page.stopping = false
-                page.videoWanted = false
-                notice.show()
-                if (page.shown) {
-                    camera.start()
-                }
+                page.report("")
             }
         }
     }
@@ -389,6 +400,8 @@ Page {
         }
         var recorder = camera.videoRecorder
         if (recorder.recorderState === page.recordingState
+                || recorder.recorderStatus === page.unavailableStatus
+                || recorder.recorderStatus === page.loadingStatus
                 || recorder.recorderStatus === page.recordingStatus
                 || recorder.recorderStatus === page.finalizingStatus) {
             return
@@ -400,6 +413,14 @@ Page {
         page.report(where.indexOf("file://") === 0 ? where.substring(7) : where)
     }
 
+    /// Finished file at `path`; empty if nothing was written (asked encoder missing: camerabin
+    /// logs it, reports nothing, records on). Video's name follows content: backend may write
+    /// another container than asked.
+    function fileAt(path) {
+        var file = decodeURIComponent(path)
+        return page.mode === 1 ? captures.named_by_content(file) : file
+    }
+
     /// Hand capture back and leave.
     function report(path) {
         if (page.done) {
@@ -407,17 +428,23 @@ Page {
         }
         stopFallback.stop()
         giveUp.stop()
-        var file = decodeURIComponent(path)
-        if (page.mode === 1) {
-            // Name follows content: backend may write another container than asked.
-            file = captures.named_by_content(file)
-            // Nothing written (asked encoder missing: camerabin logs it, reports nothing, records
-            // on). Said; camera stays for another try.
-            if (file.length === 0) {
-                page.stopping = false
-                notice.show()
-                return
+        // Answer moves stack: not from under call page.
+        if (page.status !== PageStatus.Active) {
+            camera.stop()
+            page.held = path
+            return
+        }
+        page.held = null
+        var file = page.fileAt(path)
+        // Said; camera stays for another try.
+        if (page.mode === 1 && file.length === 0) {
+            page.videoWanted = false
+            page.stopping = false
+            notice.show()
+            if (page.appActive) {
+                camera.start()
             }
+            return
         }
         page.done = true
         camera.stop()
@@ -431,14 +458,28 @@ Page {
     // Camera only while page on screen. From status, not `shown`: handler can
     // run before binding. Not stopped sliding in: not started, and stop() loads it.
     onStatusChanged: {
-        if (page.status === PageStatus.Active && page.appActive && !page.done) {
+        if (page.status === PageStatus.Active && page.held !== null) {
+            page.report(page.held)
+        } else if (page.status === PageStatus.Active && page.appActive && !page.done) {
             camera.start()
         } else if (page.status !== PageStatus.Active && page.status !== PageStatus.Activating) {
             selfTimer.stop()
             if (page.recording) {
-                camera.videoRecorder.stop()
+                page.stopRecording()
             }
-            camera.stop()
+            // Video being finished: camera goes with its file, or by `stopFallback`.
+            if (!page.stopping) {
+                camera.stop()
+            }
+        }
+    }
+    // Swiped back before picture was written.
+    Component.onDestruction: {
+        if (page.held !== null) {
+            var file = page.fileAt(page.held)
+            if (file.length > 0) {
+                page.picked(file)
+            }
         }
     }
     Component.onCompleted: {
@@ -487,6 +528,15 @@ Page {
     function clock(seconds) {
         var rest = seconds % 60
         return Math.floor(seconds / 60) + ":" + (rest < 10 ? "0" : "") + rest
+    }
+
+    // Black page: see GalleryPage.
+    palette.colorScheme: Theme.LightOnDark
+
+    // Lit while video records (no touch while filming), app in front.
+    DisplayBlanking {
+        objectName: "captureDisplay"
+        preventBlanking: page.recording && page.appActive
     }
 
     // Black behind all, also strip Silica leaves beside landscape notch.

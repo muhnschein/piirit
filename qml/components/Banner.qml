@@ -36,7 +36,11 @@ Item {
     height: root.text.length > 0 ? label.implicitHeight + 2 * Theme.paddingMedium : 0
     visible: root.text.length > 0
 
-    onTextChanged: {
+    onTextChanged: root.rewind()
+    // Bound beside text: either may change first.
+    onTimeoutChanged: root.rewind()
+
+    function rewind() {
         if (root.text.length > 0 && root.timeout > 0) {
             fade.restart()
         } else {
@@ -67,6 +71,9 @@ Item {
         color: root.toneColor
         font.pixelSize: Theme.fontSizeSmall
         wrapMode: Text.Wrap
+        // Relay's answer may be a whole web page.
+        maximumLineCount: 10
+        elide: Text.ElideRight
     }
 
     MouseArea {

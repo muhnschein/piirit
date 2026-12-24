@@ -3,9 +3,10 @@
 //! One per conversation page: no shared model. Batch load; events update rows in place.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
@@ -14,9 +15,11 @@ use jiff::Timestamp;
 use qmetaobject::*;
 use tokio::sync::oneshot;
 
-use crate::core::connection;
+use crate::core::{closing, connection, OpenSend};
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
+use crate::runtime::CoreRuntime;
+use crate::unread::{self, Mark};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
 
@@ -26,7 +29,8 @@ static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
 
 /// One draft call's place in its chat's line. Core answers calls concurrently and each call is
 /// its own task: page left writes, page reopened reads, read could win and find nothing.
-struct DraftTurn {
+/// Profile's name and bio line up as chat 0 (`profile.rs`).
+pub(crate) struct DraftTurn {
     chat: (u32, u32),
     id: u64,
     before: Option<oneshot::Receiver<()>>,
@@ -36,7 +40,7 @@ struct DraftTurn {
 
 impl DraftTurn {
     /// Line up behind chat's last draft call. On Qt thread: asked order is line order.
-    fn take(account_id: u32, chat_id: u32) -> Self {
+    pub(crate) fn take(account_id: u32, chat_id: u32) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let chat = (account_id, chat_id);
@@ -55,7 +59,7 @@ impl DraftTurn {
     }
 
     /// Until call before is answered (or given up).
-    async fn reached(&mut self) {
+    pub(crate) async fn reached(&mut self) {
         if let Some(before) = self.before.take() {
             before.await.ok();
         }
@@ -249,6 +253,8 @@ pub struct ChatMessages {
     pub draft: qt_property!(QString; NOTIFY draft_changed),
     /// Emitted on draft load or write.
     pub draft_changed: qt_signal!(),
+    /// Core said what chat's draft is, or can't: `draft` has it, none if empty.
+    pub draft_read: qt_signal!(),
     /// Set draft; empty clears.
     pub save_draft: qt_method!(fn(&mut self, text: QString)),
 
@@ -366,6 +372,17 @@ pub struct ChatMessages {
     /// Emitted when line moves (chat opened).
     pub unread_from_changed: qt_signal!(),
 
+    /// Oldest message that landed above ones already read and has not been on screen since; 0
+    /// none. Its receipt waits for that.
+    pub late_from: qt_property!(u32; NOTIFY late_from_changed),
+    /// `late_from` moved.
+    pub late_from_changed: qt_signal!(),
+
+    /// Page and app in front, wherever in the chat reader is (`reading_history`: not at its end).
+    pub in_front: qt_property!(bool; WRITE set_in_front NOTIFY in_front_changed),
+    /// Emitted on `in_front` change.
+    pub in_front_changed: qt_signal!(),
+
     /// Own message reached core and is in `rows`.
     pub sent: qt_signal!(message_id: u32),
     /// Others' messages just added. Row count can't tell: moves on deletes, still when removal
@@ -375,6 +392,13 @@ pub struct ChatMessages {
     /// Chat `unread_from` read for. Same-chat reload (core up, overflow, reorder) keeps line:
     /// re-ask says nothing unread.
     unread_marked_chat: u32,
+    /// Every message `late_from` stands for.
+    late: HashSet<u32>,
+    /// More unread below than an opening fills: badge can't wait for `late`, unfilled ones would
+    /// stay on it.
+    unread_beyond_view: bool,
+    /// Rows on screen, as view last said.
+    on_screen: Option<(i32, i32)>,
 
     /// Bar video shrunk if worth it; restarted on limit or quality change.
     recode: Option<Recode>,
@@ -396,6 +420,8 @@ pub struct ChatMessages {
     /// Id-list read in flight; one at a time: each reads whole chat, and bursts (night
     /// catch-up, busy group) started one per message, each diffed on Qt thread.
     syncing: bool,
+    /// Last draft write failed: same text goes again.
+    draft_unwritten: bool,
     /// Change during read: one more read follows.
     sync_again: bool,
     /// Messages re-read one at a time, each once (as `syncing`).
@@ -429,10 +455,119 @@ impl ChatMessages {
             self.unread_from = 0;
             self.unread_from_changed();
         }
+        self.on_screen = None;
+        self.unread_beyond_view = false;
+        self.late.clear();
+        self.place_late();
     }
 
-    /// Ask core where reader left off, once per chat (`unread_marked_chat`). From `reload`
-    /// before fetch marked read: answer is state on arrival.
+    /// Page or app came to front, or went.
+    pub fn set_in_front(&mut self, in_front: bool) {
+        if self.in_front != in_front {
+            self.in_front = in_front;
+            self.in_front_changed();
+            self.see_late();
+        }
+    }
+
+    /// Say where `late` starts now.
+    fn place_late(&mut self) {
+        let from = if self.late.is_empty() {
+            0
+        } else {
+            let rows = self.rows.borrow();
+            let oldest = rows.iter().find(|row| self.late.contains(&row.message_id));
+            oldest.map_or(0, |row| row.message_id)
+        };
+        if self.late_from != from {
+            self.late_from = from;
+            self.late_from_changed();
+        }
+    }
+
+    /// Late messages on screen have been seen: no longer late, receipt goes.
+    fn see_late(&mut self) {
+        // Badge had stayed for them.
+        if self.last_late_seen() && !self.reading_history {
+            self.mark_chat_seen();
+        }
+    }
+
+    /// Late rows on screen are seen. True: that was the last of them.
+    fn last_late_seen(&mut self) -> bool {
+        if self.late.is_empty() || !self.in_front {
+            return false;
+        }
+        let Some((first, last)) = self.on_screen else {
+            return false;
+        };
+        let first = usize::try_from(first).unwrap_or(0);
+        let last = usize::try_from(last).unwrap_or(0);
+        let seen: Vec<MessageListItem> = self
+            .rows
+            .borrow()
+            .iter()
+            .take(last.saturating_add(1))
+            .skip(first)
+            .filter(|row| row.loaded && self.late.contains(&row.message_id))
+            .cloned()
+            .collect();
+        if seen.is_empty() {
+            return false;
+        }
+        for row in &seen {
+            self.late.remove(&row.message_id);
+        }
+        self.mark_items_seen(&seen);
+        self.place_late();
+        self.late.is_empty()
+    }
+
+    /// Arrivals above the screen, with somebody's message that was here before below them, are
+    /// late; without a line yet, it goes above them. How many.
+    fn note_late(&mut self, landed: &[MessageListItem]) -> usize {
+        let Some(top) = self
+            .on_screen
+            .and_then(|(first, _)| usize::try_from(first).ok())
+        else {
+            return 0;
+        };
+        let new: HashSet<u32> = landed.iter().map(|row| row.message_id).collect();
+        let late: Vec<u32> = {
+            let rows = self.rows.borrow();
+            let here = |row: &MessageListItem| !new.contains(&row.message_id);
+            if !rows
+                .iter()
+                .skip(top)
+                .any(|row| here(row) && row.loaded && !row.is_outgoing && !row.is_info)
+            {
+                return 0;
+            }
+            // `top` counts rows from before these came.
+            let mut above: usize = 0;
+            rows.iter()
+                .take_while(|row| {
+                    above = above.saturating_add(usize::from(here(row)));
+                    above <= top
+                })
+                .filter(|row| !here(row) && is_unseen(row) && !row.is_info)
+                .map(|row| row.message_id)
+                .collect()
+        };
+        let Some(oldest) = late.first() else {
+            return 0;
+        };
+        if self.unread_from == 0 {
+            self.unread_from = *oldest;
+            self.unread_from_changed();
+        }
+        self.late.extend(&late);
+        self.place_late();
+        late.len()
+    }
+
+    /// Ask core where reader left off, once per chat (`unread_marked_chat`), once rows are here.
+    /// Nothing is marked read before answer: that is state on arrival.
     fn load_unread_mark(&mut self) {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 || self.unread_marked_chat == chat_id {
@@ -443,7 +578,7 @@ impl ChatMessages {
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |first: Option<u32>| {
+        let done = queued_callback(move |mark: Mark| {
             let Some(this) = ptr.as_pinned() else { return };
             // Reader may have left: answer not this chat's.
             if this.borrow().chat_id != chat_id {
@@ -452,23 +587,36 @@ impl ChatMessages {
             let changed = {
                 let mut this_mut = this.borrow_mut();
                 this_mut.unread_marked_chat = chat_id;
-                let mark = first.unwrap_or(0);
-                let changed = this_mut.unread_from != mark;
-                this_mut.unread_from = mark;
+                let changed = this_mut.unread_from != mark.first;
+                this_mut.unread_from = mark.first;
+                this_mut.late.extend(&mark.late);
+                this_mut.unread_beyond_view = mark.others > MARGIN;
+                this_mut.place_late();
                 changed
             };
             if changed {
                 this.borrow().unread_from_changed();
             }
+            // Asked now: reader may scroll away, or app go behind.
+            let looking = !this.borrow().reading_history;
+            if looking {
+                this.borrow_mut().mark_chat_seen();
+            }
         });
 
+        let newest: Vec<(u32, Option<unread::Kind>)> = {
+            let rows = self.rows.borrow();
+            let above = rows.iter().count().saturating_sub(unread::REACH);
+            let mut newest: Vec<_> = rows
+                .iter()
+                .skip(above)
+                .map(|row| (row.message_id, row.loaded.then(|| unread::Kind::of(row))))
+                .collect();
+            newest.reverse();
+            newest
+        };
         runtime.spawn(async move {
-            let first = rpc
-                .call::<_, Option<u32>>("get_first_unread_message_of_chat", (account_id, chat_id))
-                .await
-                .ok()
-                .flatten();
-            done(first);
+            done(unread::mark(&rpc, account_id, chat_id, newest).await);
         });
     }
 
@@ -725,21 +873,22 @@ impl ChatMessages {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
+            self.draft_read();
             return;
         };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |text: String| {
             let Some(this) = ptr.as_pinned() else { return };
-            // Reader moved on or typed meanwhile: keep newer.
-            if this.borrow().chat_id != chat_id || !this.borrow().draft.to_string().is_empty() {
+            if this.borrow().chat_id != chat_id {
                 return;
             }
-            if text.is_empty() {
-                return;
+            // Typed meanwhile: keep newer.
+            if this.borrow().draft.to_string().is_empty() && !text.is_empty() {
+                this.borrow_mut().draft = text.into();
+                this.borrow().draft_changed();
             }
-            this.borrow_mut().draft = text.into();
-            this.borrow().draft_changed();
+            this.borrow().draft_read();
         });
 
         let mut turn = DraftTurn::take(account_id, chat_id);
@@ -761,19 +910,22 @@ impl ChatMessages {
             return;
         }
         let text = text.to_string();
-        if self.draft.to_string() == text {
+        if self.draft.to_string() == text && !self.draft_unwritten {
             return;
         }
         self.draft = QString::from(text.clone());
         self.draft_changed();
 
+        self.draft_unwritten = true;
         let Some((rpc, runtime)) = connection() else {
             return;
         };
+        self.draft_unwritten = false;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |failure: Option<String>| {
             let Some(this) = ptr.as_pinned() else { return };
             if let Some(message) = failure {
+                this.borrow_mut().draft_unwritten = true;
                 this.borrow().error(message.into());
             }
         });
@@ -784,25 +936,12 @@ impl ChatMessages {
             let result = if text.is_empty() {
                 rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
                     .await
+                    .map(|_| ())
+                    .map_err(|err| err.to_string())
             } else {
-                // `misc_set_draft` params: account, chat, text, file, filename, quote, view type
-                // (not `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs.
-                // Text only: file, reply stay page's.
-                rpc.call::<_, serde_json::Value>(
-                    "misc_set_draft",
-                    (
-                        account_id,
-                        chat_id,
-                        Some(text),
-                        Option::<String>::None,
-                        Option::<String>::None,
-                        Option::<u32>::None,
-                        Option::<String>::None,
-                    ),
-                )
-                .await
+                set_draft(&rpc, account_id, chat_id, text).await
             };
-            done(result.err().map(|err| err.to_string()));
+            done(result.err());
         });
     }
 
@@ -825,8 +964,6 @@ impl ChatMessages {
         self.refresh_again.clear();
         // Name: own small fetch (prefetch lacks it; page shows list's).
         self.refresh_name();
-        // Read-mark asked before rows marked read.
-        self.load_unread_mark();
         // Limit asked before file picked.
         self.load_attachment_limit();
         self.refresh_sharing();
@@ -837,9 +974,7 @@ impl ChatMessages {
             self.loaded = true;
             self.loaded_changed();
             self.rows_changed();
-            if !self.reading_history {
-                self.mark_chat_seen();
-            }
+            self.opened();
             return;
         }
 
@@ -864,11 +999,7 @@ impl ChatMessages {
                         }
                         this.borrow().loaded_changed();
                         this.borrow().rows_changed();
-                        // Asked now: reader may scroll away, or app go behind.
-                        let looking = !this.borrow().reading_history;
-                        if looking {
-                            this.borrow_mut().mark_chat_seen();
-                        }
+                        this.borrow_mut().opened();
                     }
                     Err(err) => {
                         // Left false, view stays empty forever.
@@ -884,6 +1015,15 @@ impl ChatMessages {
             // Callback marks read: visible rows known only once landed.
             done(open_chat(&rpc, account_id, chat_id, 0).await);
         });
+    }
+
+    /// Rows are here: find where reader left off, then mark read.
+    fn opened(&mut self) {
+        self.place_late();
+        self.load_unread_mark();
+        if !self.reading_history {
+            self.mark_chat_seen();
+        }
     }
 
     /// Take in chat kind; each fact announced alone (own binding), only when changed: shape is
@@ -1046,6 +1186,8 @@ impl ChatMessages {
     /// Fill rows `first..=last` plus `MARGIN` each side, skipping filled/asked. Up to
     /// `IN_FLIGHT` overlap; past that ask drops, page re-asks when one lands.
     pub fn hydrate(&mut self, first: i32, last: i32) {
+        self.on_screen = Some((first, last));
+        self.see_late();
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 || self.fetches >= IN_FLIGHT {
             return;
@@ -1124,6 +1266,7 @@ impl ChatMessages {
                 if !self.reading_history {
                     self.mark_items_seen(&landed);
                 }
+                self.see_late();
             }
             Ok(_) => {}
             Err(err) => self.error(err.into()),
@@ -1191,8 +1334,11 @@ impl ChatMessages {
                     self.refresh_one(message_id);
                 }
             }
-            // Group or 1:1 contact rename (core doesn't say whose).
+            // Group or 1:1 contact rename.
             "ChatModified" | "ContactsChanged" => {
+                if let Some(contact_id) = json::u32_opt(&payload, "contactId") {
+                    self.refresh_sender(contact_id);
+                }
                 // Live location started, stopped or ran out (any device) is `ChatModified` too.
                 self.refresh_sharing();
                 self.refresh_name();
@@ -1203,6 +1349,49 @@ impl ChatMessages {
             }
             _ => {}
         }
+    }
+
+    /// Contact changed: name on their rows here, and on quotes of them. Not a reread of rows: core
+    /// says this for every message a contact writes too (last seen).
+    fn refresh_sender(&mut self, contact_id: u32) {
+        let account_id = self.account_id;
+        if !self
+            .rows
+            .borrow()
+            .iter()
+            .any(|row| named_by(row, contact_id))
+        {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |name: QString| {
+            let Some(this) = ptr.as_pinned() else { return };
+            // Contact ids unique per account only.
+            if this.borrow().account_id != account_id || name.to_string().is_empty() {
+                return;
+            }
+            let this_ref = this.borrow();
+            let mut rows = this_ref.rows.borrow_mut();
+            let changed = renamed(&rows.iter().collect::<Vec<_>>(), contact_id, &name);
+            for (index, row) in changed {
+                rows.change_line(index, row);
+            }
+        });
+        runtime.spawn(async move {
+            let contacts: BTreeMap<u32, serde_json::Value> = rpc
+                .call("get_contacts_by_ids", (account_id, [contact_id]))
+                .await
+                .unwrap_or_default();
+            done(
+                contacts
+                    .get(&contact_id)
+                    .map(|contact| json::text(contact, "/displayName"))
+                    .unwrap_or_default(),
+            );
+        });
     }
 
     /// Reread chat name (`get_basic_chat_info`). Silent if unchanged.
@@ -1311,8 +1500,8 @@ impl ChatMessages {
     }
 
     /// Id list came back: remove gone rows, insert arrivals as placeholders under day. Not only
-    /// at end: core sorts received below newest *seen*, so late group message lands among
-    /// unread; reorder would restart model, losing reader's place.
+    /// at end: core sorts received by time sent, so late group message lands above others;
+    /// reorder would restart model, losing reader's place.
     fn synced(&mut self, entries: &[Entry]) {
         let current: Vec<u32> = self
             .rows
@@ -1351,6 +1540,20 @@ impl ChatMessages {
         for index in gone.iter().rev() {
             rows.remove(*index);
         }
+        drop(rows);
+        if !self.late.is_empty() {
+            let here: HashSet<u32> = self
+                .rows
+                .borrow()
+                .iter()
+                .map(|row| row.message_id)
+                .collect();
+            self.late.retain(|id| here.contains(id));
+            if self.late.is_empty() && !self.reading_history {
+                self.mark_chat_seen();
+            }
+        }
+        self.place_late();
     }
 
     /// Fetch arrived messages now, not on view ask: reader told (`arrived`); placeholder can't
@@ -1376,8 +1579,9 @@ impl ChatMessages {
             this.borrow().rows_changed();
             // After fill: reader gone mid-fetch not credited.
             let looking = !this.borrow().reading_history;
-            let incoming = u32::try_from(landed.iter().filter(|item| !item.is_outgoing).count())
-                .unwrap_or(u32::MAX);
+            let late = this.borrow_mut().note_late(&landed);
+            let incoming = landed.iter().filter(|item| !item.is_outgoing).count();
+            let incoming = u32::try_from(incoming.saturating_sub(late)).unwrap_or(u32::MAX);
             if looking {
                 this.borrow().mark_items_seen(&landed);
             }
@@ -1468,7 +1672,7 @@ impl ChatMessages {
     /// Mark every loaded unread message read.
     pub fn mark_seen_all(&mut self) {
         let account_id = self.account_id;
-        if account_id == 0 {
+        if account_id == 0 || self.unread_marked_chat != self.chat_id {
             return;
         }
         let unseen = self.unseen_ids();
@@ -1489,20 +1693,21 @@ impl ChatMessages {
         self.rows
             .borrow()
             .iter()
-            .filter(|item| is_unseen(item))
+            .filter(|item| is_unseen(item) && !self.late.contains(&item.message_id))
             .map(|item| item.message_id)
             .collect()
     }
 
-    /// Send read receipts for these rows; items, not model: sync marks only what it added.
+    /// Send read receipts for these rows; items, not model: sync marks only what it added. Late
+    /// ones wait (`see_late`); before unread mark is known all do, `mark_chat_seen` follows it.
     fn mark_items_seen(&self, items: &[MessageListItem]) {
         let account_id = self.account_id;
         let unseen: Vec<u32> = items
             .iter()
-            .filter(|item| is_unseen(item))
+            .filter(|item| is_unseen(item) && !self.late.contains(&item.message_id))
             .map(|item| item.message_id)
             .collect();
-        if account_id == 0 || unseen.is_empty() {
+        if account_id == 0 || unseen.is_empty() || self.unread_marked_chat != self.chat_id {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
@@ -1527,22 +1732,28 @@ impl ChatMessages {
         }
     }
 
-    /// Mark chat seen (`mark_seen_all` alone keeps badge); receipts for loaded rows.
+    /// Mark chat seen (`mark_seen_all` alone keeps badge); receipts for loaded rows. Not before
+    /// unread mark is known, which calls again. Badge stays while a late message was not on screen:
+    /// noticed, next opening would not find it.
     fn mark_chat_seen(&mut self) {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
-        if account_id == 0 || chat_id == 0 {
+        if account_id == 0 || chat_id == 0 || self.unread_marked_chat != chat_id {
             return;
         }
+        self.last_late_seen();
         let unseen = self.unseen_ids();
+        let all_seen = self.late.is_empty() || self.unread_beyond_view;
         let Some((rpc, runtime)) = connection() else {
             return;
         };
         runtime.spawn(async move {
-            if let Err(err) = rpc
-                .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
-                .await
-            {
-                eprintln!("piirit: marknoticed_chat: {err:#}");
+            if all_seen {
+                if let Err(err) = rpc
+                    .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
+                    .await
+                {
+                    eprintln!("piirit: marknoticed_chat: {err:#}");
+                }
             }
             mark_seen(&rpc, account_id, unseen).await;
         });
@@ -2054,9 +2265,19 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<MessageListItem, String>| {
+        let ended = runtime.clone();
+        let sent_text = text.trim().to_string();
+        let typed = if location.is_none() {
+            text.clone()
+        } else {
+            String::new()
+        };
+        let done = queued_callback(move |result: Result<Sent, String>| {
             if let Some(this) = ptr.as_pinned() {
                 this.borrow_mut().sent_or_not(quoted, result);
+            } else if result.is_err() && !typed.is_empty() {
+                // Page left it out of its draft; nobody else has it.
+                give_back(&ended, account_id, chat_id, typed.clone());
             }
         });
 
@@ -2066,13 +2287,19 @@ impl ChatMessages {
             location,
             quoted,
         };
+        let open = OpenSend::new(account_id);
         runtime.spawn(async move {
-            done(outgoing.send(&rpc, account_id, chat_id).await);
+            let result = outgoing.send(&rpc, account_id, chat_id).await;
+            if result.is_ok() && closing() && !sent_text.is_empty() {
+                drop_sent_draft(&rpc, account_id, chat_id, &sent_text).await;
+            }
+            drop(open);
+            done(result);
         });
     }
 
     /// Core answered send: clear the way, put message on row or report failure.
-    fn sent_or_not(&mut self, quoted: u32, result: Result<MessageListItem, String>) {
+    fn sent_or_not(&mut self, quoted: u32, result: Result<Sent, String>) {
         // Both paths: failed send retryable.
         self.sending = false;
         self.sending_changed();
@@ -2087,26 +2314,30 @@ impl ChatMessages {
             }
         }
         match result {
-            Ok(item) => self.place_sent(quoted, item),
+            Ok(sent) => self.place_sent(quoted, sent),
             Err(err) => self.error(err.into()),
         }
     }
 
     /// Sent message goes at chat end, or fills row own event made first.
-    fn place_sent(&mut self, quoted: u32, item: MessageListItem) {
-        let message_id = item.message_id;
-        {
-            let mut rows = self.rows.borrow_mut();
-            let existing = rows.iter().position(|row| row.message_id == message_id);
-            if let Some(index) = existing {
-                rows.change_line(index, item);
-            } else {
-                rows.push(item);
+    fn place_sent(&mut self, quoted: u32, sent: Sent) {
+        let Sent { message_id, row } = sent;
+        if let Some(item) = row {
+            {
+                let mut rows = self.rows.borrow_mut();
+                let existing = rows.iter().position(|row| row.message_id == message_id);
+                if let Some(index) = existing {
+                    rows.change_line(index, item);
+                } else {
+                    rows.push(item);
+                }
             }
+            self.rows_changed();
+        } else {
+            self.sync_rows();
         }
-        self.rows_changed();
-        // Cleared once gone: failed send keeps reply.
-        if quoted != 0 {
+        // Cleared once gone: failed send keeps reply, as does one picked meanwhile.
+        if quoted != 0 && self.quoted_message_id == quoted {
             self.quoted_message_id = 0;
             self.quote_changed();
         }
@@ -2156,6 +2387,94 @@ struct Outgoing {
     quoted: u32,
 }
 
+/// Refused text whose page is gone, back in chat's draft, before words typed after it. Tried
+/// again for a while: core may be what went away.
+fn give_back(runtime: &CoreRuntime, account_id: u32, chat_id: u32, text: String) {
+    const TRIES: u32 = 30;
+    let mut turn = DraftTurn::take(account_id, chat_id);
+    runtime.spawn(async move {
+        turn.reached().await;
+        for _ in 0..TRIES {
+            if let Some((rpc, _)) = connection() {
+                if prepend_draft(&rpc, account_id, chat_id, &text)
+                    .await
+                    .is_ok()
+                {
+                    return;
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    });
+}
+
+async fn prepend_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: &str,
+) -> Result<(), String> {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .map_err(|err| err.to_string())?;
+    let whole = match json::str_at(&draft, "text") {
+        "" => text.to_string(),
+        later => format!("{text}\n{later}"),
+    };
+    set_draft(rpc, account_id, chat_id, whole).await
+}
+
+/// Sent words are no draft. App on its way out only: else page drops them, and what was typed
+/// after them stays.
+async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &str) {
+    let draft: serde_json::Value = rpc
+        .call("get_draft", (account_id, chat_id))
+        .await
+        .unwrap_or_default();
+    if json::str_at(&draft, "text").trim() == text {
+        if let Err(err) = rpc
+            .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
+            .await
+        {
+            eprintln!("piirit: remove_draft: {err}");
+        }
+    }
+}
+
+/// `misc_set_draft` params: account, chat, text, file, filename, quote, view type (not
+/// `misc_send_msg`'s). Pinned: deltachat-jsonrpc/tests/real_server.rs. Text only: file, reply stay
+/// page's.
+async fn set_draft(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    text: String,
+) -> Result<(), String> {
+    rpc.call::<_, serde_json::Value>(
+        "misc_set_draft",
+        (
+            account_id,
+            chat_id,
+            Some(text),
+            Option::<String>::None,
+            Option::<String>::None,
+            Option::<u32>::None,
+            Option::<String>::None,
+        ),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|err| err.to_string())
+}
+
+/// Message core took. Row missing: core has it, reading it back failed; not a failed send, which
+/// reader would repeat.
+struct Sent {
+    message_id: u32,
+    row: Option<MessageListItem>,
+}
+
 impl Outgoing {
     /// Hand message to core, fetch the row it became.
     async fn send(
@@ -2163,7 +2482,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         // Two kinds named, rest typed from file. Empty name = voice (just sound to core). Picture
         // named so core recodes it: `misc_send_msg` keeps `File` original size, and media quality
         // is read only in that recode (`media.rs`).
@@ -2186,7 +2505,7 @@ impl Outgoing {
         account_id: u32,
         chat_id: u32,
         viewtype: &str,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // send_msg params: account, chat, MessageData (camelCase, view type by variant name).
         // Pinned: deltachat-jsonrpc/tests/real_server.rs.
@@ -2202,14 +2521,13 @@ impl Outgoing {
             .call::<_, u32>("send_msg", (account_id, chat_id, data))
             .await
         {
-            Ok(message_id) => fetch_messages(rpc, account_id, &[message_id])
-                .await
-                .and_then(|items| {
-                    items
-                        .into_iter()
-                        .next()
-                        .ok_or_else(|| "the core lost the message it just sent".to_string())
-                }),
+            Ok(message_id) => Ok(Sent {
+                message_id,
+                row: fetch_messages(rpc, account_id, &[message_id])
+                    .await
+                    .ok()
+                    .and_then(|rows| rows.into_iter().next()),
+            }),
             Err(err) => Err(err.to_string()),
         }
     }
@@ -2220,7 +2538,7 @@ impl Outgoing {
         rpc: &Arc<RpcClient>,
         account_id: u32,
         chat_id: u32,
-    ) -> Result<MessageListItem, String> {
+    ) -> Result<Sent, String> {
         let (path, name) = self.file.unzip();
         // Caption-only is text; "" would be body "".
         let text = (!self.text.is_empty()).then_some(self.text);
@@ -2246,7 +2564,10 @@ impl Outgoing {
                 let mut row = row_from(message_id, &message);
                 // Sent .xdc an app on its row at once, not a file until reopen.
                 with_extras(rpc, account_id, std::slice::from_mut(&mut row)).await;
-                Ok(row)
+                Ok(Sent {
+                    message_id,
+                    row: Some(row),
+                })
             }
             Err(err) => Err(err),
         }
@@ -2536,13 +2857,6 @@ async fn mark_seen(rpc: &RpcClient, account_id: u32, unseen: Vec<u32>) {
     }
 }
 
-/// Group, mailing list or broadcast (senders shown).
-pub(crate) async fn chat_is_group(rpc: &RpcClient, account_id: u32, chat_id: u32) -> bool {
-    basic_chat_info(rpc, account_id, chat_id)
-        .await
-        .is_some_and(|info| is_group_info(&info))
-}
-
 /// Chat holding `message_id` and its name, if not `here`. `None`: gone (core loads no deleted
 /// message, errs) or here after all (not in list: deleted since).
 async fn chat_elsewhere(
@@ -2692,6 +3006,16 @@ pub(crate) fn takes_calls(info: &serde_json::Value, is_group: bool, can_send: bo
     !is_group && can_send && !json::flag(info, "isSelfTalk") && !json::flag(info, "isDeviceChat")
 }
 
+/// Leavable, from full chat info: group that takes messages, followed channel. Group in a request
+/// not: core takes account out here, then sends nothing, so others keep it in.
+pub(crate) fn is_leavable(info: &serde_json::Value) -> bool {
+    match json::str_at(info, "chatType") {
+        "Group" => json::flag(info, "canSend"),
+        "InBroadcast" => json::flag(info, "selfInGroup"),
+        _ => false,
+    }
+}
+
 /// Member count, 0 if unlisted (`get_chat_contacts` ids; members are `chat_info.rs`'s).
 pub(crate) async fn member_count(rpc: &RpcClient, account_id: u32, chat_id: u32) -> u32 {
     rpc.call::<_, Vec<u32>>("get_chat_contacts", (account_id, chat_id))
@@ -2727,13 +3051,91 @@ fn placeholder(entry: Entry) -> MessageListItem {
     }
 }
 
+/// Row stands under this contact's name; `~` one was sent along with message.
+fn named_by(row: &MessageListItem, contact_id: u32) -> bool {
+    row.loaded
+        && row.sender_id == contact_id
+        && !row.is_outgoing
+        && !row.sender_name.to_string().starts_with('~')
+}
+
+/// Rows that change, by index, when contact is called `name` now: theirs, and quotes of them.
+fn renamed(
+    rows: &[&MessageListItem],
+    contact_id: u32,
+    name: &QString,
+) -> Vec<(usize, MessageListItem)> {
+    let stale = |row: &MessageListItem| named_by(row, contact_id) && row.sender_name != *name;
+    let old: Vec<&QString> = rows
+        .iter()
+        .filter(|row| stale(row))
+        .map(|row| &row.sender_name)
+        .collect();
+    if old.is_empty() {
+        return Vec::new();
+    }
+    // Quote carries its author's name only. Whose: original says; not loaded, name does unless
+    // somebody else here has it.
+    let loaded = rows.iter().filter(|row| row.loaded);
+    let authors: HashMap<u32, u32> = loaded
+        .clone()
+        .map(|row| (row.message_id, row.sender_id))
+        .collect();
+    let namesake = loaded
+        .clone()
+        .any(|row| row.sender_id != contact_id && old.contains(&&row.sender_name));
+    let quotes = |row: &MessageListItem| {
+        old.contains(&&row.quote_author)
+            && authors
+                .get(&row.quote_message_id)
+                .map_or(!namesake, |author| *author == contact_id)
+    };
+    rows.iter()
+        .enumerate()
+        .filter(|(_, row)| stale(row) || quotes(row))
+        .map(|(index, row)| {
+            let mut new = (*row).clone();
+            if stale(row) {
+                new.sender_name = name.clone();
+            }
+            if quotes(row) {
+                new.quote_author = name.clone();
+            }
+            (index, new)
+        })
+        .collect()
+}
+
+/// Name a message or quote stands under. `overridden`: set for a sender not in the group; core
+/// leaves the mark to the app.
+fn signed(overridden: &str, contact: QString) -> QString {
+    if overridden.is_empty() {
+        contact
+    } else {
+        format!("~{overridden}").into()
+    }
+}
+
+/// Day core lists message under, as its day markers: by sort time (saved copy keeps its original's
+/// `timestamp`). Sort time 0: chat's opening notice, no marker. None in send's short object.
+fn day_listed(message: &serde_json::Value, timestamp: i64) -> i64 {
+    match message
+        .get("sortTimestamp")
+        .and_then(serde_json::Value::as_i64)
+    {
+        Some(0) => 0,
+        Some(sorted) => local_day_number(sorted),
+        None => local_day_number(timestamp),
+    }
+}
+
 /// One row from core's message object.
 fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
     let timestamp = json::i64_at(message, "timestamp");
-    let sender_name = match json::str_at(message, "overrideSenderName") {
-        "" => json::text(message, "/sender/displayName"),
-        name => name.into(),
-    };
+    let sender_name = signed(
+        json::str_at(message, "overrideSenderName"),
+        json::text(message, "/sender/displayName"),
+    );
     let text = json::str_at(message, "text");
     let is_outgoing = json::u32_opt(message, "fromId") == Some(1);
     let state = json::u32_at(message, "state");
@@ -2765,7 +3167,7 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // Contact 1 is DC_CONTACT_ID_SELF.
         is_outgoing,
         timestamp,
-        day_number: local_day_number(timestamp),
+        day_number: day_listed(message, timestamp),
         state,
         // Set at build, rebuilt on change; playing GIF keeps its runs, unscrolled-to one still new.
         is_new: !is_outgoing && UNSEEN_STATES.contains(&state),
@@ -2776,7 +3178,10 @@ fn row_from(message_id: u32, message: &serde_json::Value) -> MessageListItem {
         // forwards via `get_messages`.
         is_forwarded: json::flag(message, "isForwarded"),
         quote_text: json::text(message, "/quote/text"),
-        quote_author: json::text(message, "/quote/authorDisplayName"),
+        quote_author: signed(
+            json::str_at(message, "/quote/overrideSenderName"),
+            json::text(message, "/quote/authorDisplayName"),
+        ),
         // `JustText` quote has none.
         quote_message_id: json::u32_at(message, "/quote/messageId"),
         quote_is_voice: json::str_at(message, "/quote/viewType") == "Voice",
@@ -2994,10 +3399,12 @@ fn own_reaction(message: &serde_json::Value) -> String {
         .unwrap_or_default()
 }
 
-/// Local path from picker: Silica `filePath` plain; `selectedContent`, `url` give
-/// percent-encoded `file://` URLs. Core takes a path.
+/// Local path from picker: Silica `filePath` plain, '%' in it literal; `selectedContent`, `url`
+/// give percent-encoded `file://` URLs. Core takes a path.
 pub(crate) fn local_path(raw: &str) -> String {
-    let path = raw.strip_prefix("file://").unwrap_or(raw);
+    let Some(path) = raw.strip_prefix("file://") else {
+        return raw.to_string();
+    };
     if !path.contains('%') {
         return path.to_string();
     }
@@ -3042,8 +3449,8 @@ fn file_name_of(path: &str) -> String {
 mod tests {
     use super::{
         file_name_of, fill_order, gif_dimensions, local_path, opening_page, other_chat,
-        own_reaction, place_arrivals, reactions_json, row_from, video_dimensions, Entry, RowDiff,
-        MARGIN,
+        own_reaction, place_arrivals, reactions_json, renamed, row_from, video_dimensions, Entry,
+        RowDiff, MARGIN,
     };
     use crate::models::MessageListModel;
     use serde_json::json;
@@ -3203,6 +3610,58 @@ mod tests {
     }
 
     #[test]
+    fn a_rename_leaves_quotes_of_a_namesake_alone() {
+        let row = |id: u32, sender: u32, quoted: u32| {
+            row_from(
+                id,
+                &json!({"fromId": sender, "sender": {"displayName": "Anna"},
+                    "quote": {"kind": "WithMessage", "messageId": quoted,
+                              "authorDisplayName": "Anna"}}),
+            )
+        };
+        // 1 by 10, 2 by 11, who quotes 1, 2, then one not loaded.
+        let rows = [row(1, 10, 2), row(2, 11, 1), row(3, 11, 2), row(4, 11, 99)];
+        let rows: Vec<_> = rows.iter().collect();
+        let changed: Vec<_> = renamed(&rows, 10, &"Anna Work".into())
+            .into_iter()
+            .map(|(index, row)| {
+                (
+                    index,
+                    row.sender_name.to_string(),
+                    row.quote_author.to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            changed,
+            [
+                (0, "Anna Work".to_string(), "Anna".to_string()),
+                (1, "Anna".to_string(), "Anna Work".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_outsider_is_marked_in_quotes_too_and_kept_through_a_rename() {
+        let row = row_from(
+            5,
+            &json!({"fromId": 10, "sender": {"displayName": "Bob"}, "overrideSenderName": "Bob",
+                "quote": {"kind": "WithMessage", "messageId": 4, "authorDisplayName": "Bob",
+                          "overrideSenderName": "Bob"}}),
+        );
+        assert_eq!(row.sender_name.to_string(), "~Bob");
+        assert_eq!(row.quote_author.to_string(), "~Bob");
+        assert!(renamed(&[&row], 10, &"Robert".into()).is_empty());
+    }
+
+    #[test]
+    fn the_notice_a_chat_opens_with_stands_under_no_day() {
+        // As core stores "Messages are end-to-end encrypted.".
+        let notice = json!({"timestamp": 1_700_000_000, "sortTimestamp": 0});
+        assert_eq!(row_from(5, &notice).day_number, 0);
+    }
+
+    #[test]
     fn a_quote_knows_its_message_only_while_core_has_it() {
         // Core 2.65 shapes: `WithMessage` while original loads, `JustText` once deleted.
         let with_message = json!({
@@ -3289,12 +3748,23 @@ mod tests {
 
     #[test]
     fn a_literal_percent_is_not_an_escape() {
-        assert_eq!(local_path("/home/user/100%.png"), "/home/user/100%.png");
-        assert_eq!(local_path("/home/user/%zz.png"), "/home/user/%zz.png");
+        let url = |name: &str| local_path(&format!("file:///home/user/{name}"));
+        assert_eq!(url("100%.png"), "/home/user/100%.png");
+        assert_eq!(url("%zz.png"), "/home/user/%zz.png");
         // Truncated at end: nothing to decode.
-        assert_eq!(local_path("/home/user/x%2"), "/home/user/x%2");
+        assert_eq!(url("x%2"), "/home/user/x%2");
         // Sign would decode to 0x0a with from_str_radix.
-        assert_eq!(local_path("/home/user/%+a.png"), "/home/user/%+a.png");
+        assert_eq!(url("%+a.png"), "/home/user/%+a.png");
+    }
+
+    /// #465: "a b.jpg" beside "a%20b.jpg" went out in its place.
+    #[test]
+    fn a_percent_escape_in_a_plain_path_is_literal() {
+        assert_eq!(local_path("/home/user/a%20b.jpg"), "/home/user/a%20b.jpg");
+        assert_eq!(
+            local_path("file:///home/user/a%2520b.jpg"),
+            "/home/user/a%20b.jpg"
+        );
     }
 
     #[test]

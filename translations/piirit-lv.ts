@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Vēl nav kontaktu</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Neviens neatbilst</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -504,6 +508,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Incoming video call</source>
         <translation>Ienākošs videozvans</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera nav pieejama.</translation>
     </message>
 </context>
 <context>
@@ -798,6 +807,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Paziņojumi</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Pamest un dzēst</translation>
     </message>
 </context>
 <context>
@@ -1118,6 +1132,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Sākotnējā ziņa nav atrasta</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanāls</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1357,18 +1376,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Dažus cilvēkus neizdevās pievienot.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>Grupa ir izveidota, bet dažus cilvēkus neizdevās pievienot.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>Grupa ir izveidota, bet tās attēlu neizdevās iestatīt.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>Kanāls ir izveidots, bet tā attēlu neizdevās iestatīt.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Failu neizdevās saglabāt.</translation>
     </message>
@@ -1452,6 +1459,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Šis tālrunis nevar parādīt šo video.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1514,6 +1526,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Settings</source>
         <translation>Iestatījumi</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Pamest kanālu</translation>
     </message>
 </context>
 <context>
@@ -1631,6 +1648,15 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Pamest %1? Tikai dalībnieks var jūs pievienot atpakaļ.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Pamest kanālu</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Pamest kanālu %1? Lai pievienotos atkal, vajadzēs tā ielūgumu.</translation>
     </message>
 </context>
 <context>
@@ -1998,6 +2024,10 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Lai pievienotu kontaktu, sarunu sarakstā izmantojiet „QR kods“.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Neviens neatbilst</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2097,6 +2127,16 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Nosaukumu redz visi kanālā</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Grupa izveidota, bet neizdevās pievienot: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Attēlu neizdevās iestatīt.</translation>
     </message>
 </context>
 <context>
@@ -2691,6 +2731,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Transferring…</source>
         <translation>Notiek pārsūtīšana…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Ja otrā ierīcē darbojas Piirit, atver „Profili“, turi pirkstu uz profila un pieskaries „Pievienot otru ierīci“.</translation>
     </message>
 </context>
 <context>
@@ -3882,6 +3927,11 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Ierakstīšana %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Balss ziņa</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3968,6 +4018,11 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit nevarēja bloķēt šīs lietotnes piekļuvi internetam.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Lietotne nevarēja nosūtīt tavas pēdējās izmaiņas.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3995,6 +4050,18 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     <message>
         <source>Set up your profile</source>
         <translation>Iestatiet savu profilu</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit ir atjaunināts</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Restartējiet Piirit.</translation>
     </message>
 </context>
 </TS>

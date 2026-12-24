@@ -46,13 +46,20 @@ ApplicationWindow {
     property Item chatList: null
 
     /// Page quick actions must not leave (backup, profile made/moved/joined, code shown/read);
-    /// each sets `pausesQuickActions`.
+    /// each sets `pausesQuickActions`. Notification tap waits too, unless page says `staysForTap`
+    /// false.
     readonly property bool quickActionsPaused: {
         // Re-run when stack moves. Not previousPage(currentPage): mid-pop, current is off
         // stack and Silica throws.
         var moved = [pageStack.depth, pageStack.currentPage]
         return pageStack.find(function (page) { return page.pausesQuickActions === true })
             !== null
+    }
+    // Recording would pick the sound up, call would talk over it.
+    onQuickActionsPausedChanged: {
+        if (appWindow.quickActionsPaused) {
+            soundPlayer.stop()
+        }
     }
 
     /// Cover quick action: app opens, chat list does rest, like notification.
@@ -80,12 +87,29 @@ ApplicationWindow {
             return
         }
         picker.chatPicked.connect(function (chatId, chatName) {
-            appWindow.openShared(chatId, chatName, filePath, text)
+            appWindow.openShared(picker, chatId, chatName, filePath, text)
         })
     }
 
-    /// Open share's chat, replacing picker: back goes to before share.
-    function openShared(chatId, chatName, filePath, text) {
+    /// Open share's chat, replacing picker: back goes to before share. Already open below: back to
+    /// it, else its unsent words are there twice (#555, #601). Not from under a page that must
+    /// stay: call, backup.
+    function openShared(picker, chatId, chatName, filePath, text) {
+        function wanted(page) {
+            return page.holdsChat === true && page.chatId === chatId
+                    && page.accountId === appWindow.accountId
+        }
+        // From the top down: whichever is met first.
+        var found = pageStack.find(function (page) {
+            return wanted(page) || (page.pausesQuickActions === true && page.staysForTap !== false)
+        })
+        if (found && wanted(found)) {
+            // Refused while pages move: picker stays for another tap.
+            if (pageStack.pop(found)) {
+                found.addShared(filePath, text)
+            }
+            return
+        }
         pageStack.replace(Qt.resolvedUrl("pages/ConversationPage.qml"), {
             accountId: appWindow.accountId,
             chatId: chatId,
@@ -95,8 +119,7 @@ ApplicationWindow {
         })
     }
 
-    // Share sheet, loaded not declared: `Sailfish.Share` resolves only on releases shipping it;
-    // failed import would take window down. Background, off first frame. See
+    // Share sheet's way in, loaded not declared: background, off first frame. See
     // qml/share/ShareTarget.qml.
     Loader {
         id: shareTarget
@@ -129,6 +152,15 @@ ApplicationWindow {
         value: Settings.callsRing === false ? 2 : 1
     }
 
+    /// Reply and attachment of chats left with them unsent, by "account/chat": one entry per
+    /// leaving, newest last (ConversationPage.leaveRest).
+    property var leftInChats: ({})
+
+    /// One sound at a time, app-wide. Lists read `appWindow.sounds`.
+    readonly property QtObject sounds: soundPlayer
+
+    SoundPlayer { id: soundPlayer }
+
     /// Voice message transcription, app-wide (components/Transcription.qml); null if not
     /// loaded. Pages read `appWindow.transcriber`.
     readonly property QtObject transcriber: transcription.item
@@ -146,13 +178,19 @@ ApplicationWindow {
         id: callCenter
         objectName: "callCenter"
         stack: pageStack
+        chatList: appWindow.chatList
         onRaise: appWindow.activate()
-        // Missed-call notification: open its chat, like quick action.
+        // Missed-call notification: open its chat, looked up first (may be deleted).
         onChatRequested: {
             if (appWindow.chatList !== null) {
-                appWindow.chatList.quickAction("chat", accountId, chatId)
+                appWindow.chatList.showChat(accountId, chatId, true)
             }
         }
+    }
+
+    Connections {
+        target: appWindow.chatList
+        onChatSeen: callCenter.chatSeen(accountId, chatId)
     }
 
     /// Phone's position to core while a chat gets it live.
@@ -283,6 +321,9 @@ ApplicationWindow {
             if (!appWindow.askedForIo) {
                 appWindow.askedForIo = true
                 core.start_all_account_io()
+            } else if (appWindow.ioPaused) {
+                // Network came back while core was away: `resumeIo` found no core.
+                appWindow.resumeIo()
             }
         }
     }
@@ -323,6 +364,45 @@ ApplicationWindow {
     onAppActiveChanged: {
         if (appWindow.appActive) {
             appWindow.resumeIo()
+            appWindow.updated = core.was_updated()
+        }
+    }
+
+    /// Update replaced files of running app: pages not opened yet no longer fit it.
+    property bool updated: false
+    property bool toldOfUpdate: false
+
+    // Reader told once, in front, after any call or backup; page change ends first.
+    Timer {
+        objectName: "updateNotice"
+        interval: 500
+        repeat: true
+        running: appWindow.updated && !appWindow.toldOfUpdate && appWindow.appActive
+                 && callCenter.page === null && !appWindow.quickActionsPaused
+        onTriggered: {
+            if (pageStack.busy !== true) {
+                appWindow.toldOfUpdate = true
+                pageStack.push(updatedPage)
+            }
+        }
+    }
+
+    // Inline: a page file of its own would come from the new version.
+    Component {
+        id: updatedPage
+        Page {
+            objectName: "updatedPage"
+            allowedOrientations: Orientation.All
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: height
+                ViewPlaceholder {
+                    enabled: true
+                    //: Shown when a new version was installed while the app was open.
+                    text: qsTr("Piirit was updated")
+                    hintText: qsTr("Restart Piirit.")
+                }
+            }
         }
     }
 

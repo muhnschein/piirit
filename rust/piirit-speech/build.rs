@@ -33,7 +33,7 @@ const GLUE: &str = "csrc/speech.cpp";
 const VAD_MODEL: &str = "ggml-silero-v5.1.2.bin";
 /// Only these leave the lib.
 const EXPORTS: &str =
-    "{ global: piirit_speech_load; piirit_speech_free; piirit_speech_run; local: *; };\n";
+    "{ global: piirit_speech_load; piirit_speech_free; piirit_speech_run_windows; local: *; };\n";
 
 /// ggml base, registry, CPU backend: C, C++.
 const GGML_C: [&str; 5] = [

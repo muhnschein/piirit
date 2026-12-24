@@ -42,6 +42,26 @@ const PROBE_QML: &str = r"
         }
         function away() { window.item.appActive = false; return 'ok' }
         function back() { window.item.appActive = true; return 'ok' }
+        // Network back while core is away. Settle wait outlasts this restart, so its signal is
+        // sent by hand and nothing resumes IO later.
+        property var returnAs: null
+        function returnWhileAway() {
+            returnAs = findIn(window.item, 'networkWatch')
+            // Any request: server dies on it.
+            core.maybe_network()
+            return 'ok'
+        }
+        Connections {
+            target: core
+            // Qt 5.6 handler syntax; see WelcomePage.qml.
+            onStatus_changed: {
+                if (core.status === 'reconnecting' && returnAs) {
+                    returnAs.lost = false
+                    returnAs.networkChanged()
+                    returnAs = null
+                }
+            }
+        }
         function connman(value) {
             var watch = findIn(window.item, 'networkWatch')
             if (!watch) { return 'missing:networkWatch' }
@@ -77,6 +97,7 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     let temp = std::env::temp_dir().join(format!("piirit-io-pause-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let exit = temp.join("exit-once");
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
@@ -84,6 +105,7 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+        std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     }
 
@@ -174,7 +196,35 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     let back = steps.clone();
     plan.after(2, move || unsafe {
         common::record(&back, "paused-after-return", call!("paused").into());
+        // Second outage: core dies in it, network returns before replacement is up.
+        call!("connman", QString::from("offline"));
+    });
+
+    let dying = steps.clone();
+    plan.after(2, move || unsafe {
+        common::record(&dying, "paused-again", call!("paused").into());
+        std::fs::write(&exit, "").expect("drop exit-once file");
+        call!("returnWhileAway");
+    });
+
+    let restarted = steps.clone();
+    let restarted_journal = journal.clone();
+    plan.until(1, 15, move |last_try| unsafe {
+        let methods = common::methods(&restarted_journal);
+        let running = last(&methods, "start_io_for_all_accounts")
+            > last(&methods, "stop_io_for_all_accounts");
+        let resumed = running && call!("paused") == "no";
+        if !resumed && !last_try {
+            return false;
+        }
+        common::record(
+            &restarted,
+            "status-after-restart",
+            call!("coreStatus").into(),
+        );
+        common::record(&restarted, "paused-after-restart", call!("paused").into());
         (*engine_ptr).quit();
+        true
     });
 
     plan.run();
@@ -221,6 +271,18 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
         common::value_of(&steps, "paused-after-return"),
         "no",
         "the network came back and the window still thinks IO is stopped"
+    );
+    assert_eq!(common::value_of(&steps, "paused-again"), "yes", "{steps:?}");
+    assert_eq!(
+        common::value_of(&steps, "status-after-restart"),
+        "ready",
+        "the core never came back, so nothing here shows what it does then"
+    );
+    assert_eq!(
+        common::value_of(&steps, "paused-after-restart"),
+        "no",
+        "the network came back while the core was restarting and IO stayed \
+         stopped, so every profile is offline on a phone that is online"
     );
 
     let methods = common::methods(&journal);

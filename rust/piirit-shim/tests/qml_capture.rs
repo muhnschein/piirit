@@ -617,6 +617,8 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
         call!("background", false);
         record!("back-recording", call!("recorderState"));
         call!("leave");
+        // Camera goes with its file.
+        call!("videoFinished");
         record!("after-leaving", call!("running"));
         (*engine_ptr).quit();
     });

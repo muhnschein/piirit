@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>ਹਾਲੇ ਕੋਈ ਸੰਪਰਕ ਨਹੀਂ</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>ਕੋਈ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -503,6 +507,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>ਆਉਣ ਵਾਲੀ ਵੀਡੀਓ ਕਾਲ</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>ਕੈਮਰਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।</translation>
     </message>
 </context>
 <context>
@@ -796,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>ਸੂਚਨਾਵਾਂ</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>ਛੱਡੋ ਅਤੇ ਹਟਾਓ</translation>
     </message>
 </context>
 <context>
@@ -1113,6 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>ਮੂਲ ਸੁਨੇਹਾ ਨਹੀਂ ਮਿਲਿਆ</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>ਚੈਨਲ</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1351,18 +1370,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ਕੁਝ ਲੋਕਾਂ ਨੂੰ ਸ਼ਾਮਲ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>ਗਰੁੱਪ ਬਣ ਗਿਆ, ਪਰ ਕੁਝ ਲੋਕਾਂ ਨੂੰ ਸ਼ਾਮਲ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ।</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>ਗਰੁੱਪ ਬਣ ਗਿਆ, ਪਰ ਇਸ ਦੀ ਤਸਵੀਰ ਸੈੱਟ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕੀ।</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>ਚੈਨਲ ਬਣ ਗਿਆ, ਪਰ ਇਸ ਦੀ ਤਸਵੀਰ ਸੈੱਟ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕੀ।</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>ਫ਼ਾਈਲ ਸੰਭਾਲੀ ਨਹੀਂ ਜਾ ਸਕੀ।</translation>
     </message>
@@ -1445,6 +1452,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>ਇਹ ਫ਼ੋਨ ਇਹ ਵੀਡੀਓ ਨਹੀਂ ਦਿਖਾ ਸਕਦਾ।</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1506,6 +1518,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>ਸੈਟਿੰਗਾਂ</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>ਚੈਨਲ ਛੱਡੋ</translation>
     </message>
 </context>
 <context>
@@ -1623,6 +1640,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 ਛੱਡਣਾ ਹੈ? ਤੁਹਾਨੂੰ ਵਾਪਸ ਸਿਰਫ਼ ਕੋਈ ਮੈਂਬਰ ਹੀ ਜੋੜ ਸਕਦਾ ਹੈ।</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>ਚੈਨਲ ਛੱਡੋ</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 ਛੱਡਣਾ ਹੈ? ਮੁੜ ਸ਼ਾਮਲ ਹੋਣ ਲਈ ਤੁਹਾਨੂੰ ਇਸਦਾ ਸੱਦਾ ਚਾਹੀਦਾ ਹੋਵੇਗਾ।</translation>
     </message>
 </context>
 <context>
@@ -1986,6 +2012,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>ਸੰਪਰਕ ਜੋੜਨ ਲਈ ਗੱਲਬਾਤ ਸੂਚੀ ਵਿੱਚ &quot;QR ਕੋਡ&quot; ਵਰਤੋ।</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>ਕੋਈ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2084,6 +2114,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>ਚੈਨਲ ਵਿੱਚ ਹਰ ਕੋਈ ਨਾਂ ਵੇਖਦਾ ਹੈ</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>ਗਰੁੱਪ %1 ਤੋਂ ਬਿਨਾਂ ਬਣਾਇਆ ਗਿਆ।</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>ਤਸਵੀਰ ਸੈੱਟ ਨਹੀਂ ਕੀਤੀ ਜਾ ਸਕੀ।</translation>
     </message>
 </context>
 <context>
@@ -2677,6 +2717,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Transferring…</source>
         <translation>ਤਬਦੀਲ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>ਜੇ ਦੂਜੇ ਜੰਤਰ ਉੱਤੇ Piirit ਚੱਲਦਾ ਹੈ, ਤਾਂ &quot;ਪ੍ਰੋਫ਼ਾਈਲਾਂ&quot; ਵਿੱਚ ਜਾਓ, ਪ੍ਰੋਫ਼ਾਈਲ ਨੂੰ ਦਬਾ ਕੇ ਰੱਖੋ ਅਤੇ &quot;ਦੂਜਾ ਜੰਤਰ ਸ਼ਾਮਲ ਕਰੋ&quot; ਉੱਤੇ ਟੈਪ ਕਰੋ।</translation>
     </message>
 </context>
 <context>
@@ -3867,6 +3912,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>ਰਿਕਾਰਡਿੰਗ %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>ਆਵਾਜ਼ ਸੁਨੇਹਾ</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3953,6 +4003,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit ਇਸ ਐਪ ਦੀ ਇੰਟਰਨੈੱਟ ਪਹੁੰਚ ਨੂੰ ਬਲੌਕ ਨਹੀਂ ਕਰ ਸਕਿਆ।</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>ਐਪ ਤੁਹਾਡੀ ਆਖਰੀ ਤਬਦੀਲੀ ਨਹੀਂ ਭੇਜ ਸਕੀ।</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3980,6 +4035,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>ਆਪਣੀ ਪਰੋਫ਼ਾਈਲ ਸੈੱਟ ਕਰੋ</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit ਅੱਪਡੇਟ ਕੀਤਾ ਗਿਆ</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit ਮੁੜ ਚਾਲੂ ਕਰੋ।</translation>
     </message>
 </context>
 </TS>

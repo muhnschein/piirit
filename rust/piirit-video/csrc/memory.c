@@ -96,13 +96,18 @@ void piirit_av_free(void *ptr)
     free(ptr);
 }
 
+void piirit_limit(void)
+{
+    reading.on = 1;
+    reading.refused = 0;
+    reading.held = 0;
+}
+
 int piirit_open(AVFormatContext **format, const char *path)
 {
     int ret;
 
-    reading.on = 1;
-    reading.refused = 0;
-    reading.held = 0;
+    piirit_limit();
     ret = avformat_open_input(format, path, NULL, NULL);
     /* FFmpeg opens without the index it could not have: no samples, no error. */
     if (ret >= 0 && reading.refused) {

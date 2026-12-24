@@ -1,4 +1,5 @@
-//! Chat list search: chats, contacts, messages, under counted headings.
+//! Chat list search: chats, contacts, messages, under counted headings. Failed one leaves no
+//! earlier query's rows, and is no "Nothing found".
 
 // Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -87,9 +88,11 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     let temp = std::env::temp_dir().join(format!("piirit-search-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
+    let fail = temp.join("fail-once");
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     }
 
@@ -133,6 +136,15 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
             (*steps_ptr).push(($label, $value))
         };
     }
+
+    // SAFETY: as every block here.
+    let type_in = move |text: &str| unsafe {
+        call!(
+            "setText",
+            QString::from("chatSearchField"),
+            QString::from(text)
+        );
+    };
 
     let mut plan = common::Plan::default();
 
@@ -186,6 +198,31 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     plan.after(3, move || unsafe {
         record!("after-clearing", call!("listed"));
         record!("list-back", get!("chatList", "visible"));
+        type_in("a");
+    });
+
+    // Failure after a hit, then after an answered miss.
+    let failing = fail.clone();
+    plan.after(1, move || unsafe {
+        record!("rows-again", call!("listed"));
+        std::fs::write(&failing, "search_messages").expect("drop fail-once file");
+        type_in("ch");
+    });
+    plan.after(1, move || unsafe {
+        record!("failed-rows", call!("listed"));
+        record!("failed-count", get!("search", "count"));
+        record!("failed-total", get!("search", "message_total"));
+        record!("failed-nothing", get!("noResultsPlaceholder", "enabled"));
+        record!("failed-says", get!("errorBanner", "text"));
+        type_in("zzz");
+    });
+    plan.after(1, move || unsafe {
+        record!("missed-nothing", get!("noResultsPlaceholder", "enabled"));
+        std::fs::write(&fail, "search_messages").expect("drop fail-once file");
+        type_in("zzzz");
+    });
+    plan.after(1, move || unsafe {
+        record!("miss-failed", get!("noResultsPlaceholder", "enabled"));
         (*engine_ptr).quit();
     });
 
@@ -260,5 +297,29 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         value("list-back"),
         "true",
         "clearing the field did not bring the chat list back. {context}"
+    );
+
+    assert_ne!(value("rows-again"), "", "{context}");
+    assert_ne!(
+        value("failed-says"),
+        "",
+        "the search did not fail. {context}"
+    );
+    assert_eq!(
+        (
+            value("failed-rows").as_str(),
+            value("failed-count").as_str(),
+            value("failed-total").as_str(),
+            value("failed-nothing").as_str()
+        ),
+        ("", "0", "0", "false"),
+        "a failed search left the earlier query's results to tap, or says \
+         nothing was found. {context}"
+    );
+    assert_eq!(value("missed-nothing"), "true", "{context}");
+    assert_eq!(
+        value("miss-failed"),
+        "false",
+        "a failed search after an empty one still says nothing was found. {context}"
     );
 }

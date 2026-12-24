@@ -268,6 +268,8 @@ Page {
                 fieldObjectName: "profileNameField"
                 hintObjectName: "nameHint"
                 placeholderText: qsTr("Your name")
+                // Load fills fields: typed before is lost.
+                canEdit: profile.loaded
                 onTextChanged: page.noteEdit()
             }
 
@@ -277,6 +279,7 @@ Page {
                 width: parent.width
                 label: qsTr("Bio")
                 placeholderText: qsTr("A line about you")
+                readOnly: !profile.loaded
                 onTextChanged: page.noteEdit()
             }
 

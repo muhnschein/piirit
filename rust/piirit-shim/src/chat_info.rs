@@ -23,6 +23,7 @@ struct Loaded {
     color: String,
     is_group: bool,
     can_edit: bool,
+    can_leave: bool,
     can_send: bool,
     can_call: bool,
     keyless: bool,
@@ -71,8 +72,11 @@ pub struct ChatInfo {
     pub color: qt_property!(QString; NOTIFY loaded_changed),
     /// Group, not 1:1.
     pub is_group: qt_property!(bool; NOTIFY loaded_changed),
-    /// Group account is still in. Core refuses edits to left group or non-group: page offers none.
+    /// Name, picture, members changeable: group or own channel that takes messages. Core refuses
+    /// a followed channel's reader and a left group; on a request it changes only this phone.
     pub can_edit: qt_property!(bool; NOTIFY loaded_changed),
+    /// Leavable: see `chat::is_leavable`.
+    pub can_leave: qt_property!(bool; NOTIFY loaded_changed),
     /// Account can write: false for left group, contact request. Gates whole-chat settings
     /// (disappearing messages).
     pub can_send: qt_property!(bool; NOTIFY loaded_changed),
@@ -84,12 +88,12 @@ pub struct ChatInfo {
     /// Group/channel description, line breaks kept; empty if none. From `get_chat_description`
     /// (`get_full_chat_by_id` lacks it).
     pub description: qt_property!(QString; NOTIFY loaded_changed),
-    /// Description editable: group/channel still in. Narrower than `can_edit`: core refuses other
-    /// kinds (mailing list).
+    /// Description editable. Narrower than `can_edit`: core refuses other kinds (mailing list).
     pub can_edit_description: qt_property!(bool; NOTIFY loaded_changed),
     /// Channel, own or joined (core's `OutBroadcast`, `InBroadcast`): page says so.
     pub is_channel: qt_property!(bool; NOTIFY loaded_changed),
-    /// Own channel: page offers its invite, only way subscribers join.
+    /// Own channel: page offers its invite, only way subscribers join. Followed one: core names
+    /// only its owner and reader, so page counts no members.
     pub is_own_channel: qt_property!(bool; NOTIFY loaded_changed),
     /// Seconds until messages disappear; 0 = never. Core's `ephemeralTimer`.
     pub ephemeral_timer: qt_property!(u32; NOTIFY loaded_changed),
@@ -260,6 +264,7 @@ impl ChatInfo {
                         this_mut.color = found.color.into();
                         this_mut.is_group = found.is_group;
                         this_mut.can_edit = found.can_edit;
+                        this_mut.can_leave = found.can_leave;
                         this_mut.can_send = found.can_send;
                         this_mut.can_call = found.can_call;
                         this_mut.keyless = found.keyless;
@@ -571,7 +576,17 @@ impl ChatInfo {
     /// Block contact.
     pub fn block_contact(&mut self, contact_id: u32) {
         let account_id = self.account_id;
-        self.call_then_close("block_contact", (account_id, contact_id));
+        if account_id == 0 || contact_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let done = self.stored_callback(Outcome::Closed);
+        runtime.spawn(async move {
+            done(crate::contacts::block_contact(&rpc, account_id, contact_id).await);
+        });
     }
 
     /// Find, or make, chat with member.
@@ -711,15 +726,16 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         avatar_path: json::str_at(&chat, "profileImage").to_string(),
         color: json::str_at(&chat, "color").to_string(),
         is_group,
-        // Pinned vs core: after leave, `selfInGroup` and `canSend` false, edits refused.
-        can_edit: is_group && self_in_group,
+        // Not `selfInGroup`: core has it false for own channel, true for followed one and request.
+        can_edit: is_group && can_send,
+        can_leave: crate::chat::is_leavable(&chat),
         can_send,
         can_call: crate::chat::takes_calls(&chat, is_group, can_send),
         keyless,
         ephemeral_timer: json::u32_at(&chat, "ephemeralTimer"),
         is_muted: json::flag(&chat, "isMuted"),
         description,
-        can_edit_description: matches!(chat_type, "Group" | "OutBroadcast") && self_in_group,
+        can_edit_description: matches!(chat_type, "Group" | "OutBroadcast") && can_send,
         is_channel: matches!(chat_type, "OutBroadcast" | "InBroadcast"),
         is_own_channel: chat_type == "OutBroadcast",
         members,

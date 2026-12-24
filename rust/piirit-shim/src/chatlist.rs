@@ -5,12 +5,13 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 use serde_json::json;
 
-use crate::chat::{chat_is_group, is_group_info};
+use crate::chat::{is_group_info, is_leavable};
 use crate::core::connection;
 use crate::json;
 use crate::models::{ChatListItem, ChatListModel};
@@ -82,6 +83,10 @@ pub struct ChatList {
     pub notify_mentions: qt_property!(bool; NOTIFY notify_mentions_changed),
     /// Setting changed.
     pub notify_mentions_changed: qt_signal!(),
+    /// Nobody hears announcements, restatements: none noted, nothing read for them.
+    pub silent: qt_property!(bool),
+    /// See `note_shown`.
+    pub note_shown: qt_method!(fn(&mut self, chat_id: u32)),
 
     /// Events only noted, no core reads; one refresh once false. Cover off screen.
     pub paused: qt_property!(bool; WRITE set_paused NOTIFY paused_changed),
@@ -107,9 +112,10 @@ pub struct ChatList {
     /// Emitted after `rows` change.
     pub rows_changed: qt_signal!(),
 
-    /// Message arrived. `IncomingMsg` only, once refetch landed (event's preview is older).
-    /// Muted, or nothing unread left (read meanwhile): not announced. `sender`: name in group,
-    /// empty in 1:1. `picture`: round copy of chat's picture (PNG in cache), empty for none.
+    /// Message arrived. `IncomingMsg` only, once chat's row landed. Muted, or nothing unread left
+    /// (read meanwhile): not announced. `sender`, `preview`: message's own, not row's (own later
+    /// message or draft may top it). `sender`: name in group, empty in 1:1. `picture`: round copy
+    /// of chat's picture (PNG in cache), empty for none.
     pub message_arrived: qt_signal!(
         chat_id: u32,
         chat_name: QString,
@@ -118,8 +124,9 @@ pub struct ChatList {
         picture: QString
     ),
 
-    /// Messages changed without arrival (edit, delete, read), row read back; listener knows if
-    /// a notification is up.
+    /// Messages changed without arrival (edit, delete, read), row read back; chat gone from list
+    /// (deleted, archived, blocked): nothing unread. Words are announced message's while it is
+    /// there, else row's. Listener knows if a notification is up.
     pub message_restated: qt_signal!(
         chat_id: u32,
         chat_name: QString,
@@ -157,22 +164,24 @@ pub struct ChatList {
     /// Delete chat and messages on device.
     pub delete_chat: qt_method!(fn(&mut self, chat_id: u32)),
 
-    /// Arrivals no refresh has asked for yet, or put back (`read_since_ask`). Apart from own
-    /// refresh, rarely landing: core follows `IncomingMsg` with `ChatlistItemChanged`,
-    /// `ChatlistChanged` same ms, staling it (`generation`).
-    pending_announcements: HashSet<u32>,
-
-    /// Muted chats with reader's mention, unannounced. See `check_mention`.
-    mentioned: HashSet<u32>,
+    /// Arrived messages by chat, no refresh has asked for yet, or put back (`read_since_ask`).
+    /// Apart from own refresh, rarely landing: core follows `IncomingMsg` with
+    /// `ChatlistItemChanged`, `ChatlistChanged` same ms, staling it (`generation`).
+    pending_announcements: Arrivals,
 
     /// Edited, deleted, read chats awaiting read back. As `pending_announcements`.
     pending_restatements: HashSet<u32>,
 
     /// Arrivals refresh in flight settles: noted before it asked, so it reads their rows. Later
     /// ones wait for next (rows it lands may predate them).
-    announcing: HashSet<u32>,
+    announcing: Arrivals,
     /// As `announcing`, of `pending_restatements`.
     restating: HashSet<u32>,
+    /// Announced messages by chat, oldest first, till chat has nothing unread: notification says
+    /// last one still there. 0 stands for those of notification `note_shown` named.
+    told: Arrivals,
+    /// `note_shown` chats, next refresh reads them.
+    shown_before: HashSet<u32>,
     /// Chats read (`MsgsNoticed`) since last refresh asked: arrival that refresh settles waits.
     read_since_ask: HashSet<u32>,
 
@@ -248,7 +257,19 @@ impl ChatList {
     pub fn set_account_id(&mut self, account_id: u32) {
         if self.account_id != account_id {
             self.account_id = account_id;
+            // Chat, message ids are per account.
+            self.pending_announcements.clear();
+            self.pending_restatements.clear();
+            self.announcing.clear();
+            self.restating.clear();
+            self.read_since_ask.clear();
+            self.told.clear();
+            self.shown_before.clear();
             self.account_changed();
+            // Chat ids are per profile: no held row or answer on its way fits new one. Model
+            // keeps old rows till then (no flash); page switching hides them.
+            self.all_rows.clear();
+            self.in_flight = None;
             self.restart(Refresh::All);
         }
     }
@@ -300,57 +321,38 @@ impl ChatList {
             None if kind == "ChatlistChanged" => Refresh::Order,
             None => Refresh::All,
         };
-        // Announce real arrivals only: MsgsChanged fires for sends, receipts, pins.
-        let announce = if kind == "IncomingMsg" { chat_id } else { None };
-        // Edit (MsgsChanged), delete (MsgDeleted) restate notification; any MsgsChanged too.
-        // MsgsNoticed: read here or on another device, nothing unread left to announce.
-        if matches!(kind.as_str(), "MsgsChanged" | "MsgDeleted" | "MsgsNoticed") {
-            if let Some(chat_id) = chat_id {
+        if let Some(chat_id) = chat_id.filter(|_| !self.silent) {
+            self.note(&kind, chat_id, json::u32_opt(&payload, "msgId"));
+        }
+        self.refresh(scope);
+    }
+
+    /// Note what event asks of chat's notification.
+    fn note(&mut self, kind: &str, chat_id: u32, message_id: Option<u32>) {
+        match kind {
+            // Real arrivals only: MsgsChanged fires for sends, receipts, pins.
+            "IncomingMsg" => self
+                .pending_announcements
+                .entry(chat_id)
+                .or_default()
+                .extend(message_id.filter(|id| *id != 0)),
+            // Edit (MsgsChanged), delete (MsgDeleted) restate it; any MsgsChanged too.
+            "MsgsChanged" | "MsgDeleted" => {
                 self.pending_restatements.insert(chat_id);
-                if kind == "MsgsNoticed" {
-                    self.read_since_ask.insert(chat_id);
-                }
             }
-        }
-        // Muted: announce only if for reader (core query).
-        if let Some(chat_id) = announce {
-            if self.notify_mentions && self.is_muted(chat_id) {
-                if let Some(message_id) = json::u32_opt(&payload, "msgId").filter(|id| *id != 0) {
-                    self.check_mention(chat_id, message_id);
-                }
+            // Read here or on another device: nothing unread left to announce.
+            "MsgsNoticed" => {
+                self.pending_restatements.insert(chat_id);
+                self.read_since_ask.insert(chat_id);
             }
+            _ => {}
         }
-        self.refresh_announcing(scope, announce);
     }
 
-    /// Chat muted? Unlisted is new: no.
-    fn is_muted(&self, chat_id: u32) -> bool {
-        self.all_rows
-            .iter()
-            .any(|row| row.chat_id == chat_id && row.is_muted)
-    }
-
-    /// Announce if muted-chat arrival answers reader's message.
-    ///
-    /// Answer comes after event's refresh, so mention starts own, chat let past mute once.
-    fn check_mention(&mut self, chat_id: u32, message_id: u32) {
-        let account_id = self.account_id;
-        let Some((rpc, runtime)) = connection() else {
-            return;
-        };
-        let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |mentioned: bool| {
-            let Some(this) = ptr.as_pinned() else { return };
-            if !mentioned {
-                return;
-            }
-            this.borrow_mut().mentioned.insert(chat_id);
-            this.borrow_mut()
-                .refresh_announcing(Refresh::One(chat_id), Some(chat_id));
-        });
-        runtime.spawn(async move {
-            done(is_mention(&rpc, account_id, chat_id, message_id).await);
-        });
+    /// Chat's notification, from before this list was made, is up: withdrawn as own ones.
+    pub fn note_shown(&mut self, chat_id: u32) {
+        self.shown_before.insert(chat_id);
+        self.refresh(Refresh::Order);
     }
 
     /// Set query, reload if changed. Only order: held rows reused, only new ones read (else
@@ -580,10 +582,19 @@ impl ChatList {
             .collect();
         for chat_id in &chats {
             self.awaiting.add(Refresh::One(*chat_id));
-            // Notification up shows row's text: transcript in, or core's words back.
-            self.pending_restatements.insert(*chat_id);
         }
-        !chats.is_empty()
+        // Notification up may say it: transcript in, or core's words back.
+        let told = self.told.iter().filter(|(_, messages)| match change {
+            Change::All => true,
+            Change::Message((of, id)) => of == account && messages.contains(&id),
+        });
+        let told: Vec<u32> = told.map(|(chat_id, _)| *chat_id).collect();
+        let any = !chats.is_empty() || !told.is_empty();
+        if !self.silent {
+            self.pending_restatements.extend(chats);
+            self.pending_restatements.extend(told);
+        }
+        any
     }
 
     /// Accept contact request; chat becomes ordinary.
@@ -639,9 +650,21 @@ impl ChatList {
         self.act(chat_id, "set_chat_visibility", json!(["Normal"]));
     }
 
-    /// Delete chat and messages on device.
+    /// Delete chat and messages on device. Group or followed channel left first (reference
+    /// clients): else others keep account in, next message brings it back.
     pub fn delete_chat(&mut self, chat_id: u32) {
-        self.act(chat_id, "delete_chat", serde_json::Value::Null);
+        let account_id = self.account_id;
+        if account_id == 0 || chat_id == 0 {
+            return;
+        }
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let done = self.row_callback(chat_id);
+        runtime.spawn(async move {
+            done(leave_and_delete(&rpc, account_id, chat_id).await);
+        });
     }
 
     /// Call `method` on `(account, chat)` plus `extra`, then refresh row (core doesn't
@@ -683,35 +706,49 @@ impl ChatList {
         })
     }
 
-    /// Announcements landed refresh asked for (`announcing`), rows current, unmuted chats with
-    /// something unread (core says `IncomingMsg` for fresh only: none left = read meanwhile).
-    /// Read since refresh asked: row may predate read, next refresh (asked for it) settles.
-    /// Mute pass spent once settled.
-    fn settled_announcements(&mut self) -> Vec<(u32, QString, QString, QString, QString)> {
-        let waiting: Vec<u32> = self.announcing.drain().collect();
+    /// Announcements landed refresh asked for (`announcing`), of chats with something unread
+    /// (core says `IncomingMsg` for fresh only: none left = read meanwhile). Read since refresh
+    /// asked: row may predate read, next refresh (asked for it) settles.
+    fn settled_announcements(
+        &mut self,
+        notices: &Notices,
+    ) -> Vec<(u32, QString, QString, QString, QString)> {
+        let waiting = std::mem::take(&mut self.announcing);
         let mut announcements = Vec::new();
-        for chat_id in waiting {
+        for (chat_id, messages) in waiting {
             if self.read_since_ask.contains(&chat_id) {
-                self.pending_announcements.insert(chat_id);
+                let held = self.pending_announcements.entry(chat_id).or_default();
+                held.splice(0..0, messages);
                 continue;
             }
-            let mentioned = self.mentioned.remove(&chat_id);
-            let row = self
-                .all_rows
-                .iter()
-                .find(|row| row.chat_id == chat_id && (!row.is_muted || mentioned))
-                .filter(|row| row.unread_count > 0);
+            let Some((heard, words)) = notices.arrived.get(&chat_id) else {
+                continue;
+            };
+            let row =
+                Self::row_of(&self.all_rows, notices, chat_id).filter(|row| row.unread_count > 0);
             if let Some(row) = row {
+                self.told.entry(chat_id).or_default().extend(heard);
                 announcements.push((
                     chat_id,
                     row.name.clone(),
-                    row.preview_sender.clone(),
-                    Self::notice_of(row),
+                    words.sender.as_str().into(),
+                    words.text.as_str().into(),
                     Self::notification_picture(&row.avatar_path),
                 ));
             }
         }
         announcements
+    }
+
+    /// Chat's row, listed or read beside list.
+    fn row_of<'a>(
+        rows: &'a [ChatListItem],
+        notices: &'a Notices,
+        chat_id: u32,
+    ) -> Option<&'a ChatListItem> {
+        rows.iter()
+            .chain(&notices.unlisted)
+            .find(|row| row.chat_id == chat_id)
     }
 
     /// Row's text as notification says it.
@@ -734,28 +771,48 @@ impl ChatList {
             .unwrap_or_default()
     }
 
-    /// Waiting restatements, rows current. Unlisted chats dropped; filtered-out ones kept: their
-    /// notifications stay up.
-    fn settled_restatements(&mut self) -> Vec<(u32, QString, QString, QString, u32)> {
-        let rows = &self.all_rows;
-        self.restating
-            .drain()
-            .filter_map(|chat_id| rows.iter().find(|row| row.chat_id == chat_id))
-            .map(|row| {
-                (
-                    row.chat_id,
-                    row.name.clone(),
-                    row.preview_sender.clone(),
-                    Self::notice_of(row),
-                    row.unread_count,
-                )
-            })
-            .collect()
-    }
+    /// Waiting restatements, rows current, and chats told of with nothing unread left: read,
+    /// archived, blocked, deleted, or none of the messages told is there. Filtered-out ones
+    /// kept: their notifications stay up.
+    fn settled_restatements(
+        &mut self,
+        notices: &Notices,
+    ) -> Vec<(u32, QString, QString, QString, u32)> {
+        let mut waiting = std::mem::take(&mut self.restating);
+        let mut over = HashSet::new();
+        for (chat_id, messages) in &self.told {
+            let row = Self::row_of(&self.all_rows, notices, *chat_id);
+            let unread = row.map_or(0, |row| row.unread_count);
+            let none_left = waiting.contains(chat_id)
+                && !messages.contains(&0)
+                && !notices.standing.contains_key(chat_id);
+            if unread == 0 || none_left {
+                over.insert(*chat_id);
+            }
+        }
+        self.told.retain(|chat_id, _| !over.contains(chat_id));
+        waiting.extend(&over);
 
-    /// Bring model in line with core: refetch per [`Refresh`] plus `awaiting`, reuse rest.
-    fn refresh(&mut self, scope: Refresh) {
-        self.refresh_announcing(scope, None);
+        let mut restatements = Vec::new();
+        for chat_id in waiting {
+            let row = Self::row_of(&self.all_rows, notices, chat_id);
+            if over.contains(&chat_id) {
+                let name = row.map(|row| row.name.clone()).unwrap_or_default();
+                restatements.push((chat_id, name, QString::default(), QString::default(), 0));
+                continue;
+            }
+            let Some(row) = row else { continue };
+            let (sender, text) = match notices.standing.get(&chat_id) {
+                Some(words) => (words.sender.as_str().into(), words.text.as_str().into()),
+                // Message told of not known: row's, unless reader's own (draft, sent).
+                None if row.summary_state < OUTGOING => {
+                    (row.preview_sender.clone(), Self::notice_of(row))
+                }
+                None => continue,
+            };
+            restatements.push((chat_id, row.name.clone(), sender, text, row.unread_count));
+        }
+        restatements
     }
 
     /// First screenful of first load shown early, unless newer asked since `generation`.
@@ -764,7 +821,7 @@ impl ChatList {
         let ptr: QPointer<Self> = QPointer::from(self);
         queued_callback(move |rows: Vec<ChatListItem>| {
             let Some(this) = ptr.as_pinned() else { return };
-            if this.borrow().generation != generation {
+            if this.borrow().in_flight != Some(generation) {
                 return;
             }
             this.borrow_mut().all_rows = rows;
@@ -772,13 +829,10 @@ impl ChatList {
         })
     }
 
-    /// [`Self::refresh`], announcing `announce` once row holds new preview.
-    fn refresh_announcing(&mut self, scope: Refresh, announce: Option<u32>) {
+    /// Bring model in line with core: refetch per [`Refresh`] plus `awaiting`, reuse rest.
+    fn refresh(&mut self, scope: Refresh) {
         if self.account_id == 0 {
             return;
-        }
-        if let Some(chat_id) = announce {
-            self.pending_announcements.insert(chat_id);
         }
         self.awaiting.add(scope);
         if self.paused || self.in_flight.is_some() || self.restart_due {
@@ -812,7 +866,7 @@ impl ChatList {
     fn landed(
         this: QObjectPinned<'_, Self>,
         generation: u64,
-        result: Result<Vec<ChatListItem>, String>,
+        result: Result<(Vec<ChatListItem>, Notices), String>,
     ) {
         // Superseded: newer one asks this one's chats too.
         if this.borrow().in_flight != Some(generation) {
@@ -827,15 +881,15 @@ impl ChatList {
             }
         }
         match result {
-            Ok(target) => {
+            Ok((target, notices)) => {
                 this.borrow_mut().all_rows = target;
                 Self::show(this);
-                let announcements = this.borrow_mut().settled_announcements();
+                let announcements = this.borrow_mut().settled_announcements(&notices);
                 for (chat_id, name, sender, preview, picture) in announcements {
                     this.borrow()
                         .message_arrived(chat_id, name, sender, preview, picture);
                 }
-                let restatements = this.borrow_mut().settled_restatements();
+                let restatements = this.borrow_mut().settled_restatements(&notices);
                 for (chat_id, name, sender, preview, unread) in restatements {
                     this.borrow()
                         .message_restated(chat_id, name, sender, preview, unread);
@@ -858,6 +912,30 @@ impl ChatList {
         }
     }
 
+    /// Notifications refresh about to start settles.
+    fn owed(&mut self) -> Owed {
+        // Kept across a failed or replaced refresh: this one asks their chats too.
+        for (chat_id, messages) in self.pending_announcements.drain() {
+            self.announcing.entry(chat_id).or_default().extend(messages);
+        }
+        self.restating.extend(self.pending_restatements.drain());
+        self.read_since_ask.clear();
+        for chat_id in self.shown_before.drain() {
+            self.told.entry(chat_id).or_default().insert(0, 0);
+        }
+        if self.silent {
+            self.announcing.clear();
+            self.restating.clear();
+            self.told.clear();
+        }
+        Owed {
+            arrived: self.announcing.clone(),
+            restating: self.restating.clone(),
+            told: self.told.clone(),
+            mentions: self.notify_mentions,
+        }
+    }
+
     /// Ask core for `awaiting` (plus what replaced refresh asked); one in flight after.
     fn start_refresh(&mut self) {
         let account_id = self.account_id;
@@ -871,10 +949,14 @@ impl ChatList {
         self.follow_transcripts();
         let previews = transcripts::previews();
         self.asked_epoch = transcripts::epoch();
-        let query = self.query.to_string();
         let archived = self.archived;
-        let for_forwarding = self.for_forwarding;
-        let contact_id = self.contact_id;
+        let listing = Listing {
+            account_id,
+            query: self.query.to_string(),
+            archived,
+            for_forwarding: self.for_forwarding,
+            contact_id: self.contact_id,
+        };
         let cached: Vec<ChatListItem> = self.all_rows.clone();
         // Nothing held: app start, profile switch.
         let first_load = cached.is_empty();
@@ -886,10 +968,7 @@ impl ChatList {
             asked.merge(std::mem::take(&mut self.asking));
         }
         self.asking = asked.clone();
-        // Kept across a failed or replaced refresh: this one asks their chats too.
-        self.announcing.extend(self.pending_announcements.drain());
-        self.restating.extend(self.pending_restatements.drain());
-        self.read_since_ask.clear();
+        let owed = self.owed();
         let refetch_all = matches!(asked, Awaiting::Everything);
         let awaiting = match &asked {
             Awaiting::Chats(chats) => chats.clone(),
@@ -901,28 +980,22 @@ impl ChatList {
         self.in_flight = Some(generation);
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<Vec<ChatListItem>, String>| {
-            if let Some(this) = ptr.as_pinned() {
-                Self::landed(this, generation, result);
-            }
-        });
+        let done = queued_callback(
+            move |result: Result<(Vec<ChatListItem>, Notices), String>| {
+                if let Some(this) = ptr.as_pinned() {
+                    Self::landed(this, generation, result);
+                }
+            },
+        );
 
         let early = self.show_early(generation);
 
         runtime.spawn(async move {
             let result = async {
-                let entries = if contact_id == 0 {
-                    chat_entries(&rpc, account_id, &query, archived, for_forwarding).await?
-                } else {
-                    Entries {
-                        ids: contact_entries(&rpc, account_id, contact_id).await?,
-                        archived: HashSet::new(),
-                    }
-                };
                 let Entries {
                     ids: entries,
                     archived: archived_ids,
-                } = entries;
+                } = listing.entries(&rpc).await?;
                 // Order from core; contents from fetch, else model.
                 let rows = |fresh: &HashMap<u32, ChatListItem>| -> Vec<ChatListItem> {
                     entries
@@ -965,7 +1038,11 @@ impl ChatList {
                     with_notices(&rpc, account_id, &mut more).await;
                     fresh.extend(more);
                 }
-                Ok::<_, String>(rows(&fresh))
+                let rows = rows(&fresh);
+                let notices = owed
+                    .read(&rpc, previews.as_ref(), account_id, &rows)
+                    .await?;
+                Ok::<_, String>((rows, notices))
             }
             .await;
             done(result);
@@ -982,29 +1059,229 @@ pub(crate) fn mute_duration(seconds: i32) -> serde_json::Value {
     }
 }
 
-/// Arrival quotes account's own message in group (`deltachat-android` mention). Text-only
-/// quote could be anyone's: not counted.
-async fn is_mention(rpc: &RpcClient, account_id: u32, chat_id: u32, message_id: u32) -> bool {
-    if !chat_is_group(rpc, account_id, chat_id).await {
-        return false;
+/// First of core's `MessageState`s of reader's own messages, drafts too.
+const OUTGOING: u32 = 18;
+
+/// Message ids by chat, oldest first.
+type Arrivals = HashMap<u32, Vec<u32>>;
+
+/// What a refresh asks core to list.
+struct Listing {
+    account_id: u32,
+    query: String,
+    archived: bool,
+    for_forwarding: bool,
+    contact_id: u32,
+}
+
+impl Listing {
+    async fn entries(&self, rpc: &RpcClient) -> Result<Entries, String> {
+        let account_id = self.account_id;
+        if self.contact_id == 0 {
+            return chat_entries(
+                rpc,
+                account_id,
+                &self.query,
+                self.archived,
+                self.for_forwarding,
+            )
+            .await;
+        }
+        Ok(Entries {
+            ids: contact_entries(rpc, account_id, self.contact_id).await?,
+            archived: HashSet::new(),
+        })
     }
-    let Ok(message) = rpc
-        .call::<_, serde_json::Value>("get_message", (account_id, message_id))
-        .await
-    else {
-        return false;
+}
+
+/// One message as its notification says it.
+#[derive(Clone)]
+struct Words {
+    message_id: u32,
+    /// Empty in 1:1.
+    sender: String,
+    text: String,
+    /// Voice message: done transcript goes in its place.
+    voice: bool,
+}
+
+/// Notification matters a refresh settles, taken as it starts.
+struct Owed {
+    arrived: Arrivals,
+    restating: HashSet<u32>,
+    told: Arrivals,
+    /// `ChatList::notify_mentions`.
+    mentions: bool,
+}
+
+/// Read for [`Owed`].
+#[derive(Clone, Default)]
+struct Notices {
+    /// Owed chats list leaves out: archived ones (muted chat stays there on arrival).
+    unlisted: Vec<ChatListItem>,
+    /// To announce, by chat: arrivals, last one's words; of muted chat, those answering reader.
+    arrived: HashMap<u32, (Vec<u32>, Words)>,
+    /// Notification's message now, by chat: last announced one still there.
+    standing: HashMap<u32, Words>,
+}
+
+impl Owed {
+    /// Core not answering fails refresh: owed again, nothing taken for deleted.
+    async fn read(
+        self,
+        rpc: &Arc<RpcClient>,
+        previews: Option<&Previews>,
+        account_id: u32,
+        rows: &[ChatListItem],
+    ) -> Result<Notices, String> {
+        let mut notices = Notices::default();
+        // Unlisted chat with an arrival is archived and muted, else core brings it back.
+        let arrived = self.arrived.keys().filter(|_| self.mentions);
+        let outside: HashSet<u32> = arrived
+            .chain(self.told.keys())
+            .copied()
+            .filter(|chat_id| !rows.iter().any(|row| row.chat_id == *chat_id))
+            .collect();
+        if !outside.is_empty() {
+            let outside: Vec<u32> = outside.into_iter().collect();
+            let items = chat_items(rpc, account_id, &outside).await?;
+            // Neither listed nor archived: blocked.
+            let kept = items.into_values().filter(|row| row.is_archived);
+            notices.unlisted = kept.collect();
+        }
+
+        // At once: first refresh after a day offline may owe dozens.
+        let mut reads = tokio::task::JoinSet::new();
+        for (chat_id, messages) in &self.arrived {
+            let Some(row) = ChatList::row_of(rows, &notices, *chat_id) else {
+                continue;
+            };
+            if row.is_muted && !(self.mentions && row.is_group) {
+                continue;
+            }
+            let (rpc, chat_id, muted) = (rpc.clone(), *chat_id, row.is_muted);
+            let mut messages = messages.clone();
+            reads.spawn(async move {
+                if muted {
+                    messages = mentions(&rpc, account_id, messages).await?;
+                }
+                let words = last_words(&rpc, account_id, &messages).await?;
+                Ok::<_, String>((chat_id, Some(messages), words))
+            });
+        }
+        for chat_id in &self.restating {
+            let Some(messages) = self.told.get(chat_id).cloned() else {
+                continue;
+            };
+            let (rpc, chat_id) = (rpc.clone(), *chat_id);
+            reads.spawn(async move {
+                let words = last_words(&rpc, account_id, &messages).await?;
+                Ok((chat_id, None, words))
+            });
+        }
+        while let Some(read) = reads.join_next().await {
+            let (chat_id, arrived, words) = read.map_err(|err| err.to_string())??;
+            let Some(mut words) = words else { continue };
+            if let Some(previews) = previews.filter(|_| words.voice) {
+                let texts = previews.texts(account_id, vec![words.message_id]).await;
+                if let Some(spoken) = texts.get(&words.message_id) {
+                    words.text = voice_preview(spoken);
+                }
+            }
+            if let Some(messages) = arrived {
+                notices.arrived.insert(chat_id, (messages, words));
+            } else {
+                notices.standing.insert(chat_id, words);
+            }
+        }
+        // Announced by this refresh: that message, not one before.
+        for (chat_id, (_, words)) in &notices.arrived {
+            notices.standing.insert(*chat_id, words.clone());
+        }
+        Ok(notices)
+    }
+}
+
+/// Core's answer, `None` where it refuses (message deleted). Core gone, silent: error.
+async fn answer(
+    rpc: &RpcClient,
+    method: &str,
+    params: (u32, u32),
+) -> Result<Option<serde_json::Value>, String> {
+    match rpc.call(method, params).await {
+        Ok(value) => Ok(Some(value)),
+        Err(RpcError::Remote(_)) => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+/// Newest of `messages` still there, as core words it for a notification; opening quote lines
+/// skipped.
+async fn last_words(
+    rpc: &RpcClient,
+    account_id: u32,
+    messages: &[u32],
+) -> Result<Option<Words>, String> {
+    for message_id in messages.iter().rev().copied().filter(|id| *id != 0) {
+        let params = (account_id, message_id);
+        let Some(info) = answer(rpc, "get_message_notification_info", params).await? else {
+            continue;
+        };
+        let said = json::str_at(&info, "summaryText");
+        let mut text = said.to_string();
+        if said.starts_with('>') {
+            let message = answer(rpc, "get_message", params)
+                .await?
+                .unwrap_or_default();
+            if let Some(own) = after_quote(json::str_at(&message, "text")) {
+                text = own;
+            }
+        }
+        return Ok(Some(Words {
+            message_id,
+            sender: json::str_at(&info, "summaryPrefix").to_string(),
+            voice: said.starts_with(VOICE_MARK),
+            text,
+        }));
+    }
+    Ok(None)
+}
+
+/// Those of `messages` quoting account's own (`deltachat-android` mention). Text-only quote could
+/// be anyone's: not counted.
+async fn mentions(
+    rpc: &RpcClient,
+    account_id: u32,
+    messages: Vec<u32>,
+) -> Result<Vec<u32>, String> {
+    let read = |ids: Vec<u32>| async move {
+        rpc.call::<_, HashMap<u32, serde_json::Value>>("get_messages", (account_id, ids))
+            .await
+            .map_err(|err| err.to_string())
     };
-    let Some(quoted) = json::u32_opt(&message, "/quote/messageId").filter(|id| *id != 0) else {
-        return false;
+    let arrived = read(messages.clone()).await?;
+    let answered = |id: &u32| {
+        arrived
+            .get(id)
+            .and_then(|message| json::u32_opt(message, "/quote/messageId"))
+            .filter(|quoted| *quoted != 0)
     };
-    let Ok(original) = rpc
-        .call::<_, serde_json::Value>("get_message", (account_id, quoted))
-        .await
-    else {
-        return false;
-    };
+    let quotes: Vec<u32> = messages.iter().filter_map(answered).collect();
+    if quotes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let originals = read(quotes).await?;
     // Contact id 1 = DC_CONTACT_ID_SELF.
-    json::u32_opt(&original, "fromId") == Some(1)
+    let own = |id: u32| {
+        originals
+            .get(&id)
+            .is_some_and(|message| json::u32_opt(message, "fromId") == Some(1))
+    };
+    Ok(messages
+        .iter()
+        .copied()
+        .filter(|id| answered(id).is_some_and(own))
+        .collect())
 }
 
 /// Unanswered core asks. See field.
@@ -1208,6 +1485,24 @@ async fn listed_entries(
     .map_err(|err| err.to_string())
 }
 
+/// Leave if leavable, then delete. Not left: not deleted, or nobody could leave it any more.
+async fn leave_and_delete(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<(), String> {
+    let chat = (account_id, chat_id);
+    // Asked now, not read off row: request may be accepted, group left since. Unreadable: delete.
+    let leavable = rpc
+        .call::<_, serde_json::Value>("get_full_chat_by_id", chat)
+        .await
+        .is_ok_and(|info| is_leavable(&info));
+    if leavable {
+        rpc.call::<_, ()>("leave_group", chat)
+            .await
+            .map_err(|err| err.to_string())?;
+    }
+    rpc.call::<_, ()>("delete_chat", chat)
+        .await
+        .map_err(|err| err.to_string())
+}
+
 /// Chats the contact is in, in core's order.
 async fn contact_entries(
     rpc: &RpcClient,
@@ -1265,8 +1560,10 @@ pub(crate) async fn chat_items(
                         json::str_at(&item, "chatType"),
                         "OutBroadcast" | "InBroadcast"
                     ),
-                    // Listing's to say: `start_refresh`.
-                    is_archived: false,
+                    is_member: json::flag(&item, "isSelfInGroup")
+                        && !json::flag(&item, "isContactRequest")
+                        && matches!(json::str_at(&item, "chatType"), "Group" | "InBroadcast"),
+                    is_archived: json::flag(&item, "isArchived"),
                     color: json::text(&item, "color"),
                     avatar_path: json::text(&item, "avatarPath"),
                     voice_message_id: if json::str_at(&item, "lastMessageType") == "Voice" {

@@ -229,6 +229,11 @@ impl Attempt {
                 return Taken::Refused(reason);
             }
         }
+        // Cancelled meanwhile: stop already sent, found nothing to stop.
+        if !self.shared.is_current(self.id) {
+            self.shared.release(account_id);
+            return Taken::Failed("cancelled".to_string());
+        }
         // Own task, like transport call.
         let call = runtime.spawn(import_call(
             rpc.clone(),
@@ -273,6 +278,10 @@ impl Attempt {
             .call_unit("get_all_accounts")
             .await
             .map_err(|err| err.to_string())?;
+        // Cancelled: no account made for nobody.
+        if !self.shared.is_current(self.id) {
+            return Err("cancelled".to_string());
+        }
         {
             let mut busy = self.shared.busy();
             let free = accounts

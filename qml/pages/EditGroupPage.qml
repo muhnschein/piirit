@@ -4,9 +4,9 @@ import "../components"
 
 /*
  * Group's or channel's name, description, picture, from its page's pulley. Swipe
- * back sends changed fields, once: each change messages every member. Blank name
- * goes back to current (core refuses empty). Picture changes at once, removal after
- * Silica's countdown.
+ * back sends fields edited here, once: each change messages every member. Untouched
+ * field follows others' changes. Blank name goes back to current (core refuses empty).
+ * Picture changes at once, removal after Silica's countdown.
  */
 Page {
     id: page
@@ -14,15 +14,44 @@ Page {
     /// Group's ChatInfo.
     property QtObject chat
 
+    /// Texts put in the fields, as fields keep them (no-break space turns plain): field that
+    /// differs was edited here.
+    property string givenName
+    property string givenDescription
+
+    /// Current texts into fields not edited here.
+    function follow() {
+        if (!page.chat || !page.chat.loaded) {
+            return
+        }
+        if (nameField.text === page.givenName) {
+            nameField.text = page.chat.name
+            page.givenName = nameField.text
+        }
+        if (descriptionField.text === page.givenDescription) {
+            descriptionField.text = page.chat.description
+            page.givenDescription = descriptionField.text
+        }
+    }
+
+    Component.onCompleted: page.follow()
+
+    Connections {
+        target: page.chat
+        onLoaded_changed: page.follow()
+    }
+
     function save() {
         if (!page.chat || !page.chat.loaded) {
             return
         }
         var name = nameField.text.trim()
-        if (page.chat.can_edit && name.length > 0 && name !== page.chat.name) {
+        if (page.chat.can_edit && nameField.text !== page.givenName
+                && name.length > 0 && name !== page.chat.name) {
             page.chat.rename(name)
         }
-        if (page.chat.can_edit_description && descriptionField.text !== page.chat.description) {
+        if (page.chat.can_edit_description && descriptionField.text !== page.givenDescription
+                && descriptionField.text !== page.chat.description) {
             page.chat.set_description(descriptionField.text)
         }
     }
@@ -31,7 +60,10 @@ Page {
         if (status === PageStatus.Deactivating) {
             nameField.focus = false
             descriptionField.focus = false
-            page.save()
+            // Still on stack: covered (gallery, call), not left. Silica takes page off first.
+            if (!pageStack.find(function (other) { return other === page })) {
+                page.save()
+            }
         }
     }
 
@@ -111,7 +143,6 @@ Page {
                 width: parent.width
                 placeholderText: nameField.label
                 label: page.chat.is_channel ? qsTr("Channel name") : qsTr("Group name")
-                Component.onCompleted: nameField.text = page.chat.name
             }
 
             // Keeps line breaks.
@@ -124,7 +155,6 @@ Page {
                 //: for, on its info page, and the prompt in its empty field.
                 label: qsTr("Description")
                 placeholderText: label
-                Component.onCompleted: descriptionField.text = page.chat.description
             }
 
             Label {

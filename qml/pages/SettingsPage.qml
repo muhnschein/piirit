@@ -69,7 +69,8 @@ Page {
                     objectName: "profileEntry"
                     visible: model.account_id === page.accountId
                     width: column.width
-                    height: visible ? profileRow.height : 0
+                    // Not `visible`: false while a page covers this one, place lost.
+                    height: model.account_id === page.accountId ? profileRow.height : 0
 
                     ContactRow {
                         id: profileRow

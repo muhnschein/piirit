@@ -98,6 +98,16 @@ else
     echo "packaging-lint: the rpm workflow stamps a unique Release"
 fi
 
+# Rehearsal = "publishes nothing": dispatched with a version or on a v* tag, the
+# release job's other conditions hold.
+ran=$((ran + 1))
+release_if=$(sed -n '/^  release:/,/^    steps:/s/^    if: //p' "$root/.github/workflows/rpm.yml")
+case "$release_if" in
+    "\${{ !inputs.rehearse && ("*") }}") echo "packaging-lint: a rehearsal can't publish a release" ;;
+    *) echo "packaging-lint: FAIL rpm.yml's release job may run in a rehearsal: if: $release_if" >&2
+       status=1 ;;
+esac
+
 # nextest skips doctests silently, so `cargo test --doc` runs beside it.
 # Comments are stripped first: a Makefile comment saying "--doc" would satisfy
 # the check.

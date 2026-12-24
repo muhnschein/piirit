@@ -110,6 +110,12 @@ impl Store {
             Err(err) => return Err(err),
         };
         connection.pragma_update(None, "user_version", VERSION)?;
+        // `Error::Unavailable` says nothing of the message (an app updated while it ran finds
+        // no engine it knows): tried again.
+        connection.execute(
+            "DELETE FROM transcripts WHERE error LIKE 'speech engine unavailable:%'",
+            [],
+        )?;
         Ok(Self { connection, search })
     }
 

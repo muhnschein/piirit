@@ -179,39 +179,38 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
         "2/1/2",
         "the list and the chats did not load, so this proves nothing. {context}"
     );
-    // Fake row summary is "last in <chat>" whatever was sent.
     assert_eq!(
         value("heard-loud"),
-        "2:last in 2|",
+        "2:message 101|",
         "a message in a chat nobody muted was not announced. {context}"
     );
     assert_eq!(
         value("heard-reply"),
-        "2:last in 2|2:last in 2|",
+        "2:message 101|2:message 102|",
         "a reply to one of the reader's own messages, in a muted group, \
          was not announced -- which is the one thing muting is meant to \
          let through when the reader asks. {context}"
     );
     assert_eq!(
         value("heard-plain"),
-        "2:last in 2|2:last in 2|",
+        "2:message 101|2:message 102|",
         "a plain message in a muted group was announced. {context}"
     );
     assert_eq!(
         value("heard-off"),
-        "2:last in 2|2:last in 2|",
+        "2:message 101|2:message 102|",
         "with mention notifications off, a reply in a muted group was \
          announced all the same. {context}"
     );
     assert_eq!(
         value("heard-alone"),
-        "2:last in 2|2:last in 2|1:last in 1|",
+        "2:message 101|2:message 102|1:message 105|",
         "a message in a one-to-one chat nobody muted was not announced. \
          {context}"
     );
     assert_eq!(
         value("heard-end"),
-        "2:last in 2|2:last in 2|1:last in 1|",
+        "2:message 101|2:message 102|1:message 105|",
         "a reply in a muted one-to-one chat was announced: only a group \
          counts, since a muted one-to-one chat was muted with that one \
          person in mind. {context}"

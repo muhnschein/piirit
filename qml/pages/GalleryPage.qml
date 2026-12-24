@@ -74,6 +74,7 @@ Page {
     ChatMedia {
         id: media
         objectName: "media"
+        around: page.messageId
         account_id: page.accountId
         chat_id: page.chatId
         kind: "gallery"
@@ -125,6 +126,17 @@ Page {
             page.controlsShown = !page.controlsShown
         }
     }
+
+    //: Shown over a video that was tapped to play, when the phone has no decoder for its
+    //: format or the file is damaged. Its sound may still play.
+    readonly property string refusedText: qsTr("This phone cannot show this video.")
+
+    function sayRefused() {
+        failure.show(page.refusedText)
+    }
+
+    // Not over next slide.
+    onShownIdChanged: if (failure.text === page.refusedText) failure.text = ""
 
     /// List to `shownId` once ids in; again after restart (rows reset).
     function place() {
@@ -288,6 +300,15 @@ Page {
                                  : slide.viewType.length > 0 ? pictureSlide : null
             }
 
+            // Row not read yet: else black, reads as broken.
+            BusyIndicator {
+                objectName: "slideBusy"
+                anchors.centerIn: parent
+                size: BusyIndicatorSize.Large
+                running: slide.ListView.isCurrentItem && slide.viewType.length === 0
+                         && media.loading
+            }
+
             // Fetched: row gets file, slide turns picture or video.
             Component {
                 id: heldSlide
@@ -329,6 +350,7 @@ Page {
                     // Sender's: seek bar's length till player has file.
                     durationMs: slide.durationMs
                     onTapped: page.tapped(shown.item)
+                    onRefused: page.sayRefused()
                 }
             }
         }
@@ -366,6 +388,7 @@ Page {
             active: page.settled
             controlsShown: page.controlsShown
             onTapped: page.tapped(seed.item)
+            onRefused: page.sayRefused()
         }
     }
 

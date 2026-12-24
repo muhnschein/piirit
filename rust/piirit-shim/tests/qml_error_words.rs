@@ -19,9 +19,6 @@ const PROBE_QML: &str = r"
         Loader { id: banner }
         property var reasons: []
         function failed(what, reason) { reasons.push({ what: what, reason: reason }) }
-        ContactList { id: group; account_id: 1; onError: failed('group', message) }
-        ContactList { id: pictured; account_id: 1; onError: failed('group picture', message) }
-        ContactList { id: channel; account_id: 1; onError: failed('channel', message) }
         ContactList { id: scanned; account_id: 1; onError: failed('code', message) }
         ChatInfo { id: info; account_id: 1; chat_id: 1; onError: failed('add', message) }
         FileSaver { id: saver; onError: failed('save', message) }
@@ -38,9 +35,6 @@ const PROBE_QML: &str = r"
             page.setSource(pageUrl, { displayName: 'Bo', providerQr: 'dcaccount:fail.invalid' })
             page.item.status = 2
             banner.source = bannerUrl
-            group.create_group('Friends', [99], '')
-            pictured.create_group('Family', [], '/please fail.jpg')
-            channel.create_channel('News', '/please fail.jpg')
             scanned.join_by_invite('just some text')
             info.add_members([99])
             saver.save('/nowhere/at/all.jpg', '/proc/nowhere')
@@ -108,7 +102,7 @@ fn the_reader_is_told_in_plain_words() {
     });
     plan.until(1, 20, move |last| unsafe {
         let now = (call("profileSaid", &[]), call("said", &[]));
-        let done = (!now.0.is_empty() && now.1.matches('|').count() == 5) || last;
+        let done = (!now.0.is_empty() && now.1.matches('|').count() == 2) || last;
         if done {
             *told_ptr = now;
             for (page, label) in [
@@ -134,10 +128,7 @@ fn the_reader_is_told_in_plain_words() {
         told.1.split('|').collect::<Vec<_>>(),
         [
             "add: Some people could not be added.",
-            "channel: The channel was created, but its picture could not be set.",
             "code: This is not an invite code or invite link.",
-            "group picture: The group was created, but its picture could not be set.",
-            "group: The group was created, but some people could not be added.",
             "save: The file could not be saved.",
         ]
     );

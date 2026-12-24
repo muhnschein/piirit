@@ -108,6 +108,8 @@ pub struct ContactList {
 
     /// Chat ready to show.
     pub chat_ready: qt_signal!(chat_id: u32),
+    /// Group or channel made, but these contacts, or its picture, refused. `chat_ready` follows.
+    pub partly_made: qt_signal!(refused: QVariantList, picture_refused: bool),
 
     /// Counts loads: out-of-order stale answer must not land.
     generation: u64,
@@ -263,16 +265,14 @@ impl ContactList {
             }
         });
 
-        let method = if blocked {
-            "block_contact"
-        } else {
-            "unblock_contact"
-        };
         runtime.spawn(async move {
-            let result = rpc
-                .call::<_, ()>(method, (account_id, contact_id))
-                .await
-                .map_err(|err| err.to_string());
+            let result = if blocked {
+                block_contact(&rpc, account_id, contact_id).await
+            } else {
+                rpc.call::<_, ()>("unblock_contact", (account_id, contact_id))
+                    .await
+                    .map_err(|err| err.to_string())
+            };
             done(result);
         });
     }
@@ -350,22 +350,19 @@ impl ContactList {
     /// Create group or channel, add members, set picture; open it even if some refused.
     fn create(&mut self, made: Made, name: QString, picture_path: QString) {
         let account_id = self.account_id;
-        let no_picture = match made {
-            Made::Group(_) => reasons::GROUP_WITHOUT_PICTURE,
-            Made::Channel => reasons::CHANNEL_WITHOUT_PICTURE,
-        };
         let Some((rpc, runtime)) = connection() else {
             self.error(QString::from("not started"));
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<(u32, Option<&str>), String>| {
+        let done = queued_callback(move |result: Result<(u32, Vec<u32>, bool), String>| {
             let Some(this) = ptr.as_pinned() else { return };
             match result {
-                Ok((chat_id, missing)) => {
-                    // Report, then open: chat exists; error on picker strands reader.
-                    if let Some(missing) = missing {
-                        this.borrow().error(missing.into());
+                Ok((chat_id, refused, picture_refused)) => {
+                    // Report, then open: chat exists, opened page takes report along.
+                    if !refused.is_empty() || picture_refused {
+                        let refused = refused.into_iter().map(QVariant::from).collect();
+                        this.borrow().partly_made(refused, picture_refused);
                     }
                     this.borrow().chat_ready(chat_id);
                 }
@@ -400,27 +397,25 @@ impl ContactList {
                     ),
                 };
                 // Try every member; chat returned anyway.
-                let mut missing = None;
+                let mut refused = Vec::new();
                 for member in members {
                     if let Err(err) = rpc
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
                     {
                         eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
-                        missing = Some(reasons::GROUP_WITHOUT_PEOPLE);
+                        refused.push(member);
                     }
                 }
-                // Picture last, on existing chat; refusal reported like member's.
-                if let Some(path) = picture {
-                    if let Err(err) = rpc
+                // Picture last, on existing chat; refusal reported apart from members'.
+                let picture_refused = match picture {
+                    Some(path) => rpc
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
-                    {
-                        eprintln!("piirit: set_chat_profile_image: {err:#}");
-                        missing = missing.or(Some(no_picture));
-                    }
-                }
-                Ok::<_, String>((chat_id, missing))
+                        .is_err(),
+                    None => false,
+                };
+                Ok::<_, String>((chat_id, refused, picture_refused))
             }
             .await;
             done(result);
@@ -628,6 +623,27 @@ fn invited_to(kind: &str) -> Option<&'static str> {
 /// (`revive…`).
 fn is_own(kind: &str) -> bool {
     kind.starts_with("withdraw") || kind.starts_with("revive")
+}
+
+/// Block contact. Live location to their chat stopped first: core goes on sending it, and finds
+/// no blocked chat by contact.
+pub(crate) async fn block_contact(
+    rpc: &RpcClient,
+    account_id: u32,
+    contact_id: u32,
+) -> Result<(), String> {
+    let block = async {
+        let chat: Option<u32> = rpc
+            .call("get_chat_id_by_contact_id", (account_id, contact_id))
+            .await?;
+        if let Some(chat_id) = chat {
+            rpc.call::<_, ()>("send_locations_to_chat", (account_id, chat_id, 0))
+                .await?;
+        }
+        rpc.call::<_, ()>("block_contact", (account_id, contact_id))
+            .await
+    };
+    block.await.map_err(|err| err.to_string())
 }
 
 /// Payload not followed: not an invite. Core's word: log.

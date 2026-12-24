@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ni še stikov</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nihče ne ustreza</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -505,6 +509,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Incoming video call</source>
         <translation>Dohodni videoklic</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera ni na voljo.</translation>
     </message>
 </context>
 <context>
@@ -800,6 +809,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Obvestila</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Zapusti in izbriši</translation>
     </message>
 </context>
 <context>
@@ -1123,6 +1137,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Izvirnega sporočila ni mogoče najti</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1363,18 +1382,6 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <translation>Nekaterih oseb ni bilo mogoče dodati.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>Skupina je ustvarjena, vendar nekaterih oseb ni bilo mogoče dodati.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>Skupina je ustvarjena, vendar njene slike ni bilo mogoče nastaviti.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>Kanal je ustvarjen, vendar njegove slike ni bilo mogoče nastaviti.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Datoteke ni bilo mogoče shraniti.</translation>
     </message>
@@ -1459,6 +1466,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Ta telefon ne more prikazati tega videoposnetka.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1522,6 +1534,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Settings</source>
         <translation>Nastavitve</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Zapusti kanal</translation>
     </message>
 </context>
 <context>
@@ -1639,6 +1656,15 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Zapustiti %1? Nazaj vas lahko doda le član.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Zapusti kanal</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Zapustiti kanal %1? Za ponovno pridružitev potrebuješ povabilo.</translation>
     </message>
 </context>
 <context>
@@ -2010,6 +2036,10 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Za dodajanje stika uporabite »Koda QR« v seznamu klepetov.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nihče ne ustreza</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2110,6 +2140,16 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Ime vidijo vsi v kanalu</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Skupina je ustvarjena, vendar ni bilo mogoče dodati: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Slike ni bilo mogoče nastaviti.</translation>
     </message>
 </context>
 <context>
@@ -2705,6 +2745,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Transferring…</source>
         <translation>Prenašanje…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Če na drugi napravi teče Piirit, odpri »Profili«, pridrži profil in se dotakni »Dodaj drugo napravo«.</translation>
     </message>
 </context>
 <context>
@@ -3897,6 +3942,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Snemanje %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Glasovno sporočilo</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3983,6 +4033,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit ni mogel blokirati dostopa te aplikacije do interneta.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Aplikacija ni mogla poslati tvoje zadnje spremembe.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -4010,6 +4065,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>Nastavite svoj profil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit je bil posodobljen</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Znova zaženite Piirit.</translation>
     </message>
 </context>
 </TS>

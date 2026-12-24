@@ -1,0 +1,331 @@
+//! Notifications phone still holds from before a restart or profile switch are taken over by
+//! next chat list: next message counts up on same one, chat opened takes it down, "Show
+//! notifications" off takes all profiles' down (#491). "No details" rewords shown ones at once,
+//! silently (#467). Call's notification is nobody's here.
+//!
+//! Home screen is stub's `Phone.js`; what real one gives back (`notifications()`): phone only.
+
+// Qt harness: see qml_chat_list.rs.
+#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+
+use piirit_shim::DeltaChatCore;
+use qmetaobject::*;
+
+mod common;
+
+const PROBE_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    import Nemo.Notifications 1.0
+    import 'file://__COMPONENTS__'
+    Item {
+        property QtObject pageStack: QtObject { property bool busy: false }
+        property Item notifier: null
+        Loader { id: loader }
+        Notification { id: phone }
+        Notification { id: missed; summary: 'Cy' }
+
+        function call() {
+            missed.remoteActions = [{ name: 'default', iface: 'piirit.piirit.Call',
+                                      method: 'showChat', arguments: [1, 5] }]
+            missed.publish()
+            return 'ok'
+        }
+        // Newer one than chat's first, as older versions left.
+        function older(accountId, chatId, summary) {
+            var note = Qt.createQmlObject('import Nemo.Notifications 1.0; Notification {}', phone)
+            note.summary = summary
+            note.itemCount = 3
+            note.remoteActions = [{ name: 'default', iface: 'piirit.piirit',
+                                    method: 'openChat', arguments: [accountId, chatId] }]
+            note.setHintValue('x-nemo-feedback', 'chat,chat_exists')
+            note.setHintValue('x-nemo-display-on', 'true')
+            note.publish()
+            return 'ok'
+        }
+        function swipe(accountId, chatId) {
+            phone.notifications().forEach(function (note) {
+                if (note.remoteActions[0].arguments.join() === [accountId, chatId].join()
+                        && note !== missed && note.summary !== 'Cy') {
+                    note.closeOutside(1)
+                }
+            })
+            return 'ok'
+        }
+        // New page as after a start or profile switch; old one's notes die with it.
+        function load(url, accountId) {
+            loader.setSource('', {})
+            loader.setSource(url, { accountId: accountId })
+            if (loader.status !== Loader.Ready) { return 'load-failed' }
+            notifier = findIn(loader.item, 'notifier')
+            notifier.appActive = true
+            return notifier ? 'ok' : 'no-notifier'
+        }
+        function findIn(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = findIn(kids[i], name)
+                if (hit) { return hit }
+            }
+            return null
+        }
+        function arrived(chatId, name, text) {
+            notifier.arrived(chatId, name, '', text, '/' + name + '.png')
+            return 'ok'
+        }
+        function restated(chatId, name, text) {
+            notifier.restated(chatId, name, '', text, 1)
+            return 'ok'
+        }
+        function open(chatId) { loader.item.chatOnScreen(chatId); return 'ok' }
+        function detail(level) { Settings.notificationDetail = level; return 'ok' }
+        function off() { Settings.notificationsEnabled = false; return 'ok' }
+        // What phone holds: profile:chat xcount, words, picture, whether last publish was heard.
+        function held() {
+            return phone.notifications().map(function (note) {
+                var target = note.remoteActions[0].arguments
+                return target.join(':') + ' x' + note.itemCount + ' ' + note.summary + '/'
+                    + note.body + ' ' + note.icon + ({ 'chat,chat_exists,true': ' loud',
+                         'communication_led,false': '', ',': '' }[[note.hints['x-nemo-feedback'],
+                        note.hints['x-nemo-display-on']].join()])
+            }).join(' | ')
+        }
+    }
+";
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
+    let temp = common::temp_tree("notifications-taken-over");
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    let components =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/components");
+    engine.load_data(QByteArray::from(
+        PROBE_QML
+            .replace("__COMPONENTS__", &components.display().to_string())
+            .as_str(),
+    ));
+
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    // SAFETY: called inside `exec()`; engine outlives it.
+    let call = move |name: &str, args: &[QVariant]| unsafe {
+        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+            .map(|text| text.to_string())
+            .unwrap_or_default()
+    };
+    let text = |value: &str| QVariant::from(QString::from(value));
+    let page = text(&common::page_url("ChatListPage.qml"));
+
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let keep = std::rc::Rc::clone(&seen);
+    let mut plan = common::Plan::default();
+    plan.after(1, move || {
+        let look = |step: &'static str| keep.borrow_mut().push((step, call("held", &[])));
+        call("call", &[]);
+        assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
+        call("arrived", &[5.into(), text("Ada"), text("one")]);
+        call("arrived", &[6.into(), text("Bo"), text("hello")]);
+        look("two chats");
+        // Restart: same profile's list anew.
+        assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
+        call("arrived", &[5.into(), text("Ada"), text("two")]);
+        look("one more message");
+        assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
+        call("open", &[6.into()]);
+        look("chat opened");
+        assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
+        call("restated", &[5.into(), text("Ada"), text("edited")]);
+        look("message edited");
+        call("older", &[1.into(), 5.into(), text("Ada again")]);
+        assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
+        call("arrived", &[5.into(), text("Ada"), text("three")]);
+        look("two for one chat");
+        // Other profile, its chat 5 another chat.
+        assert_eq!(call("load", &[page.clone(), 2.into()]), "ok");
+        call("arrived", &[5.into(), text("Di"), text("hey")]);
+        look("other profile");
+        // Other profile's swiped away: stays so.
+        call("older", &[1.into(), 9.into(), text("Eli")]);
+        assert_eq!(call("load", &[page.clone(), 2.into()]), "ok");
+        call("arrived", &[5.into(), text("Di"), text("hey you")]);
+        call("swipe", &[1.into(), 9.into()]);
+        call("detail", &[1.into()]);
+        look("sender only");
+        call("detail", &[2.into()]);
+        look("no details");
+        call("detail", &[0.into()]);
+        look("details again");
+        call("off", &[]);
+        look("off");
+        unsafe { (*engine_ptr).quit() }
+    });
+    plan.run();
+    engine.exec();
+
+    let missed = "1:5 x1 Cy/ ";
+    let shown = |notes: &str| format!("{missed}{notes}");
+    assert_eq!(
+        *seen.borrow(),
+        [
+            (
+                "two chats",
+                shown(" | 1:5 x1 Ada/one /Ada.png loud | 1:6 x1 Bo/hello /Bo.png loud")
+            ),
+            (
+                "one more message",
+                shown(" | 1:5 x2 Ada/two /Ada.png loud | 1:6 x1 Bo/hello /Bo.png loud")
+            ),
+            ("chat opened", shown(" | 1:5 x2 Ada/two /Ada.png loud")),
+            ("message edited", shown(" | 1:5 x1 Ada/edited /Ada.png")),
+            (
+                "two for one chat",
+                shown(" | 1:5 x4 Ada/three /Ada.png loud")
+            ),
+            (
+                "other profile",
+                shown(" | 1:5 x4 Ada/three /Ada.png loud | 2:5 x1 Di/hey /Di.png loud")
+            ),
+            (
+                "sender only",
+                shown(
+                    " | 1:5 x4 Ada/4 new message(s) /Ada.png | 2:5 x2 Di/2 new message(s) /Di.png"
+                )
+            ),
+            (
+                "no details",
+                shown(" | 1:5 x4 4 new message(s)/  | 2:5 x2 2 new message(s)/ ")
+            ),
+            (
+                "details again",
+                shown(" | 1:5 x4 4 new message(s)/  | 2:5 x2 2 new message(s)/ ")
+            ),
+            ("off", shown("")),
+        ]
+    );
+}
+
+/// Phone's notifications of an earlier run, core up long before chat list. Chat 2 has a message
+/// unread, 5 too (muted, archived), 1 read elsewhere, 9 deleted. Answers chats and counts still
+/// shown; again after chat 2's next message came and was deleted; whether reader's draft there
+/// is then said.
+fn left_behind(name: &str, off: bool) -> [String; 3] {
+    let temp = common::temp_tree(name);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let script = temp.join("script");
+    // Whole at once: fake takes file as soon as it is there.
+    let write = {
+        let whole = temp.join("script.part");
+        let script = script.clone();
+        move |lines: &str| {
+            std::fs::write(&whole, lines).expect("write the script");
+            std::fs::rename(&whole, &script).expect("drop the script");
+        }
+    };
+    write("arrive 2 See you\nmute 5\narchive 5\narrive 5 Later\n");
+    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
+    unsafe {
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    }
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let mut engine = QmlEngine::new();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.set_object_property("core".into(), core_box.pinned());
+    let components =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/components");
+    engine.load_data(QByteArray::from(
+        PROBE_QML
+            .replace("__COMPONENTS__", &components.display().to_string())
+            .as_str(),
+    ));
+    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    // SAFETY: called inside `exec()`; engine outlives it.
+    let call = move |name: &str, args: &[QVariant]| unsafe {
+        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+            .map(|text| text.to_string())
+            .unwrap_or_default()
+    };
+    let text = |value: &str| QVariant::from(QString::from(value));
+    let page = text(&common::page_url("ChatListPage.qml"));
+
+    for (chat, name) in [(1, "Bo"), (2, "Ada"), (5, "Cy"), (9, "Eli")] {
+        call("older", &[1.into(), chat.into(), text(name)]);
+    }
+    if off {
+        call("off", &[]);
+    }
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+
+    let shown = move || {
+        let held = call("held", &[]);
+        let notes = held.split(" | ").filter(|note| !note.is_empty());
+        let notes = notes.map(|note| note.split(' ').take(2).collect::<Vec<_>>().join(" "));
+        notes.collect::<Vec<_>>().join(", ")
+    };
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(<[String; 3]>::default()));
+    let keep = std::rc::Rc::clone(&seen);
+    let mut plan = common::Plan::default();
+    let core_box = std::rc::Rc::new(core_box);
+    let core = std::rc::Rc::clone(&core_box);
+    plan.until(1, 20, move |_| common::ready(&core));
+    plan.after(2, move || {
+        assert_eq!(call("load", &[page, 1.into()]), "ok");
+    });
+    let kept = std::rc::Rc::clone(&keep);
+    let write = std::rc::Rc::new(write);
+    let next = std::rc::Rc::clone(&write);
+    plan.after(2, move || {
+        kept.borrow_mut()[0] = shown();
+        next("arrive 2 Now\ndelete 103\n");
+    });
+    let kept = std::rc::Rc::clone(&keep);
+    plan.after(2, move || {
+        kept.borrow_mut()[1] = shown();
+        write("draft 2 Hm\n");
+    });
+    plan.after(2, move || {
+        let drafted = call("held", &[]).contains("Hm");
+        keep.borrow_mut()[2] = drafted.to_string();
+        unsafe { (*engine_ptr).quit() }
+    });
+    plan.run();
+    engine.exec();
+    seen.take()
+}
+
+#[test]
+fn what_was_read_while_the_app_was_away_leaves_the_phone() {
+    let seen = left_behind("notifications-left-behind", false);
+    // Count of what is unread now: chat 2's first.
+    assert_eq!(seen, ["1:2 x3, 1:5 x3", "1:2 x1, 1:5 x3", "false"]);
+}
+
+#[test]
+fn a_start_with_notifications_off_clears_what_is_left() {
+    assert_eq!(
+        left_behind("notifications-left-off", true),
+        ["", "", "false"]
+    );
+}

@@ -2,12 +2,13 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Back to newest message. Round, unlabelled.
+ * To newest message, or up to a late one. Round, unlabelled.
  */
 Item {
     id: root
 
     property int count: 0
+    property bool up: false
     signal clicked()
 
     width: Theme.itemSizeSmall
@@ -28,6 +29,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width * 0.42
             height: width * 0.5
+            rotation: root.up ? 180 : 0
 
             readonly property real thickness: Math.max(2, disc.width * 0.05)
             readonly property real stroke:

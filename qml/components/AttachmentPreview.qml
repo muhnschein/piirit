@@ -1,6 +1,5 @@
 // 2.5: Image.autoTransform needs it for photo orientation. Harbour max 2.6.
 import QtQuick 2.5
-import QtMultimedia 5.6
 import Sailfish.Silica 1.0
 import Nemo.Thumbnailer 1.0
 import "../js/Media.js" as Media
@@ -52,6 +51,9 @@ Item {
     /// Message's profile and id, for its transcript.
     property int accountId: 0
     property int messageId: 0
+    /// App's `SoundPlayer`, and list this row is in.
+    property QtObject sounds: null
+    property Item soundOwner: null
     /// App-wide `Transcriber`; null or off: no transcript drawn.
     property QtObject transcriber: null
     /// Makes `Transcript`; null: components/MessageTranscript.qml. Tests hand in stand-in.
@@ -109,7 +111,7 @@ Item {
     /// Video height/width: own within reason, else 16:9.
     readonly property real videoAspect:
         root.imageWidth > 0 && root.imageHeight > 0
-        ? Math.min(root.imageHeight / root.imageWidth, 16 / 9) : 9 / 16
+        ? Math.min(root.imageHeight / root.imageWidth, root.tallestAspect) : 9 / 16
     readonly property bool isSound: root.viewType === "Audio"
                                     || root.viewType === "Voice"
     readonly property bool isCard: root.viewType === "Vcard"
@@ -123,7 +125,7 @@ Item {
     /// Kind to open as: failed picture goes to system like any file.
     readonly property string openAs: root.pictureFailed ? "File" : root.viewType
     /// Fills bubble, not hugging text.
-    readonly property bool wantsFullWidth: root.isPicture || root.isVideo
+    readonly property bool wantsFullWidth: (root.isPicture && !root.isSticker) || root.isVideo
                                            || root.isSound || root.isCard
                                            || app.shown || root.pagePreviewed
     /// File draws first page above name, bubble wide, top 3/4 of a width high.
@@ -166,7 +168,7 @@ Item {
     /// Picture height for `width`, from row's dimensions (core reads PNG/JPEG headers, model
     /// GIF's): right from start, rows below don't jump on decode. Decoded size wins only if
     /// shape disagrees (header pre-orientation: portrait stored landscape). Neither known:
-    /// square (0 hides; PreserveAspectFit shows all).
+    /// square (0 hides; PreserveAspectFit shows all). Uncapped.
     function pictureHeight(width, item) {
         var stored = root.imageWidth > 0 && root.imageHeight > 0
                      ? root.imageHeight / root.imageWidth : 0
@@ -180,6 +182,15 @@ Item {
         }
         return width
     }
+
+    /// Height/width past which a picture is cropped, as a video's; tap shows it whole.
+    readonly property real tallestAspect: 16 / 9
+
+    readonly property bool isSticker: root.viewType === "Sticker"
+    /// Sticker's box: half a phone's width, not a photo's. MessageDelegate sizes bubble by same.
+    readonly property real stickerSide: Math.min(root.contentWidth, 2 * Theme.itemSizeExtraLarge)
+    /// Width picture or video is drawn at.
+    readonly property real pictureWidth: root.isSticker ? root.stickerSide : root.contentWidth
 
     /// Passes left: unseen GIF 3, older 0.
     property int runsLeft: 0
@@ -209,15 +220,19 @@ Item {
             Image {
                 id: picture
                 objectName: "attachmentImage"
-                width: root.contentWidth
+                width: root.pictureWidth
                 // Failed: label below names file; box would be empty.
                 visible: !root.pictureFailed
-                height: root.pictureFailed ? 0 : root.pictureHeight(width, picture)
-                fillMode: Image.PreserveAspectFit
+                readonly property real whole: root.pictureHeight(width, picture)
+                // Sticker shown whole, in a square.
+                readonly property real tallest: width * (root.isSticker ? 1 : root.tallestAspect)
+                height: root.pictureFailed ? 0 : Math.min(picture.whole, picture.tallest)
+                fillMode: picture.whole > picture.tallest && !root.isSticker
+                          ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                 asynchronous: true
                 // Decode at drawn width (4 bytes/px; photos many screens wide): bounds memory,
                 // crafted-file alloc. Width only: keeps shape.
-                sourceSize.width: root.contentWidth
+                sourceSize.width: root.pictureWidth
                 // EXIF orientation honoured only with autoTransform: own photo lay sideways.
                 autoTransform: true
                 source: root.fileUrl
@@ -229,7 +244,7 @@ Item {
                     anchors.fill: parent
                     readonly property bool shown: root.animatable && root.runsLeft > 0
                     visible: animated.shown
-                    fillMode: Image.PreserveAspectFit
+                    fillMode: picture.fillMode
                     // Decode per frame: Qt default caches whole movie.
                     cache: false
                     // Runs on screen only; file kept: no reload on return.
@@ -356,12 +371,12 @@ Item {
                 width: root.contentWidth
                 height: playerArea.height + voiceText.height
 
-                /// Player made on first play: on Sailfish each is a GStreamer pipeline paused on
-                /// file at once (`autoLoad`), threads per scrolled-past sound otherwise.
-                property bool wanted: false
-                /// Player; null until then.
-                readonly property QtObject player: playerLoader.item
-                                                   ? playerLoader.item.player : null
+                /// App's player while it has this message's sound; else null.
+                readonly property QtObject player:
+                    root.sounds !== null
+                    && root.sounds.key === root.sounds.keyOf(root.accountId, root.messageId,
+                                                             root.fileUrl)
+                    ? root.sounds.player : null
                 /// Sound length; 0 unknown.
                 readonly property int duration:
                     soundRow.player && soundRow.player.duration > 0
@@ -370,27 +385,6 @@ Item {
                                                 ? soundRow.player.position : 0
                 readonly property bool playing: soundRow.player !== null
                     && soundRow.player.playbackState === root.playingState
-
-                Loader {
-                    id: playerLoader
-                    active: soundRow.wanted
-                    sourceComponent: Component {
-                        // Item: Qt 5.6 Loader loads only Items.
-                        Item {
-                            objectName: "audioPlayer"
-                            property alias player: audio
-
-                            Audio {
-                                id: audio
-                                source: root.fileUrl
-                                // Loaded by play press.
-                                autoLoad: false
-                                // No autoplay: talking in pocket.
-                                autoPlay: false
-                            }
-                        }
-                    }
-                }
 
                 // Player's part of row; transcript below.
                 Item {
@@ -410,16 +404,9 @@ Item {
                                  ? "image://theme/icon-m-pause"
                                  : "image://theme/icon-m-play"
                     onClicked: {
-                        // First use; sync Loader builds on switch.
-                        soundRow.wanted = true
-                        var player = soundRow.player
-                        if (!player) {
-                            return
-                        }
-                        if (player.playbackState === root.playingState) {
-                            player.pause()
-                        } else {
-                            player.play()
+                        if (root.sounds !== null) {
+                            root.sounds.toggle(root.accountId, root.messageId, root.fileUrl,
+                                               root.soundOwner)
                         }
                     }
                     onPressAndHold: root.menuRequested()

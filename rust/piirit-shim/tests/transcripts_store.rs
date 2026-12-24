@@ -146,6 +146,24 @@ fn rows_go_with_their_message_or_profile() {
     assert!(store.get(2, 10).unwrap().is_none());
 }
 
+/// App updated while running finds no engine it knows: its failures are not the messages' own.
+#[test]
+fn a_message_that_only_lacked_an_engine_is_forgotten_at_the_next_start() {
+    let scratch = Scratch::new("no-engine");
+    let store = Store::open(&scratch.file()).unwrap();
+    store.put(&row(1, 10, FAILED, "")).unwrap();
+    store
+        .put(&Row {
+            error: piirit_speech::Error::Unavailable("no piirit_speech_run".into()).to_string(),
+            ..row(1, 11, FAILED, "")
+        })
+        .unwrap();
+    store.put(&row(1, 12, DONE, "hello")).unwrap();
+    drop(store);
+    let store = Store::open(&scratch.file()).unwrap();
+    assert_eq!(store.messages(1).unwrap(), [10, 12]);
+}
+
 #[test]
 fn only_rows_of_that_state_and_language_are_taken() {
     const OTHER_LANGUAGE: u32 = 5;

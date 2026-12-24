@@ -78,6 +78,13 @@ int piirit_video_synth(const char *path, const struct piirit_clip *clip,
 struct AVFormatContext;
 int piirit_open(struct AVFormatContext **format, const char *path);
 int piirit_opened(void);
+/* Same limit without a file to open. */
+void piirit_limit(void);
+
+/* Still WebP in `data` as BGRA, alpha straight, into `pixels` (webp.c); fails unless
+ * picture is `width` by `height`. */
+int piirit_webp(const uint8_t *data, size_t len, uint8_t *pixels, int32_t width,
+                int32_t height, int32_t stride);
 
 /* Mono float samples; valid during call only. */
 typedef void (*piirit_samples)(void *context, const float *samples,

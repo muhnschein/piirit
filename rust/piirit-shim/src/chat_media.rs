@@ -4,7 +4,7 @@
 //! tabs each fit one call, hence four pages), oldest first, not to re-sort; only reversed.
 //!
 //! Messages read as conversation (`get_messages`, pages of fifty) but top down unasked:
-//! placeholder rows from ids, first screen first. Read rows kept across reload: new picture =
+//! placeholder rows from ids, first screen first, or outward from `around`. Read rows kept across reload: new picture =
 //! one row fetched, one row inserted; views keep their place (swiped viewer stays on its
 //! picture).
 //!
@@ -139,6 +139,9 @@ pub struct ChatMedia {
     pub kind: qt_property!(QString; WRITE set_kind NOTIFY source_changed),
     /// Rows oldest first (conversation's order); default newest first. Set reloads.
     pub oldest_first: qt_property!(bool; WRITE set_oldest_first NOTIFY source_changed),
+    /// Message read first, then its neighbours outward (viewer opens there); 0: from the top.
+    /// Set restarts reading.
+    pub around: qt_property!(u32; WRITE set_around NOTIFY source_changed),
     /// Account, chat, kind or order changed.
     pub source_changed: qt_signal!(),
 
@@ -177,6 +180,13 @@ pub struct ChatMedia {
     /// Load counter, as `ChatInfo`: older page can't land in newer rows. Checked per page, so
     /// old load stops (every chat message starts one).
     generation: Arc<AtomicU64>,
+}
+
+/// View closed: load stops, else it reads on beside next one's.
+impl Drop for ChatMedia {
+    fn drop(&mut self) {
+        self.generation.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 impl ChatMedia {
@@ -231,6 +241,15 @@ impl ChatMedia {
         }
     }
 
+    /// Set where reading starts; load under way starts there.
+    pub fn set_around(&mut self, around: u32) {
+        if self.around != around {
+            self.around = around;
+            self.source_changed();
+            self.reload();
+        }
+    }
+
     /// Drop rows, reread: held rows other chat/kind/order or untrusted.
     fn start_over(&mut self) {
         self.rows.borrow_mut().reset_data(Vec::new());
@@ -282,6 +301,7 @@ impl ChatMedia {
             kinds: (first, second, third),
             gallery: kind == "gallery",
             oldest_first,
+            around: self.around,
             known: ids(false),
             held_before: ids(true),
             generation,
@@ -536,6 +556,8 @@ struct Load {
     /// Gallery: held-back pictures and videos too.
     gallery: bool,
     oldest_first: bool,
+    /// Read outward from this message; 0: from the top.
+    around: u32,
     /// Rows read, not held back: not fetched again.
     known: BTreeSet<u32>,
     /// Held-back rows in model now.
@@ -589,11 +611,8 @@ impl Load {
         };
         let ids = in_order(rpc, account_id, chat_id, &media, &shown_held).await?;
         step(Step::Ids(self.shown(ids)));
-        let wanted: Vec<u32> = self
-            .shown(media.clone())
-            .into_iter()
-            .filter(|id| !self.known.contains(id))
-            .collect();
+        let mut wanted = outward(self.shown(media.clone()), self.around);
+        wanted.retain(|id| !self.known.contains(id));
         let mut media_pages = wanted.chunks(PAGE);
         // Media page, then Text page, in turn.
         loop {
@@ -712,6 +731,16 @@ fn mark_group_starts(rows: &mut MessageListModel) {
     }
 }
 
+/// `ids` by distance from `around`, nearest first; as they are if it is not among them.
+fn outward(ids: Vec<u32>, around: u32) -> Vec<u32> {
+    let Some(at) = ids.iter().position(|id| *id == around) else {
+        return ids;
+    };
+    let mut placed: Vec<(usize, u32)> = ids.into_iter().enumerate().collect();
+    placed.sort_by_key(|(index, _)| index.abs_diff(at));
+    placed.into_iter().map(|(_, id)| id).collect()
+}
+
 /// Row with id only.
 fn placeholder(message_id: u32) -> MessageListItem {
     MessageListItem {
@@ -787,7 +816,7 @@ async fn fetch_ids(
 
 #[cfg(test)]
 mod tests {
-    use super::{as_gallery, date_group, edits, group_starts, held_kind, view_types};
+    use super::{as_gallery, date_group, edits, group_starts, held_kind, outward, view_types};
     use crate::models::MessageListItem;
 
     /// Row as core's pre-message reads: Text, name, size if sender gave one.
@@ -800,6 +829,16 @@ mod tests {
             image_height: height,
             ..MessageListItem::default()
         }
+    }
+
+    #[test]
+    fn rows_are_read_outward_from_the_tapped_one() {
+        let ids = vec![10, 11, 12, 13, 14, 15];
+        assert_eq!(outward(ids.clone(), 13), [13, 12, 14, 11, 15, 10]);
+        assert_eq!(outward(ids.clone(), 15), [15, 14, 13, 12, 11, 10]);
+        // From the top: grid, or tapped one not a picture.
+        assert_eq!(outward(ids.clone(), 0), ids);
+        assert_eq!(outward(Vec::new(), 3), Vec::<u32>::new());
     }
 
     /// Salama's history groups: today, yesterday, then under 7 and under 30 days ago.

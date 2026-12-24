@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Chưa có liên hệ nào</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Không ai khớp</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -502,6 +506,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Incoming video call</source>
         <translation>Cuộc gọi video đến</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Máy ảnh không có sẵn.</translation>
     </message>
 </context>
 <context>
@@ -794,6 +803,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Thông báo</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Rời và xóa</translation>
     </message>
 </context>
 <context>
@@ -1108,6 +1122,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Không tìm thấy tin nhắn gốc</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kênh</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1345,18 +1364,6 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <translation>Không thể thêm một số người.</translation>
     </message>
     <message>
-        <source>The group was created, but some people could not be added.</source>
-        <translation>Nhóm đã được tạo, nhưng không thể thêm một số người.</translation>
-    </message>
-    <message>
-        <source>The group was created, but its picture could not be set.</source>
-        <translation>Nhóm đã được tạo, nhưng không thể đặt ảnh nhóm.</translation>
-    </message>
-    <message>
-        <source>The channel was created, but its picture could not be set.</source>
-        <translation>Kênh đã được tạo, nhưng không thể đặt ảnh kênh.</translation>
-    </message>
-    <message>
         <source>The file could not be saved.</source>
         <translation>Không thể lưu tệp.</translation>
     </message>
@@ -1438,6 +1445,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
     </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Điện thoại này không thể hiển thị video này.</translation>
+    </message>
 </context>
 <context>
     <name>GroupPage</name>
@@ -1498,6 +1510,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Settings</source>
         <translation>Cài đặt</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Rời kênh</translation>
     </message>
 </context>
 <context>
@@ -1615,6 +1632,15 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Rời %1? Chỉ thành viên mới thêm bạn lại được.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Rời kênh</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Rời %1? Bạn cần lời mời của kênh để tham gia lại.</translation>
     </message>
 </context>
 <context>
@@ -1974,6 +2000,10 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Dùng &quot;Mã QR&quot; trong danh sách trò chuyện để thêm một liên hệ.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Không ai khớp</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2071,6 +2101,16 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Mọi người trong kênh đều thấy tên</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Nhóm đã được tạo mà không có %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Không thể đặt ảnh.</translation>
     </message>
 </context>
 <context>
@@ -2663,6 +2703,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Transferring…</source>
         <translation>Đang chuyển…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Nếu thiết bị kia chạy Piirit, vào Hồ sơ, nhấn giữ hồ sơ rồi chạm &quot;Thêm thiết bị thứ hai&quot;.</translation>
     </message>
 </context>
 <context>
@@ -3852,6 +3897,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Đang ghi âm %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Tin nhắn thoại</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3938,6 +3988,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit không thể chặn quyền truy cập internet của ứng dụng này.</translation>
     </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Ứng dụng không thể gửi thay đổi gần nhất của bạn.</translation>
+    </message>
 </context>
 <context>
     <name>WebxdcStorePage</name>
@@ -3965,6 +4020,18 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>Set up your profile</source>
         <translation>Thiết lập hồ sơ của bạn</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit đã được cập nhật</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Hãy khởi động lại Piirit.</translation>
     </message>
 </context>
 </TS>

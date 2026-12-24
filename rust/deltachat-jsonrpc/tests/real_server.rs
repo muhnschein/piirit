@@ -866,6 +866,23 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("get_first_unread_message_of_chat on a new chat");
     let notice = notice.expect("a new keyless chat has no e2ee notice");
+    // Exit asks both; no IO here.
+    let finished: bool = client
+        .call_unit("is_sending_finished")
+        .await
+        .expect("is_sending_finished");
+    assert!(finished, "nothing sent, yet core has mail to send");
+    let network: u32 = client
+        .call("get_connectivity", (account_id,))
+        .await
+        .expect("get_connectivity");
+    assert!(network < 2000, "no IO, yet connecting: {network}");
+    // Notice isn't fresh: no line for it.
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, chat_id))
+        .await
+        .expect("get_fresh_msg_cnt on a new chat");
+    assert_eq!(fresh, 0, "core counts its own notice as a new message");
     client
         .call::<_, ()>("markseen_msgs", (account_id, vec![notice]))
         .await
@@ -912,6 +929,11 @@ async fn offline_round_trip_against_real_core() {
         Some(device_message),
         "the core did not name the first unseen message of the chat"
     );
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, device_chat))
+        .await
+        .expect("get_fresh_msg_cnt on an unread chat");
+    assert!(fresh > 0, "a message nobody opened is not counted as fresh");
 
     // Message as conversation reads it. Saved Messages: only chat sending offline.
     //
@@ -2555,10 +2577,22 @@ async fn saving_against(client: &RpcClient, account: u32, saved: u32) {
         );
     }
 
+    // Notification's words: message's own, prefix as row's; none once message is deleted.
+    let notice: Value = client
+        .call("get_message_notification_info", (account, original))
+        .await
+        .unwrap_or_else(|err| panic!("get_message_notification_info: {err}"));
+    assert_eq!(
+        ["summaryPrefix", "summaryText"].map(|field| notice.get(field).and_then(Value::as_str)),
+        [Some("Me"), Some("worth keeping")],
+        "{notice:?}"
+    );
+
     client
         .call::<_, ()>("delete_messages", (account, vec![copy]))
         .await
         .unwrap_or_else(|err| panic!("delete_messages on the copy: {err}"));
+    refusal(client, "get_message_notification_info", (account, copy)).await;
     let unsaved = message(original).await;
     assert!(
         unsaved.get("savedMessageId").is_some_and(Value::is_null),

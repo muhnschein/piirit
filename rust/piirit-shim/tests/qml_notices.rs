@@ -67,6 +67,7 @@ const PROBE_QML: &str = r"
         function problem(url, properties, name) {
             if (!load(url, properties)) { return 'load-failed' }
             var page = loader.item
+            if (page.drew === false) { page.drew = true }
             var text = findIn(page, name)
             if (!text) { return 'missing:' + name }
             page.errorMessage = ''
@@ -132,6 +133,7 @@ const PROBE_QML: &str = r"
         function says(url, properties, name, what, first, second) {
             if (!load(url, properties)) { return 'load-failed' }
             var page = loader.item
+            if (page.drew === false) { page.drew = true }
             page.errorMessage = 'not started'
             var teller = name.length > 0 ? findIn(page, name) : page
             if (!teller) { return 'missing:' + name }
@@ -186,6 +188,8 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
     };
 
     let chat = "accountId=1,chatId=1";
+    // App drawn: before, its error stands on the page, not at the foot.
+    let web_app = "accountId=1,messageId=10,drew=true";
     let mut wrong = Vec::new();
     for (page, properties, name) in [
         ("BackupPage.qml", "accountId=1", "errorBanner"),
@@ -208,7 +212,7 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
         ("QrPage.qml", "accountId=1", "errorBanner"),
         ("SecondDevicePage.qml", "accountId=1", "errorBanner"),
         ("SettingsMessagesPage.qml", "accountId=1", "errorBanner"),
-        ("WebxdcPage.qml", "accountId=1,messageId=10", "errorBanner"),
+        ("WebxdcPage.qml", web_app, "errorBanner"),
         ("WebxdcStorePage.qml", "", "errorBanner"),
     ] {
         // Height before, said, content under the text, strip behind it, height after.
@@ -243,7 +247,6 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
     if answer != "true|true|true" {
         wrong.push(format!("notice over the chat's jump button: {answer}"));
     }
-    let web_app = "accountId=1,messageId=10";
     for (page, properties, told, words) in [
         (
             "ConversationPage.qml",
