@@ -89,10 +89,12 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
     let fail = temp.join("fail-once");
+    let exit = temp.join("exit-once");
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
+        std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     }
 
@@ -146,6 +148,7 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         );
     };
 
+    let core_ptr = std::ptr::addr_of!(core_box);
     let mut plan = common::Plan::default();
 
     plan.after(1, move || unsafe {
@@ -223,8 +226,42 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     });
     plan.after(1, move || unsafe {
         record!("miss-failed", get!("noResultsPlaceholder", "enabled"));
-        (*engine_ptr).quit();
+        type_in("a");
     });
+    // Core away: nothing searched, nothing left of the query before.
+    plan.after(1, move || unsafe {
+        record!("rows-before-away", call!("listed"));
+        std::fs::write(&exit, "").expect("drop exit-once file");
+        (*core_ptr).pinned().borrow_mut().check_health();
+    });
+    plan.poll(
+        std::time::Duration::from_millis(50),
+        100,
+        move |last| unsafe {
+            let away = (*core_ptr).pinned().borrow().status.to_string() == "reconnecting";
+            if !away && !last {
+                return false;
+            }
+            record!("away", away.to_string());
+            type_in("ch");
+            true
+        },
+    );
+    // Before the core is back and answers.
+    plan.poll(
+        std::time::Duration::from_millis(50),
+        100,
+        move |last| unsafe {
+            let rows = call!("listed");
+            if !rows.is_empty() && !last {
+                return false;
+            }
+            record!("away-rows", rows);
+            record!("away-count", get!("search", "count"));
+            (*engine_ptr).quit();
+            true
+        },
+    );
 
     plan.run();
     engine.exec();
@@ -321,5 +358,12 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         value("miss-failed"),
         "false",
         "a failed search after an empty one still says nothing was found. {context}"
+    );
+    assert_ne!(value("rows-before-away"), "", "{context}");
+    assert_eq!(value("away"), "true", "the core did not go away. {context}");
+    assert_eq!(
+        (value("away-rows").as_str(), value("away-count").as_str()),
+        ("", "0"),
+        "with the core away, the query before left its results under the new one. {context}"
     );
 }

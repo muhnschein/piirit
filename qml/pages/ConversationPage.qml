@@ -86,6 +86,10 @@ Page {
         onLoaded_changed: sharedSend.restart()
         // Edit is not a send: field restored after.
         onEdited: page.finishEdit(message_id)
+        onGiven_back: {
+            page.takeShared("", text)
+            page.storeDraft()
+        }
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
         // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
@@ -123,10 +127,29 @@ Page {
         }
     }
 
+    /// Captures a share pushed off bar, back once it is free, last first: they are nowhere else.
+    property var filesBelow: []
+    onAttachmentPathChanged: {
+        if (page.attachmentPath.length === 0 && page.filesBelow.length > 0) {
+            var below = page.filesBelow
+            var next = below.pop()
+            page.filesBelow = below
+            page.attachmentPath = next
+        }
+    }
+
     /// Share into chat already open: file on bar as a picked one, text after what is typed.
     /// Editing: both wait under the edit.
     function takeShared(filePath, text) {
-        page.attach(filePath)
+        var held = page.attachmentPath
+        if (filePath.length > 0 && held !== filePath && held !== page.sendFile
+                && captures.holds(held)) {
+            page.filesBelow = page.filesBelow.concat(held)
+            page.sendWhenReady = false
+            page.attachmentPath = filePath
+        } else {
+            page.attach(filePath)
+        }
         if (text.length === 0) {
             return
         }
@@ -531,6 +554,8 @@ Page {
     // that). Recoded video is model's to remove.
     Component.onDestruction: {
         if (!messages.sending) {
+            page.filesBelow.forEach(captures.discard)
+            page.filesBelow = []
             page.dropAttachment()
             page.dropVoice()
         }
