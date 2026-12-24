@@ -456,7 +456,7 @@ Page {
         giveUp.stop()
         // Answer moves stack: not from under call page.
         if (page.status !== PageStatus.Active) {
-            camera.stop()
+            page.unloadCamera()
             page.held = path
             return
         }
@@ -495,10 +495,10 @@ Page {
             }
             // Capture being written: camera goes with its file, or by `stopFallback`, `takingLimit`.
             if (!page.making) {
-                // Slides away stopped; covered, it may be started again.
+                // Slides away stopped; covered, it may be started again. stop() loads unloaded one.
                 if (page.status === PageStatus.Inactive) {
                     page.unloadCamera()
-                } else {
+                } else if (camera.cameraState === Camera.ActiveState) {
                     camera.stop()
                 }
             }
@@ -541,14 +541,14 @@ Page {
         camera.cameraState = Camera.UnloadedState
     }
     function followApp() {
-        if (page.status !== PageStatus.Active || page.done || page.making) {
+        if (page.done || page.making) {
             return
         }
-        if (page.appActive) {
-            camera.start()
-        } else {
+        if (!page.appActive) {
             selfTimer.stop()
             page.unloadCamera()
+        } else if (page.status === PageStatus.Active) {
+            camera.start()
         }
     }
 

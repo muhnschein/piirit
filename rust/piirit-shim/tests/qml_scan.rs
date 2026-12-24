@@ -338,6 +338,14 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("typed-heard", call!("heardText"));
         record!("typed-camera", get!("camera", "running"));
         record!("typed-acting", get!("acting", "running"));
+        // Answered out of sight, as by a late decode: camera stays unloaded.
+        call!("load", QString::from(common::component_url("ScanView.qml")));
+        call!("setActive", true);
+        call!("click", QString::from("typeLinkButton"));
+        call!("setActive", false);
+        call!("click", QString::from("followButton"));
+        record!("late-heard", call!("heardText"));
+        record!("late-camera", get!("camera", "cameraState"));
         // Frame grabbed in viewfinder's shape, long side capped;
         // viewfinder smaller than cap taken as is, not blown up.
         call!("sizeView", QString::from("1080"), QString::from("1920"));
@@ -677,6 +685,12 @@ fn assert_scan(steps: &[(&str, String)]) {
         value("camera-away"),
         "0",
         "a camera out of sight is not unloaded. {context}"
+    );
+    assert_eq!(value("late-heard"), value("typed-heard"), "{context}");
+    assert_eq!(
+        value("late-camera"),
+        "0",
+        "an answer out of sight loads the camera. {context}"
     );
     assert_eq!(
         value("camera-active"),
