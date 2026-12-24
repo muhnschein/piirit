@@ -140,13 +140,14 @@ impl SearchResults {
             self.clear();
             return;
         }
-        // Silent before core up (banner per keystroke); page reruns on ready.
-        let Some((rpc, runtime)) = connection() else {
-            return;
-        };
-
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
+        // Silent before core up (banner per keystroke); page reruns on ready. Earlier query's
+        // rows would stand under this one till then.
+        let Some((rpc, runtime)) = connection() else {
+            self.clear();
+            return;
+        };
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |result: Result<(Vec<SearchItem>, u32), String>| {
@@ -447,11 +448,11 @@ async fn drop_blocked(
             .call("get_messages", (account_id, page))
             .await
             .map_err(|err| err.to_string())?;
-        spoken.retain(|message_id, _| {
-            !messages
-                .get(message_id)
-                .is_some_and(|message| json::flag(message, "/sender/isBlocked"))
-        });
+        for (message_id, message) in &messages {
+            if json::flag(message, "/sender/isBlocked") {
+                spoken.remove(message_id);
+            }
+        }
     }
     Ok(())
 }
