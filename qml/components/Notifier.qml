@@ -54,6 +54,8 @@ Item {
     property bool adopted: false
     /// `adopt` found this profile's chat up.
     signal tookOver(int chatId)
+    /// Platform took it down (swiped away, tapped, expired): its messages are done with.
+    signal dismissed(int chatId)
 
     // Bindings from page come before own properties' values.
     property bool built: false
@@ -143,9 +145,11 @@ Item {
     }
 
     function keep(chatId, note, count) {
-        // Platform took it down (swiped away, tapped, expired): edit must not raise it again.
-        // Own `close()` drops id first, so never signals here.
-        note.closed.connect(function () { notifier.counts[chatId] = 0 })
+        // Edit must not raise it again. Own `close()` drops id first, so never signals here.
+        note.closed.connect(function () {
+            notifier.counts[chatId] = 0
+            notifier.dismissed(chatId)
+        })
         notifier.notes[chatId] = note
         notifier.counts[chatId] = count
     }
