@@ -1,5 +1,6 @@
-//! Message link whose label is not its address asks first, showing address (#401); plain link
-//! opens at once. Bubble and message page both; dialog opens address on accept.
+//! Message link whose label is not its address asks first, showing address (#401), as does
+//! one with `user:password@` (#463); other plain link opens at once. Bubble and message page
+//! both; dialog opens address on accept.
 //!
 //! Opening reads back from Qt's own log: offscreen platform opens nothing, says what it was asked.
 
@@ -330,7 +331,7 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     // (sent, link Qt must hand over).
-    let cases: [(&str, &str); 5] = [
+    let cases: [(&str, &str); 6] = [
         // Quote used to end href; message's own second href won, unmarked (#401).
         (
             "[https://bank.example/](https://bank.example/'href='https://evil.example/)",
@@ -349,6 +350,11 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
         (
             "[https://x.example/a](https://x.example/a)",
             "https://x.example/a",
+        ),
+        // Plain, host after userinfo (#463).
+        (
+            "https://bank.example:a@evil.example/",
+            "piirit-ask:https://bank.example:a@evil.example/",
         ),
     ];
     let engine_ptr = std::ptr::addr_of_mut!(engine);

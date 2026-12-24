@@ -2,8 +2,9 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Message link whose label is not its address (markdown.rs `ASK_FIRST`): real address shown,
- * opened on accept. Label can name another site (#401); Delta Chat Desktop asks too.
+ * Message link whose label is not its address, or whose host may not show (markdown.rs
+ * `ASK_FIRST`): real address shown, opened on accept. Label can name another site (#401);
+ * Delta Chat Desktop asks too.
  */
 Dialog {
     id: dialog
