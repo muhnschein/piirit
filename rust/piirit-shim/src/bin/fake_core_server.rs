@@ -3678,7 +3678,7 @@ async fn serve() {
                             "sourceCodeUrl": "https://github.com/deltachat/maps",
                             "internetAccess": true, "selfAddr": "self@example.org",
                             "isAppSender": true, "isBroadcast": false,
-                            "sendUpdateInterval": 1000, "sendUpdateMaxSize": 102_400,
+                            "sendUpdateInterval": 1000, "sendUpdateMaxSize": 22_806_528,
                         })
                     } else {
                         json!({
@@ -3696,7 +3696,7 @@ async fn serve() {
                             "isAppSender": true,
                             "isBroadcast": false,
                             "sendUpdateInterval": 1000,
-                            "sendUpdateMaxSize": 102_400,
+                            "sendUpdateMaxSize": 22_806_528,
                         })
                     };
                     ok(&id, &answer)

@@ -185,6 +185,9 @@ pub struct WebxdcApp {
     /// `webxdc_host::HandedOver`.
     pub handed_over: qt_signal!(file_path: QString, text: QString),
 
+    /// App's update did not go out; app itself says nothing.
+    pub not_sent: qt_signal!(),
+
     /// Reload core's info.
     pub reload: qt_method!(fn(&mut self)),
     /// Start serving. Answers on `url`.
@@ -308,6 +311,13 @@ impl WebxdcApp {
         });
         let to_chat: crate::webxdc_host::HandedOver =
             Arc::new(move |path, text| raise((path, text)));
+        let of_app: QPointer<Self> = QPointer::from(&*self);
+        let lost = queued_callback(move |()| {
+            if let Some(this) = of_app.as_pinned() {
+                this.borrow().not_sent();
+            }
+        });
+        let not_sent: crate::webxdc_host::NotSent = Arc::new(move || lost(()));
 
         let done = queued_callback(move |result: Result<(Host, Vec<String>), String>| {
             let Some(this) = ptr.as_pinned() else { return };
@@ -329,7 +339,7 @@ impl WebxdcApp {
         });
 
         runtime.spawn(async move {
-            done(host_for(&rpc, account_id, message_id, to_chat).await);
+            done(host_for(&rpc, account_id, message_id, to_chat, not_sent).await);
         });
     }
 
@@ -501,6 +511,7 @@ async fn host_for(
     account_id: u32,
     message_id: u32,
     to_chat: crate::webxdc_host::HandedOver,
+    not_sent: crate::webxdc_host::NotSent,
 ) -> Result<(Host, Vec<String>), String> {
     let info = fetch_info(rpc, account_id, message_id).await?;
     // Name beside app's updates: profile name, else address.
@@ -533,6 +544,7 @@ async fn host_for(
             internet_access: info.internet_access,
         },
         to_chat,
+        not_sent,
     )?;
     Ok((host, stale))
 }
