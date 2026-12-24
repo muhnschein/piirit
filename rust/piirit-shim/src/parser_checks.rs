@@ -31,7 +31,13 @@ pub(crate) fn markdown(input: &str) {
     }
     let shown = shown(&styled, input);
     assert!(
-        is_subsequence(&shown, input),
+        !styled
+            .split("<br>")
+            .any(|line| line.starts_with([' ', '\t', '\u{a0}', '\u{3000}'])),
+        "indent is dropped when drawn: {input:?} -> {styled:?}"
+    );
+    assert!(
+        is_subsequence(&unspaced(&shown), &unspaced(input)),
         "text invented: {input:?} -> {styled:?}"
     );
     // `[label](address)` hides its address.
@@ -148,11 +154,17 @@ fn link_tag(tag: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Text after one of the four entities `render` writes, and the character it stands for.
+/// Text after one of the entities `render` writes, and the character it stands for.
 fn entity(after_ampersand: &str) -> Option<(&str, char)> {
-    [("amp;", '&'), ("lt;", '<'), ("gt;", '>'), ("quot;", '"')]
-        .into_iter()
-        .find_map(|(name, c)| Some((after_ampersand.strip_prefix(name)?, c)))
+    [
+        ("amp;", '&'),
+        ("lt;", '<'),
+        ("gt;", '>'),
+        ("quot;", '"'),
+        ("nbsp;", ' '),
+    ]
+    .into_iter()
+    .find_map(|(name, c)| Some((after_ampersand.strip_prefix(name)?, c)))
 }
 
 /// `links`: spans are whole links, in order; cleaning only removes; a cleaned link has
@@ -592,6 +604,7 @@ mod tests {
             2 => select(vec![
                 ("a<b", "a&lt;b"),
                 ("x&y", "x&amp;y"),
+                ("x   y", "x &nbsp;&nbsp;y"),
                 ("\"q\">", "&quot;q&quot;&gt;"),
                 ("snake_case_name", "snake_case_name"),
                 ("a_b_", "a_b_"),

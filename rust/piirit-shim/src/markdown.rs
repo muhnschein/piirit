@@ -22,8 +22,48 @@ pub(crate) fn render(text: &str) -> String {
     if !text.contains('\r') && styled == plain.replace('\n', "<br>") {
         String::new()
     } else {
-        styled
+        spaces_kept(&styled)
     }
+}
+
+/// `StyledText` drops spaces after a break and folds a run into one: those as `&nbsp;`, as
+/// `Emoji.js` writes them. Tab: four, ideographic space: two. `<pre>` keeps its own.
+fn spaces_kept(styled: &str) -> String {
+    let mut out = String::with_capacity(styled.len());
+    let (mut in_tag, mut in_pre, mut after_space) = (false, false, true);
+    for (index, c) in styled.char_indices() {
+        if c == '<' {
+            in_tag = true;
+            let tag = styled.get(index..).unwrap_or_default();
+            in_pre = tag.starts_with("<pre>") || (in_pre && !tag.starts_with("</pre>"));
+            after_space |= tag.starts_with("<br>") || tag.starts_with("</pre>");
+        }
+        if in_tag || in_pre {
+            out.push(c);
+            in_tag &= c != '>';
+            continue;
+        }
+        let spaces = match c {
+            ' ' => 1,
+            '\t' => 4,
+            '\u{3000}' => 2,
+            '\u{a0}' => {
+                out.push_str("&nbsp;");
+                after_space = false;
+                continue;
+            }
+            _ => {
+                out.push(c);
+                after_space = false;
+                continue;
+            }
+        };
+        for _ in 0..spaces {
+            out.push_str(if after_space { "&nbsp;" } else { " " });
+            after_space = true;
+        }
+    }
+    out
 }
 
 /// [`render`] without the plain case. Line by line (fences, headings are lines).
@@ -753,6 +793,32 @@ mod tests {
     }
 
     #[test]
+    fn indents_and_columns_keep_their_spaces_beside_formatting() {
+        assert_eq!(
+            render("- **fruit**\n    - apples"),
+            "- <b>fruit</b><br>&nbsp;&nbsp;&nbsp;&nbsp;- apples"
+        );
+        assert_eq!(
+            render("  *a*  b\tc `x  y`"),
+            "&nbsp;&nbsp;<i>a</i> &nbsp;b &nbsp;&nbsp;&nbsp;c <tt>x &nbsp;y</tt>"
+        );
+        assert_eq!(
+            render("*a*\n\tb\n\u{3000}c\n5\u{a0}kg \u{a0}d"),
+            "<i>a</i><br>&nbsp;&nbsp;&nbsp;&nbsp;b<br>&nbsp;&nbsp;c<br>5&nbsp;kg &nbsp;d"
+        );
+        // Block keeps its own; line after it starts anew.
+        assert_eq!(
+            render("a\n```\n  x  y\n```\n  z"),
+            "a<pre>  x  y</pre>&nbsp;&nbsp;z"
+        );
+        // Tag's own space stays.
+        assert_eq!(
+            render("a https://x.example/"),
+            "a <a href=\"https://x.example/\">https://x.example/</a>"
+        );
+    }
+
+    #[test]
     fn openers_that_never_close_cost_one_read_of_the_line() {
         // Unclosed openers each read to line end: slow.
         let underscores = "a__".repeat(7000);
@@ -853,7 +919,7 @@ mod tests {
         // Label that is the address hides nothing.
         assert_eq!(
             render("[ https://example.org/a ]( https://example.org/a )"),
-            "<a href=\"https://example.org/a\"> https://example.org/a </a>"
+            "<a href=\"https://example.org/a\">&nbsp;https://example.org/a </a>"
         );
         assert_eq!(
             render("go to https://example.org/a"),
