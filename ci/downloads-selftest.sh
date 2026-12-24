@@ -51,7 +51,8 @@ grows() {
         ids_free "$work/subuid"
     )
 }
-if grows someone:2000000:65536 && ! grows someone:165536:65536 && ! grows someone:0:100001; then
+if grows someone:2000000:65536 && ! grows someone:165536:65536 && ! grows someone:0:100001 \
+    && ! grows "$(id -un):231072:65536"; then
     ok "the podman hint widens no range into another user's"
 else bad "the podman hint: want in-place growth only where no other user's ids are"; fi
 # shellcheck disable=SC2016 # the scripts' text, not ours.

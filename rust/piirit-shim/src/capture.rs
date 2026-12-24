@@ -39,6 +39,8 @@ pub struct Captures {
     pub keep: qt_method!(fn(&mut self, name: QString, text: QString) -> QString),
     /// Remove `path` if capture; else leave alone.
     pub discard: qt_method!(fn(&mut self, path: QString)),
+    /// `path` is a capture: this file only, unlike one from the gallery.
+    pub holds: qt_method!(fn(&self, path: QString) -> bool),
     /// Capture `path` renamed so its extension says what container it holds; answers path now in
     /// use. Recorder picks container itself on some phones; name goes to other people.
     pub named_by_content: qt_method!(fn(&mut self, path: QString) -> QString),
@@ -130,6 +132,12 @@ impl Captures {
                 QString::default()
             }
         }
+    }
+
+    /// See [`Self::holds`] property.
+    pub fn holds(&self, path: QString) -> bool {
+        let path = crate::chat::local_path(&path.to_string());
+        cache_file(CAPTURES_DIR).is_ok_and(|dir| is_capture(Path::new(&path), &dir))
     }
 
     /// Remove a capture.

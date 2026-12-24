@@ -64,15 +64,16 @@ pull_image() {
     return
 }
 
-# 0 if user's range can grow to 1000000 ids where it is: none of another user's inside.
+# 0 if user's one range can grow to 1000000 ids where it is: none of another user's inside.
 ids_free() {
     awk -F: -v me="$(id -un)" '
-        $1 == me { start[FILENAME] = $2 }
+        $1 == me { start[FILENAME] = $2; mines[FILENAME]++ }
         $1 != me && NF == 3 { n++; file[n] = FILENAME; from[n] = $2; to[n] = $2 + $3 }
         END {
+            for (f = 1; f < ARGC; f++) if (mines[ARGV[f]] != 1) exit 1
             for (i = 1; i <= n; i++) {
                 mine = start[file[i]]
-                if (mine != "" && from[i] < mine + 1000000 && to[i] > mine) exit 1
+                if (from[i] < mine + 1000000 && to[i] > mine) exit 1
             }
         }' "$@" 2>/dev/null
     return

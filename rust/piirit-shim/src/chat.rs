@@ -2182,11 +2182,11 @@ struct Outgoing {
     quoted: u32,
 }
 
-/// Model of that chat's page, if open.
+/// Model of that chat's page, if open; topmost.
 fn opened_again(account_id: u32, chat_id: u32) -> Option<QPointer<ChatMessages>> {
     OPEN_CHATS.with(|open| {
         let open = open.borrow();
-        let found = open.iter().find(|chat| {
+        let found = open.iter().rev().find(|chat| {
             chat.as_pinned().is_some_and(|chat| {
                 let chat = chat.borrow();
                 chat.account_id == account_id && chat.chat_id == chat_id
