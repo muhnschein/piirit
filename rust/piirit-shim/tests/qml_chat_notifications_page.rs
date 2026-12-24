@@ -490,7 +490,8 @@ const RUNNING_QML: &str = r"
             loader.item.picked.connect(function(seconds) { picked = '' + seconds })
             var kept = findIn(loader.item, 'keptMute')
             kept.length = seconds
-            kept.until = seconds > 0 ? kept.now() + 600 : 0
+            // Page's clock, read as it was built: a second may have gone by.
+            kept.until = seconds > 0 ? loader.item.now + 600 : 0
             kept.loaded_changed()
             return findIn(loader.item, 'muteOption' + seconds).text
         }
