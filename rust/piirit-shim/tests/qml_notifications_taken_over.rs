@@ -386,10 +386,11 @@ fn a_deleted_reply_taken_over_in_a_muted_group_leaves_though_others_are_unread()
         "notifications-left-deleted",
         false,
         &[(2, "Ada")],
-        "mute 2\narrive 2 Before\nanswer 2 10\n",
+        // 101: reply as well, marked read by archiving. 103: the one up.
+        "answer 2 10\narchive 2\narrive 2 Before\nanswer 2 10\nmute 2\n",
         &[
             Do::Script("arrive 2 Not for you\n"),
-            Do::Script("delete 102\n"),
+            Do::Script("delete 103\n"),
         ],
     );
     let left = "1:2 x3 Ada/  loud";
