@@ -46,6 +46,10 @@ pub const MODEL_READY: u32 = 2;
 /// Download or check failed; `model_error` set.
 pub const MODEL_FAILED: u32 = 3;
 
+/// Downloads in a row ended by a silent host, none further than one before, until it counts
+/// as failed.
+const SILENT_TRIES: u32 = 3;
+
 /// App-wide side: settings in, model state out. One instance (`qml/piirit.qml`).
 ///
 /// ```qml
@@ -129,6 +133,9 @@ pub struct Transcriber {
     auto_started: bool,
     /// Download failed on network, not on file or disk.
     offline: bool,
+    /// Most bytes a silent host left, and downloads since that got no further.
+    furthest: u64,
+    silent: u32,
 }
 
 impl Transcriber {
@@ -261,6 +268,20 @@ impl Transcriber {
         {
             return;
         }
+        self.furthest = 0;
+        self.silent = 0;
+        self.fetch_rest();
+    }
+
+    /// Network is back.
+    pub fn network_returned(&mut self) {
+        if self.model_state == MODEL_FAILED && self.offline {
+            self.download_model();
+        }
+    }
+
+    /// Request what part lacks.
+    fn fetch_rest(&mut self) {
         let spec = ModelSpec::current();
         let model = match files::make_speech_dir() {
             Ok(dir) => dir.join(files::MODEL_FILE),
@@ -296,13 +317,6 @@ impl Transcriber {
         }
     }
 
-    /// Network is back.
-    pub fn network_returned(&mut self) {
-        if self.model_state == MODEL_FAILED && self.offline {
-            self.download_model();
-        }
-    }
-
     /// Part hashed: fetch rest, or check it if whole.
     fn resume(&mut self, hash: Hasher) {
         self.hashing = false;
@@ -321,6 +335,7 @@ impl Transcriber {
     }
 
     fn begin(&mut self, spec: &ModelSpec, part: &Path, hash: Option<Hasher>) {
+        self.furthest = self.furthest.max(hash.as_ref().map_or(0, Hasher::bytes));
         let generation = self.generation;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let report = queued_callback(move |event: FetchEvent| {
@@ -329,7 +344,7 @@ impl Transcriber {
                 this.borrow_mut().fetched(event);
             }
         });
-        match Fetch::start(&spec.url, part, spec.bytes, hash, report) {
+        match Fetch::start(&spec.url, part, spec.bytes, files::stall(), hash, report) {
             Ok(fetch) => self.fetch = Some(fetch),
             Err(err) => self.fail_model(err),
         }
@@ -359,6 +374,21 @@ impl Transcriber {
                 self.fetch = None;
                 self.fail_model(err);
                 self.offline = true;
+            }
+            FetchEvent::Stalled(bytes) => {
+                self.fetch = None;
+                if bytes > self.furthest {
+                    self.furthest = bytes;
+                    self.silent = 0;
+                } else {
+                    self.silent = self.silent.saturating_add(1);
+                }
+                if self.silent < SILENT_TRIES {
+                    self.fetch_rest();
+                } else {
+                    self.fail_model("the server went silent".to_owned());
+                    self.offline = true;
+                }
             }
         }
     }

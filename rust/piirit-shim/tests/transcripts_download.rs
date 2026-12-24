@@ -12,6 +12,7 @@ use std::rc::Rc;
 use qmetaobject::*;
 
 mod common;
+#[allow(dead_code)]
 #[path = "transcripts_support/model_server.rs"]
 mod model_server;
 

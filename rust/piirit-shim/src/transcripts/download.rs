@@ -3,12 +3,16 @@
 //!
 //! Resumes with HTTP `Range`; part hashed again first ([`Hasher::of_file`], off Qt thread).
 //! Server ignoring range (200): starts over. Size, hash checked by caller.
+//!
+//! Host gone silent on an open connection: given up after `stall`. Qt 5.6 has no transfer
+//! timeout, TCP keepalive takes hours.
 
 // `cpp!` is FFI: `unsafe`. Allowed here only: docs/BUILDING.md.
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
 use std::path::Path;
+use std::time::Duration;
 
 use cpp::cpp;
 use qmetaobject::QString;
@@ -19,6 +23,7 @@ cpp! {{
     #include <QtCore/QFile>
     #include <QtCore/QObject>
     #include <QtCore/QString>
+    #include <QtCore/QTimer>
     #include <QtCore/QUrl>
     #include <QtNetwork/QNetworkAccessManager>
     #include <QtNetwork/QNetworkReply>
@@ -30,6 +35,8 @@ cpp! {{
         QNetworkReply *reply = nullptr;
         QFile *file = nullptr;
         QCryptographicHash *hash = nullptr;
+        // Runs while waiting for data; restarted by each arrival.
+        QTimer silence;
         QMetaObject::Connection on_read;
         QMetaObject::Connection on_finish;
         // Bytes in file before request; now; expected in all.
@@ -40,11 +47,12 @@ cpp! {{
         bool checked = false;
         bool finishing = false;
         bool ended = false;
+        bool stalled = false;
         QString error;
         void *user = nullptr;
     };
 
-    // kind: 0 progress, 1 done (text = hex digest), 2 failed (text = why),
+    // kind: 0 progress, 1 done (text = hex digest), 2 failed (text = why), 3 host went silent,
     // 4 network failed (text = why).
     static void piirit_fetch_report(PiiritFetch *f, int kind, const QString &text) {
         void *user = f->user;
@@ -74,6 +82,9 @@ cpp! {{
     static void piirit_fetch_read(PiiritFetch *f) {
         if (f->ended || !f->error.isEmpty()) {
             return;
+        }
+        if (!f->finishing) {
+            f->silence.start();
         }
         if (!f->checked) {
             f->checked = true;
@@ -118,13 +129,16 @@ cpp! {{
             return;
         }
         f->finishing = true;
+        f->silence.stop();
         if (f->reply->error() == QNetworkReply::NoError) {
             piirit_fetch_read(f);
         }
         f->ended = true;
         bool flushed = f->file->flush();
         f->file->close();
-        if (!f->error.isEmpty()) {
+        if (f->stalled) {
+            piirit_fetch_report(f, 3, f->error);
+        } else if (!f->error.isEmpty()) {
             piirit_fetch_report(f, 2, f->error);
         } else if (f->reply->error() != QNetworkReply::NoError) {
             // Below 200: network or proxy, not host's answer.
@@ -139,7 +153,8 @@ cpp! {{
 
     // Takes `hash` (null: new). Null if file can't be opened.
     static PiiritFetch *piirit_fetch_start(const QString &url, const QString &path, qint64 offset,
-                                           qint64 total, QCryptographicHash *hash, void *user) {
+                                           qint64 total, int stall_ms, QCryptographicHash *hash,
+                                           void *user) {
         PiiritFetch *f = new PiiritFetch();
         f->user = user;
         f->offset = offset;
@@ -166,6 +181,13 @@ cpp! {{
                                       [f]() { piirit_fetch_read(f); });
         f->on_finish = QObject::connect(f->reply, &QNetworkReply::finished, f->reply,
                                         [f]() { piirit_fetch_finished(f); });
+        f->silence.setSingleShot(true);
+        f->silence.setInterval(stall_ms);
+        QObject::connect(&f->silence, &QTimer::timeout, f->reply, [f]() {
+            f->stalled = true;
+            piirit_fetch_fail(f, QStringLiteral("the server went silent"));
+        });
+        f->silence.start();
         return f;
     }
 
@@ -174,6 +196,7 @@ cpp! {{
         QObject::disconnect(f->on_read);
         QObject::disconnect(f->on_finish);
         f->ended = true;
+        f->silence.stop();
         f->reply->abort();
         f->reply->deleteLater();
         f->manager->deleteLater();
@@ -210,6 +233,8 @@ pub(crate) enum FetchEvent {
     Done(Result<String, String>),
     /// Ended: network failed, and why.
     Lost(String),
+    /// Ended: no data for `stall`. Bytes in file, kept.
+    Stalled(u64),
 }
 
 /// Called from inside Qt signal: must not drop [`Fetch`] there (pass a `queued_callback`).
@@ -219,6 +244,7 @@ fn event(kind: i32, written: i64, text: &QString) -> FetchEvent {
     match kind {
         0 => FetchEvent::Progress(u64::try_from(written).unwrap_or(0)),
         1 => FetchEvent::Done(Ok(text.to_string())),
+        3 => FetchEvent::Stalled(u64::try_from(written).unwrap_or(0)),
         4 => FetchEvent::Lost(text.to_string()),
         _ => FetchEvent::Done(Err(text.to_string())),
     }
@@ -287,7 +313,7 @@ pub(crate) struct Fetch {
 
 impl Fetch {
     /// Fetch `url` into `path`: from `hash.bytes()` with `Range` if `hash` given (part kept),
-    /// else from start. `total`: expected size. Qt thread.
+    /// else from start. `total`: expected size. `stall`: longest wait for data. Qt thread.
     ///
     /// # Errors
     ///
@@ -296,6 +322,7 @@ impl Fetch {
         url: &str,
         path: &Path,
         total: u64,
+        stall: Duration,
         hash: Option<Hasher>,
         report: impl Fn(FetchEvent) + 'static,
     ) -> Result<Self, String> {
@@ -304,15 +331,17 @@ impl Fetch {
             .map_or(0, |hash| i64::try_from(hash.bytes).unwrap_or(0));
         let hash = hash.map_or(0, |mut hash| std::mem::take(&mut hash.handle)) as *mut c_void;
         let total = i64::try_from(total).unwrap_or(i64::MAX);
+        let stall = i32::try_from(stall.as_millis()).unwrap_or(i32::MAX);
         let url = QString::from(url);
         let target = QString::from(path.to_string_lossy().as_ref());
         let report: Box<Report> = Box::new(Box::new(report));
         let user = std::ptr::addr_of!(*report).cast::<c_void>();
         // SAFETY: QStrings copied; `hash` taken over; `user` kept alive by `Self`.
         let handle = cpp!(unsafe [url as "QString", target as "QString", offset as "qint64",
-                                  total as "qint64", hash as "QCryptographicHash *",
+                                  total as "qint64", stall as "int",
+                                  hash as "QCryptographicHash *",
                                   user as "void *"] -> *mut c_void as "void *" {
-            return piirit_fetch_start(url, target, offset, total, hash, user);
+            return piirit_fetch_start(url, target, offset, total, stall, hash, user);
         });
         if handle.is_null() {
             return Err("could not write the model file".to_owned());
