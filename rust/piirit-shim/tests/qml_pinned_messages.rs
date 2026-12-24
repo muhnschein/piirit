@@ -168,7 +168,9 @@ const PROBE_QML: &str = r"
                     phase = 'back'
                 } else if (phase === 'back') {
                     var again = bubble('message 120')
-                    if (!again || !again.isFound || !menuOf('message 120')) { return }
+                    // Row is lit at once, bar's text comes from core.
+                    if (!again || !again.isFound || !menuOf('message 120')
+                            || bar().indexOf('1/2') < 0) { return }
                     note('back-bar', bar())
                     pageStack.log = ''
                     pickPin('message 120')
