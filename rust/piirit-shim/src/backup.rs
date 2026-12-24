@@ -79,18 +79,25 @@ impl Backup {
             self.error(QString::from("not started"));
             return;
         };
+        let asked = folder.clone();
         let cancelled = Arc::new(AtomicBool::new(false));
         self.cancelled = cancelled.clone();
         self.set_permille(0);
         self.set_running(true);
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
+        let (stopped, worker) = (cancelled.clone(), runtime.clone());
         let done = queued_callback(move |result: Result<String, String>| {
+            let cancelled = stopped.load(Ordering::SeqCst);
+            // Stopped after `export` looked, before this ran: page is gone, nobody told of it.
+            if let Some(backup) = unwanted(&result, cancelled, &asked) {
+                worker.spawn(remove(backup));
+            }
             let Some(this) = ptr.as_pinned() else { return };
             this.borrow_mut().set_running(false);
-            let cancelled = this.borrow().cancelled.load(Ordering::SeqCst);
             match result {
-                Ok(path) => this.borrow().written(path.into()),
+                Ok(path) if !cancelled => this.borrow().written(path.into()),
+                Ok(_) => {}
                 // Stopped write's refusal is not news.
                 Err(err) => {
                     if !cancelled {
@@ -190,13 +197,27 @@ async fn export(
     let mut written = written.into_iter();
     match (written.next(), written.next()) {
         (Some(one), None) if cancelled.load(Ordering::SeqCst) => {
-            if let Err(err) = off_the_runtime(move || discard(&one)).await {
-                eprintln!("piirit: removing a cancelled backup: {err}");
-            }
+            remove(one).await;
             Err("cancelled".to_string())
         }
         (Some(one), None) => Ok(one.to_string_lossy().into_owned()),
         _ => Ok(folder.to_string()),
+    }
+}
+
+/// Written file to delete, if write was cancelled. Never `folder` itself: `export` names it when
+/// it can't tell the file.
+fn unwanted(result: &Result<String, String>, cancelled: bool, folder: &str) -> Option<PathBuf> {
+    match result {
+        Ok(path) if cancelled && path != folder => Some(PathBuf::from(path)),
+        _ => None,
+    }
+}
+
+/// Delete a cancelled backup.
+async fn remove(backup: PathBuf) {
+    if let Err(err) = off_the_runtime(move || discard(&backup)).await {
+        eprintln!("piirit: removing a cancelled backup: {err}");
     }
 }
 
@@ -246,7 +267,7 @@ mod tests {
 
     use deltachat_jsonrpc::RpcClient;
 
-    use super::{export, tars_in};
+    use super::{export, tars_in, unwanted};
 
     /// Server notes that it was asked anything, then dies.
     #[test]
@@ -270,6 +291,17 @@ mod tests {
         assert_eq!(result, Err("cancelled".to_string()));
         assert!(!asked.exists(), "the cancelled export still went out");
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Reader taps Cancel while "written" is on its way to the page.
+    #[test]
+    fn a_backup_cancelled_as_it_ends_is_the_file_to_delete() {
+        let written = Ok("/documents/one.tar".to_string());
+        let gone = unwanted(&written, true, "/documents");
+        assert_eq!(gone, Some("/documents/one.tar".into()));
+        assert_eq!(unwanted(&written, false, "/documents"), None);
+        let folder = Ok("/documents".to_string());
+        assert_eq!(unwanted(&folder, true, "/documents"), None);
     }
 
     #[test]
