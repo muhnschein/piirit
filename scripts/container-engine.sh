@@ -64,6 +64,20 @@ pull_image() {
     return
 }
 
+# 0 if user's range can grow to 1000000 ids where it is: none of another user's inside.
+ids_free() {
+    awk -F: -v me="$(id -un)" '
+        $1 == me { start[FILENAME] = $2 }
+        $1 != me && NF == 3 { n++; file[n] = FILENAME; from[n] = $2; to[n] = $2 + $3 }
+        END {
+            for (i = 1; i <= n; i++) {
+                mine = start[file[i]]
+                if (mine != "" && from[i] < mine + 1000000 && to[i] > mine) exit 1
+            }
+        }' "$@" 2>/dev/null
+    return
+}
+
 # Pulls unless present. Rootless Podman failing on ids: say what fixes it.
 ctr_pull() {
     ref=$1
@@ -73,8 +87,13 @@ ctr_pull() {
         echo "$prog: if Podman said 'insufficient UIDs or GIDs', this image needs more" \
              "subordinate ids than your user has (images before 2026-10 use 100000+):" >&2
         # Widen the range there is: Podman refuses a second one overlapping it.
-        printf "    sudo sed -i 's/^%s:\\\\([0-9]*\\\\):.*/%s:\\\\1:1000000/' /etc/subuid /etc/subgid\\n" \
-            "$(id -un)" "$(id -un)" >&2
+        if ids_free /etc/subuid /etc/subgid; then
+            printf "    sudo sed -i 's/^%s:\\\\([0-9]*\\\\):.*/%s:\\\\1:1000000/' /etc/subuid /etc/subgid\\n" \
+                "$(id -un)" "$(id -un)" >&2
+        else
+            echo "    give your user 1000000 ids in /etc/subuid and /etc/subgid that no other user" \
+                 "has (ask the administrator; your range can't grow in place), then" >&2
+        fi
         echo "    podman system migrate" >&2
     fi
     return 1

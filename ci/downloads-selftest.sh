@@ -40,6 +40,20 @@ else bad "an image pull that fails once is not tried again"; fi
 if ! pulls 99 && [ "$(grep -c . "$work/calls")" = 4 ]; then
     ok "an image that can't be pulled fails after four tries"
 else bad "an image that can't be pulled: want failure after four tries"; fi
+# May user's subordinate ids grow in place, with $1 as the other user's line?
+grows() {
+    printf '%s:100000:65536\n%s\n' "$(id -un)" "$1" > "$work/subuid"
+    (
+        # shellcheck disable=SC2030 # read by the sourced file, here only.
+        prog=selftest
+        # shellcheck source=scripts/container-engine.sh
+        . "$root/scripts/container-engine.sh"
+        ids_free "$work/subuid"
+    )
+}
+if grows someone:2000000:65536 && ! grows someone:165536:65536 && ! grows someone:0:100001; then
+    ok "the podman hint widens no range into another user's"
+else bad "the podman hint: want in-place growth only where no other user's ids are"; fi
 # shellcheck disable=SC2016 # the scripts' text, not ours.
 bare=$(grep -nE '(docker|podman|"\$engine") pull ' "$root"/ci/*.sh "$root"/scripts/*.sh \
     "$root"/.github/workflows/*.yml |
