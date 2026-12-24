@@ -56,6 +56,8 @@ Page {
     property bool done: false
     /// Still asked for, not yet written: Qt 5.6 `CameraCapture` has no `capturing`.
     property bool taking: false
+    /// Newest picture asked for; answers to one given up before it don't count. -1: any does.
+    property int request: -1
     /// Seconds counted here: recorder's duration reads 0 on device.
     property int seconds: 0
     property string errorMessage: ""
@@ -164,10 +166,17 @@ Page {
         }
 
         imageCapture {
-            onImageSaved: page.report(path)
+            onImageSaved: {
+                if (page.awaits(requestId)) {
+                    page.report(path)
+                }
+            }
             onCaptureFailed: {
-                page.taking = false
-                page.errorMessage = message
+                if (page.awaits(requestId)) {
+                    page.taking = false
+                    page.request = -1
+                    page.errorMessage = message
+                }
             }
         }
 
@@ -335,8 +344,13 @@ Page {
             var path = captures.new_path("photo", "jpg")
             if (path.length > 0) {
                 blink.restart()
+                page.request = -1
                 page.taking = true
-                camera.imageCapture.captureToLocation(path)
+                var asked = camera.imageCapture.captureToLocation(path)
+                // Refused inside the call (camera busy with the one before): that one still counts.
+                if (page.taking) {
+                    page.request = asked
+                }
             }
         } else if (page.recording) {
             page.stopRecording()
@@ -349,6 +363,10 @@ Page {
                 camera.videoRecorder.record()
             }
         }
+    }
+
+    function awaits(requestId) {
+        return page.request === -1 || page.request === requestId
     }
 
     // Camera that never answers must not keep reader here; shutter free for another try.
