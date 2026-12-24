@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn unread_above_an_own_one_is_late_if_it_came_after_it() {
         use Kind::{Fresh, Other, Own};
-        // Answered from a notification, another device, by a forward: 9 came, then own 10.
+        // Answered from another device or by a forward: 9 came, then own 10.
         assert_eq!(of(&[Own, Fresh, Fresh], 2), Some((8, vec![], 2)));
         let mark = |rows: &[(u32, Kind)], fresh| {
             Mark::from(rows, fresh).map(|mark| (mark.first, mark.late, mark.others))
@@ -168,9 +168,24 @@ mod tests {
         // Own ones out of order: 10 came after own 9.
         let rows = [(9, Own), (12, Own), (10, Fresh)];
         assert_eq!(mark(&rows, 1), Some((10, vec![10], 0)));
+        // Own 12 went out after 10 came.
+        let rows = [(12, Own), (9, Own), (10, Fresh)];
+        assert_eq!(mark(&rows, 1), Some((10, vec![10], 0)));
         // Two unread out of order, a notice below: nothing came late.
         let rows = [(9, Other), (10, Fresh), (11, Fresh)];
         assert_eq!(mark(&rows, 2), Some((11, vec![], 2)));
+    }
+
+    #[test]
+    fn a_notice_of_what_the_user_did_is_no_own_message() {
+        let mut row = MessageListItem {
+            is_outgoing: true,
+            state: 26,
+            ..MessageListItem::default()
+        };
+        assert_eq!(Kind::of(&row), Kind::Own);
+        row.is_info = true;
+        assert_eq!(Kind::of(&row), Kind::Other);
     }
 
     #[test]
