@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import "../components"
 
 /*
@@ -42,6 +43,12 @@ Page {
     // No back mid-transfer (drops listener, core goes on) or while hand-over waits (swipe takes
     // page and move).
     backNavigation: !page.busy && !navigation.pending
+
+    // Lit while other device sends (sleeping phone stalls transfer), app in front.
+    DisplayBlanking {
+        objectName: "restoreDisplay"
+        preventBlanking: page.busy && page.fromDevice && page.appActive
+    }
 
     /// Hand-over to arrived profile, held until stack can make it.
     PendingNavigation {

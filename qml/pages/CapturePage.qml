@@ -2,6 +2,7 @@ import QtQuick 2.0
 import QtMultimedia 5.6
 import QtSensors 5.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import Piirit 1.0
 import "../components"
 import "../js/Viewfinder.js" as Viewfinder
@@ -487,6 +488,12 @@ Page {
     function clock(seconds) {
         var rest = seconds % 60
         return Math.floor(seconds / 60) + ":" + (rest < 10 ? "0" : "") + rest
+    }
+
+    // Lit while video records (no touch while filming), app in front.
+    DisplayBlanking {
+        objectName: "captureDisplay"
+        preventBlanking: page.recording && page.appActive
     }
 
     // Black behind all, also strip Silica leaves beside landscape notch.

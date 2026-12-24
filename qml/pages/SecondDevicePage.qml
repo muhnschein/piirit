@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import "../components"
 import Piirit 1.0
 
@@ -31,6 +32,8 @@ Page {
     property int currentAccountId: 0
 
     property string errorMessage: ""
+    /// App in front. Writable: tests set it.
+    property bool appActive: Qt.application.state === Qt.ApplicationActive
     /// Device read code, has profile.
     property bool taken: false
     /// Chats attached right: swipe to offer.
@@ -75,6 +78,12 @@ Page {
                 page.shown = true
             }
         }
+    }
+
+    // Lit while offer up (code read off screen; sleeping phone stalls transfer), app in front.
+    DisplayBlanking {
+        objectName: "offerDisplay"
+        preventBlanking: device.running && page.appActive
     }
 
     // Core reports transfer like import/export, unnamed; listen only while asked. See
