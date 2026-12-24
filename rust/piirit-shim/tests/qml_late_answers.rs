@@ -66,6 +66,57 @@ const PROBE_QML: &str = r"
         function leaveNow() { leave() }
         property string url: ''
         function leaveAndOpen() { leave(); open(url) }
+        function typeOnStored() {
+            field().text = 'hello there and more'
+            loader.item.storeDraft()
+        }
+        // Run while core is gone; asking it anything ends it.
+        property var onceAway: null
+        Connections {
+            target: core
+            onStatus_changed: {
+                if (probe.onceAway && core.status === 'reconnecting') {
+                    probe.onceAway()
+                    probe.onceAway = null
+                }
+            }
+        }
+        // Left again before core has said what the draft is.
+        function reopenTypeAndLeave() {
+            leaveAndOpen()
+            field().text = 'typed at once'
+            leave()
+        }
+        function leaveOnceAway() {
+            onceAway = leave
+            typeOnStored()
+        }
+        function reopenOnceAway() {
+            onceAway = function () { leave(); openSoon.start() }
+            typeOnStored()
+        }
+        // Old page gone by then, as after its slide; core is not back.
+        Timer { id: openSoon; interval: 100; onTriggered: open(url) }
+        function leaveThenOpenOnceAway() {
+            onceAway = function () { openSoon.start() }
+            messages().reload()
+            leave()
+        }
+        // Chat opened anew, `typed` in it; left unless told to stay.
+        function inNewPageOnceAway(typed, stay) {
+            onceAway = function () {
+                leaveAndOpen()
+                typed.forEach(function (text) {
+                    field().text = text
+                    loader.item.storeDraft()
+                })
+                if (!stay) { leave() }
+            }
+            messages().reload()
+        }
+        function typeInNewPageOnceAway() { inNewPageOnceAway(['typed while away'], false) }
+        function typeAndStayOnceAway() { inNewPageOnceAway(['typed while away'], true) }
+        function typeAndClearOnceAway() { inNewPageOnceAway(['typed', ''], false) }
         function editNow() { loader.item.beginEdit(1, 'first'); loader.item.storeDraft() }
         function typeOnAndLeave() { field().text = 'hello there and more'; leave() }
         function editAndLeave() {
@@ -73,7 +124,7 @@ const PROBE_QML: &str = r"
             loader.item.beginEdit(1, 'first')
             leave()
         }
-        function fieldText() { return field().text }
+        function fieldText() { return field() ? field().text : '' }
         // Edit of message 1 over words not sent yet, submitted.
         function submitEdit() {
             field().text = 'draft'
@@ -104,6 +155,8 @@ enum Answer {
     ReadBackFails,
     /// Core dies with it, on next request; a new one starts, without old drafts (fake's).
     CoreDies,
+    /// New one has a draft, "old words".
+    CoreDiesOldDraft,
 }
 
 struct Case {
@@ -139,6 +192,8 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
         std::fs::write(&fail, case.held).expect("write fail-once");
     }
     let exit = temp.join("exit-once");
+    let slow = temp.join("slow-once");
+    let old = temp.join("old-draft");
     // SAFETY: single-threaded; set before Qt starts.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
@@ -147,6 +202,8 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
         std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
         std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
         std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
+        std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
+        std::env::set_var("PIIRIT_FAKE_DRAFT", &old);
     }
     let tree = common::qml_tree_without_enter_key();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
@@ -198,6 +255,10 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
                     std::fs::write(&fail, "\"get_messages\"").expect("write fail-once");
                 }
                 Answer::CoreDies => std::fs::write(&exit, "").expect("write exit-once"),
+                Answer::CoreDiesOldDraft => {
+                    std::fs::write(&old, "old words").expect("write a draft");
+                    std::fs::write(&exit, "").expect("write exit-once");
+                }
                 Answer::Taken | Answer::Refused => {}
             }
             for step in meanwhile {
@@ -215,10 +276,24 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
             0
         },
     );
+    // Words typed after it with core, chat opened again: refusal overtakes the draft's read.
+    if meanwhile == ["typeOnStored"] {
+        let held = gate.clone();
+        let seen = journal.clone();
+        plan.until(1, 10, move |last| {
+            asked(&common::calls(&seen), "misc_set_draft") > 0 || last
+        });
+        plan.after_busy(1, move || {
+            std::fs::write(&slow, "\"get_draft\"").expect("write slow-once");
+            call("leaveAndOpen", &[]);
+            std::fs::remove_file(&held).expect("let answer go");
+        });
+    }
     plan.until(1, 10, move |last| {
         let read = asked(&common::calls(&seen), "get_draft") >= reads;
         if read && answer != Answer::CoreDies {
-            std::fs::remove_file(&gate).expect("let answer go");
+            // Gone already: step before let it go.
+            std::fs::remove_file(&gate).ok();
         }
         read || last
     });
@@ -242,6 +317,15 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
     engine.exec();
     let said = state.borrow().clone();
     (said, common::calls(&journal))
+}
+
+/// Text of the last draft core was given.
+fn last_stored(calls: &[(String, serde_json::Value)]) -> Option<String> {
+    let stored = calls
+        .iter()
+        .rev()
+        .find(|(name, _)| name == "misc_set_draft");
+    stored.map(|(_, params)| params[2].as_str().unwrap_or_default().to_string())
 }
 
 fn asked(calls: &[(String, serde_json::Value)], method: &str) -> usize {
@@ -337,11 +421,7 @@ fn a_text_refused_after_its_chat_was_left_and_opened_again_is_in_its_field() {
         state: "fieldText",
     });
     assert_eq!(field, "hello there");
-    let stored = calls
-        .iter()
-        .rev()
-        .find(|(name, _)| name == "misc_set_draft");
-    let stored = stored.map(|(_, params)| params.to_string());
+    let stored = last_stored(&calls);
     assert!(
         stored
             .as_deref()
@@ -365,7 +445,134 @@ fn a_text_refused_during_an_edit_is_the_draft_again() {
 #[test]
 fn a_text_core_died_with_after_its_chat_was_left_is_the_draft_again() {
     let draft = draft_after("core-died", &["typeOnAndLeave"], Answer::CoreDies, &[]);
-    assert_eq!(draft, "hello there");
+    assert_eq!(one_line(&draft), "hello there and more");
+}
+
+/// Answer before page went: page's own field, else text given back on a line of its own.
+fn one_line(draft: &str) -> String {
+    draft.replace('\n', " ")
+}
+
+#[test]
+fn a_chat_left_while_core_is_away_keeps_its_words() {
+    let draft = draft_after("away", &["leaveOnceAway"], Answer::CoreDies, &[]);
+    assert_eq!(one_line(&draft), "hello there and more");
+}
+
+#[test]
+fn a_chat_left_and_opened_again_while_core_is_away_shows_its_words() {
+    let (field, _) = run(&Case {
+        name: "away-open",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["reopenOnceAway"],
+        answer: Answer::CoreDies,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    // Refused text comes after them if page was open by then.
+    assert!(
+        field.contains("hello there") && field.contains("and more"),
+        "{field:?}"
+    );
+}
+
+/// Text on its way back into the draft: page opened meanwhile reads it once core is there.
+#[test]
+fn a_chat_opened_while_core_is_away_shows_its_draft_afterwards() {
+    let (field, _) = run(&Case {
+        name: "away-later",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["leaveThenOpenOnceAway"],
+        answer: Answer::CoreDies,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(field, "hello there");
+}
+
+#[test]
+fn words_kept_while_core_is_away_go_to_it_without_the_chat_opened_again() {
+    let (_, calls) = run(&Case {
+        name: "away-written",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["leaveOnceAway"],
+        answer: Answer::CoreDies,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    let stored = last_stored(&calls);
+    assert!(
+        stored
+            .as_deref()
+            .is_some_and(|text| text.contains("hello there") && text.contains("and more")),
+        "the draft: {stored:?}"
+    );
+}
+
+/// Page left and opened anew while core is away, which has "old words" when it is back.
+fn typed_while_away(name: &'static str, step: &'static [&'static str], reopened: bool) -> String {
+    run(&Case {
+        name,
+        first: "fieldText",
+        held: "get_fresh_msg_cnt",
+        meanwhile: step,
+        answer: Answer::CoreDiesOldDraft,
+        after: &[],
+        reopened,
+        state: "fieldText",
+    })
+    .0
+}
+
+/// Core's draft was not on screen: not written over.
+#[test]
+fn words_typed_in_a_chat_opened_while_core_is_away_leave_its_draft() {
+    assert_eq!(
+        typed_while_away("away-typed", &["typeInNewPageOnceAway"], true),
+        "typed while away\nold words"
+    );
+}
+
+#[test]
+fn a_draft_core_kept_joins_what_was_typed_while_it_was_away() {
+    assert_eq!(
+        typed_while_away("away-stay", &["typeAndStayOnceAway"], false),
+        "typed while away\nold words"
+    );
+}
+
+#[test]
+fn a_field_cleared_while_core_is_away_leaves_its_draft() {
+    assert_eq!(
+        typed_while_away("away-clear", &["typeAndClearOnceAway"], true),
+        "old words"
+    );
+}
+
+#[test]
+fn a_text_refused_before_the_draft_is_read_leaves_the_words_typed_after_it() {
+    let (field, calls) = run(&Case {
+        name: "refused-first",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["typeOnStored"],
+        answer: Answer::Refused,
+        after: &[],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(
+        asked(&calls, "get_draft"),
+        2,
+        "the draft was not read again"
+    );
+    assert_eq!(field, "hello there\nand more");
 }
 
 #[test]
@@ -382,6 +589,24 @@ fn a_draft_core_did_not_take_is_stored_on_leaving() {
     });
     // Fake core stores it even as it says no: asked again is what counts.
     assert_eq!(asked(&calls, "misc_set_draft"), 2);
+}
+
+#[test]
+fn words_typed_before_the_draft_is_read_leave_it() {
+    let (_, calls) = run(&Case {
+        name: "draft-overtaken",
+        first: "typeDraft",
+        held: "misc_set_draft",
+        meanwhile: &[],
+        answer: Answer::Taken,
+        after: &["reopenTypeAndLeave"],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(
+        last_stored(&calls).as_deref(),
+        Some("typed at once\nhello there")
+    );
 }
 
 fn edit_after(

@@ -217,6 +217,7 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
 
     // Capture sent, chat closed before core answered.
     let (url, kept, path) = (page.clone(), closed.clone(), sending.clone());
+    let under = closed.clone();
     plan.after(1, move || unsafe {
         (*steps_ptr).push(("closed-capture", exists(&kept)));
         (*steps_ptr).push((
@@ -246,9 +247,11 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         (*steps_ptr).push(("bar-over", call!("bar")));
         call!("dropBar");
         (*steps_ptr).push(("bar-under", call!("bar")));
+        (*steps_ptr).push(("under-capture", exists(&under)));
+        // Sent over it: only it waits when the chat is opened again.
         (*steps_ptr).push((
             "attached-again",
-            call!("attach", QString::from(path.to_string_lossy().as_ref())),
+            call!("share", QString::from(path.to_string_lossy().as_ref())),
         ));
     });
 
@@ -323,16 +326,21 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         "the file on the bar or the reply did not survive leaving the chat. {context}"
     );
     assert_eq!(
-        (value("bar-over"), value("bar-under")),
+        (
+            value("bar-over"),
+            value("bar-under"),
+            value("under-capture")
+        ),
         (
             "/tmp/over.pdf".to_string(),
-            closed.to_string_lossy().into_owned()
+            closed.to_string_lossy().into_owned(),
+            "true".to_string()
         ),
         "a photo under a shared file did not survive leaving the chat. {context}"
     );
     assert_eq!(
-        (value("bar-last"), value("replying-last")),
-        (String::new(), "0 : ".to_string()),
+        (value("bar-last"), value("replying-last").starts_with("0 ")),
+        (closed.to_string_lossy().into_owned(), true),
         "what was being sent as the chat was left waits there to be sent again. {context}"
     );
     assert_eq!(

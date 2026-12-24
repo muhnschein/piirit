@@ -666,6 +666,7 @@ impl DeltaChatCore {
                     }
                     // Rows of messages gone while away dropped; backlog read.
                     crate::transcripts::connected();
+                    crate::chat::connected();
                     // Last: handler may call back in.
                     this.borrow().status_changed();
                 }

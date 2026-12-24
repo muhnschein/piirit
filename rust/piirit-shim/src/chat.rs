@@ -6,7 +6,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use deltachat_jsonrpc::RpcClient;
 use jiff::civil::Date;
@@ -18,7 +17,6 @@ use tokio::sync::oneshot;
 use crate::core::{closing, connection, OpenSend};
 use crate::json;
 use crate::models::{MessageListItem, MessageListModel};
-use crate::runtime::CoreRuntime;
 use crate::unread::{self, Mark};
 use crate::video::Prepared;
 use crate::{calls, links, location, markdown, media, video, webxdc};
@@ -26,6 +24,32 @@ use crate::{calls, links, location, markdown, media, video, webxdc};
 thread_local! {
     /// Models of open chats: refused text finds its chat opened again. Gone ones swept on add.
     static OPEN_CHATS: RefCell<Vec<QPointer<ChatMessages>>> = const { RefCell::new(Vec::new()) };
+    /// Words core has not confirmed, by (account, chat): outlive page and core.
+    static UNWRITTEN: RefCell<BTreeMap<(u32, u32), Unwritten>> =
+        const { RefCell::new(BTreeMap::new()) };
+}
+
+/// Draft on its way to core.
+#[derive(Clone)]
+struct Unwritten {
+    text: String,
+    /// All of the draft; else core's, not seen when these were written, goes after them.
+    whole: bool,
+    /// Write out, not answered.
+    sending: bool,
+}
+
+fn unwritten(chat: (u32, u32)) -> Option<Unwritten> {
+    UNWRITTEN.with(|kept| kept.borrow().get(&chat).cloned())
+}
+
+fn keep_unwritten(chat: (u32, u32), text: String, whole: bool) {
+    let entry = Unwritten {
+        text,
+        whole,
+        sending: false,
+    };
+    UNWRITTEN.with(|kept| kept.borrow_mut().insert(chat, entry));
 }
 
 /// Last draft call asked per (account, chat): its turn id, and what ends when it is answered.
@@ -427,8 +451,12 @@ pub struct ChatMessages {
     /// Id-list read in flight; one at a time: each reads whole chat, and bursts (night
     /// catch-up, busy group) started one per message, each diffed on Qt thread.
     syncing: bool,
-    /// Last draft write failed: same text goes again.
-    draft_unwritten: bool,
+    /// Page answers signals no more: being destroyed. Known by refused text it did not save.
+    page_gone: bool,
+    /// Core's draft not read: core away, or read failed. Read on reload, before a write.
+    draft_unread: bool,
+    /// Read out, not answered.
+    draft_reading: bool,
     /// Change during read: one more read follows.
     sync_again: bool,
     /// Messages re-read one at a time, each once (as `syncing`).
@@ -880,80 +908,115 @@ impl ChatMessages {
 
     /// Read draft: own call, so unsent words don't wait on slow page fetch.
     fn load_draft(&mut self) {
-        let (account_id, chat_id) = (self.account_id, self.chat_id);
-        if account_id == 0 || chat_id == 0 {
+        let chat = (self.account_id, self.chat_id);
+        if chat.0 == 0 || chat.1 == 0 || self.draft_reading {
             return;
         }
-        let Some((rpc, runtime)) = connection() else {
+        let kept = unwritten(chat);
+        let whole = kept.as_ref().is_some_and(|kept| kept.whole);
+        let connection = if whole { None } else { connection() };
+        let Some((rpc, runtime)) = connection else {
+            self.draft_unread = !whole;
+            self.show_draft(kept.map(|kept| kept.text).unwrap_or_default());
             self.draft_read();
             return;
         };
+        self.draft_reading = true;
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |text: String| {
-            let Some(this) = ptr.as_pinned() else { return };
-            if this.borrow().chat_id != chat_id {
-                return;
+        let done = queued_callback(move |text: Option<String>| {
+            if let Some(this) = ptr.as_pinned() {
+                this.borrow_mut().draft_answered(text);
+                if this.borrow().draft_unread {
+                    return;
+                }
             }
-            // Typed meanwhile: keep newer.
-            if this.borrow().draft.to_string().is_empty() && !text.is_empty() {
-                this.borrow_mut().draft = text.into();
-                this.borrow().draft_changed();
+            // Page gone before it took them.
+            if unwritten(chat).is_some_and(|kept| !kept.whole && !kept.sending) {
+                write_draft(chat, |_| ());
             }
-            this.borrow().draft_read();
         });
 
-        let mut turn = DraftTurn::take(account_id, chat_id);
+        let mut turn = DraftTurn::take(chat.0, chat.1);
         runtime.spawn(async move {
             turn.reached().await;
             // Null or a message object. Pinned: deltachat-jsonrpc/tests/real_server.rs.
-            let draft: serde_json::Value = rpc
-                .call("get_draft", (account_id, chat_id))
-                .await
-                .unwrap_or(serde_json::Value::Null);
-            done(json::str_at(&draft, "text").to_string());
+            let draft: Result<serde_json::Value, _> = rpc.call("get_draft", chat).await;
+            done(
+                draft
+                    .ok()
+                    .map(|draft| json::str_at(&draft, "text").to_string()),
+            );
         });
+    }
+
+    /// Typed meanwhile: keep newer.
+    fn show_draft(&mut self, text: String) {
+        if self.draft.to_string().is_empty() && !text.is_empty() {
+            self.draft = text.into();
+            self.draft_changed();
+        }
+    }
+
+    /// Core's draft, `None` if it could not say. Words kept meanwhile go before it.
+    fn draft_answered(&mut self, text: Option<String>) {
+        self.draft_reading = false;
+        self.draft_unread = text.is_none();
+        let kept = unwritten((self.account_id, self.chat_id));
+        match (kept, text) {
+            (Some(kept), Some(text)) if !kept.whole => {
+                let all = before(&kept.text, &text);
+                match all.strip_prefix(&self.draft.to_string()) {
+                    Some("") => self.store_draft(all),
+                    // Page puts them after what it shows, and saves.
+                    Some(rest) => self.given_back(rest.trim_start_matches('\n').into()),
+                    None => {}
+                }
+            }
+            (Some(kept), _) => self.show_draft(kept.text),
+            (None, text) => self.show_draft(text.unwrap_or_default()),
+        }
+        self.draft_read();
     }
 
     /// Set draft; empty clears.
     pub fn save_draft(&mut self, text: QString) {
-        let (account_id, chat_id) = (self.account_id, self.chat_id);
-        if account_id == 0 || chat_id == 0 {
+        self.page_gone = false;
+        let chat = (self.account_id, self.chat_id);
+        if chat.0 == 0 || chat.1 == 0 {
             return;
         }
         let text = text.to_string();
-        if self.draft.to_string() == text && !self.draft_unwritten {
+        let refused = unwritten(chat).is_some_and(|kept| kept.text == text && !kept.sending);
+        if self.draft.to_string() == text && !refused {
             return;
         }
         self.draft = QString::from(text.clone());
         self.draft_changed();
 
-        self.draft_unwritten = true;
-        let Some((rpc, runtime)) = connection() else {
+        if self.draft_unread || self.draft_reading {
+            // Core's own may hold words page does not show: read first.
+            if text.is_empty() {
+                UNWRITTEN.with(|kept| kept.borrow_mut().remove(&chat));
+            } else {
+                keep_unwritten(chat, text, false);
+            }
+            if connection().is_some() {
+                self.load_draft();
+            }
             return;
-        };
-        self.draft_unwritten = false;
+        }
+        self.store_draft(text);
+    }
+
+    fn store_draft(&mut self, text: String) {
+        let chat = (self.account_id, self.chat_id);
+        keep_unwritten(chat, text, true);
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |failure: Option<String>| {
-            let Some(this) = ptr.as_pinned() else { return };
-            if let Some(message) = failure {
-                this.borrow_mut().draft_unwritten = true;
+        write_draft(chat, move |message| {
+            if let Some(this) = ptr.as_pinned() {
                 this.borrow().error(message.into());
             }
-        });
-
-        let mut turn = DraftTurn::take(account_id, chat_id);
-        runtime.spawn(async move {
-            turn.reached().await;
-            let result = if text.is_empty() {
-                rpc.call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
-                    .await
-                    .map(|_| ())
-                    .map_err(|err| err.to_string())
-            } else {
-                set_draft(&rpc, account_id, chat_id, text).await
-            };
-            done(result.err());
         });
     }
 
@@ -962,6 +1025,9 @@ impl ChatMessages {
         let (account_id, chat_id) = (self.account_id, self.chat_id);
         if account_id == 0 || chat_id == 0 {
             return;
+        }
+        if self.draft_unread {
+            self.load_draft();
         }
         // In-flight fills: generation drops replies; view asks again.
         self.generation = self.generation.wrapping_add(1);
@@ -2269,7 +2335,6 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let ended = runtime.clone();
         let sent_text = text.trim().to_string();
         let typed = if location.is_none() {
             text.clone()
@@ -2277,17 +2342,18 @@ impl ChatMessages {
             String::new()
         };
         let done = queued_callback(move |result: Result<Sent, String>| {
+            let returned = result.is_err() && !typed.is_empty();
             if let Some(this) = ptr.as_pinned() {
+                // Cleared by `save_draft`, which page calls on a refused text.
+                this.borrow_mut().page_gone = returned;
                 this.borrow_mut().sent_or_not(quoted, result);
-            } else if result.is_err() && !typed.is_empty() {
-                // Page left it out of its draft; nobody else has it. Chat opened again since: its
-                // page has read the draft already and would write over it.
-                let again = opened_again(account_id, chat_id);
-                if let Some(again) = again.as_ref().and_then(QPointer::as_pinned) {
-                    again.borrow().given_back(typed.clone().into());
-                } else {
-                    give_back(&ended, account_id, chat_id, typed.clone());
+                if !this.borrow().page_gone {
+                    return;
                 }
+            }
+            if returned {
+                // Page left it out of its draft; nobody else has it.
+                give_back((account_id, chat_id), &typed);
             }
         });
 
@@ -2398,38 +2464,108 @@ struct Outgoing {
 }
 
 /// Model of that chat's page, if open; topmost.
-fn opened_again(account_id: u32, chat_id: u32) -> Option<QPointer<ChatMessages>> {
+fn opened_again((account_id, chat_id): (u32, u32)) -> Option<QPointer<ChatMessages>> {
     OPEN_CHATS.with(|open| {
         let open = open.borrow();
         let found = open.iter().rev().find(|chat| {
             chat.as_pinned().is_some_and(|chat| {
                 let chat = chat.borrow();
-                chat.account_id == account_id && chat.chat_id == chat_id
+                !chat.page_gone && chat.account_id == account_id && chat.chat_id == chat_id
             })
         });
         found.cloned()
     })
 }
 
-/// Refused text whose page is gone, back in chat's draft, before words typed after it. Tried
-/// again for a while: core may be what went away.
-fn give_back(runtime: &CoreRuntime, account_id: u32, chat_id: u32, text: String) {
-    const TRIES: u32 = 30;
-    let mut turn = DraftTurn::take(account_id, chat_id);
-    runtime.spawn(async move {
-        turn.reached().await;
-        for _ in 0..TRIES {
-            if let Some((rpc, _)) = connection() {
-                if prepend_draft(&rpc, account_id, chat_id, &text)
-                    .await
-                    .is_ok()
-                {
-                    return;
-                }
-            }
-            tokio::time::sleep(Duration::from_secs(1)).await;
+/// Kept words to core; once it is back ([`connected`]) if away.
+fn write_draft(chat: (u32, u32), refused: impl Fn(String) + 'static) {
+    let (Some((rpc, runtime)), Some(kept)) = (connection(), unwritten(chat)) else {
+        return;
+    };
+    UNWRITTEN.with(|all| {
+        if let Some(kept) = all.borrow_mut().get_mut(&chat) {
+            kept.sending = true;
         }
     });
+    let text = kept.text.clone();
+    let done = queued_callback(move |failure: Option<String>| {
+        UNWRITTEN.with(|all| {
+            let mut all = all.borrow_mut();
+            // Else newer words, with a write of their own.
+            if all.get(&chat).is_some_and(|kept| kept.text == text) {
+                if failure.is_none() {
+                    all.remove(&chat);
+                } else if let Some(kept) = all.get_mut(&chat) {
+                    kept.sending = false;
+                }
+            }
+        });
+        if let Some(message) = failure {
+            refused(message);
+        }
+    });
+    let mut turn = DraftTurn::take(chat.0, chat.1);
+    runtime.spawn(async move {
+        turn.reached().await;
+        let result = if !kept.whole {
+            prepend_draft(&rpc, chat.0, chat.1, &kept.text).await
+        } else if kept.text.is_empty() {
+            rpc.call::<_, serde_json::Value>("remove_draft", chat)
+                .await
+                .map(|_| ())
+                .map_err(|err| err.to_string())
+        } else {
+            set_draft(&rpc, chat.0, chat.1, kept.text).await
+        };
+        done(result.err());
+    });
+}
+
+/// Core is back: words it has not got go to it. On Qt thread, before pages read their drafts.
+pub(crate) fn connected() {
+    let chats = UNWRITTEN.with(|kept| {
+        let kept = kept.borrow();
+        let chats = kept.iter().map(|(chat, kept)| (*chat, kept.whole));
+        chats.collect::<Vec<_>>()
+    });
+    for (chat, whole) in chats {
+        // Page open: it reads core's draft first, and joins them.
+        if whole || opened_again(chat).is_none() {
+            write_draft(chat, |message| {
+                eprintln!("piirit: draft kept while core was away: {message}");
+            });
+        }
+    }
+}
+
+/// Refused text whose page is gone: into field of chat opened again (its page would write over
+/// core's draft), else into draft, before words typed after it.
+fn give_back(chat: (u32, u32), text: &str) {
+    while let Some(again) = opened_again(chat) {
+        let Some(again) = again.as_pinned() else {
+            break;
+        };
+        // Cleared by `save_draft`; else page is going too.
+        again.borrow_mut().page_gone = true;
+        again.borrow().given_back(text.into());
+        if !again.borrow().page_gone {
+            return;
+        }
+    }
+    let kept = unwritten(chat);
+    let whole = kept.as_ref().is_some_and(|kept| kept.whole);
+    let later = kept.map(|kept| kept.text).unwrap_or_default();
+    keep_unwritten(chat, before(text, &later), whole);
+    write_draft(chat, |_| ());
+}
+
+/// `text`, then `later` on a line of its own.
+fn before(text: &str, later: &str) -> String {
+    if text.is_empty() || later.is_empty() {
+        format!("{text}{later}")
+    } else {
+        format!("{text}\n{later}")
+    }
 }
 
 async fn prepend_draft(
@@ -2442,10 +2578,7 @@ async fn prepend_draft(
         .call("get_draft", (account_id, chat_id))
         .await
         .map_err(|err| err.to_string())?;
-    let whole = match json::str_at(&draft, "text") {
-        "" => text.to_string(),
-        later => format!("{text}\n{later}"),
-    };
+    let whole = before(text, json::str_at(&draft, "text"));
     set_draft(rpc, account_id, chat_id, whole).await
 }
 
