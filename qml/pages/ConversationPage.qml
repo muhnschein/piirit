@@ -30,6 +30,7 @@ Page {
         pending_file: page.editing ? "" : page.attachmentPath
         onError: {
             page.errorMessage = message
+            page.editWaiting = false
             // Send refused (other errors leave it running): file stays on bar, not retried; voice
             // message discarded, else lingers on phone.
             if (!messages.sending) {
@@ -82,7 +83,7 @@ Page {
         onPreparing_changed: sharedSend.restart()
         onLoaded_changed: sharedSend.restart()
         // Edit is not a send: field restored after.
-        onEdited: page.finishEdit()
+        onEdited: page.finishEdit(message_id)
         onArrived: listView.noteArrivals(count)
         // Unsent text, once core answers. `draftApplied` only when text lands:
         // handover's clear-and-signal isn't the answer (draft never came back). Not into edit.
@@ -303,6 +304,7 @@ Page {
         if (!page.editing) {
             page.stashedDraft = textField.text
         }
+        page.forgetSubmittedEdit()
         page.editingMessageId = messageId
         page.editingBody = body
         page.fillField(body)
@@ -311,15 +313,38 @@ Page {
 
     function cancelEdit() {
         page.commitWord()
+        page.forgetSubmittedEdit()
         page.editingMessageId = 0
         page.editingBody = ""
         page.fillField(page.stashedDraft)
         page.stashedDraft = ""
     }
 
-    /// Edit reached core: field as on cancel.
-    function finishEdit() {
-        page.cancelEdit()
+    /// Edit core has out, of the edit in field: its message (0 none) and field as submitted.
+    property int submittedEdit: 0
+    property string submittedText: ""
+    /// No second submit till answer. Any error ends it: refusal isn't told apart.
+    property bool editWaiting: false
+
+    function forgetSubmittedEdit() {
+        page.submittedEdit = 0
+        page.submittedText = ""
+        page.editWaiting = false
+    }
+
+    /// Edit reached core: field as on cancel. Not if that edit was cancelled or left for another;
+    /// changed since: goes on.
+    function finishEdit(messageId) {
+        if (messageId !== page.submittedEdit) {
+            return
+        }
+        page.commitWord()
+        if (textField.text === page.submittedText) {
+            page.cancelEdit()
+            return
+        }
+        page.editingBody = page.submittedText
+        page.forgetSubmittedEdit()
     }
 
     // Search result: waits for model, not page. `reveal` steps back until
@@ -1053,7 +1078,7 @@ Page {
             // File alone is a message; blank is not. Recording: stops and sends.
             // No double send (large video copy lets second tap through).
             // Shrinking video: waits for ready + reader, unless `sendWhenReady`.
-            enabled: !messages.sending
+            enabled: !messages.sending && !page.editWaiting
                      && (!page.videoPreparing || voiceBar.recording)
                      && (page.hasSomethingToSend || voiceBar.recording)
             onClicked: page.sendCurrentText()
@@ -1176,8 +1201,11 @@ Page {
         // Editing: change to core, field restored after; no reply or file.
         if (page.editing) {
             var changed = textField.text.trim()
-            if (changed.length > 0) {
+            if (changed.length > 0 && !page.editWaiting) {
                 page.errorMessage = ""
+                page.submittedEdit = page.editingMessageId
+                page.submittedText = textField.text
+                page.editWaiting = true
                 messages.edit_message(page.editingMessageId, changed)
             }
             return
