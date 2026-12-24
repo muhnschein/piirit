@@ -84,7 +84,7 @@ Page {
         onDraft_changed: {
             if (!page.draftApplied && !page.editing && messages.draft.length > 0
                     && textField.text.length === 0) {
-                textField.text = messages.draft
+                page.fillField(messages.draft)
                 page.draftApplied = true
             }
         }
@@ -109,7 +109,7 @@ Page {
             page.sendWhenReady = page.sendShared
         }
         if (page.sharedText.length > 0) {
-            textField.text = page.sharedText
+            page.fillField(page.sharedText)
         }
     }
 
@@ -169,8 +169,7 @@ Page {
         page.commitWord()
         var rest = page.unsent(textField.text, text)
         if (rest !== textField.text) {
-            textField.text = rest
-            textField.cursorPosition = rest.length
+            page.fillField(rest)
         }
         page.storeDraft()
     }
@@ -284,6 +283,12 @@ Page {
         }
     }
 
+    /// Field takes text; typing goes on after it (new text alone leaves cursor before it).
+    function fillField(text) {
+        textField.text = text
+        textField.cursorPosition = textField.text.length
+    }
+
     function beginEdit(messageId, body) {
         page.commitWord()
         // Second Edit keeps first stash: field holds first message's text.
@@ -292,7 +297,7 @@ Page {
         }
         page.editingMessageId = messageId
         page.editingBody = body
-        textField.text = body
+        page.fillField(body)
         textField.forceActiveFocus()
     }
 
@@ -300,7 +305,7 @@ Page {
         page.commitWord()
         page.editingMessageId = 0
         page.editingBody = ""
-        textField.text = page.stashedDraft
+        page.fillField(page.stashedDraft)
         page.stashedDraft = ""
     }
 

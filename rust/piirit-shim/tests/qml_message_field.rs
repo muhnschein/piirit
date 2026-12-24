@@ -1,4 +1,5 @@
-//! Message field on real page: keyboard kept over a send, word still being typed counts.
+//! Message field on real page: cursor after text put in it, keyboard kept over a send, word
+//! still being typed counts.
 
 // Qt harness: see qml_quote_jump.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -28,9 +29,26 @@ const PROBE_QML: &str = r"
             return null
         }
         function field() { return findIn(loader.item, 'messageField') }
+        function cursor() { return field().text + ', cursor at ' + field().cursorPosition }
         function open(url, sharedText) {
             loader.setSource(url, { accountId: 1, chatId: 1, chatName: 'chat 1',
                                     sharedText: sharedText })
+        }
+        // Row menu's Edit on 'hello', over words not sent yet.
+        function edit(url) {
+            open(url, '')
+            field().text = 'later'
+            findIn(loader.item, 'messageList').editRequested(1, 'hello')
+            var editing = cursor()
+            loader.item.cancelEdit()
+            return editing + '; ' + cursor()
+        }
+        function shared(url) { open(url, 'look'); return cursor() }
+        function draft(url) {
+            open(url, '')
+            var messages = findIn(loader.item, 'messages')
+            messages.save_draft('unsent')
+            return cursor()
         }
         function keyboard(url) {
             open(url, '')
@@ -43,6 +61,14 @@ const PROBE_QML: &str = r"
             var before = field().focus
             findIn(loader.item, 'attachButton').open = true
             return before + ', tray open: ' + field().focus
+        }
+        // Tap in conversation; send button is inside input row.
+        function tapAway(url) {
+            open(url, '')
+            var off = findIn(loader.item, 'keyboardDismiss')
+            field().focus = true
+            off.clickedOutside(0, 0)
+            return field().focus + ', covers ' + (off.height === findIn(loader.item, 'inputRow').height)
         }
         function composing(url) {
             open(url, '')
@@ -79,8 +105,32 @@ fn said(script: &str) -> String {
 }
 
 #[test]
+fn edit_and_its_cancel_put_the_cursor_after_the_text() {
+    assert_eq!(
+        said("edit"),
+        "hello, cursor at 5; later, cursor at 5",
+        "typing after Edit goes in front of the message"
+    );
+}
+
+#[test]
+fn text_shared_into_a_chat_has_the_cursor_after_it() {
+    assert_eq!(said("shared"), "look, cursor at 4");
+}
+
+#[test]
+fn a_draft_has_the_cursor_after_it() {
+    assert_eq!(said("draft"), "unsent, cursor at 6");
+}
+
+#[test]
 fn the_keyboard_stays_up_over_a_send() {
     assert_eq!(said("keyboard"), "stays up");
+}
+
+#[test]
+fn a_tap_in_the_conversation_takes_the_keyboard_down() {
+    assert_eq!(said("tapAway"), "false, covers true");
 }
 
 #[test]
