@@ -51,7 +51,7 @@ Item {
         }
     }
 
-    Label {
+    NameLabel {
         objectName: "caption"
         anchors {
             left: parent.left
@@ -60,7 +60,7 @@ Item {
             rightMargin: Theme.paddingMedium
             verticalCenter: dismiss.verticalCenter
         }
-        text: root.caption
+        name: root.caption
         font.pixelSize: Theme.fontSizeSmall
         truncationMode: TruncationMode.Fade
     }

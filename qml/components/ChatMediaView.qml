@@ -590,7 +590,7 @@ Item {
                     enabled: !row.doomed
 
                     // Sender and time. Name is theirs.
-                    Label {
+                    NameLabel {
                         id: caption
                         objectName: "rowCaption"
                         x: Theme.horizontalPageMargin
@@ -599,9 +599,8 @@ Item {
                         truncationMode: TruncationMode.Fade
                         font.pixelSize: Theme.fontSizeExtraSmall
                         color: Theme.secondaryHighlightColor
-                        textFormat: Text.PlainText
                         // Today, yesterday: section says day, row time. Older: date.
-                        text: model.loaded
+                        name: model.loaded
                               ? model.sender_name + " · "
                                 + (model.date_group <= 2
                                    ? Qt.formatTime(new Date(model.timestamp * 1000),

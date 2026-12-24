@@ -595,8 +595,9 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
 #[test]
 fn text_from_the_other_end_is_pinned_to_plain() {
     // Bindings core fills from message, contact or chat: remote input.
-    const REMOTE: [&str; 30] = [
+    const REMOTE: [&str; 31] = [
         "model.",
+        "root.caption",
         "root.messageText",
         // Search-marked name, preview (Marks.js).
         "root.marked",
@@ -746,7 +747,7 @@ fn uncompared(value: &str) -> String {
 #[test]
 fn every_name_draws_its_emoji_as_pictures() {
     // Bindings naming a peer, chat or contact.
-    const NAMES: [&str; 7] = [
+    const NAMES: [&str; 11] = [
         "peer_name",
         "senderName",
         "quoteAuthor",
@@ -754,6 +755,11 @@ fn every_name_draws_its_emoji_as_pictures() {
         "displayName",
         "contactName",
         "vcardName",
+        "sender_name",
+        "groupName",
+        "ownName",
+        // Viewer's top line: sender, day.
+        "caption",
     ];
     let mut names = 0;
     let mut offenders = Vec::new();
@@ -811,7 +817,8 @@ fn every_name_draws_its_emoji_as_pictures() {
                 .filter_map(|above| above.trim().strip_suffix('{').map(str::trim))
                 .find(|name| name.starts_with(char::is_uppercase))
                 .unwrap_or_default();
-            if element != "Label" && element != "Text" {
+            // `NameLabel` takes `name:`; `text:` on it skips its pictures.
+            if !matches!(element, "Label" | "Text" | "NameLabel") {
                 continue;
             }
             names += 1;
