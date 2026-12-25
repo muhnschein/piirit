@@ -17,6 +17,9 @@ Item {
     onBlockedChanged: {
         if (root.blocked) {
             root.stop()
+            teardown.stop()
+        } else {
+            teardown.restart()
         }
     }
 
@@ -187,7 +190,8 @@ Item {
     }
 
     // Player taken down waits for phone's sound service, app with it; OnePlus 6's is stuck for
-    // some 4 s after every other start. Paused till no sound started or ended for a while.
+    // some 4 s after every other start, busy again after recording. Paused till no sound or
+    // recording started or ended for a while.
     Timer {
         id: teardown
         objectName: "teardown"

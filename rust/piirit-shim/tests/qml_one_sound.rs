@@ -96,6 +96,8 @@ const PROBE_QML: &str = r"
         function dropOther() { sounds.item.dropMessage(41) }
         function dropIt() { sounds.item.dropMessage(43) }
         function leave() { loader.setSource('') }
+        function record() { sounds.item.blocked = true }
+        function recorded() { sounds.item.blocked = false }
         function unwait() { findData(sounds.item, 'teardown').stop() }
         function quiet() {
             var timer = findData(sounds.item, 'teardown')
@@ -240,6 +242,20 @@ fn a_sound_at_its_end_or_broken_is_not_paused() {
             "playFirst: playing 41.aac 41:0:12 / 1:00|pause 43:|play",
             "breakFirst: nothing 41:|play 43:|play players:1 waiting",
         ]
+    );
+}
+
+#[test]
+fn a_player_done_with_is_not_taken_down_during_a_recording_or_right_after_it() {
+    let after = [
+        "record: nothing 41:|play 43:|play players:2",
+        "recorded: nothing 41:|play 43:|play players:2 waiting",
+    ];
+    assert_eq!(run(&["playFirst", "record", "recorded"])[2..], after);
+    // Sound over already.
+    assert_eq!(
+        run(&["playFirst", "dropOther", "record", "recorded"])[3..],
+        after
     );
 }
 
