@@ -1,15 +1,10 @@
 //! Reacting to a message: tap sends; row shows core's answer.
 //! Same emoji removes; other replaces (one per person). Fake seeds other end's reaction.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::{json, Value};
 
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -51,96 +46,47 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_tap_reacts_a_second_takes_it_off_and_another_emoji_replaces_it() {
-    let temp = std::env::temp_dir().join(format!("piirit-reactions-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    let mut probe = Probe::new("reactions")
         // Ada already reacted to first message.
-        std::env::set_var("PIIRIT_FAKE_REACTED", "1");
-    }
+        .env("PIIRIT_FAKE_REACTED", "1")
+        .core()
+        .start();
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    probe.after(1, move |qml| qml.load(PROBE_QML));
+    probe.after(2, move |qml| {
+        qml.record("loaded", call!(qml, "count"));
+        qml.record("theirs", call!(qml, "chipsOf", 0));
+        qml.record("mine-before", call!(qml, "mineOn", 0));
+        qml.record("untouched", call!(qml, "chipsOf", 1));
+        call!(qml, "nothing");
+        call!(qml, "thumbsUp");
     });
-    plan.after(2, move || unsafe {
-        record!("loaded", call!("count"));
-        record!("theirs", call!("chipsOf", 0));
-        record!("mine-before", call!("mineOn", 0));
-        record!("untouched", call!("chipsOf", 1));
-        call!("nothing");
-        call!("thumbsUp");
-    });
-    plan.after(2, move || unsafe {
-        record!("joined", call!("chipsOf", 0));
-        record!("mine-after", call!("mineOn", 0));
+    probe.after(2, move |qml| {
+        qml.record("joined", call!(qml, "chipsOf", 0));
+        qml.record("mine-after", call!(qml, "mineOn", 0));
         // Same emoji again.
-        call!("thumbsUp");
+        call!(qml, "thumbsUp");
     });
-    plan.after(2, move || unsafe {
-        record!("taken-off", call!("chipsOf", 0));
-        record!("mine-gone", call!("mineOn", 0));
-        call!("heart");
+    probe.after(2, move |qml| {
+        qml.record("taken-off", call!(qml, "chipsOf", 0));
+        qml.record("mine-gone", call!(qml, "mineOn", 0));
+        call!(qml, "heart");
     });
-    plan.after(2, move || unsafe {
-        record!("replaced", call!("chipsOf", 0));
-        record!("mine-heart", call!("mineOn", 0));
-        record!("error", call!("error"));
-        (*engine_ptr).quit();
+    probe.after(2, move |qml| {
+        qml.record("replaced", call!(qml, "chipsOf", 0));
+        qml.record("mine-heart", call!(qml, "mineOn", 0));
+        qml.record("error", call!(qml, "error"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    assert_outcome(&common::calls(&journal), &steps);
+    assert_outcome(&probe);
 }
 
-fn assert_outcome(calls: &[(String, Value)], steps: &[(&str, String)]) {
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
+fn assert_outcome(probe: &Probe) {
+    let calls = probe.calls();
+    let steps = probe.steps();
+    let value = |label: &str| probe.value(label);
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
     let context = format!("steps: {steps:?}, calls: {names:?}");
     let chips =

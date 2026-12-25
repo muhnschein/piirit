@@ -1,7 +1,7 @@
 //! What a message row takes from core: sender's name (renamed; not in the group), day it is listed
 //! under.
 
-// Qt harness: see chat_actions.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use std::os::unix::fs::PermissionsExt;

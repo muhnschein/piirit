@@ -2,13 +2,8 @@
 //! own face drawn again and again.
 //! Seeded via fake core, so own binary.
 
-// Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -61,93 +56,38 @@ const PROBE_QML: &str = r"
 ";
 
 #[test]
-#[allow(clippy::too_many_lines)]
 fn a_cover_with_only_oneself_and_the_device_is_a_grid_of_empty_circles() {
-    let temp = std::env::temp_dir().join(format!("piirit-qml-cover-empty-{}", std::process::id()));
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single thread; pre-Qt, pre-fork. Chats = self and device.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
-        std::env::set_var("PIIRIT_FAKE_DEVICE_TALK", "2");
-    }
-
-    piirit_shim::register_qml_types();
     common::register_cover_enum();
+    let mut probe = Probe::new("qml-cover-empty")
+        .env("PIIRIT_FAKE_ACCOUNTS", "1")
+        .env("PIIRIT_FAKE_SELF_TALK", "1")
+        .env("PIIRIT_FAKE_DEVICE_TALK", "2")
+        .core()
+        .stubs()
+        .load(PROBE_QML)
+        .start();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.add_import_path(QString::from(
-        common::stubs_dir().to_string_lossy().into_owned(),
-    ));
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! get {
-        ($name:expr, $property:expr) => {
-            call!("get", QString::from($name), QString::from($property))
-        };
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
+    probe.after(1, move |qml| {
         let url = format!(
             "file://{}",
             std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../qml/cover/CoverPage.qml")
                 .display()
         );
-        record!("load", call!("load", QString::from(url)));
+        qml.record("load", call!(qml, "load", url));
     });
 
-    plan.after(3, move || unsafe {
-        record!("rows", call!("rows"));
-        record!("grid", call!("count", QString::from("gridCell")));
-        record!("faces", call!("faces"));
-        record!("pill-shown", get!("unreadPill", "visible"));
-        (*engine_ptr).quit();
+    probe.after(3, move |qml| {
+        qml.record("rows", call!(qml, "rows"));
+        qml.record("grid", call!(qml, "count", "gridCell"));
+        qml.record("faces", call!(qml, "faces"));
+        qml.record("pill-shown", call!(qml, "get", "unreadPill", "visible"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let context = format!("steps: {steps:?}");
+    let value = |label: &str| probe.value(label);
+    let context = format!("steps: {:?}", probe.steps());
 
     assert_eq!(value("load"), "ok", "the cover did not load. {context}");
     assert_eq!(

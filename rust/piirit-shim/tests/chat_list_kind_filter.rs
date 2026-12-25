@@ -1,7 +1,7 @@
 //! Chats and Channels filters: one kind at a time, either with Unread. Offered only while the
 //! list holds a channel; last one gone turns them off.
 
-// Qt harness: see chat_list.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;

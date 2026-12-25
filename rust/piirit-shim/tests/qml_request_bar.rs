@@ -3,13 +3,8 @@
 //! One-to-one turns down with Block (sender named), group with Delete. Bar only reports taps;
 //! page acts (`chat_contact_request.rs` covers model side). Hidden bar takes no room.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -55,94 +50,46 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_request_bar_names_who_wrote_and_offers_the_right_turn_down() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    let mut probe = Probe::new("request-bar").stubs().load(PROBE_QML);
 
-    let mut engine = QmlEngine::new();
-    engine.add_import_path(QString::from(
-        common::stubs_dir().to_string_lossy().into_owned(),
-    ));
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-    macro_rules! get {
-        ($name:expr, $property:expr) => {
-            call!("get", QString::from($name), QString::from($property))
-        };
-    }
-    macro_rules! record {
-        ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
-        };
-    }
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        record!(
+    probe.after(1, move |qml| {
+        qml.record(
             "load",
-            call!(
-                "load",
-                QString::from(common::component_url("RequestBar.qml"))
-            )
+            call!(qml, "load", common::component_url("RequestBar.qml")),
         );
     });
 
-    plan.after(1, move || unsafe {
-        record!("single-text", get!("requestText", "text"));
-        record!("single-decline", get!("declineButton", "text"));
-        record!("accept", get!("acceptButton", "text"));
-        record!("height", call!("own", QString::from("height")));
-        record!("tap-decline", call!("tap", QString::from("declineButton")));
-        record!("tap-accept", call!("tap", QString::from("acceptButton")));
-        call!("set", QString::from("isGroup"), true);
+    probe.after(1, move |qml| {
+        qml.record("single-text", call!(qml, "get", "requestText", "text"));
+        qml.record("single-decline", call!(qml, "get", "declineButton", "text"));
+        qml.record("accept", call!(qml, "get", "acceptButton", "text"));
+        qml.record("height", call!(qml, "own", "height"));
+        qml.record("tap-decline", call!(qml, "tap", "declineButton"));
+        qml.record("tap-accept", call!(qml, "tap", "acceptButton"));
+        call!(qml, "set", "isGroup", true);
     });
 
-    plan.after(1, move || unsafe {
-        record!("group-text", get!("requestText", "text"));
-        record!("group-decline", get!("declineButton", "text"));
-        record!("heard", call!("heardSoFar"));
-        call!("set", QString::from("shown"), false);
+    probe.after(1, move |qml| {
+        qml.record("group-text", call!(qml, "get", "requestText", "text"));
+        qml.record("group-decline", call!(qml, "get", "declineButton", "text"));
+        qml.record("heard", call!(qml, "heardSoFar"));
+        call!(qml, "set", "shown", false);
     });
 
-    plan.after(1, move || unsafe {
-        record!("hidden-height", call!("own", QString::from("height")));
-        record!("hidden", call!("own", QString::from("visible")));
-        (*engine_ptr).quit();
+    probe.after(1, move |qml| {
+        qml.record("hidden-height", call!(qml, "own", "height"));
+        qml.record("hidden", call!(qml, "own", "visible"));
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    assert_outcome(&steps);
+    assert_outcome(&probe);
 }
 
 /// What the bar says and reports.
-fn assert_outcome(steps: &[(&str, String)]) {
-    let value = |label: &str| {
-        steps
-            .iter()
-            .find(|(name, _)| *name == label)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
-    };
-    let context = format!("steps: {steps:?}");
+fn assert_outcome(probe: &Probe) {
+    let value = |label: &str| probe.value(label);
+    let context = format!("steps: {:?}", probe.steps());
 
     assert_eq!(value("load"), "ok", "the bar did not load. {context}");
     assert!(

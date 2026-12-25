@@ -1,13 +1,9 @@
 //! Chat-list model: cost of a message arriving in one chat. One row moves, or rebuild?
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::{call, Probe};
 
 /// `Repeater` reads row order: `QAbstractListModel` gives JS nothing; a real view proves it.
 const PROBE_QML: &str = r"
@@ -41,66 +37,27 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_message_moves_one_row_instead_of_rebuilding_the_list() {
-    let temp = std::env::temp_dir().join(format!("piirit-chat-list-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let mut probe = Probe::new("chat-list").core().start();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    probe.after(1, move |qml| qml.load(PROBE_QML));
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut first_order = String::new();
-    let first_ptr: *mut String = std::ptr::addr_of_mut!(first_order);
-    let mut second_order = String::new();
-    let second_ptr: *mut String = std::ptr::addr_of_mut!(second_order);
-
-    let mut plan = common::Plan::default();
-
-    // SAFETY for every block: fire only inside `exec()`; `engine` outlives it.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-    });
-
-    plan.after(2, move || unsafe {
-        let value = (*engine_ptr).invoke_method("order".into(), &[]);
-        *first_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
+    probe.after(2, move |qml| {
+        qml.record("first", call!(qml, "order"));
         // Message in chat 2 moves it to top.
-        (*engine_ptr).invoke_method("bump".into(), &[]);
+        qml.ask("bump", &[]);
     });
 
-    plan.after(3, move || unsafe {
-        let value = (*engine_ptr).invoke_method("order".into(), &[]);
-        *second_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).invoke_method("reorder".into(), &[]);
+    probe.after(3, move |qml| {
+        qml.record("second", call!(qml, "order"));
+        qml.ask("reorder", &[]);
     });
 
-    plan.after(2, move || unsafe {
-        (*engine_ptr).quit();
-    });
+    probe.settle(2);
 
-    plan.run();
-    engine.exec();
+    probe.run();
+    let (first_order, second_order) = (probe.value("first"), probe.value("second"));
 
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
 
     assert_eq!(

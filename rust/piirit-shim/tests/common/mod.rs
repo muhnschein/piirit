@@ -1,9 +1,13 @@
 //! Read back what fake core was asked.
 
-// Not all tests use all helpers.
-#![allow(dead_code)]
+// Not all tests use all helpers. Test code may `expect`.
+#![allow(dead_code, clippy::expect_used)]
 
 pub mod http;
+pub mod probe;
+
+#[allow(unused_imports)]
+pub(crate) use probe::{call, Probe, Qml};
 
 use std::cell::RefCell;
 use std::ffi::CString;

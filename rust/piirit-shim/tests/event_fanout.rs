@@ -5,13 +5,8 @@
 //!
 //! List vs reader: `event_kinds.rs`. Here: 4 sent, 2 read, only those arrive.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
-
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -29,77 +24,28 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn only_the_kinds_something_reads_are_handed_out() {
-    let temp = std::env::temp_dir().join(format!("piirit-fanout-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    let server = env!("CARGO_BIN_EXE_fake-core-server");
+    let mut probe = Probe::new("fanout")
         // Two app reads, two core log lines; `Info` is most (one per step of each
         // connection/message).
-        std::env::set_var(
+        .env(
             "PIIRIT_FAKE_SEED_EVENTS",
             "Info,IncomingMsg,SmtpConnected,MsgsChanged",
-        );
-    }
+        )
+        .core()
+        .stubs()
+        .load(PROBE_QML);
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.add_import_path(QString::from(
-        common::stubs_dir().to_string_lossy().into_owned(),
-    ));
-    engine.set_object_property("core".into(), core_box.pinned());
-    engine.load_data(QByteArray::from(PROBE_QML));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let server = env!("CARGO_BIN_EXE_fake-core-server").to_string();
-
-    macro_rules! call {
-        ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
-                $name.into(),
-                &[$(QVariant::from($arg)),*],
-            );
-            QString::from_qvariant(result)
-                .map(|value| value.to_string())
-                .unwrap_or_default()
-        }};
-    }
-
-    let steps: common::Steps = common::Steps::default();
-
-    let mut plan = common::Plan::default();
-
-    let starting = steps.clone();
-    plan.after(1, move || unsafe {
-        common::record(
-            &starting,
-            "begin",
-            call!("begin", QString::from(server.clone())).into(),
-        );
+    probe.after(1, move |qml| {
+        qml.record("begin", call!(qml, "begin", server));
     });
 
-    let heard = steps.clone();
-    plan.after(4, move || unsafe {
-        common::record(&heard, "seen", call!("heard").into());
-        (*engine_ptr).quit();
-    });
+    probe.after(4, move |qml| qml.record("seen", call!(qml, "heard")));
 
-    plan.run();
-    engine.exec();
+    probe.run();
 
-    let steps = steps.borrow().clone();
-    assert_eq!(
-        common::value_of(&steps, "begin"),
-        "ok",
-        "the core did not start"
-    );
-    let seen = common::value_of(&steps, "seen");
+    assert_eq!(probe.value("begin"), "ok", "the core did not start");
+    let seen = probe.value("seen");
 
     assert!(
         seen.contains("IncomingMsg"),

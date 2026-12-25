@@ -1,13 +1,9 @@
 //! Chat-list context menu calls, with parameter shapes core accepts (pinned by `real_server.rs`).
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::{call, Probe};
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -38,70 +34,30 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_context_menu_sends_what_the_core_expects() {
-    let temp = std::env::temp_dir().join(format!("piirit-chat-actions-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let mut probe = Probe::new("chat-actions").core().start();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
-
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-    });
-    plan.after(2, move || unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[]);
+    probe.after(1, move |qml| qml.load(PROBE_QML));
+    probe.after(2, move |qml| {
+        qml.ask("act", &[]);
     });
 
-    let mut before_delete = String::new();
-    let before_ptr: *mut String = std::ptr::addr_of_mut!(before_delete);
-    plan.after(2, move || unsafe {
-        let value = (*engine_ptr).invoke_method("count".into(), &[]);
-        *before_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).invoke_method("remove".into(), &[]);
+    probe.after(2, move |qml| {
+        qml.record("before_delete", call!(qml, "count"));
+        qml.ask("remove", &[]);
     });
 
-    let mut report = String::new();
-    let report_ptr: *mut String = std::ptr::addr_of_mut!(report);
-    plan.after(2, move || unsafe {
-        let count = (*engine_ptr).invoke_method("count".into(), &[]);
-        let error = (*engine_ptr).invoke_method("error".into(), &[]);
-        *report_ptr = format!(
-            "{}#{}",
-            QString::from_qvariant(count)
-                .map(|text| text.to_string())
-                .unwrap_or_default(),
-            QString::from_qvariant(error)
-                .map(|text| text.to_string())
-                .unwrap_or_default(),
+    probe.after(2, move |qml| {
+        qml.record(
+            "report",
+            format!("{}#{}", call!(qml, "count"), call!(qml, "error")),
         );
-        (*engine_ptr).quit();
     });
 
-    plan.run();
-    engine.exec();
+    probe.run();
+    let before_delete = probe.value("before_delete");
+    let report = probe.value("report");
 
-    assert_outcome(&common::calls(&journal), &before_delete, &report);
+    assert_outcome(&probe.calls(), &before_delete, &report);
 }
 
 /// Every action reaches core in its shape; deleted chat leaves list.

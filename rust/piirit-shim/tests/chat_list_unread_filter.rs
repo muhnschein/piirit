@@ -1,7 +1,7 @@
 //! Unread filter: shows chats with something unread. Chat read while it's on stays listed until
 //! filter is told to let go, so a reader back from that chat finds the row where they left it.
 
-// Qt harness: see chat_list.rs.
+// Qt harness: see qml_chat_list.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
