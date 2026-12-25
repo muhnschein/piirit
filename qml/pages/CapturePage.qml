@@ -256,6 +256,8 @@ Page {
         }
         selfTimer.stop()
         camera.stop()
+        // Picture still out: would end the video.
+        page.givenUp = page.givenUp.concat(page.asked)
         page.mode = index
         camera.captureMode = index === 0 ? Camera.CaptureStillImage
                                          : Camera.CaptureVideo
