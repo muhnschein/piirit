@@ -52,8 +52,8 @@ Item {
     /// Other profiles' notifications, phone's own list at `adopt`.
     property var others: []
     property bool adopted: false
-    /// `adopt` found this profile's chat up.
-    signal tookOver(int chatId)
+    /// `adopt` found this profile's chat up, `count` messages announced on it.
+    signal tookOver(int chatId, int count)
     /// Platform took it down (swiped away, tapped, expired): its messages are done with.
     signal dismissed(int chatId)
 
@@ -139,7 +139,7 @@ Item {
                 hints.release(note)
             } else {
                 notifier.keep(chatId, note, note.itemCount)
-                notifier.tookOver(chatId)
+                notifier.tookOver(chatId, note.itemCount)
             }
         })
     }

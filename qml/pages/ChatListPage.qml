@@ -142,7 +142,7 @@ Page {
         enabled: Settings.notificationsEnabled === true && !page.attached
         // Not "not on": dconf undefined till read.
         off: Settings.notificationsEnabled === false
-        onTookOver: chats.note_shown(chatId)
+        onTookOver: chats.note_shown(chatId, count)
         onDismissed: chats.note_dismissed(chatId)
         onAppActiveChanged: page.tellSeen()
         detail: Settings.notificationDetail
