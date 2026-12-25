@@ -56,14 +56,40 @@ const PROBE_QML: &str = r"
             Theme.itemSizeLarge = height
             return 'ok'
         }
-        // Phone with a notch this tall, page upright or turned: title's
-        // top, room under it, header's height.
-        function notch(height, portrait) {
-            Screen.topCutout = Qt.rect(400, 0, 200, height)
+        // Header made upright on a phone with this notch.
+        function loadUnderNotch(url, title, x, width, height) {
+            Screen.width = loader.width
+            Screen.topCutout = Qt.rect(x, 0, width, height)
+            loader.setSource('', {})
+            loader.setSource(url, { title: title, portrait: true })
+            return place()
+        }
+        function setText(title, subtitle) {
+            loader.item.title = title
+            loader.item.subtitle = subtitle
+            return place()
+        }
+        function turn(portrait) {
             loader.item.portrait = portrait
+            return place()
+        }
+        // Centred notch ending `gap` left of a line's first letter, its lower
+        // edge `below` under that line's top. `width` 0: as wide as that makes
+        // it; else its right part is missing, as some ports report it.
+        function notchNear(name, gap, below, width) {
+            var line = findIn(loader.item, name)
+            var end = line.x - gap
+            var start = loader.item.width - end
+            Screen.topCutout = Qt.rect(start, 0, width || end - start, line.y + below)
+            return place()
+        }
+        // Title's top, room under the last line, header's height, notch's.
+        function place() {
             var title = findIn(loader.item, 'headerTitle')
-            return title.y + ',' + (loader.item.height - title.y - title.height)
-                + ',' + loader.item.height
+            var line = findIn(loader.item, 'headerSubtitle')
+            var end = line.visible ? line.y + line.height : title.y + title.height
+            return title.y + ',' + (loader.item.height - end) + ','
+                + loader.item.height + ',' + Screen.topCutout.height
         }
         // Whether the second line is drawn, its width and left edge, the
         // gap between it and the title, and the room left above the
@@ -118,18 +144,43 @@ fn the_header_is_laid_out_as_a_page_header() {
 
     let mut plan = common::Plan::default();
 
-    let header = common::component_url("ConversationHeader.qml");
     let long = "a very long name that would run the whole way across the header and further";
+    macro_rules! under_notch {
+        ($title:expr, $x:expr, $width:expr, $height:expr) => {
+            call!(
+                "loadUnderNotch",
+                QString::from(common::component_url("ConversationHeader.qml")),
+                QString::from($title),
+                $x,
+                $width,
+                $height
+            )
+        };
+    }
+    macro_rules! text {
+        ($title:expr, $subtitle:expr) => {
+            call!("setText", QString::from($title), QString::from($subtitle))
+        };
+    }
+
     plan.after(1, move || unsafe {
         record!(
             "load",
-            call!("load", QString::from(header.clone()), QString::from(long))
+            call!(
+                "load",
+                QString::from(common::component_url("ConversationHeader.qml")),
+                QString::from(long)
+            )
         );
         record!("long", call!("layout"));
         // Short title not widened.
         record!(
             "load-short",
-            call!("load", QString::from(header.clone()), QString::from("Ada"))
+            call!(
+                "load",
+                QString::from(common::component_url("ConversationHeader.qml")),
+                QString::from("Ada")
+            )
         );
         record!("short", call!("layout"));
         call!("setInteractive", true);
@@ -141,12 +192,66 @@ fn the_header_is_laid_out_as_a_page_header() {
         record!("shrink", call!("setRoom", 20));
         record!("no-room", call!("secondLine"));
         call!("setRoom", 120);
-        // Notch: title below it, header taller by as much.
-        call!("load", QString::from(header.clone()), QString::from("Ada"));
-        record!("no-notch", call!("notch", 0, true));
-        record!("notch-turned", call!("notch", 80, false));
-        record!("small-notch", call!("notch", 5, true));
-        record!("notch", call!("notch", 80, true));
+        // Notch, 440 to 640 of 1080: only title long enough to reach it goes below, header taller
+        // by as much.
+        record!("plain", under_notch!("Ada", 0, 0, 0));
+        record!("short-notch", under_notch!("Ada", 440, 200, 80));
+        record!("corner-notch", under_notch!("Ada", 980, 100, 80));
+        record!("shallow-notch", under_notch!(long, 440, 200, 5));
+        record!("long-notch", under_notch!(long, 440, 200, 80));
+        record!("turned", call!("turn", false));
+        record!("turned-back", call!("turn", true));
+        // 8 px = stub's paddingMedium.
+        under_notch!("Ada", 0, 0, 0);
+        record!(
+            "clear-by-padding",
+            call!("notchNear", QString::from("headerTitle"), 9, 20, 0)
+        );
+        record!(
+            "within-padding",
+            call!("notchNear", QString::from("headerTitle"), 7, 20, 0)
+        );
+        under_notch!("Ada", 0, 0, 0);
+        record!(
+            "half-reported",
+            call!("notchNear", QString::from("headerTitle"), 7, 20, 40)
+        );
+        // Second line longer than title.
+        let wide = "Contact request, 12 members, and more words to be far wider";
+        under_notch!("Ada", 0, 0, 0);
+        record!("pair-plain", text!("Ada", wide));
+        record!(
+            "pair-above-second",
+            call!("notchNear", QString::from("headerSubtitle"), 0, 0, 0)
+        );
+        record!(
+            "pair-beside-second",
+            call!("notchNear", QString::from("headerSubtitle"), 0, 1, 0)
+        );
+        // Second line not drawn, no room: its length says nothing.
+        call!("setRoom", 40);
+        under_notch!("Ada", 200, 680, 0);
+        record!("hidden-plain", text!("Ada", wide));
+        under_notch!("Ada", 200, 680, 80);
+        record!("hidden-second", text!("Ada", wide));
+        call!("setRoom", 120);
+        // Text changes on open page, events run between. Name gains emoji: its markup, longer than
+        // the page, is not the name's length.
+        record!("grows-before", under_notch!("Ada", 440, 200, 80));
+        text!("Ada \u{1f389}", "");
+    });
+    plan.after(1, move || unsafe {
+        record!("gains-emoji", text!("Ada", ""));
+        record!("grows", text!(long, ""));
+    });
+    plan.after(1, move || unsafe {
+        record!("shrinks", text!("Ada", ""));
+        // Notch 42 high: beside title of a pair, above title alone.
+        under_notch!(long, 440, 200, 42);
+        text!(long, "7 members");
+    });
+    plan.after(1, move || unsafe {
+        record!("second-line-leaves", text!(long, ""));
         (*engine_ptr).quit();
     });
 
@@ -210,25 +315,58 @@ fn assert_layout(steps: &[(&str, String)]) {
     assert_second_line(&value("second-line"), &value("no-room"), context.as_str());
 }
 
-/// Upright, title starts below notch, room under it kept (#168). Turned page or notch above the
-/// title anyway: header as on any phone.
+/// Upright, a line that would run into notch starts below it, room under lines kept (#168);
+/// else header as on any phone. Once below, stays.
 fn assert_clear_of_notch(value: &dyn Fn(&str) -> String, context: &str) {
-    let numbers = |label: &str| -> Vec<f64> {
+    let numbers = |label: &str| -> [f64; 4] {
         value(label)
             .split(',')
             .filter_map(|number| number.parse().ok())
-            .collect()
+            .collect::<Vec<f64>>()
+            .try_into()
+            .unwrap_or_else(|_| panic!("no header to measure at {label}. {context}"))
     };
-    let plain = numbers("no-notch");
-    assert_eq!(plain.len(), 3, "no header to measure. {context}");
-    assert_eq!(numbers("notch-turned"), plain, "{context}");
-    assert_eq!(numbers("small-notch"), plain, "{context}");
-    let notched = numbers("notch");
-    assert_eq!(
-        notched,
-        [80.0, plain[1], plain[2] + 80.0 - plain[0]],
-        "the title is under the notch, or the header did not grow with it. {context}"
-    );
+    let assert_as = |label: &str, plain: [f64; 4], lowered: bool| {
+        let [top, room, height, notch] = numbers(label);
+        let down = if lowered { notch - plain[0] } else { 0.0 };
+        assert_eq!(
+            [top, room, height],
+            [plain[0] + down, plain[1], plain[2] + down],
+            "{label}: header should be {}. {context}",
+            if lowered {
+                "below the notch"
+            } else {
+                "as with no notch"
+            }
+        );
+    };
+    let plain = numbers("plain");
+    for label in [
+        "short-notch",
+        "shallow-notch",
+        "turned",
+        "grows-before",
+        "gains-emoji",
+        "second-line-leaves",
+        "clear-by-padding",
+    ] {
+        assert_as(label, plain, false);
+    }
+    for label in [
+        "corner-notch",
+        "long-notch",
+        "turned-back",
+        "grows",
+        "shrinks",
+        "within-padding",
+        "half-reported",
+    ] {
+        assert_as(label, plain, true);
+    }
+    assert_as("hidden-second", numbers("hidden-plain"), false);
+    let pair = numbers("pair-plain");
+    assert_as("pair-above-second", pair, false);
+    assert_as("pair-beside-second", pair, true);
 }
 
 /// Second line: right-aligned at own width under title, no gap, pair centred where title alone
