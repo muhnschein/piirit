@@ -140,6 +140,11 @@ fn a_picture_is_not_lost_to_a_quick_way_out() {
     with_probe("capture-still", picture);
 }
 
+#[test]
+fn a_picture_that_comes_late_is_told_from_the_next_one() {
+    with_probe("capture-late", late_picture);
+}
+
 fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let page = common::page_url("CapturePage.qml");
 
@@ -303,6 +308,10 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     call("tap", &["shutter"]);
     assert_eq!(call("failed", &[]), NOTHING);
     assert_eq!(call("swipe", &[]), "leaves");
+}
+
+fn late_picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
+    let page = common::page_url("CapturePage.qml");
 
     // Camera never answers: free after a while; late picture still counts.
     assert_eq!(call("load", &[&page]), "ok");
