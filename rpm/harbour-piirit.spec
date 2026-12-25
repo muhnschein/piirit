@@ -215,6 +215,7 @@ builddir=%{builddir}
 [ -x "$builddir/%{name}" ] || builddir=%{nativedir}
 install -Dm 755 "$builddir/%{name}" \
     %{buildroot}%{_bindir}/%{name}
+./scripts/check-thread-slots.sh %{buildroot}%{_bindir}/%{name}
 
 # H.264 for video calls: media plugin for Gecko, built from x264 by rust/piirit-video/build.rs.
 # Lives in %%{appdatadir}/lib (Harbour's one allowed private lib); piirit-app points Gecko at it.
