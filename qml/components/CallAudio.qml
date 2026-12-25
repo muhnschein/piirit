@@ -29,7 +29,7 @@ import Nemo.DBus 2.0
  *
  * Policy keeps one stream rule per app (module 14.2.50), unregister drops it; Qt's player sets
  * its own (group `player`) once. So call over: naming set hands streams to `player`, stays till
- * next call. Without: sounds started after call have no group, muted.
+ * next call. Without: sounds started after call land in `othermedia`, muted.
  *
  * Ringing: set class `ringtone`, no streams (ngfd rings), moves nothing of
  * app's. Released after; answered call's set acquired first: music stays off.
@@ -388,7 +388,7 @@ Item {
         audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
     }
 
-    /// All app's streams, now and later, in policy group.
+    /// App's streams from now on in policy group (those in `othermedia` too).
     function nameStreams(naming, group) {
         audio.send(naming, "audio", [
             { "type": "i", "value": audio.msgAudio },

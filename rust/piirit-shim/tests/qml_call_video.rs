@@ -1010,8 +1010,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     );
     assert_eq!(
         value("audio-given-back"),
-        "release,unregister,release,unregister",
-        "once the microphone shut, the call's set and its naming set were not given back. {context}"
+        "release,unregister,audio",
+        "once the microphone shut, the call's set was not given back and the streams not named anew. {context}"
     );
     assert_eq!(
         value("audio-talking-over"),

@@ -11,7 +11,7 @@
 //! Content, in libresource's message layout: naming set registered, never acquired, app's streams
 //! named by app id into policy group `call` (low-latency output; route's own group lags through
 //! media output); then set of class `aliencall` registered, acquired, with video playback for
-//! loudspeaker (policy's call loudspeaker); updated for switch; both given back when manager
+//! loudspeaker (policy's call loudspeaker); updated for switch; given back when manager
 //! refuses any of it or is absent. After call naming set stays till next one, streams in group
 //! `player`: gone, sounds started later are muted. Nothing asked without app id
 //! (would hold back call's own streams). One message at a time, each once last is answered, as
