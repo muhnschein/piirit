@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Tin nhắn thoại</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3915,23 +3907,6 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Tin nhắn thoại này sẽ được chép lời khi điện thoại đang sạc.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Việc chép lời tạm dừng khi chế độ tiết kiệm pin đang bật.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Đang chờ chép lời các tin nhắn thoại khác.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Đang tải mô hình giọng nói… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Đang chép lời… %1%</translation>
@@ -3951,12 +3926,8 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Chép lời</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Chép lời ngay</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3968,10 +3939,6 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <translation>Hiện tất cả</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Mức pin phải đạt ít nhất 50%.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Đang chép lời…</translation>
@@ -3979,6 +3946,16 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Không thể tải mô hình giọng nói.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Đang chờ…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Đang tải mô hình giọng nói… %1%</translation>
     </message>
 </context>
 <context>

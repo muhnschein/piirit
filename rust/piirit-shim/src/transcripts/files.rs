@@ -63,19 +63,26 @@ pub(crate) fn stall() -> Duration {
         .map_or(STALL, Duration::from_millis)
 }
 
-/// `speech/` beside accounts dir: `PIIRIT_ACCOUNTS_DIR`'s parent, else
+/// Dir accounts dir is in: `PIIRIT_ACCOUNTS_DIR`'s parent, else
 /// `<XDG_DATA_HOME or ~/.local/share>/piirit/piirit/` (sailjail grant, as `accounts_dir`).
-fn speech_dir_from(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+fn data_dir_from(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
     if let Some(accounts) = var("PIIRIT_ACCOUNTS_DIR").filter(|dir| !dir.is_empty()) {
-        return Path::new(&accounts)
-            .parent()
-            .map(|parent| parent.join("speech"));
+        return Path::new(&accounts).parent().map(Path::to_path_buf);
     }
     let base = var("XDG_DATA_HOME")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
         .or_else(|| var("HOME").map(|home| PathBuf::from(home).join(".local/share")))?;
-    Some(base.join("piirit/piirit/speech"))
+    Some(base.join("piirit/piirit"))
+}
+
+fn speech_dir_from(var: impl Fn(&str) -> Option<String>) -> Option<PathBuf> {
+    data_dir_from(var).map(|dir| dir.join("speech"))
+}
+
+/// Dir of app's own data; not made.
+pub(crate) fn data_path() -> Option<PathBuf> {
+    data_dir_from(|name| std::env::var(name).ok())
 }
 
 /// Speech dir; not made.

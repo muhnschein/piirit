@@ -19,6 +19,8 @@ const SPEECH_ABOVE: f32 = 0.3;
 /// Once clip has speech: frames over this are never left out. Speech 30 dB down stays over it
 /// here and there; noise, 0.5 s past speech, under (docs/BUILDING.md, "Voice to text").
 const MAYBE_ABOVE: f32 = 0.1;
+/// Shortest word: 0.2 s. Less past whisper's last phrase: that phrase's end.
+const WORD: usize = 6;
 /// Quiet this long = pause between words, not inside one: 0.3 s.
 const PAUSE: usize = 10;
 /// Kept around speech, for soft words beside it: 1 s. At most half of pause.
@@ -42,6 +44,8 @@ pub(crate) struct Plan {
     pub windows: Vec<Window>,
     /// Index of window with most speech: language is told there.
     pub clearest: usize,
+    /// Probability per frame, second hearing in.
+    pub speech: Vec<f32>,
 }
 
 /// Plan for clip with probability `speech` per frame. Clip of one window: whole. Longer: from
@@ -55,6 +59,7 @@ pub(crate) fn plan(
     if !speech.iter().any(|&p| p > SPEECH_ABOVE) {
         return Plan::default();
     }
+    listen_again(&mut speech, listen);
     if samples <= WINDOW {
         let whole = Window {
             start: 0,
@@ -63,9 +68,9 @@ pub(crate) fn plan(
         return Plan {
             windows: vec![whole],
             clearest: 0,
+            speech,
         };
     }
-    listen_again(&mut speech, listen);
     let windows = windows(&speech, samples);
     let mut clearest = (0, 0);
     for (index, window) in windows.iter().enumerate() {
@@ -82,7 +87,14 @@ pub(crate) fn plan(
     Plan {
         windows,
         clearest: clearest.0,
+        speech,
     }
+}
+
+/// A word's worth of speech in `frames`: what whisper left of a window, worth decoding.
+pub(crate) fn says_something(speech: &[f32], frames: Range<usize>) -> bool {
+    let left = speech.iter().take(frames.end).skip(frames.start);
+    left.filter(|&&p| p > SPEECH_ABOVE).count() >= WORD
 }
 
 /// Detector remembers: after loud speech it misses quieter speech it hears alone. So each gap
@@ -322,6 +334,30 @@ mod tests {
         // Longer, but hardly speech.
         assert_eq!(clearest(clip(&[(20.0, 0.2), (40.0, 0.0), (5.0, 0.9)])), 1);
         assert_eq!(clearest(clip(&[(10.0, 0.9)])), 0);
+    }
+
+    #[test]
+    fn a_clip_of_one_window_is_heard_a_second_time_too() {
+        let speech = clip(&[(5.0, 0.9), (5.0, 0.0)]);
+        let samples = speech.len() * FRAME;
+        let plan = super::plan(speech, samples, |gap| vec![0.8; gap.len()]);
+        assert!(super::says_something(
+            &plan.speech,
+            frames(6.0)..frames(9.0)
+        ));
+    }
+
+    #[test]
+    fn what_whisper_left_is_worth_decoding_only_with_a_word_in_it() {
+        let speech = clip(&[(10.0, 0.9), (4.0, 0.19), (0.2, 0.9), (0.8, 0.0)]);
+        let left = |from: f32, to: f32| super::says_something(&speech, frames(from)..frames(to));
+        assert!(left(9.0, 14.0));
+        assert!(left(11.0, 15.0), "a short word after a pause");
+        assert!(!left(10.0, 14.0), "noise");
+        // Whisper's phrase ends a little early.
+        assert!(!left(9.9, 14.0));
+        assert!(!left(14.1, 15.0));
+        assert!(!left(15.0, 16.0) && !left(12.0, 11.0), "past the end");
     }
 
     #[test]

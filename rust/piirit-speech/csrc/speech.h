@@ -58,8 +58,10 @@ struct piirit_speech_hooks {
                       const float *probs, int32_t n);
     /* 0..=1000. */
     void (*progress)(void *context, int32_t permille);
-    /* Text of next segment; valid during call only. */
-    void (*segment)(void *context, const char *text);
+    /* Next phrase, valid during call only, and which of clip's samples it is said in. */
+    void (*segment)(void *context, const char *text, int32_t start, int32_t end);
+    /* Nonzero: speech among these samples, past last phrase; else window is done. */
+    int32_t (*more)(void *context, int32_t start, int32_t end);
     /* Nonzero stops; polled before each compute step. */
     int32_t (*cancelled)(void *context);
 };
@@ -86,11 +88,11 @@ void piirit_speech_free(struct piirit_speech *speech);
 /* Pins and may lower calling thread for good: call on a thread of its own.
  * Spoken language's code to `language`. Structs changed: new name, as an app updated while
  * running loads new library with its own old ones. */
-int piirit_speech_run_windows(struct piirit_speech *speech,
-                              const struct piirit_speech_job *job,
-                              const struct piirit_speech_hooks *hooks,
-                              char *language, size_t language_len,
-                              char *error, size_t error_len);
+int piirit_speech_run_timed(struct piirit_speech *speech,
+                            const struct piirit_speech_job *job,
+                            const struct piirit_speech_hooks *hooks,
+                            char *language, size_t language_len,
+                            char *error, size_t error_len);
 
 #ifdef __cplusplus
 }

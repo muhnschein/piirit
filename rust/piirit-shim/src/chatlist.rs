@@ -86,7 +86,7 @@ pub struct ChatList {
     /// Nobody hears announcements, restatements: none noted, nothing read for them.
     pub silent: qt_property!(bool),
     /// See `note_shown`.
-    pub note_shown: qt_method!(fn(&mut self, chat_id: u32)),
+    pub note_shown: qt_method!(fn(&mut self, chat_id: u32, count: u32)),
     /// Reader took chat's notification down: later ones never say its messages again.
     pub note_dismissed: qt_method!(fn(&mut self, chat_id: u32)),
 
@@ -182,10 +182,10 @@ pub struct ChatList {
     /// Announced messages by chat, oldest first, till chat has nothing unread: notification says
     /// last one still there. 0 stands for those of notification `note_shown` named.
     told: Arrivals,
-    /// `note_shown` chats, next refresh reads them.
-    shown_before: HashSet<u32>,
+    /// `note_shown` chats and counts, next refresh reads them.
+    shown_before: HashMap<u32, u32>,
     /// As `announcing`, of `shown_before`.
-    taking_over: HashSet<u32>,
+    taking_over: HashMap<u32, u32>,
     /// Chats read (`MsgsNoticed`) since last refresh asked: arrival that refresh settles waits.
     read_since_ask: HashSet<u32>,
 
@@ -354,9 +354,10 @@ impl ChatList {
         }
     }
 
-    /// Chat's notification, from before this list was made, is up: withdrawn as own ones.
-    pub fn note_shown(&mut self, chat_id: u32) {
-        self.shown_before.insert(chat_id);
+    /// Chat's notification of `count` messages, from before this list was made, is up: withdrawn
+    /// as own ones.
+    pub fn note_shown(&mut self, chat_id: u32, count: u32) {
+        self.shown_before.insert(chat_id, count);
         self.refresh(Refresh::Order);
     }
 
@@ -937,9 +938,9 @@ impl ChatList {
         }
         self.restating.extend(self.pending_restatements.drain());
         self.read_since_ask.clear();
-        for chat_id in self.shown_before.drain() {
+        for (chat_id, count) in self.shown_before.drain() {
             self.told.entry(chat_id).or_default().insert(0, 0);
-            self.taking_over.insert(chat_id);
+            self.taking_over.insert(chat_id, count);
         }
         if self.silent {
             self.announcing.clear();
@@ -1130,7 +1131,7 @@ struct Owed {
     arrived: Arrivals,
     restating: HashSet<u32>,
     told: Arrivals,
-    taking_over: HashSet<u32>,
+    taking_over: HashMap<u32, u32>,
     /// `ChatList::notify_mentions`.
     mentions: bool,
 }
@@ -1174,7 +1175,7 @@ impl Owed {
         }
 
         // Muted chat's row says anybody's words: whose reply is up has to be known by id.
-        for chat_id in self.taking_over.iter().filter(|_| self.mentions) {
+        for (chat_id, count) in self.taking_over.iter().filter(|_| self.mentions) {
             let Some(row) = ChatList::row_of(rows, &notices, *chat_id)
                 .filter(|row| row.is_muted && row.is_group && row.unread_count > 0)
             else {
@@ -1182,7 +1183,13 @@ impl Owed {
             };
             let newest = newest_messages(rpc, account_id, *chat_id, row.unread_count).await?;
             let replies = mentions(rpc, account_id, newest).await?;
-            let replies = fresh(rpc, account_id, replies).await?;
+            let mut replies = fresh(rpc, account_id, replies).await?;
+            // `count` leaves out those since the takeover.
+            let since = [self.told.get(chat_id), self.arrived.get(chat_id)];
+            replies.retain(|id| !since.iter().flatten().any(|later| later.contains(id)));
+            // Unread before those: swiped away, not to be said again.
+            let up = usize::try_from(*count).unwrap_or(usize::MAX).max(1);
+            replies.drain(..replies.len().saturating_sub(up));
             if !replies.is_empty() {
                 put_in(&mut self.told, *chat_id, &replies);
                 notices.recovered.insert(*chat_id, replies);

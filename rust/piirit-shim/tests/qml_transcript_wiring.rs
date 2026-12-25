@@ -26,11 +26,7 @@ const PROBE_QML: &str = r"
             id: transcriber
             property bool enabled: true
             property int model_state: 2
-            property int model_permille: 0
-            property bool power_saving: false
-            property bool charging: false
-            property bool charger_ready: false
-            property int mode: 0
+            property int model_permille: 345
             property string languages: 'en,de'
             function download_model() { calls += 'model;' }
         }
@@ -43,9 +39,9 @@ const PROBE_QML: &str = r"
                 property int message_id
                 property int state: 0
                 property bool manual: false
-                property bool needs_charger: false
                 property int permille: 0
                 property string text: ''
+                property string words: ''
                 property string language: ''
                 property string error: ''
                 function transcribe(anyLanguage) {
@@ -127,23 +123,25 @@ const PROBE_QML: &str = r"
             for (var key in values) { t[key] = values[key] }
             return 'ok'
         }
-        // What the bubble draws: status line, then button.
+        // What the bubble draws: status line, then word beside the length.
         function bubble(index) {
-            var shown = findIn(rowsInOrder()[index], 'voiceTranscript')
-            if (!shown || !shown.visible) { return 'none' }
-            var status = findIn(shown, 'transcriptStatus')
-            var button = findIn(shown, 'transcriptButton')
+            var row = rowsInOrder()[index]
+            var status = findIn(row, 'transcriptStatus')
             return (status.visible ? status.text : '-') + '|'
-                   + (button.visible ? button.text : '-')
+                   + (findIn(row, 'soundAside').text || '-')
         }
-        function tapButton(index) {
-            findIn(rowsInOrder()[index], 'transcriptButton').clicked()
+        function tapWord(index) {
+            var row = rowsInOrder()[index]
+            var word = findIn(row, 'soundAction')
+            // Long after tap before: no double tap.
+            findIn(row, 'voiceTranscript').actedAt = 0
+            if (word.enabled) { word.clicked(null) }
             return 'ok'
         }
         function tapSelected(index) {
-            var button = findIn(rowsInOrder()[index], 'transcriptSelectedButton')
-            button.clicked()
-            return button.visible ? button.text : 'hidden'
+            var area = findIn(rowsInOrder()[index], 'transcriptSelected')
+            area.clicked(null)
+            return area.visible ? findIn(area, 'transcriptSelectedText').text : 'hidden'
         }
         function itemText(index, name) {
             return findIn(rowsInOrder()[index].menu, name).text
@@ -160,11 +158,6 @@ const PROBE_QML: &str = r"
         }
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
         function setModel(state) { transcriber.model_state = state; return 'ok' }
-        function setCharger(charging, ready) {
-            transcriber.charging = charging
-            transcriber.charger_ready = ready
-            return 'ok'
-        }
         function heard() { var was = calls + raised; calls = ''; raised = ''; return was }
     }
 ";
@@ -219,7 +212,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         common::record(&s, "none-transcribe", menu!(0, "transcribeItem"));
         common::record(&s, "music-copy", menu!(1, "copyTranscriptItem"));
         common::record(&s, "music-transcribe", menu!(1, "transcribeItem"));
-        common::record(&s, "bubble-tap", call!("tapButton", 0));
+        common::record(&s, "bubble-tap", call!("tapWord", 0));
         common::record(&s, "bubble-asked", call!("heard"));
         common::record(
             &s,
@@ -236,6 +229,9 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         );
         common::record(&s, "manual-copy", menu!(0, "copyTranscriptItem"));
         common::record(&s, "manual-transcribe", menu!(0, "transcribeItem"));
+        common::record(&s, "manual-bubble", call!("bubble", 0));
+        call!("tapWord", 0);
+        common::record(&s, "manual-asked", call!("heard"));
         // Running: neither.
         call!(
             "setState",
@@ -245,21 +241,28 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         common::record(&s, "running-copy", menu!(0, "copyTranscriptItem"));
         common::record(&s, "running-transcribe", menu!(0, "transcribeItem"));
 
-        // Queued on its own, While charging: charger in but battery too low still waits.
-        call!("setCharger", true, false);
+        // Queued on its own (charger, backlog).
         call!(
             "setState",
             0,
-            QString::from(r#"{"state": 1, "manual": false, "needs_charger": true}"#)
+            QString::from(r#"{"state": 1, "manual": false}"#)
         );
-        common::record(&s, "low-bubble", call!("bubble", 0));
-        call!("setCharger", true, true);
-        common::record(&s, "ready-bubble", call!("bubble", 0));
+        common::record(&s, "queued-bubble", call!("bubble", 0));
+        call!("tapWord", 0);
+        common::record(&s, "queued-asked", call!("heard"));
 
-        // Queued on its own, model not there: "Try again" fetches it, leaves message as is.
+        // Queued by a tap, model not there: "Try again" fetches it, leaves message as is.
         call!("setModel", 3);
+        call!(
+            "setState",
+            0,
+            QString::from(r#"{"state": 1, "manual": true}"#)
+        );
         common::record(&s, "nomodel-bubble", call!("bubble", 0));
-        call!("tapButton", 0);
+        call!("setModel", 1);
+        common::record(&s, "model-bubble", call!("bubble", 0));
+        call!("setModel", 3);
+        call!("tapWord", 0);
         common::record(&s, "nomodel-asked", call!("heard"));
         call!("setModel", 2);
 
@@ -270,7 +273,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             QString::from(r#"{"state": 5, "language": "es"}"#)
         );
         common::record(&s, "other-bubble", call!("bubble", 0));
-        call!("tapButton", 0);
+        call!("tapWord", 0);
         common::record(&s, "other-asked", call!("heard"));
         common::record(&s, "other-copy", menu!(0, "copyTranscriptItem"));
         // In a selected language: second button, and row menu.
@@ -348,7 +351,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     );
     assert_eq!(
         (value("voice-bubble"), value("music-bubble")),
-        ("-|Transcribe".to_string(), "none".to_string()),
+        ("-|Transcribe".to_string(), "-|song.mp3".to_string()),
         "the voice bubble does not offer Transcribe, or music does. {context}"
     );
     assert_eq!(
@@ -383,15 +386,23 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         "a voice message being transcribed offers to copy or start again. {context}"
     );
     assert_eq!(
-        value("low-bubble"),
-        "This voice message is transcribed when the phone is charging. \
-         The battery level must be at least 50%.|Transcribe now",
-        "a bubble read the charger alone, not whether the battery lets it run. {context}"
+        (value("manual-bubble"), value("manual-asked")),
+        ("-|Waiting…".to_string(), "cancel:21;".to_string()),
+        "a voice message queued by a tap does not say it waits, or a tap does not take it \
+         back. {context}"
     );
     assert_eq!(
-        value("ready-bubble"),
-        "Waiting for other voice messages to be transcribed.|-",
-        "a bubble still waits for the charger once the battery lets it run. {context}"
+        (value("queued-bubble"), value("queued-asked")),
+        (
+            "-|Transcribe".to_string(),
+            "transcribe:21:false;".to_string()
+        ),
+        "a voice message queued on its own does not offer to run now. {context}"
+    );
+    assert_eq!(
+        value("model-bubble"),
+        "Downloading the speech model… 34%|Waiting…",
+        "a message waiting for the model does not say how far it is. {context}"
     );
     assert_eq!(
         (value("nomodel-bubble"), value("nomodel-asked")),
@@ -399,7 +410,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             "The speech model could not be downloaded.|Try again".to_string(),
             "model;".to_string()
         ),
-        "Try again does not fetch the model, or takes the message for tapped. {context}"
+        "Try again does not fetch the model, or asks for the message once more. {context}"
     );
     assert_eq!(
         value("other-bubble"),
@@ -477,7 +488,7 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         ),
         (
             "none".to_string(),
-            "none".to_string(),
+            "-|-".to_string(),
             "false".to_string(),
             "false".to_string()
         ),

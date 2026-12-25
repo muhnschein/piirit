@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 
 use deltachat_jsonrpc::RpcClient;
-use piirit_speech::{Error, Options, Outcome};
+use piirit_speech::{Error, Options, Outcome, Word};
 use qmetaobject::{queued_callback, QPointer};
 use serde_json::Value;
 
@@ -34,9 +34,9 @@ const SWEEP_PAGE: usize = 500;
 pub(crate) struct Shown {
     pub state: u32,
     pub manual: bool,
-    pub needs_charger: bool,
     pub permille: u32,
     pub text: String,
+    pub words: String,
     pub language: String,
     pub error: String,
 }
@@ -46,6 +46,7 @@ impl Shown {
         Self {
             state: row.state,
             text: row.text,
+            words: row.words,
             language: row.language,
             error: row.error,
             ..Self::default()
@@ -269,7 +270,6 @@ impl Hub {
             .map(|job| Shown {
                 state: STATE_QUEUED,
                 manual: job.kind == Kind::Manual,
-                needs_charger: schedule::needs_charger(job.kind, &self.conditions),
                 ..Shown::default()
             })
     }
@@ -448,13 +448,8 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
         if !dropped.is_empty() {
             count_moved();
         }
-        if was.mode == conditions.mode {
-            for key in dropped {
-                refresh(key);
-            }
-        } else {
-            // Queued ones too: `needs_charger` follows mode.
-            refresh_all();
+        for key in dropped {
+            refresh(key);
         }
     } else {
         refresh_all();
@@ -698,6 +693,12 @@ fn selected(language: &str) -> bool {
     with(|hub| hub.languages.iter().any(|code| code == language))
 }
 
+/// `Transcript::words`.
+fn said_at(words: &[Word]) -> String {
+    let pairs: Vec<[u32; 2]> = words.iter().map(|word| [word.at, word.ms]).collect();
+    format!("{pairs:?}")
+}
+
 /// Store outcome of `job`, then show it.
 fn record(job: &Job, result: Result<Outcome, Error>) {
     let mut row = Row {
@@ -710,10 +711,15 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
         ..Row::default()
     };
     match result {
-        Ok(Outcome::Text { language, text }) => {
+        Ok(Outcome::Text {
+            language,
+            text,
+            words,
+        }) => {
             row.state = STATE_DONE;
             row.language = language;
             row.text = text;
+            row.words = said_at(&words);
         }
         Ok(Outcome::NoSpeech) => row.state = STATE_NO_SPEECH,
         Ok(Outcome::OtherLanguage { language }) => {
@@ -1220,5 +1226,17 @@ pub(crate) fn matching(
             }
             None => Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{said_at, Word};
+
+    #[test]
+    fn word_times_are_json_pairs() {
+        let words = [Word { at: 0, ms: 120 }, Word { at: 5, ms: 480 }];
+        assert_eq!(said_at(&words), "[[0, 120], [5, 480]]");
+        assert_eq!(said_at(&[]), "[]");
     }
 }

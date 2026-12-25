@@ -103,8 +103,8 @@ BuildRequires:  pkgconfig(Qt5Quick)
 BuildRequires:  pkgconfig(Qt5Multimedia)
 # libpulse for mic watch (piirit-shim/src/mic_watch.rs); libpulse.so.0 Harbour-allowed.
 BuildRequires:  pkgconfig(libpulse)
-# Phone's SQLite for transcript store (piirit-shim/src/transcripts/store.rs), not a bundled
-# copy; libsqlite3.so.0 Harbour-allowed.
+# Phone's SQLite for transcript and sound stores (piirit-shim/src/transcripts/store.rs,
+# sounds/store.rs), not a bundled copy; libsqlite3.so.0 Harbour-allowed.
 BuildRequires:  pkgconfig(sqlite3)
 # QNetworkAccessManager for speech model download (piirit-shim/src/transcripts/download.rs);
 # libQt5Network Harbour-allowed.

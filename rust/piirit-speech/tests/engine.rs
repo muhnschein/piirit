@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use piirit_speech::{
-    decode, Engine, Error, Options, Outcome, Progress, BUILT_LIBS, SAMPLE_RATE, VAD_MODEL,
+    decode, Engine, Error, Options, Outcome, Progress, Word, BUILT_LIBS, SAMPLE_RATE, VAD_MODEL,
 };
 
 fn third_party(path: &str) -> PathBuf {
@@ -515,6 +515,17 @@ fn words(text: &str) -> String {
         .join(" ")
 }
 
+/// Times of each `word` in `text`, in ms.
+fn said_at(text: &str, times: &[Word], word: &str) -> Vec<u32> {
+    // English: a char per UTF-16 unit.
+    let from = |at: u32| text.get(at as usize..).unwrap_or_default().to_lowercase();
+    times
+        .iter()
+        .filter(|time| from(time.at).starts_with(word))
+        .map(|time| time.ms)
+        .collect()
+}
+
 #[test]
 fn real_speech_is_transcribed() {
     let Some(model) = real_model() else {
@@ -543,9 +554,18 @@ fn real_speech_is_transcribed() {
         .expect("transcribe");
     let took = started.elapsed();
     eprintln!("load {loaded:?}, transcribe {took:?}: {outcome:?}");
-    let Outcome::Text { language, text } = outcome else {
+    let Outcome::Text {
+        language,
+        text,
+        words: times,
+    } = outcome
+    else {
         panic!("no text");
     };
+    // Said at 3.3 and 8.2 s; worst word measured is 1.7 s off.
+    let asked = said_at(&text, &times, "ask");
+    assert!((1800..4800).contains(&asked[0]), "{asked:?}");
+    assert!((6700..9700).contains(&asked[1]), "{asked:?}");
     assert_eq!(language, "en");
     assert!(
         words(&text).contains("ask not what your country can do for you"),
@@ -661,9 +681,15 @@ fn real_speech_with_silence_between_and_after_is_whole_and_nothing_more() {
     let outcome = engine
         .transcribe(&clip, &english, &NO_STOP, &mut keep_going)
         .expect("transcribe");
-    let Outcome::Text { text, .. } = outcome else {
+    let Outcome::Text {
+        text, words: times, ..
+    } = outcome
+    else {
         panic!("no text: {outcome:?}");
     };
+    // Second time in a later window: 11 s of speech, 34 s of silence on.
+    let asked = said_at(&text, &times, "ask");
+    assert!(asked[2].abs_diff(asked[0] + 45_000) < 1500, "{asked:?}");
     let text = words(&text);
     let said = "ask not what your country can do for you";
     assert_eq!(text.matches(said).count(), 2, "{text}");

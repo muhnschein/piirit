@@ -31,6 +31,8 @@ namespace {
 /* Shortest clip whisper.cpp transcribes (it skips under 100 ms). */
 constexpr int32_t SHORTEST = WHISPER_SAMPLE_RATE / 10;
 
+constexpr int32_t MOST_PASSES = 5;
+
 /* whisper.cpp's last error line on this thread: the reason behind a NULL. */
 thread_local char last_error[256];
 
@@ -63,6 +65,9 @@ void say(char *error, size_t error_len, const char *what)
 struct run_state {
     const piirit_speech_hooks *hooks;
     bool stopped;
+    /* Window being decoded, and how often so far. */
+    piirit_speech_window window;
+    int32_t passes;
 };
 
 bool stop_asked(void *data)
@@ -74,9 +79,31 @@ bool stop_asked(void *data)
     return run->stopped;
 }
 
-bool encoder_may_begin(whisper_context *, whisper_state *, void *data)
+/* whisper.cpp's times: 10 ms from window's start; past its end (30 s) for phrase left open. */
+int32_t sample(const run_state *run, int64_t time)
 {
-    return !stop_asked(data);
+    const int64_t at = time * WHISPER_SAMPLE_RATE / 100;
+    return run->window.start +
+           static_cast<int32_t>(at < run->window.n_samples ? at : run->window.n_samples);
+}
+
+/* With timestamps whisper.cpp decodes on from last phrase's end, up to 100 ms before window's:
+ * mostly silence, for which it says "Thank you." (FLEURS), at a second encode's cost. */
+bool encoder_may_begin(whisper_context *, whisper_state *state, void *data)
+{
+    if (stop_asked(data)) {
+        return false;
+    }
+    auto *run = static_cast<run_state *>(data);
+    const int count = whisper_full_n_segments_from_state(state);
+    /* Song: whisper.cpp may creep on by a second a pass. */
+    if (++run->passes > MOST_PASSES) {
+        return false;
+    }
+    return count == 0 ||
+           run->hooks->more(run->hooks->context,
+                            sample(run, whisper_full_get_segment_t1_from_state(state, count - 1)),
+                            run->window.start + run->window.n_samples) != 0;
 }
 
 void on_segments(whisper_context *, whisper_state *state, int n_new, void *data)
@@ -86,7 +113,9 @@ void on_segments(whisper_context *, whisper_state *state, int n_new, void *data)
     for (int i = count - n_new; i < count; i++) {
         if (i >= 0) {
             run->hooks->segment(run->hooks->context,
-                                whisper_full_get_segment_text_from_state(state, i));
+                                whisper_full_get_segment_text_from_state(state, i),
+                                sample(run, whisper_full_get_segment_t0_from_state(state, i)),
+                                sample(run, whisper_full_get_segment_t1_from_state(state, i)));
         }
     }
 }
@@ -219,7 +248,7 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
         const piirit_speech_hooks *hooks, char *language, size_t language_len,
         char *error, size_t error_len)
 {
-    run_state run = {hooks, false};
+    run_state run = {hooks, false, {}, 0};
     last_error[0] = '\0';
     if (language && language_len > 0) {
         language[0] = '\0';
@@ -262,7 +291,8 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
     whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.n_threads = job->threads > 0 ? job->threads : 1;
     params.no_context = true;
-    params.no_timestamps = true;
+    /* Phrase times: on_segments. */
+    params.no_timestamps = false;
     params.print_special = false;
     params.print_progress = false;
     params.print_realtime = false;
@@ -298,6 +328,8 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
             return PIIRIT_SPEECH_FAILED;
         }
         params.audio_ctx = window.audio_ctx;
+        run.window = window;
+        run.passes = 0;
         const int code = whisper_full_with_state(speech->context, guard.state, params,
                                                  job->samples + window.start,
                                                  window.n_samples);
@@ -310,6 +342,8 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
             say(error, error_len, what);
             return PIIRIT_SPEECH_FAILED;
         }
+        /* encoder_may_begin's refusal is logged as one. */
+        last_error[0] = '\0';
         done += window.n_samples;
     }
     hooks->progress(hooks->context, 1000);
@@ -372,11 +406,11 @@ EXPORT void piirit_speech_free(piirit_speech *speech)
     }
 }
 
-EXPORT int piirit_speech_run_windows(piirit_speech *speech,
-                                     const piirit_speech_job *job,
-                                     const piirit_speech_hooks *hooks,
-                                     char *language, size_t language_len,
-                                     char *error, size_t error_len)
+EXPORT int piirit_speech_run_timed(piirit_speech *speech,
+                                   const piirit_speech_job *job,
+                                   const piirit_speech_hooks *hooks,
+                                   char *language, size_t language_len,
+                                   char *error, size_t error_len)
 {
     try {
         return run(speech, job, hooks, language, language_len, error, error_len);

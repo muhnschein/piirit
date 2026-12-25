@@ -101,9 +101,13 @@ Page {
             var old = page.plain(text)
             var typed = !page.editing && textField.text.trim().length > 0
             var cursor = textField.cursorPosition
-            if (page.unsentWords().trim().length > 0
-                    || (page.attachmentPath.length > 0 && page.attachmentPath !== page.leftFile)) {
-                var late = page.joined(page.lateDraft, old)
+            var late = old
+            if (page.unsentWords().trim().length === 0) {
+                late = page.attachmentPath.length === 0 ? ""
+                       : page.attachmentPath === page.leftFile ? page.besideCaption(old) : old
+            }
+            if (late.length > 0) {
+                late = page.joined(page.lateDraft, late)
                 // Changed twice: time starts anew.
                 page.lateDraft = ""
                 page.lateDraft = late
@@ -640,13 +644,17 @@ Page {
             return
         }
         var left = page.filesBelow.map(function (file) {
-            return { file: file, quoted: 0, body: "", author: "" }
+            return { file: file, caption: "", quoted: 0, body: "", author: "" }
         })
         var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
         var quoted = messages.quoted_message_id !== page.sendQuoted ? messages.quoted_message_id : 0
+        // Left before draft came: caption is in there still.
+        var caption = file === page.leftFile && page.unsentWords().trim().length === 0
+                      ? page.leftCaption : page.unsent(page.seenWords(), page.sendText)
         if (file.length > 0 || quoted !== 0) {
             left.push({
                 file: file,
+                caption: caption,
                 quoted: quoted,
                 body: quoted !== 0 ? page.replyBody : "",
                 author: quoted !== 0 ? page.replyAuthor : ""
@@ -659,8 +667,19 @@ Page {
         }
     }
 
-    /// File `takeLeft` put on bar: chat's draft is its caption.
+    /// File `takeLeft` put on bar, and what of chat's draft is its caption.
     property string leftFile: ""
+    property string leftCaption: ""
+
+    /// Rest of `draft`: below caption, all of it if changed since.
+    function besideCaption(draft) {
+        var caption = page.leftCaption
+        if (caption.trim() === draft.trim()) {
+            return ""
+        }
+        return caption.trim().length > 0 && draft.indexOf(caption + "\n") === 0
+               ? draft.slice(caption.length + 1) : draft
+    }
 
     function takeLeft() {
         var key = page.accountId + "/" + page.chatId
@@ -670,10 +689,15 @@ Page {
         }
         var left = kept.pop()
         page.leftFile = left.file
+        page.leftCaption = left.caption
         page.attachmentPath = left.file
         messages.quoted_message_id = left.quoted
         page.replyBody = left.body
         page.replyAuthor = left.author
+        // Draft not at core yet came before file.
+        if (left.file.length > 0) {
+            page.lateDraft = page.besideCaption(page.unsentWords())
+        }
     }
 
     // Unanswered voice message: discarded (nothing else knows of it), unless a send is in flight

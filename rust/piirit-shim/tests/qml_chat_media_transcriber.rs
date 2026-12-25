@@ -40,7 +40,7 @@ const PROBE_QML: &str = r#"
         function report() {
             var voice = findIn(loader.item, 'voiceTranscript')
             var menu = findIn(loader.item, 'transcribePulley')
-            return (voice ? voice.drawn : 'no row') + '|'
+            return (voice ? (voice.transcriptState === 1 ? 'queued' : voice.drawn) : 'no row') + '|'
                     + (menu.visible ? findIn(menu, 'transcribeChatItem').text : 'hidden')
         }
         function told() { return '' + changes }
@@ -113,14 +113,14 @@ fn the_pulley_follows_the_apps_transcriber() {
     // Each step: wait for `wanted`, record report under `label`, then `next` action.
     let expected = [
         ("nothing yet", format!("ready|{OFFERED}"), "arrives"),
-        ("arrival queued", "charger|hidden".to_owned(), "only by tap"),
+        ("arrival queued", "queued|hidden".to_owned(), "only by tap"),
         (
             "arrival dropped",
             format!("ready|{OFFERED}"),
             "while charging",
         ),
         ("nothing queued", format!("ready|{OFFERED}"), "arrives"),
-        ("queued again", "charger|hidden".to_owned(), "cancel"),
+        ("queued again", "queued|hidden".to_owned(), "cancel"),
         ("cancelled", format!("ready|{OFFERED}"), "pull"),
         ("tapped and ended", "failed|hidden".to_owned(), "quit"),
     ];

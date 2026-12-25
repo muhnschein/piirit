@@ -140,6 +140,11 @@ fn a_picture_is_not_lost_to_a_quick_way_out() {
     with_probe("capture-still", picture);
 }
 
+#[test]
+fn a_picture_that_comes_late_is_told_from_the_next_one() {
+    with_probe("capture-late", late_picture);
+}
+
 fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let page = common::page_url("CapturePage.qml");
 
@@ -303,6 +308,10 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     call("tap", &["shutter"]);
     assert_eq!(call("failed", &[]), NOTHING);
     assert_eq!(call("swipe", &[]), "leaves");
+}
+
+fn late_picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
+    let page = common::page_url("CapturePage.qml");
 
     // Camera never answers: free after a while; late picture still counts.
     assert_eq!(call("load", &[&page]), "ok");
@@ -325,6 +334,21 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     assert_eq!(call("swipe", &[]), "held", "new picture given up");
     let file = call("still", &[]);
     assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+
+    // Video instead: late picture neither ends it nor is taken.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    let old = call("still", &[]);
+    call("fire", &["takingLimit"]);
+    call("tap", &["modeOption1"]);
+    call("tap", &["shutter"]);
+    assert_eq!(
+        call("lateSaved", &[&old]),
+        NOTHING,
+        "picture ends the video"
+    );
+    assert_eq!(call("look", &[]), "running=true filming=true said=0");
+    assert_eq!(call("timer", &["stopFallback"]), "false", "video ended");
 
     // Tried again at once after a failure: same name, new picture.
     assert_eq!(call("load", &[&page]), "ok");

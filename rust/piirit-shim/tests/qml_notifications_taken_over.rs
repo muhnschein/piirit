@@ -32,10 +32,10 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         // Newer one than chat's first, as older versions left.
-        function older(accountId, chatId, summary) {
+        function older(accountId, chatId, summary, count) {
             var note = Qt.createQmlObject('import Nemo.Notifications 1.0; Notification {}', phone)
             note.summary = summary
-            note.itemCount = 3
+            note.itemCount = count
             note.remoteActions = [{ name: 'default', iface: 'piirit.piirit',
                                     method: 'openChat', arguments: [accountId, chatId] }]
             note.setHintValue('x-nemo-feedback', 'chat,chat_exists')
@@ -151,7 +151,7 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
         assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
         call("restated", &[5.into(), text("Ada"), text("edited")]);
         look("message edited");
-        call("older", &[1.into(), 5.into(), text("Ada again")]);
+        call("older", &[1.into(), 5.into(), text("Ada again"), 3.into()]);
         assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
         call("arrived", &[5.into(), text("Ada"), text("three")]);
         look("two for one chat");
@@ -160,7 +160,7 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
         call("arrived", &[5.into(), text("Di"), text("hey")]);
         look("other profile");
         // Other profile's swiped away: stays so.
-        call("older", &[1.into(), 9.into(), text("Eli")]);
+        call("older", &[1.into(), 9.into(), text("Eli"), 3.into()]);
         assert_eq!(call("load", &[page.clone(), 2.into()]), "ok");
         call("arrived", &[5.into(), text("Di"), text("hey you")]);
         call("swipe", &[1.into(), 9.into()]);
@@ -226,6 +226,8 @@ enum Do {
     Script(&'static str),
     /// Swiped away: that chat's.
     Swipe(i32),
+    /// What `left_behind_counting` holds.
+    Release,
 }
 
 /// Phone's notifications of an earlier run, one per `chats`, core up long before chat list.
@@ -236,6 +238,20 @@ fn left_behind(
     off: bool,
     chats: &[(i32, &str)],
     before: &str,
+    steps: &[Do],
+) -> Vec<String> {
+    left_behind_counting(name, off, chats, 3, before, "", steps)
+}
+
+/// As `left_behind`, `count` messages on each notification. `held`: core's answer to that waits
+/// for `Do::Release`.
+fn left_behind_counting(
+    name: &str,
+    off: bool,
+    chats: &[(i32, &str)],
+    count: i32,
+    before: &str,
+    held: &str,
     steps: &[Do],
 ) -> Vec<String> {
     let temp = common::temp_tree(name);
@@ -251,11 +267,16 @@ fn left_behind(
         }
     };
     write(before);
+    let gate = temp.join("hold");
+    if !held.is_empty() {
+        std::fs::write(&gate, held).expect("write hold");
+    }
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+        std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
         // Reader's own, in chat 2.
         std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
@@ -284,7 +305,10 @@ fn left_behind(
     let page = text(&common::page_url("ChatListPage.qml"));
 
     for (chat, name) in chats {
-        call("older", &[1.into(), (*chat).into(), text(name)]);
+        call(
+            "older",
+            &[1.into(), (*chat).into(), text(name), count.into()],
+        );
     }
     if off {
         call("off", &[]);
@@ -304,16 +328,26 @@ fn left_behind(
         assert_eq!(call("load", &[page, 1.into()]), "ok");
     });
     let write = std::rc::Rc::new(write);
-    for &step in steps {
+    let mut waiting = !held.is_empty();
+    for &next in steps {
         let kept = std::rc::Rc::clone(&keep);
         let write = std::rc::Rc::clone(&write);
-        plan.after(2, move || {
+        let gate = gate.clone();
+        let step = move || {
             kept.borrow_mut().push(call("held", &[]));
-            match step {
+            match next {
                 Do::Script(lines) => write(lines),
+                Do::Release => std::fs::remove_file(&gate).expect("let answer go"),
                 Do::Swipe(chat) => drop(call("swipe", &[1.into(), chat.into()])),
             }
-        });
+        };
+        // Never settled while an answer is held.
+        if waiting {
+            plan.after_busy(2, step);
+        } else {
+            plan.after(2, step);
+        }
+        waiting = waiting && !matches!(next, Do::Release);
     }
     plan.after(2, move || {
         keep.borrow_mut().push(call("held", &[]));
@@ -395,6 +429,48 @@ fn a_deleted_reply_taken_over_in_a_muted_group_leaves_though_others_are_unread()
     );
     let left = "1:2 x3 Ada/  loud";
     assert_eq!(seen, [left, left, ""]);
+}
+
+/// 101 swiped away, 102 announced after it: notification counts one.
+#[test]
+fn a_reply_swiped_away_before_the_restart_is_not_said_when_the_next_is_deleted() {
+    let seen = left_behind_counting(
+        "notifications-swiped-restart",
+        false,
+        &[(2, "Ada")],
+        1,
+        "answer 2 10\nanswer 2 10\nmute 2\n",
+        "",
+        &[
+            Do::Script("edit 102 See you at 6\n"),
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let left = "1:2 x1 Ada/  loud";
+    let edited = "1:2 x1 chat 2/Ada Lovelace: See you at 6 ";
+    assert_eq!(seen, [left, edited, ""]);
+}
+
+/// 101 up, 102 arrives before the takeover is read: both told of.
+#[test]
+fn a_reply_that_comes_as_the_list_starts_does_not_push_out_the_one_up() {
+    let seen = left_behind_counting(
+        "notifications-left-and-new",
+        false,
+        &[(2, "Ada")],
+        1,
+        "answer 2 10\nmute 2\n",
+        "get_chatlist_entries",
+        &[
+            Do::Script("answer 2 10\n"),
+            Do::Release,
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let up = "1:2 x1 Ada/  loud";
+    let new = "1:2 x2 chat 2/Ada Lovelace: message 102  loud";
+    let own = "1:2 x1 chat 2/Ada Lovelace: message 101 ";
+    assert_eq!(seen, [up, up, new, own]);
 }
 
 #[test]

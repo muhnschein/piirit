@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Hlasová zpráva</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3945,23 +3937,6 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Tato hlasová zpráva se přepíše, když se telefon bude nabíjet.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Přepis je pozastaven, dokud je zapnutý úsporný režim.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Čeká se na přepis jiných hlasových zpráv.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Stahování řečového modelu… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Přepisování… %1%</translation>
@@ -3981,12 +3956,8 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Přepsat</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Přepsat nyní</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3998,10 +3969,6 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <translation>Zobrazit vše</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Baterie musí být nabitá alespoň na 50 %.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Přepisování…</translation>
@@ -4009,6 +3976,16 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Řečový model se nepodařilo stáhnout.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Čeká se…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Stahování řečového modelu… %1%</translation>
     </message>
 </context>
 <context>

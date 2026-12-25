@@ -165,6 +165,44 @@ const PROBE_QML: &str = r"
             leaveAndOpen()
             messages().draft_more.connect(tap)
         }
+        // As `reopenSmallAttachAndTapLater`, left in between, `words` typed as caption.
+        function leaveUnseenAndTap(words) {
+            typeAnew()
+            field().text = words
+            loader.item.height = 150
+            loader.item.attach('/nowhere/look.jpg')
+            messages().draft_more.connect(function () {
+                loader.item.storeDraft()
+                Qt.callLater(function () {
+                    leaveAndOpen()
+                    // Words not at core yet are there at once.
+                    if (field().text.length > 0) { tap() } else { messages().draft_more.connect(tap) }
+                })
+            })
+        }
+        function leaveUnseenDraftAndTap() { leaveUnseenAndTap('') }
+        function leaveUnseenBelowCaptionAndTap() { leaveUnseenAndTap('on my way') }
+        // Reopened and left before the draft landed.
+        function leavePhotoTwiceReopenAndTap() {
+            loader.item.attach('/nowhere/look.jpg')
+            leaveAndOpen()
+            leaveAndOpen()
+            messages().draft_more.connect(tap)
+        }
+        // While a send is out: next photo and its caption.
+        function nextPhotoLeaveAndOpen() {
+            field().text += '\nnext one'
+            loader.item.attach('/nowhere/look.jpg')
+            loader.item.storeDraft()
+            leaveAndOpen()
+        }
+        // Left before the draft landed.
+        function leavePhotoAtOnceAndTap() {
+            leaveAndOpen()
+            loader.item.attach('/nowhere/look.jpg')
+            leaveAndOpen()
+            messages().draft_more.connect(tap)
+        }
         function reopenTypeShareAndTap() {
             typeAnew()
             messages().draft_more.connect(function () {
@@ -419,7 +457,7 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
     // Chat opened again meanwhile: once it has read the draft, or its words are on their way.
     let seen = journal.clone();
     let opened = meanwhile.iter().any(|step| step.ends_with("AndOpen"));
-    let typed = meanwhile == ["typeOnLeaveAndOpen"];
+    let typed = meanwhile == ["typeOnLeaveAndOpen"] || meanwhile == ["nextPhotoLeaveAndOpen"];
     plan.until(1, 10, move |last| {
         let (method, times) = if typed {
             ("misc_set_draft", 1)
@@ -919,6 +957,30 @@ fn a_draft_out_of_sight_does_not_become_a_files_caption_with_time() {
 }
 
 #[test]
+fn a_draft_not_seen_is_no_caption_after_leaving_the_chat_either() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-file-left", &["leaveUnseenDraftAndTap"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_not_seen_stays_apart_from_the_caption_after_leaving_the_chat() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-below-left", &["leaveUnseenBelowCaptionAndTap"]);
+    assert_eq!(sent, ["on my way"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_is_no_caption_of_a_file_left_before_it_landed() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-file-at-once", &["leavePhotoAtOnceAndTap"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
 fn a_draft_below_what_the_field_shows_is_not_sent_along() {
     let (sent, _, stored) = sent_as_the_draft_lands("late-long", &["reopenTypeLongAndTap"]);
     assert_eq!(sent, ["one\ntwo\nthree\nfour\nfive\nsix\nseven\neight"]);
@@ -936,6 +998,30 @@ fn a_draft_too_long_for_the_field_can_be_sent_once_it_stands_alone() {
 fn a_photo_left_in_a_chat_is_sent_with_its_caption() {
     let (sent, field, _) = sent_as_the_draft_lands("late-caption", &["leavePhotoReopenAndTap"]);
     assert_eq!(sent, ["hello there"]);
+    assert_eq!(field, "");
+}
+
+#[test]
+fn a_photo_left_twice_is_sent_with_its_caption() {
+    let (sent, field, _) =
+        sent_as_the_draft_lands("late-caption-twice", &["leavePhotoTwiceReopenAndTap"]);
+    assert_eq!(sent, ["hello there"]);
+    assert_eq!(field, "");
+}
+
+#[test]
+fn a_photo_left_while_a_send_is_out_is_sent_with_its_caption() {
+    let (field, calls) = run(&Case {
+        name: "caption-behind-send",
+        first: "sendText",
+        held: "misc_send_msg",
+        meanwhile: &["nextPhotoLeaveAndOpen"],
+        answer: Answer::Taken,
+        after: &["tap"],
+        reopened: false,
+        state: "fieldText",
+    });
+    assert_eq!(texts_sent(&calls), ["hello there", "next one"]);
     assert_eq!(field, "");
 }
 

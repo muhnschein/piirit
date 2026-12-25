@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Balss ziņa</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3945,23 +3937,6 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Šī balss ziņa tiks atšifrēta, kad tālrunis lādēsies.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Atšifrēšana ir apturēta, kamēr ieslēgts enerģijas taupīšanas režīms.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Gaida, kamēr tiks atšifrētas citas balss ziņas.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Lejupielādē runas modeli… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Atšifrē… %1%</translation>
@@ -3981,12 +3956,8 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Atšifrēt</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Atšifrēt tagad</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3998,10 +3969,6 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
         <translation>Rādīt visu</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Akumulatora uzlādes līmenim jābūt vismaz 50%.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Atšifrē…</translation>
@@ -4009,6 +3976,16 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Runas modeli neizdevās lejupielādēt.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Gaida…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Lejupielādē runas modeli… %1%</translation>
     </message>
 </context>
 <context>

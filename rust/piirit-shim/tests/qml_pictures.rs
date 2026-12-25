@@ -479,3 +479,17 @@ fn an_office_file_without_a_stored_page_or_a_plain_picture_is_no_page() {
         "a plain picture was drawn as an office file's page"
     );
 }
+
+#[test]
+fn a_waveform_is_drawn_without_a_file() {
+    let wave = "wave?bars=0Oo&colour=%23ff0000&bar=4&step=7";
+    let (pixels, width, height) = render_picture(wave, 18, 40).expect("a waveform");
+    assert_eq!((width, height), (18, 40));
+    assert_eq!(pixels.get(20 * 18 + 15), Some(&0xffff_0000));
+    assert_eq!(pixels.get(20 * 18 + 12), Some(&0), "a gap is not clear");
+    assert!(render_picture("wave?bars=0Oo", 18, 40).is_none());
+    // Item without a size, or none a phone has.
+    for (width, height) in [(0, 40), (18, 0), (5000, 40), (18, 2000)] {
+        assert!(render_picture(wave, width, height).is_none());
+    }
+}
