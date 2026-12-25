@@ -165,6 +165,30 @@ const PROBE_QML: &str = r"
             leaveAndOpen()
             messages().draft_more.connect(tap)
         }
+        // As `reopenSmallAttachAndTapLater`, left in between, `words` typed as caption.
+        function leaveUnseenAndTap(words) {
+            typeAnew()
+            field().text = words
+            loader.item.height = 150
+            loader.item.attach('/nowhere/look.jpg')
+            messages().draft_more.connect(function () {
+                loader.item.storeDraft()
+                Qt.callLater(function () {
+                    leaveAndOpen()
+                    // Words not at core yet are there at once.
+                    if (field().text.length > 0) { tap() } else { messages().draft_more.connect(tap) }
+                })
+            })
+        }
+        function leaveUnseenDraftAndTap() { leaveUnseenAndTap('') }
+        function leaveUnseenBelowCaptionAndTap() { leaveUnseenAndTap('on my way') }
+        // Left before the draft landed.
+        function leavePhotoAtOnceAndTap() {
+            leaveAndOpen()
+            loader.item.attach('/nowhere/look.jpg')
+            leaveAndOpen()
+            messages().draft_more.connect(tap)
+        }
         function reopenTypeShareAndTap() {
             typeAnew()
             messages().draft_more.connect(function () {
@@ -914,6 +938,30 @@ fn a_file_sent_as_the_draft_lands_does_not_take_it_along() {
 fn a_draft_out_of_sight_does_not_become_a_files_caption_with_time() {
     let (sent, field, stored) =
         sent_as_the_draft_lands("late-file-long", &["reopenSmallAttachAndTapLater"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_not_seen_is_no_caption_after_leaving_the_chat_either() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-file-left", &["leaveUnseenDraftAndTap"]);
+    assert_eq!(sent, ["none"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_not_seen_stays_apart_from_the_caption_after_leaving_the_chat() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-below-left", &["leaveUnseenBelowCaptionAndTap"]);
+    assert_eq!(sent, ["on my way"]);
+    assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
+}
+
+#[test]
+fn a_draft_is_no_caption_of_a_file_left_before_it_landed() {
+    let (sent, field, stored) =
+        sent_as_the_draft_lands("late-file-at-once", &["leavePhotoAtOnceAndTap"]);
     assert_eq!(sent, ["none"]);
     assert_eq!((field.as_str(), stored.as_deref()), ("hello there", KEPT));
 }
