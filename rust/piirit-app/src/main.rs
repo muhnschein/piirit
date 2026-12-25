@@ -24,6 +24,7 @@ use qmetaobject::*;
 
 mod allocator;
 mod memory_log;
+mod thread_slots;
 mod translations;
 
 /// `PIIRIT_QML_DIR`, installed path, source tree.
@@ -52,6 +53,7 @@ fn translations_dir() -> PathBuf {
 
 fn main() {
     allocator::pin_thresholds();
+    thread_slots::stay_clear();
 
     // First, single-threaded: env for engine and H.264 encoder (iPhone calls).
     piirit_shim::prepare_media_plugins();

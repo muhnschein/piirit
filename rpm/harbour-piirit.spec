@@ -215,6 +215,11 @@ builddir=%{builddir}
 [ -x "$builddir/%{name}" ] || builddir=%{nativedir}
 install -Dm 755 "$builddir/%{name}" \
     %{buildroot}%{_bindir}/%{name}
+# Phone's compiler, linker decide: see rust/piirit-app/src/thread_slots.rs.
+readelf -lW %{buildroot}%{_bindir}/%{name} | grep -qE '^ +TLS .* 0x([48]0|[0-9a-f]{3,})$' || {
+    echo "thread-locals aligned to less than 64: Android's libraries overwrite them" >&2
+    exit 1
+}
 
 # H.264 for video calls: media plugin for Gecko, built from x264 by rust/piirit-video/build.rs.
 # Lives in %%{appdatadir}/lib (Harbour's one allowed private lib); piirit-app points Gecko at it.
