@@ -11,7 +11,7 @@ Standard: [clove](https://github.com/muhnschein/clove) §9: pinned toolchain, pe
 git submodule update --init --depth 1
 ```
 
-- Phone only: Android's graphics libraries read and write fixed words where glibc starts binary's thread-locals. Zeroed filler lies there (`rust/piirit-app/src/thread_slots.rs`); `scripts/check-thread-slots.sh` fails test and RPM build if link order moves it.
+- Phone only: Android's graphics libraries keep thread-locals where glibc starts binary's. Zeroed filler lies there (`rust/piirit-app/src/thread_slots.rs`); `scripts/check-thread-slots.sh` fails test and RPM build if link order moves it.
 - `rust/Cargo.lock` stays **v3** (v4 since cargo 1.78; SDK cargo 1.75 can't read). Modern `cargo update` rewrites silently; `ci/check-lockfile.sh` catches.
 
 ## Lints
