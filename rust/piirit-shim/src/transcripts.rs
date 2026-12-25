@@ -514,6 +514,8 @@ pub struct Transcript {
     pub permille: qt_property!(u32; NOTIFY changed),
     /// Done: transcript. Running: text so far.
     pub text: qt_property!(QString; NOTIFY changed),
+    /// Done: JSON, `[start in text, ms in clip]` per word, in order; empty if not known.
+    pub words: qt_property!(QString; NOTIFY changed),
     /// Done or other language: whisper code.
     pub language: qt_property!(QString; NOTIFY changed),
     /// Failed: why.
@@ -581,8 +583,9 @@ impl Transcript {
 
     /// Take hub's state.
     fn show(&mut self, shown: &Shown) {
-        let (text, language, error) = (
+        let (text, words, language, error) = (
             QString::from(shown.text.as_str()),
+            QString::from(shown.words.as_str()),
             QString::from(shown.language.as_str()),
             QString::from(shown.error.as_str()),
         );
@@ -590,6 +593,7 @@ impl Transcript {
             && self.manual == shown.manual
             && self.permille == shown.permille
             && self.text == text
+            && self.words == words
             && self.language == language
             && self.error == error
         {
@@ -599,6 +603,7 @@ impl Transcript {
         self.manual = shown.manual;
         self.permille = shown.permille;
         self.text = text;
+        self.words = words;
         self.language = language;
         self.error = error;
         self.changed();

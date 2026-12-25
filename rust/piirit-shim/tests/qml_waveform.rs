@@ -29,6 +29,15 @@ const PROBE_QML: &str = r"
                 probe.heard += 'mark:' + accountId + '/' + messageId + ';'
             }
         }
+        QtObject {
+            id: transcript
+            property int state: 3
+            property bool manual: false
+            property int permille: 0
+            property string text: 'So <b> & you'
+            property string words: '[[0, 0], [3, 2000], [7, 2500], [9, 4000]]'
+            property string language: 'en'
+        }
         Item { id: list }
         Loader { id: sounds }
         Loader { id: wave }
@@ -537,4 +546,48 @@ fn position_is_followed_only_while_seen_playing() {
     // Phone paused it later on, app away.
     probe.run("sounds.item.watched = false; audio().position = 4200; sounds.item.watched = true");
     assert_eq!(probe.run("sounds.item.position"), "4200");
+}
+
+#[test]
+fn words_said_so_far_are_lit() {
+    let mut probe = Probe::with_message(
+        "message.item.transcript = transcript; facts.known(1, 7, '0oo', 10000, true);
+         sounds.item.watched = true",
+    );
+    // Label's markup, highlight colour as `[`: any other stays as it is.
+    let text = "var label = find(message.item, 'transcriptText');
+        (label.textFormat === Text.StyledText ? '' : 'raw ')
+        + label.text.replace('<font color=\"#80c0ff\">', '[').replace('</font>', ']')";
+    let at = |ms: u32| format!("audio().position = {ms}; sounds.item.follow(); {text}");
+    // Sender's words stay words: escaped.
+    let plain = "So &lt;b&gt; &amp; you";
+    assert_eq!(probe.run(text), plain, "at rest");
+    probe.run("sounds.item.toggle(1, 8, 'file:///a/8.aac', list)");
+    assert_eq!(probe.run(&at(2100)), plain, "another one plays");
+    probe.run("find(message.item, 'audioPlayButton').clicked()");
+    for (ms, shown) in [
+        (0, "[So ]&lt;b&gt; &amp; you"),
+        (1999, "[So ]&lt;b&gt; &amp; you"),
+        (2000, "[So &lt;b&gt; ]&amp; you"),
+        (3999, "[So &lt;b&gt; &amp; ]you"),
+        (9000, "[So &lt;b&gt; &amp; you]"),
+    ] {
+        assert_eq!(probe.run(&at(ms)), shown, "at {ms} ms");
+    }
+    let shown = probe.run(&at(2100));
+    assert_eq!(
+        probe.run(&format!("audio().pause(); {text}")),
+        shown,
+        "paused: where it stopped"
+    );
+    // Not done yet, or transcribed by an older version.
+    for off in [
+        "transcript.state = 2",
+        "transcript.state = 3; transcript.words = ''",
+    ] {
+        assert_eq!(probe.run(&format!("{off}; {text}")), plain, "{off}");
+    }
+    probe.run("transcript.words = '[[0, 0]]'");
+    assert_eq!(probe.run(text), "[So &lt;b&gt; &amp; you]");
+    assert_eq!(probe.run(&format!("sounds.item.stop(); {text}")), plain);
 }

@@ -72,6 +72,7 @@ fn row(account: u32, msg: u32, chat: u32, state: u32, text: &str) -> store::Row 
         model: "ggml-small-q5_1.bin".into(),
         text: text.into(),
         error: String::new(),
+        words: String::new(),
         updated: 1_700_000_100,
     }
 }

@@ -64,6 +64,7 @@ fn done_row(file: &std::path::Path, text: &str) {
             model: "ggml-small-q5_1.bin".into(),
             text: text.into(),
             error: String::new(),
+            words: String::new(),
             updated: 1_700_000_100,
         })
         .expect("row");
