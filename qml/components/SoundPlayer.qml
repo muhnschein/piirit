@@ -20,8 +20,11 @@ Item {
         }
     }
 
+    /// `SoundOutput` of `key`, and those done with.
+    property Item output: null
+    property var ended: []
     /// `Audio`; null none.
-    readonly property QtObject player: output.item ? output.item.player : null
+    readonly property QtObject player: root.output ? root.output.player : null
 
     function keyOf(accountId, messageId, source) {
         return accountId + "/" + messageId + "/" + source
@@ -40,8 +43,10 @@ Item {
             root.messageId = messageId
             root.owner = owner
             // By URL: QtMultimedia loads on first play, not at app start.
-            output.setSource(Qt.resolvedUrl("SoundOutput.qml"), { source: source })
+            var made = Qt.createComponent(Qt.resolvedUrl("SoundOutput.qml"))
+            root.output = made.createObject(root, { source: source })
         }
+        teardown.restart()
         // 1: `Audio.PlayingState`; enum not declarable in headless stub.
         if (root.player.playbackState === 1) {
             root.player.pause()
@@ -51,7 +56,14 @@ Item {
     }
 
     function stop() {
-        output.setSource("")
+        if (root.output) {
+            if (root.player.playbackState === 1) {
+                root.player.pause()
+            }
+            root.ended = root.ended.concat(root.output)
+            root.output = null
+            teardown.restart()
+        }
         root.key = ""
         root.messageId = 0
         root.owner = null
@@ -71,5 +83,15 @@ Item {
         }
     }
 
-    Loader { id: output }
+    // Player taken down waits for phone's sound service, app with it; OnePlus 6's is stuck for
+    // some 4 s after every other start. Paused till no sound started or ended for a while.
+    Timer {
+        id: teardown
+        objectName: "teardown"
+        interval: 6000
+        onTriggered: {
+            root.ended.forEach(function (output) { output.destroy() })
+            root.ended = []
+        }
+    }
 }

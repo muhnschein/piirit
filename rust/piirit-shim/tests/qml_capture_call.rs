@@ -326,6 +326,21 @@ fn picture(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     let file = call("still", &[]);
     assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
 
+    // Video instead: late picture neither ends it nor is taken.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["shutter"]);
+    let old = call("still", &[]);
+    call("fire", &["takingLimit"]);
+    call("tap", &["modeOption1"]);
+    call("tap", &["shutter"]);
+    assert_eq!(
+        call("lateSaved", &[&old]),
+        NOTHING,
+        "picture ends the video"
+    );
+    assert_eq!(call("look", &[]), "running=true filming=true said=0");
+    assert_eq!(call("timer", &["stopFallback"]), "false", "video ended");
+
     // Tried again at once after a failure: same name, new picture.
     assert_eq!(call("load", &[&page]), "ok");
     call("tap", &["shutter"]);

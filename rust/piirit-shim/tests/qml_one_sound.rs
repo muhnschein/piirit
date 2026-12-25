@@ -65,6 +65,30 @@ const PROBE_QML: &str = r"
         function dropOther() { sounds.item.dropMessage(41) }
         function dropIt() { sounds.item.dropMessage(43) }
         function leave() { loader.setSource('') }
+        function unwait() { findData(sounds.item, 'teardown').stop() }
+        function quiet() {
+            var timer = findData(sounds.item, 'teardown')
+            timer.stop()
+            timer.triggered()
+        }
+        function findData(node, name) {
+            for (var i = 0; i < node.data.length; i++) {
+                if (node.data[i].objectName === name) { return node.data[i] }
+            }
+            return null
+        }
+        // Players done with, and whether they wait for `quiet`; none, nothing.
+        function players() {
+            var states = []
+            if (sounds.item.ended.length === 0) {
+                return sounds.item.children.length > (sounds.item.player ? 1 : 0) ? ' leaked' : ''
+            }
+            for (var i = 0; i < sounds.item.children.length; i++) {
+                states.push(sounds.item.children[i].player.playbackState)
+            }
+            return ' players:' + states.join(',')
+                    + (findData(sounds.item, 'teardown').running ? ' waiting' : '')
+        }
         function heard() {
             var player = sounds.item.player
             return player ? (player.playbackState === 1 ? 'playing ' : 'paused ')
@@ -73,7 +97,7 @@ const PROBE_QML: &str = r"
         }
         function report() {
             var said = heard()
-            if (!loader.item) { return said }
+            if (!loader.item) { return said + players() }
             for (var id = 41; id <= 43; id += 2) {
                 var body = row(id)
                 said += ' ' + id + ':'
@@ -81,7 +105,7 @@ const PROBE_QML: &str = r"
                                   + (find(body, 'audioPlayButton').icon.source + '').split('-').pop()
                                 : 'away')
             }
-            return said
+            return said + players()
         }
     }
 ";
@@ -138,7 +162,31 @@ fn a_voice_message_plays_on_while_its_row_is_away() {
 fn a_second_voice_message_ends_the_first() {
     assert_eq!(
         run(&["playFirst", "playSecond"])[2],
-        "playSecond: playing 43.aac 41:|play 43:|pause"
+        "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting"
+    );
+}
+
+/// Taken down while the phone's sound service is busy, a player freezes the app.
+#[test]
+fn a_player_done_with_is_paused_and_taken_down_only_once_all_is_quiet() {
+    assert_eq!(
+        run(&[
+            "playFirst",
+            "playSecond",
+            "unwait",
+            "playSecond",
+            "quiet",
+            "dropIt",
+            "quiet"
+        ])[2..],
+        [
+            "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting",
+            "unwait: playing 43.aac 41:|play 43:|pause players:2,1",
+            "playSecond: paused 43.aac 41:|play 43:|play players:2,2 waiting",
+            "quiet: paused 43.aac 41:|play 43:|play",
+            "dropIt: nothing 41:|play 43:|play players:2 waiting",
+            "quiet: nothing 41:|play 43:|play",
+        ]
     );
 }
 
@@ -149,9 +197,9 @@ fn a_sound_ends_with_its_message_or_its_list() {
         reports[2..],
         [
             "dropOther: playing 43.aac 41:|play 43:|pause",
-            "dropIt: nothing 41:|play 43:|play",
-            "playSecond: playing 43.aac 41:|play 43:|pause",
-            "leave: nothing",
+            "dropIt: nothing 41:|play 43:|play players:2 waiting",
+            "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting",
+            "leave: nothing players:2,2 waiting",
         ]
     );
 }

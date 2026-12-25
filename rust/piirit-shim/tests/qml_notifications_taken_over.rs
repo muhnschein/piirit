@@ -32,10 +32,10 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         // Newer one than chat's first, as older versions left.
-        function older(accountId, chatId, summary) {
+        function older(accountId, chatId, summary, count) {
             var note = Qt.createQmlObject('import Nemo.Notifications 1.0; Notification {}', phone)
             note.summary = summary
-            note.itemCount = 3
+            note.itemCount = count
             note.remoteActions = [{ name: 'default', iface: 'piirit.piirit',
                                     method: 'openChat', arguments: [accountId, chatId] }]
             note.setHintValue('x-nemo-feedback', 'chat,chat_exists')
@@ -151,7 +151,7 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
         assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
         call("restated", &[5.into(), text("Ada"), text("edited")]);
         look("message edited");
-        call("older", &[1.into(), 5.into(), text("Ada again")]);
+        call("older", &[1.into(), 5.into(), text("Ada again"), 3.into()]);
         assert_eq!(call("load", &[page.clone(), 1.into()]), "ok");
         call("arrived", &[5.into(), text("Ada"), text("three")]);
         look("two for one chat");
@@ -160,7 +160,7 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
         call("arrived", &[5.into(), text("Di"), text("hey")]);
         look("other profile");
         // Other profile's swiped away: stays so.
-        call("older", &[1.into(), 9.into(), text("Eli")]);
+        call("older", &[1.into(), 9.into(), text("Eli"), 3.into()]);
         assert_eq!(call("load", &[page.clone(), 2.into()]), "ok");
         call("arrived", &[5.into(), text("Di"), text("hey you")]);
         call("swipe", &[1.into(), 9.into()]);
@@ -238,6 +238,18 @@ fn left_behind(
     before: &str,
     steps: &[Do],
 ) -> Vec<String> {
+    left_behind_counting(name, off, chats, 3, before, steps)
+}
+
+/// As `left_behind`, `count` messages on each notification.
+fn left_behind_counting(
+    name: &str,
+    off: bool,
+    chats: &[(i32, &str)],
+    count: i32,
+    before: &str,
+    steps: &[Do],
+) -> Vec<String> {
     let temp = common::temp_tree(name);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let script = temp.join("script");
@@ -284,7 +296,10 @@ fn left_behind(
     let page = text(&common::page_url("ChatListPage.qml"));
 
     for (chat, name) in chats {
-        call("older", &[1.into(), (*chat).into(), text(name)]);
+        call(
+            "older",
+            &[1.into(), (*chat).into(), text(name), count.into()],
+        );
     }
     if off {
         call("off", &[]);
@@ -395,6 +410,25 @@ fn a_deleted_reply_taken_over_in_a_muted_group_leaves_though_others_are_unread()
     );
     let left = "1:2 x3 Ada/  loud";
     assert_eq!(seen, [left, left, ""]);
+}
+
+/// 101 swiped away, 102 announced after it: notification counts one.
+#[test]
+fn a_reply_swiped_away_before_the_restart_is_not_said_when_the_next_is_deleted() {
+    let seen = left_behind_counting(
+        "notifications-swiped-restart",
+        false,
+        &[(2, "Ada")],
+        1,
+        "answer 2 10\nanswer 2 10\nmute 2\n",
+        &[
+            Do::Script("edit 102 See you at 6\n"),
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let left = "1:2 x1 Ada/  loud";
+    let edited = "1:2 x1 chat 2/Ada Lovelace: See you at 6 ";
+    assert_eq!(seen, [left, edited, ""]);
 }
 
 #[test]
