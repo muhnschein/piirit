@@ -226,6 +226,8 @@ enum Do {
     Script(&'static str),
     /// Swiped away: that chat's.
     Swipe(i32),
+    /// What `left_behind_counting` holds.
+    Release,
 }
 
 /// Phone's notifications of an earlier run, one per `chats`, core up long before chat list.
@@ -238,16 +240,18 @@ fn left_behind(
     before: &str,
     steps: &[Do],
 ) -> Vec<String> {
-    left_behind_counting(name, off, chats, 3, before, steps)
+    left_behind_counting(name, off, chats, 3, before, "", steps)
 }
 
-/// As `left_behind`, `count` messages on each notification.
+/// As `left_behind`, `count` messages on each notification. `held`: core's answer to that waits
+/// for `Do::Release`.
 fn left_behind_counting(
     name: &str,
     off: bool,
     chats: &[(i32, &str)],
     count: i32,
     before: &str,
+    held: &str,
     steps: &[Do],
 ) -> Vec<String> {
     let temp = common::temp_tree(name);
@@ -263,11 +267,16 @@ fn left_behind_counting(
         }
     };
     write(before);
+    let hold = temp.join("hold");
+    if !held.is_empty() {
+        std::fs::write(&hold, held).expect("write hold");
+    }
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
         // Reader's own, in chat 2.
         std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
@@ -322,10 +331,12 @@ fn left_behind_counting(
     for &step in steps {
         let kept = std::rc::Rc::clone(&keep);
         let write = std::rc::Rc::clone(&write);
+        let hold = hold.clone();
         plan.after(2, move || {
             kept.borrow_mut().push(call("held", &[]));
             match step {
                 Do::Script(lines) => write(lines),
+                Do::Release => std::fs::remove_file(&hold).expect("let answer go"),
                 Do::Swipe(chat) => drop(call("swipe", &[1.into(), chat.into()])),
             }
         });
@@ -421,6 +432,7 @@ fn a_reply_swiped_away_before_the_restart_is_not_said_when_the_next_is_deleted()
         &[(2, "Ada")],
         1,
         "answer 2 10\nanswer 2 10\nmute 2\n",
+        "",
         &[
             Do::Script("edit 102 See you at 6\n"),
             Do::Script("delete 102\n"),
@@ -429,6 +441,28 @@ fn a_reply_swiped_away_before_the_restart_is_not_said_when_the_next_is_deleted()
     let left = "1:2 x1 Ada/  loud";
     let edited = "1:2 x1 chat 2/Ada Lovelace: See you at 6 ";
     assert_eq!(seen, [left, edited, ""]);
+}
+
+/// 101 up, 102 arrives before the takeover is read: both told of.
+#[test]
+fn a_reply_that_comes_as_the_list_starts_does_not_push_out_the_one_up() {
+    let seen = left_behind_counting(
+        "notifications-left-and-new",
+        false,
+        &[(2, "Ada")],
+        1,
+        "answer 2 10\nmute 2\n",
+        "get_chatlist_entries",
+        &[
+            Do::Script("answer 2 10\n"),
+            Do::Release,
+            Do::Script("delete 102\n"),
+        ],
+    );
+    let up = "1:2 x1 Ada/  loud";
+    let new = "1:2 x2 chat 2/Ada Lovelace: message 102  loud";
+    let own = "1:2 x1 chat 2/Ada Lovelace: message 101 ";
+    assert_eq!(seen, [up, up, new, own]);
 }
 
 #[test]
