@@ -1,6 +1,6 @@
-//! Android's graphics libraries keep their thread-locals where ours start. Own libc's fixed words:
-//! thread pointer +0 to +63 (bionic's `tls_defines.h`). Libraries' own: libhybris counts them from
-//! thread pointer +0 up, no limit (`register_soinfo_tls`). glibc puts binary's at +16.
+//! Android's graphics libraries keep thread-locals where glibc starts ours (thread pointer +16).
+//! Own libc's fixed words: +0 to +63 (bionic's `tls_defines.h`). Libraries' own: libhybris counts
+//! from +0 up, no limit (`register_soinfo_tls`). Which of them write on Jolla Phone: not known.
 
 /// Zero words where Android's lie. 126 = guess: all that phones' libraries need is not known.
 const WORDS: usize = 126;
@@ -9,7 +9,7 @@ const WORDS: usize = 126;
 /// with thread-locals of libstdc++, Qt. Checked: `scripts/check-thread-slots.sh`.
 #[repr(C, align(16))]
 struct Filler {
-    /// Zero, as in a program without thread-locals: Android's libraries read them too.
+    /// Zero: text here, and Piirit did not start on Jolla Phone. Libraries read them too (guess).
     words: [u64; WORDS],
     /// What the check looks for. Not zero, else linker sorts filler behind what is not.
     mark: [u8; 16],
