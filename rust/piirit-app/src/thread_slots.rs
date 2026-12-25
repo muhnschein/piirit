@@ -16,3 +16,18 @@ pub fn keep_filled() {
         std::hint::black_box(&filler.0);
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fills_six_words_in_every_thread() {
+        let bytes = || {
+            keep_filled();
+            FILLER.with(|filler| filler.0.len())
+        };
+        assert_eq!(bytes(), 6 * 8);
+        assert_eq!(std::thread::spawn(bytes).join().unwrap(), 6 * 8);
+    }
+}
