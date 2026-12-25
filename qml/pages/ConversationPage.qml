@@ -648,10 +648,13 @@ Page {
         })
         var file = page.attachmentPath !== page.sendFile ? page.attachmentPath : ""
         var quoted = messages.quoted_message_id !== page.sendQuoted ? messages.quoted_message_id : 0
+        // Left before draft came: caption is in there still.
+        var caption = file === page.leftFile && page.unsentWords().trim().length === 0
+                      ? page.leftCaption : page.unsent(page.seenWords(), page.sendText)
         if (file.length > 0 || quoted !== 0) {
             left.push({
                 file: file,
-                caption: page.seenWords(),
+                caption: caption,
                 quoted: quoted,
                 body: quoted !== 0 ? page.replyBody : "",
                 author: quoted !== 0 ? page.replyAuthor : ""
