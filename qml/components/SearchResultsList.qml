@@ -70,8 +70,8 @@ SilicaListView {
 
     ViewPlaceholder {
         objectName: "noResultsPlaceholder"
-        // `loaded`: hide between keystroke and answer.
-        enabled: root.search && root.search.loaded && root.search.count === 0
+        // Hidden between keystroke and answer: miss of the query before says nothing.
+        enabled: root.asked && root.search && root.search.loaded && root.search.count === 0
         text: qsTr("Nothing found")
     }
 }
