@@ -12,7 +12,7 @@ want="Android's words, see piirit-app/src/thread_slots"
 set -- $(readelf -lW "$binary" |
     sed -n 's/^ *TLS  *\(0x[0-9a-f]*\) .* \(0x[0-9a-f]*\)$/\1 \2/p')
 if [ $# -ne 2 ]; then
-    echo "check-thread-slots: FAIL no thread-locals in $binary" >&2
+    echo "check-thread-slots: FAIL readelf shows no thread-locals in $binary" >&2
     exit 1
 fi
 if [ $(($2)) -gt 16 ]; then
