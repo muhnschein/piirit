@@ -81,8 +81,8 @@ Item {
         objectName: "headerTitle"
         // No wider than text or page less margins.
         width: Math.min(implicitWidth, root.width - 2 * Theme.horizontalPageMargin)
-        // PageHeader's first-line spot; with subtitle, pair centred there. Below notch only if
-        // lines run into it (PageHeader: always); header grows by as much.
+        // PageHeader's first-line spot; with subtitle, pair centred there. Below notch only once
+        // lines ran into it (PageHeader: always); header grows by as much.
         y: root.portrait && (root._meetsNotch || root._metNotch)
            ? Math.max(root._centredY, Screen.topCutout.height) : root._centredY
         anchors {
