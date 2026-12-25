@@ -267,16 +267,16 @@ fn left_behind_counting(
         }
     };
     write(before);
-    let hold = temp.join("hold");
+    let gate = temp.join("hold");
     if !held.is_empty() {
-        std::fs::write(&hold, held).expect("write hold");
+        std::fs::write(&gate, held).expect("write hold");
     }
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+        std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
         // Reader's own, in chat 2.
         std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     }
@@ -328,18 +328,26 @@ fn left_behind_counting(
         assert_eq!(call("load", &[page, 1.into()]), "ok");
     });
     let write = std::rc::Rc::new(write);
-    for &step in steps {
+    let mut waiting = !held.is_empty();
+    for &next in steps {
         let kept = std::rc::Rc::clone(&keep);
         let write = std::rc::Rc::clone(&write);
-        let hold = hold.clone();
-        plan.after(2, move || {
+        let gate = gate.clone();
+        let step = move || {
             kept.borrow_mut().push(call("held", &[]));
-            match step {
+            match next {
                 Do::Script(lines) => write(lines),
-                Do::Release => std::fs::remove_file(&hold).expect("let answer go"),
+                Do::Release => std::fs::remove_file(&gate).expect("let answer go"),
                 Do::Swipe(chat) => drop(call("swipe", &[1.into(), chat.into()])),
             }
-        });
+        };
+        // Never settled while an answer is held.
+        if waiting {
+            plan.after_busy(2, step);
+        } else {
+            plan.after(2, step);
+        }
+        waiting = waiting && !matches!(next, Do::Release);
     }
     plan.after(2, move || {
         keep.borrow_mut().push(call("held", &[]));
