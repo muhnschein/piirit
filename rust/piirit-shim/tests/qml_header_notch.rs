@@ -125,14 +125,7 @@ fn only_a_line_long_enough_to_reach_the_notch_goes_below_it() {
         call!(qml, "setRoomForTitle");
         qml.record("second line not drawn: up", text(qml, "Ada", wide));
     });
-    probe.run();
-    assert_places(&probe);
-}
-
-/// Events run between changes. Once down, stays.
-#[test]
-fn text_changing_on_an_open_page_moves_the_header_once() {
-    let mut probe = Probe::new("header-notch-text").stubs().load(PROBE_QML);
+    // Text changes on open page, events run between: once down, stays.
     probe.after(1, |qml| {
         load(qml, "Ada", MIDDLE);
         // Emoji's markup, longer than the page, is not the name's length.
@@ -155,11 +148,7 @@ fn text_changing_on_an_open_page_moves_the_header_once() {
         qml.record("second line leaves: up", text(qml, "Ada", ""));
     });
     probe.run();
-    assert_places(&probe);
-}
-
-/// Label ends with place wanted.
-fn assert_places(probe: &Probe) {
+    // Label ends with place wanted.
     for (label, place) in probe.steps() {
         assert!(
             label.ends_with(&format!(": {place}")),
