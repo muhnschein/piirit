@@ -1184,6 +1184,9 @@ impl Owed {
             let newest = newest_messages(rpc, account_id, *chat_id, row.unread_count).await?;
             let replies = mentions(rpc, account_id, newest).await?;
             let mut replies = fresh(rpc, account_id, replies).await?;
+            // `count` leaves out those since the takeover.
+            let since = [self.told.get(chat_id), self.arrived.get(chat_id)];
+            replies.retain(|id| !since.iter().flatten().any(|later| later.contains(id)));
             // Unread before those: swiped away, not to be said again.
             let up = usize::try_from(*count).unwrap_or(usize::MAX).max(1);
             replies.drain(..replies.len().saturating_sub(up));
