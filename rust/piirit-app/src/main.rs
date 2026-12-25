@@ -53,7 +53,7 @@ fn translations_dir() -> PathBuf {
 
 fn main() {
     allocator::pin_thresholds();
-    thread_slots::stay_clear();
+    thread_slots::keep_filled();
 
     // First, single-threaded: env for engine and H.264 encoder (iPhone calls).
     piirit_shim::prepare_media_plugins();
