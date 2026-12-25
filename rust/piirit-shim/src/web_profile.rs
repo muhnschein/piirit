@@ -258,44 +258,11 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
     if apps.is_empty() {
         return Vec::new();
     }
-    let Ok(accounts) = rpc.call_unit::<Vec<u32>>("get_all_account_ids").await else {
-        return Vec::new();
-    };
-    let mut stale = Vec::new();
-    let mut asked: Vec<u32> = apps.iter().map(|(account, _)| *account).collect();
-    asked.sort_unstable();
-    asked.dedup();
-    for account in asked {
-        let messages: Vec<u32> = apps
-            .iter()
-            .filter(|(of, _)| *of == account)
-            .map(|(_, message)| *message)
-            .collect();
-        let mut existing = Vec::new();
-        if accounts.contains(&account) {
-            let mut answered = true;
-            // Per call, as transcripts sweep (`transcripts/hub.rs`).
-            for some in messages.chunks(500) {
-                match rpc
-                    .call::<_, Vec<u32>>("get_existing_msg_ids", (account, some))
-                    .await
-                {
-                    Ok(found) => existing.extend(found),
-                    Err(_) => answered = false,
-                }
-            }
-            if !answered {
-                continue;
-            }
-        }
-        stale.extend(
-            messages
-                .iter()
-                .filter(|message| !existing.contains(message))
-                .map(|message| host_of(account, *message)),
-        );
-    }
-    stale
+    crate::core::gone_messages(rpc, &apps)
+        .await
+        .into_iter()
+        .map(|(account, message)| host_of(account, message))
+        .collect()
 }
 
 #[cfg(test)]

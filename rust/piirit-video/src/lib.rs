@@ -368,48 +368,64 @@ pub fn synth(
 ///
 /// When file can't be opened, holds no sound, or sound can't be decoded.
 pub fn sound(path: &Path, rate: u32, max_samples: u64) -> Result<Vec<f32>, String> {
+    let mut samples: Vec<f32> = Vec::new();
+    sound_parts(path, rate, max_samples, |part| {
+        samples.extend_from_slice(part);
+    })?;
+    Ok(samples)
+}
+
+/// As [`sound`], in parts as decoded: a long file whole is 115 MB per half hour.
+///
+/// # Errors
+///
+/// As [`sound`].
+pub fn sound_parts<F>(path: &Path, rate: u32, max_samples: u64, sink: F) -> Result<(), String>
+where
+    F: FnMut(&[f32]),
+{
     let path = c_path(path)?;
     let rate = i32::try_from(rate).map_err(|err| format!("rate {rate}: {err}"))?;
-    let mut samples: Vec<f32> = Vec::new();
+    let mut sink = sink;
     let mut error: [c_char; ERROR_LEN] = [0; ERROR_LEN];
-    // SAFETY: as `probe`; `context` is `samples`, alive for the call, only given to `collect`.
+    // SAFETY: as `probe`; `context` is `sink`, alive for the call, only given to `collect::<F>`.
     #[allow(unsafe_code)]
     let result = unsafe {
         ffi::piirit_video_sound(
             path.as_ptr(),
             rate,
             i64::try_from(max_samples).unwrap_or(i64::MAX),
-            collect,
-            std::ptr::addr_of_mut!(samples).cast::<c_void>(),
+            collect::<F>,
+            std::ptr::addr_of_mut!(sink).cast::<c_void>(),
             error.as_mut_ptr(),
             ERROR_LEN,
         )
     };
     if result == ffi::OK {
-        Ok(samples)
+        Ok(())
     } else {
         Err(message(&error))
     }
 }
 
 /// Called by C with decoded samples.
-extern "C" fn collect(context: *mut c_void, samples: *const f32, count: i32) {
+extern "C" fn collect<F: FnMut(&[f32])>(context: *mut c_void, samples: *const f32, count: i32) {
     let Ok(count) = usize::try_from(count) else {
         return;
     };
     if samples.is_null() || count == 0 {
         return;
     }
-    // SAFETY: `context` is `sound`'s `Vec`, alive and unborrowed during the call; C passes
-    // `count` floats at `samples`, valid during the call.
+    // SAFETY: `context` is `sound_parts`'s `&mut F`, alive and unborrowed during the call; C
+    // passes `count` floats at `samples`, valid during the call.
     #[allow(unsafe_code)]
-    let (out, samples) = unsafe {
+    let (sink, samples) = unsafe {
         (
-            &mut *context.cast::<Vec<f32>>(),
+            &mut *context.cast::<F>(),
             std::slice::from_raw_parts(samples, count),
         )
     };
-    out.extend_from_slice(samples);
+    sink(samples);
 }
 
 /// Test voice message: `seconds` of 440 Hz tone, AAC at `rate` Hz, `channels`; raw ADTS

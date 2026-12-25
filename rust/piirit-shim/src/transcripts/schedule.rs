@@ -68,15 +68,6 @@ pub(crate) fn may_run(kind: Kind, conditions: &Conditions) -> bool {
     }
 }
 
-/// Job of `kind` runs only on charger under these settings.
-pub(crate) fn needs_charger(kind: Kind, conditions: &Conditions) -> bool {
-    match kind {
-        Kind::Manual => false,
-        Kind::New => conditions.mode == MODE_CHARGING,
-        Kind::Backlog => true,
-    }
-}
-
 /// Job of `kind` stays queued under these settings; else dropped (would never run).
 pub(crate) fn keeps(kind: Kind, conditions: &Conditions) -> bool {
     conditions.enabled

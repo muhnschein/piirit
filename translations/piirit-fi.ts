@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Ääniviesti</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3930,23 +3922,6 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Tämä ääniviesti litteroidaan, kun puhelin latautuu.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Litterointi on tauolla, kun virransäästötila on päällä.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Odotetaan muiden ääniviestien litterointia.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Ladataan puhemallia… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Litteroidaan… %1%</translation>
@@ -3966,12 +3941,8 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Litteroi</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Litteroi nyt</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3983,10 +3954,6 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
         <translation>Näytä kaikki</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Akun varaustason on oltava vähintään 50 %.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Litteroidaan…</translation>
@@ -3994,6 +3961,16 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Puhemallia ei voitu ladata.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Odottaa…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Ladataan puhemallia… %1%</translation>
     </message>
 </context>
 <context>

@@ -1,5 +1,5 @@
 //! Screen-ready pictures (avatar circle, tinted face, intro drawing, blurred backdrop, grey
-//! emoji, office file's stored page), drawn by QML as plain `Image` (or `StyledText` `<img>`) of
+//! emoji, office file's stored page, waveform), drawn by QML as plain `Image` (or `StyledText` `<img>`) of
 //! `image://piirit/<kind>?<recipe>` ([`Recipe`]).
 //!
 //! Not `ShaderEffect`: Sailfish Qt 5.6 (fixed 5.15) hiding a persistent-scene-graph window
@@ -71,8 +71,37 @@ cpp! {{
                      .scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
 
+    // Drawn from nothing: no file.
+    static QImage piirit_wave(const QString &query, const QSize &size) {
+        if (size.width() > 4096 || size.height() > 1024) {
+            return QImage();
+        }
+        QImage out(size, QImage::Format_ARGB32);
+        out.fill(0);
+        int width = out.width();
+        int height = out.height();
+        int stride = out.bytesPerLine() / 4;
+        uint *bits = reinterpret_cast<uint *>(out.bits());
+        bool done = rust!(PiiritPictures_wave [query: &QString as "const QString &", bits: *mut u32 as "uint *", width: i32 as "int", height: i32 as "int", stride: i32 as "int"] -> bool as "bool" {
+            let (Ok(width), Ok(height), Ok(stride)) =
+                (usize::try_from(width), usize::try_from(height), usize::try_from(stride)) else {
+                return false;
+            };
+            let (false, Some(length)) = (bits.is_null(), stride.checked_mul(height)) else {
+                return false;
+            };
+            // SAFETY: as `PiiritPictures_bake`.
+            let pixels = unsafe { std::slice::from_raw_parts_mut(bits, length) };
+            crate::sounds::drawing::draw(&query.to_string(), pixels, width, stride)
+        });
+        return done ? out : QImage();
+    }
+
     // Decode, scale, crop per recipe; pixels to Rust. Null: fallback.
     static QImage piirit_picture(const QString &id, const QSize &requested) {
+        if (id.startsWith(QLatin1String("wave?"))) {
+            return piirit_wave(id.mid(5), requested);
+        }
         QString file;
         bool own = false;
         int kind = rust!(PiiritPictures_kind [id: &QString as "const QString &", file: &mut QString as "QString &", own: &mut bool as "bool &"] -> i32 as "int" {
@@ -309,7 +338,7 @@ pub struct Colour {
 
 impl Colour {
     /// Alpha of `aarrggbb` or `#aarrggbb`, 0 to 1; `rrggbb` opaque.
-    fn alpha(text: &str) -> Option<f64> {
+    pub(crate) fn alpha(text: &str) -> Option<f64> {
         let hex = text.trim_start_matches('#');
         match hex.len() {
             6 => Self::parse(text).map(|_| 1.0),
@@ -321,7 +350,7 @@ impl Colour {
     }
 
     /// `rrggbb` or `#rrggbb`; `aarrggbb` drops its alpha.
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         let hex = text.trim_start_matches('#');
         let hex = match hex.len() {
             6 => hex,
@@ -627,7 +656,7 @@ fn unpack(pixel: u32) -> [f64; 4] {
 }
 
 /// Channels to pixel, rounding and clamping.
-fn pack(channels: [f64; 4]) -> u32 {
+pub(crate) fn pack(channels: [f64; 4]) -> u32 {
     u32::from_be_bytes(channels.map(|channel| {
         let scaled = (channel.clamp(0.0, 1.0) * 255.0).round();
         // In 0..=255 by the clamp.
@@ -639,12 +668,12 @@ fn pack(channels: [f64; 4]) -> u32 {
 
 /// Pixel count as coordinate; pictures far below 2^52 pixels.
 #[allow(clippy::cast_precision_loss)]
-fn to_f64(count: usize) -> f64 {
+pub(crate) fn to_f64(count: usize) -> f64 {
     count as f64
 }
 
 /// `encodeURIComponent` undone. `None` on broken escape or non-UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let mut rest = text.as_bytes();
     let mut out = Vec::with_capacity(rest.len());
     while let Some((&byte, after)) = rest.split_first() {

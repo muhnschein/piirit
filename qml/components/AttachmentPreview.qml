@@ -31,7 +31,6 @@ Item {
     /// Unseen: arrived while open, or unread at open. Only such GIFs autoplay.
     property bool isNew: false
     /// Sound ms if core knows (sender writes it for recordings, none for handed file), often 0.
-    /// Shown till first play builds player.
     property int durationMs: 0
     /// List moving: GIF holds frame instead of decoding on scroll thread.
     property bool scrolling: false
@@ -60,6 +59,13 @@ Item {
     property Component transcriptMaker: null
     /// Audio list: transcript folds to three lines (VoiceTranscript.compact).
     property bool compactTranscript: false
+    /// Message's sender side and time (Unix seconds): not-heard mark.
+    property bool isOutgoing: false
+    property double sentAt: 0
+    /// Sound draws its small print itself: no bubble footer (SoundAttachment.ownLine).
+    property bool ownSoundLine: false
+    /// `SoundAttachment` shown, or null: bubble's footer draws its small print.
+    readonly property Item sound: soundLoader.item
 
     /// Long press on small controls passes to row menu.
     signal menuRequested()
@@ -139,15 +145,11 @@ Item {
     readonly property bool openable: root.hasFile
                                      && (root.isPicture || root.isVideo || generic.shown)
 
-    /// `Audio.PlayingState` as value: headless QtMultimedia stub is QML, can't declare enums on
-    /// Qt 5.6; name reads `undefined` under test, button never turns to pause.
-    readonly property int playingState: 1
-
     // One renderer built; read loaded item, not Loader (empty = 0). Animation inside still,
     // not summed.
     height: (still.item ? still.item.height : 0)
             + (video.item ? video.item.height : 0)
-            + (sound.item ? sound.item.height : 0)
+            + (root.sound ? root.sound.height : 0)
             + (card.item ? card.item.height : 0)
             + (app.item ? app.item.height : 0)
             + (page.item ? page.item.height + Theme.paddingSmall : 0)
@@ -156,13 +158,6 @@ Item {
     /// Readable size.
     function readableSize(bytes) {
         return Format.readableSize(bytes)
-    }
-
-    /// m:ss from ms.
-    function clock(milliseconds) {
-        var total = Math.floor(milliseconds / 1000)
-        var seconds = total % 60
-        return Math.floor(total / 60) + ":" + (seconds < 10 ? "0" : "") + seconds
     }
 
     /// Picture height for `width`, from row's dimensions (core reads PNG/JPEG headers, model
@@ -359,147 +354,29 @@ Item {
         }
     }
 
-    // Sound played in place. Length: core's, else player's.
     Loader {
-        id: sound
+        id: soundLoader
         readonly property bool shown: root.isSound && root.hasFile
-        active: sound.shown
-        sourceComponent: Component {
-            Item {
-                id: soundRow
-                objectName: "attachmentAudio"
-                width: root.contentWidth
-                height: playerArea.height + voiceText.height
-
-                /// App's player while it has this message's sound; else null.
-                readonly property QtObject player:
-                    root.sounds !== null
-                    && root.sounds.key === root.sounds.keyOf(root.accountId, root.messageId,
-                                                             root.fileUrl)
-                    ? root.sounds.player : null
-                /// Sound length; 0 unknown.
-                readonly property int duration:
-                    soundRow.player && soundRow.player.duration > 0
-                    ? soundRow.player.duration : root.durationMs
-                readonly property int position: soundRow.player
-                                                ? soundRow.player.position : 0
-                readonly property bool playing: soundRow.player !== null
-                    && soundRow.player.playbackState === root.playingState
-
-                // Player's part of row; transcript below.
-                Item {
-                    id: playerArea
-                    width: parent.width
-                    // Labels, track fit beside theme-sized button.
-                    height: Math.max(playButton.height,
-                                     soundName.height + soundTime.height
-                                     + track.height + 2 * Theme.paddingSmall)
-                }
-
-                IconButton {
-                    id: playButton
-                    objectName: "audioPlayButton"
-                    anchors.verticalCenter: playerArea.verticalCenter
-                    icon.source: soundRow.playing
-                                 ? "image://theme/icon-m-pause"
-                                 : "image://theme/icon-m-play"
-                    onClicked: {
-                        if (root.sounds !== null) {
-                            root.sounds.toggle(root.accountId, root.messageId, root.fileUrl,
-                                               root.soundOwner)
-                        }
-                    }
-                    onPressAndHold: root.menuRequested()
-                }
-
-                Label {
-                    id: soundName
-                    objectName: "audioLabel"
-                    anchors {
-                        left: playButton.right
-                        leftMargin: Theme.paddingSmall
-                        right: parent.right
-                        top: parent.top
-                        topMargin: Theme.paddingSmall
-                    }
-                    truncationMode: TruncationMode.Fade
-                    font.pixelSize: Theme.fontSizeExtraSmall
-                    color: Theme.primaryColor
-                    textFormat: Text.PlainText
-                    text: root.viewType === "Voice"
-                          //: A recorded voice message, which has no useful file name.
-                          ? qsTr("Voice message")
-                          : root.fileName
-                }
-
-                // Position / duration once known; blank, not 0:00.
-                Label {
-                    id: soundTime
-                    objectName: "audioTime"
-                    anchors {
-                        left: soundName.left
-                        right: parent.right
-                        top: soundName.bottom
-                    }
-                    font.pixelSize: Theme.fontSizeExtraSmall
-                    color: Theme.secondaryColor
-                    textFormat: Text.PlainText
-                    text: soundRow.duration > 0
-                          ? root.clock(soundRow.position) + " / " + root.clock(soundRow.duration)
-                          : ""
-                }
-
-                Rectangle {
-                    id: track
-                    anchors {
-                        left: soundName.left
-                        right: parent.right
-                        bottom: playerArea.bottom
-                        bottomMargin: Theme.paddingSmall
-                    }
-                    height: 2
-                    color: Theme.rgba(Theme.secondaryColor, 0.3)
-
-                    Rectangle {
-                        objectName: "audioProgress"
-                        height: parent.height
-                        color: Theme.highlightColor
-                        width: soundRow.duration > 0
-                               ? parent.width * Math.min(1, soundRow.position / soundRow.duration)
-                               : 0
-                    }
-                }
-
-                // Voice only, transcription on: `root.transcript` drives it.
-                VoiceTranscript {
-                    id: voiceText
-                    objectName: "voiceTranscript"
-                    readonly property QtObject source: root.transcript
-                    y: playerArea.height
-                    width: parent.width
-                    hasFile: voiceText.source !== null
-                    transcriptState: voiceText.source !== null ? voiceText.source.state : 0
-                    manual: voiceText.source !== null && voiceText.source.manual === true
-                    needsCharger: voiceText.source !== null
-                                  && voiceText.source.needs_charger === true
-                    permille: voiceText.source !== null ? voiceText.source.permille : 0
-                    text: voiceText.source !== null ? voiceText.source.text : ""
-                    language: voiceText.source !== null ? voiceText.source.language : ""
-                    modelState: root.transcriber !== null ? root.transcriber.model_state : 0
-                    modelPermille: root.transcriber !== null
-                                   ? root.transcriber.model_permille : 0
-                    powerSaving: root.transcriber !== null
-                                 && root.transcriber.power_saving === true
-                    charging: root.transcriber !== null
-                              && root.transcriber.charger_ready === true
-                    selected: root.transcriber !== null ? root.transcriber.languages : ""
-                    compact: root.compactTranscript
-                    onTranscribeRequested: voiceText.source.transcribe(anyLanguage)
-                    onTranscribeSelectedRequested: voiceText.source.transcribe_selected()
-                    onModelRequested: root.transcriber.download_model()
-                    onStopRequested: voiceText.source.cancel()
-                }
-            }
+        active: soundLoader.shown
+        sourceComponent: SoundAttachment {
+            objectName: "attachmentAudio"
+            width: root.contentWidth
+            accountId: root.accountId
+            messageId: root.messageId
+            filePath: root.filePath
+            fileUrl: root.fileUrl
+            fileName: root.fileName
+            isVoice: root.viewType === "Voice"
+            isOutgoing: root.isOutgoing
+            sentAt: root.sentAt
+            durationMs: root.durationMs
+            player: root.sounds
+            owner: root.soundOwner
+            transcript: root.transcript
+            transcriber: root.transcriber
+            compactTranscript: root.compactTranscript
+            ownLine: root.ownSoundLine
+            onMenuRequested: root.menuRequested()
         }
     }
 

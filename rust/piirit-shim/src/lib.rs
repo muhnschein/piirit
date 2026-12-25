@@ -70,6 +70,7 @@ mod saver;
 mod search;
 mod second_device;
 mod signup;
+mod sounds;
 mod thumbnails;
 mod transcripts;
 mod transports;
@@ -114,6 +115,7 @@ pub use crate::recorder::VoiceRecorder;
 pub use crate::saver::FileSaver;
 pub use crate::search::SearchResults;
 pub use crate::second_device::SecondDevice;
+pub use crate::sounds::SoundFacts;
 pub use crate::transcripts::{
     Transcriber, Transcript, MODEL_ABSENT, MODEL_DOWNLOADING, MODEL_FAILED, MODEL_READY,
     STATE_DONE, STATE_FAILED, STATE_NONE, STATE_NO_SPEECH, STATE_OTHER_LANGUAGE, STATE_QUEUED,
@@ -145,17 +147,19 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(info), Ok(media), Ok(full)) = (
+    let (Ok(info), Ok(media), Ok(full), Ok(sounds)) = (
         std::ffi::CStr::from_bytes_with_nul(b"ChatInfo\0"),
         std::ffi::CStr::from_bytes_with_nul(b"ChatMedia\0"),
         std::ffi::CStr::from_bytes_with_nul(b"FullText\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"SoundFacts\0"),
     ) else {
         return;
     };
-    let (Ok(qr_code), Ok(qr_scanner), Ok(saver)) = (
+    let (Ok(qr_code), Ok(qr_scanner), Ok(saver), Ok(attached_file)) = (
         std::ffi::CStr::from_bytes_with_nul(b"QrCode\0"),
         std::ffi::CStr::from_bytes_with_nul(b"QrScanner\0"),
         std::ffi::CStr::from_bytes_with_nul(b"FileSaver\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0"),
     ) else {
         return;
     };
@@ -193,10 +197,7 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(attached_file), Ok(notification_hints)) = (
-        std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0"),
-        std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0"),
-    ) else {
+    let Ok(notification_hints) = std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0") else {
         return;
     };
     qmetaobject::qml_register_type::<ChatMessages>(uri, 1, 0, messages);
@@ -231,6 +232,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<ContactCard>(uri, 1, 0, contact_card);
     qmetaobject::qml_register_type::<AttachedFile>(uri, 1, 0, attached_file);
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
+    qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
 }
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,

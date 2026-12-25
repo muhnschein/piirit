@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Balso žinutė</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3945,23 +3937,6 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Ši balso žinutė bus transkribuota, kai telefonas bus kraunamas.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Transkribavimas pristabdytas, kol įjungtas energijos taupymo režimas.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Laukiama, kol bus transkribuotos kitos balso žinutės.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Atsisiunčiamas kalbos modelis… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Transkribuojama… %1%</translation>
@@ -3981,12 +3956,8 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transkribuoti</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transkribuoti dabar</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3998,10 +3969,6 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <translation>Rodyti viską</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Akumuliatoriaus įkrova turi būti bent 50 %.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Transkribuojama…</translation>
@@ -4009,6 +3976,16 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Nepavyko atsisiųsti kalbos modelio.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Laukiama…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Atsisiunčiamas kalbos modelis… %1%</translation>
     </message>
 </context>
 <context>

@@ -40,9 +40,9 @@ const BUBBLE_QML: &str = r"
         function modelState() { return '' + real.model_state }
         function bubble() {
             var v = findIn(loader.item, 'voiceTranscript')
-            return v ? v.drawn + '|' + v.status + '|' + v.buttonText : 'none'
+            return v ? v.drawn + '|' + v.status + '|' + v.actionText : 'none'
         }
-        function tap() { findIn(loader.item, 'transcriptButton').clicked(); return 'ok' }
+        function tap() { findIn(loader.item, 'soundAction').clicked(null); return 'ok' }
         function tapAll() { real.transcribe_chat(1, 2); return 'ok' }
         FIND
     }

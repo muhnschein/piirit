@@ -25,10 +25,6 @@ const PROBE_QML: &str = r"
             property string languages: 'en'
             property bool enabled: true
             property int model_state: 2
-            property int model_permille: 0
-            property bool power_saving: false
-            property bool charging: false
-            property bool charger_ready: false
             property int mode: 0
         }
 

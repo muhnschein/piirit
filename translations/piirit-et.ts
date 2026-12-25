@@ -271,14 +271,6 @@
     </message>
 </context>
 <context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Häälsõnum</translation>
-    </message>
-</context>
-<context>
     <name>AttachmentSaver</name>
     <message>
         <source>Saved to Downloads/Piirit</source>
@@ -3930,23 +3922,6 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
 <context>
     <name>VoiceTranscript</name>
     <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>See häälsõnum transkribeeritakse telefoni laadimise ajal.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Transkribeerimine on peatatud, kuni energiasäästurežiim on sees.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Ootab teiste häälsõnumite transkribeerimist.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Kõnemudeli allalaadimine… %1%</translation>
-    </message>
-    <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
         <translation>Transkribeerimine… %1%</translation>
@@ -3966,12 +3941,8 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transkribeeri</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transkribeeri kohe</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3983,10 +3954,6 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <translation>Näita kõike</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Aku laetus peab olema vähemalt 50%.</translation>
-    </message>
-    <message>
         <source>Transcribing…</source>
         <extracomment>Under a voice message while the phone turns it into text.</extracomment>
         <translation>Transkribeerimine…</translation>
@@ -3994,6 +3961,16 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     <message>
         <source>The speech model could not be downloaded.</source>
         <translation>Kõnemudelit ei õnnestunud alla laadida.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Ootel…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Kõnemudeli allalaadimine… %1%</translation>
     </message>
 </context>
 <context>

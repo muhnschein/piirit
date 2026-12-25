@@ -15,7 +15,26 @@ const PROBE_QML: &str = r"
         id: probe
         width: 540
         height: 960
-        property var steps: []
+        property string asked: ''
+        QtObject {
+            id: facts
+            signal known(int account_id, int message_id, string bars, int duration_ms, bool heard)
+            signal gone(int account_id, int message_id)
+            function look(accountId, messageId, path, sent) {
+                asked += messageId + ' ' + path.split('/').pop() + ' ' + sent + ';'
+                known(accountId, messageId, 'o', 0, false)
+            }
+            function mark_heard(accountId, messageId) {}
+        }
+        property bool followedUnseen: true
+        property string note: ''
+        // Whether position was followed in background, then not-heard marks, own message second.
+        function marks() {
+            note = followedUnseen + ' ' + asked + [41, 43].map(function (id) {
+                return find(kidOf(row(id)), 'unheardDot').visible
+            }).join()
+        }
+        function goesOn() { sounds.item.player.position += 5000 }
         ListModel { id: rows }
         Loader { id: sounds }
         Loader { id: loader; anchors.fill: parent }
@@ -23,13 +42,17 @@ const PROBE_QML: &str = r"
             for (var i = 1; i <= 80; i++) {
                 var voice = i === 41 || i === 43
                 rows.append({ message_id: i, text: voice ? '' : 'message ' + i,
-                    is_outgoing: false, is_info: false, state: 16, timestamp: 1700000000 + i,
+                    is_outgoing: i === 43, is_info: false, state: 16, timestamp: 1700000000 + i,
                     day_number: 19675, sender_name: 'Ada', sender_color: '#00875a',
                     quote_text: '', quote_author: '',
                     file_path: voice ? '/tmp/piirit-fake/' + i + '.aac' : '', file_name: '',
                     view_type: voice ? 'Voice' : 'Text', image_width: 0, image_height: 0 })
             }
             sounds.setSource(player)
+            // No window here: app counts as in background, where position isn't followed.
+            followedUnseen = sounds.item.watched
+            sounds.item.watched = true
+            sounds.item.facts = facts
             loader.setSource(list, { model: rows, sounds: sounds.item })
             loader.item.messageCount = 80
         }
@@ -51,6 +74,11 @@ const PROBE_QML: &str = r"
             }
             return null
         }
+        // Row's own item: length stands in footer, beside attachment.
+        function kidOf(body) {
+            while (body.parent !== loader.item.contentItem) { body = body.parent }
+            return body
+        }
         function toVoice() {
             loader.item.stickToBottom = false
             loader.item.positionViewAtIndex(41, ListView.Center)
@@ -62,6 +90,9 @@ const PROBE_QML: &str = r"
             sounds.item.player.position = 12000
         }
         function playSecond() { find(row(43), 'audioPlayButton').clicked() }
+        function jumpSecond() { find(row(43), 'audioWave').jumped(0.5) }
+        function endFirst() { sounds.item.player.status = 7 }
+        function breakFirst() { sounds.item.player.status = 8 }
         function dropOther() { sounds.item.dropMessage(41) }
         function dropIt() { sounds.item.dropMessage(43) }
         function leave() { loader.setSource('') }
@@ -96,12 +127,13 @@ const PROBE_QML: &str = r"
                           : 'nothing'
         }
         function report() {
+            if (note) { return note }
             var said = heard()
             if (!loader.item) { return said + players() }
             for (var id = 41; id <= 43; id += 2) {
                 var body = row(id)
                 said += ' ' + id + ':'
-                        + (body ? find(body, 'audioTime').text + '|'
+                        + (body ? find(kidOf(body), 'audioTime').text + '|'
                                   + (find(body, 'audioPlayButton').icon.source + '').split('-').pop()
                                 : 'away')
             }
@@ -146,14 +178,17 @@ fn run(steps: &[&'static str]) -> Vec<String> {
 
 #[test]
 fn a_voice_message_plays_on_while_its_row_is_away() {
+    let mut reports = run(&["playFirst", "goesOn", "scrollOn", "toVoice", "playFirst"]);
+    // Position followed by now, or not yet.
+    reports.remove(2);
     assert_eq!(
-        run(&["playFirst", "scrollOn", "toVoice", "playFirst"]),
+        reports,
         [
             "toVoice: nothing 41:|play 43:|play",
             "playFirst: playing 41.aac 41:0:12 / 1:00|pause 43:|play",
             "scrollOn: playing 41.aac 41:away 43:away",
-            "toVoice: playing 41.aac 41:0:12 / 1:00|pause 43:|play",
-            "playFirst: paused 41.aac 41:0:12 / 1:00|play 43:|play",
+            "toVoice: playing 41.aac 41:0:17 / 1:00|pause 43:|play",
+            "playFirst: paused 41.aac 41:0:17 / 1:00|play 43:|play",
         ]
     );
 }
@@ -162,7 +197,7 @@ fn a_voice_message_plays_on_while_its_row_is_away() {
 fn a_second_voice_message_ends_the_first() {
     assert_eq!(
         run(&["playFirst", "playSecond"])[2],
-        "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting"
+        "playSecond: playing 43.aac 41:|play 43:0:00|pause players:2,1 waiting"
     );
 }
 
@@ -175,17 +210,35 @@ fn a_player_done_with_is_paused_and_taken_down_only_once_all_is_quiet() {
             "playSecond",
             "unwait",
             "playSecond",
+            "unwait",
+            "jumpSecond",
             "quiet",
             "dropIt",
             "quiet"
         ])[2..],
         [
-            "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting",
-            "unwait: playing 43.aac 41:|play 43:|pause players:2,1",
-            "playSecond: paused 43.aac 41:|play 43:|play players:2,2 waiting",
-            "quiet: paused 43.aac 41:|play 43:|play",
+            "playSecond: playing 43.aac 41:|play 43:0:00|pause players:2,1 waiting",
+            "unwait: playing 43.aac 41:|play 43:0:00|pause players:2,1",
+            "playSecond: paused 43.aac 41:|play 43:0:00|play players:2,2 waiting",
+            "unwait: paused 43.aac 41:|play 43:0:00|play players:2,2",
+            "jumpSecond: playing 43.aac 41:|play 43:0:00|pause players:2,1 waiting",
+            "quiet: playing 43.aac 41:|play 43:0:00|pause",
             "dropIt: nothing 41:|play 43:|play players:2 waiting",
             "quiet: nothing 41:|play 43:|play",
+        ]
+    );
+}
+
+/// Qt reports it as playing (1) still; paused (2), it would load the file again.
+#[test]
+fn a_sound_at_its_end_or_broken_is_not_paused() {
+    assert_eq!(
+        run(&["playFirst", "endFirst", "quiet", "playFirst", "breakFirst"])[2..],
+        [
+            "endFirst: nothing 41:|play 43:|play players:1 waiting",
+            "quiet: nothing 41:|play 43:|play",
+            "playFirst: playing 41.aac 41:0:12 / 1:00|pause 43:|play",
+            "breakFirst: nothing 41:|play 43:|play players:1 waiting",
         ]
     );
 }
@@ -196,12 +249,24 @@ fn a_sound_ends_with_its_message_or_its_list() {
     assert_eq!(
         reports[2..],
         [
-            "dropOther: playing 43.aac 41:|play 43:|pause",
+            "dropOther: playing 43.aac 41:|play 43:0:00|pause",
             "dropIt: nothing 41:|play 43:|play players:2 waiting",
-            "playSecond: playing 43.aac 41:|play 43:|pause players:2,1 waiting",
+            "playSecond: playing 43.aac 41:|play 43:0:00|pause players:2,1 waiting",
             "leave: nothing players:2,2 waiting",
         ]
     );
+}
+
+#[test]
+fn a_voice_message_not_played_yet_is_marked_unless_it_is_ones_own() {
+    let marks = run(&["marks"]).pop().expect("marks");
+    assert!(
+        marks.starts_with("marks: false ") && marks.ends_with(";true,false"),
+        "{marks}"
+    );
+    for asked in ["41 41.aac 1700000041;", "43 43.aac 1700000043;"] {
+        assert!(marks.contains(asked), "{marks}");
+    }
 }
 
 /// Page over fake core; message 2 played, then deleted.

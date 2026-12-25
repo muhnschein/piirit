@@ -38,7 +38,10 @@ const PROBE_QML: &str = r"
         Loader { id: sounds }
         function load(url) {
             sounds.setSource(('' + url).replace('AttachmentPreview', 'SoundPlayer'))
-            loader.setSource(url, { contentWidth: 540, sounds: sounds.item })
+            loader.setSource(url, {
+                contentWidth: 540, accountId: 1, messageId: 7, ownSoundLine: true,
+                sounds: sounds.item
+            })
             return loader.status === Loader.Ready ? 'ok' : 'load-failed'
         }
         // One kind at a time, the way a row is handed one message.
@@ -79,13 +82,12 @@ const PROBE_QML: &str = r"
         // never drew, and the player a media pipeline.
         function built() {
             var names = ['attachmentImage', 'attachmentVideo', 'attachmentAudio',
-                         'attachmentVcard', 'attachmentApp', 'audioPlayer']
+                         'attachmentVcard', 'attachmentApp']
             var out = []
             for (var i = 0; i < names.length; i++) {
-                if (findIn(loader.item, names[i]) || findIn(sounds.item, names[i])) {
-                    out.push(names[i])
-                }
+                if (findIn(loader.item, names[i])) { out.push(names[i]) }
             }
+            if (findIn(sounds.item, 'audioPlayer')) { out.push('audioPlayer') }
             return out.join(',')
         }
         function click(name) {
@@ -287,7 +289,7 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         (*steps_ptr).push(("voice-showing", call!("showing")));
         (*steps_ptr).push((
             "voice-name",
-            call!("textOf", QString::from("audioLabel"), QString::from("text")),
+            call!("textOf", QString::from("soundAside"), QString::from("text")),
         ));
         // No duration until player has one: zero is a claim.
         (*steps_ptr).push((
@@ -323,6 +325,11 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         (*steps_ptr).push((
             "voice-paused-state",
             call!("playerOf", QString::from("playbackState")),
+        ));
+        (*steps_ptr).push(("sound", show!("Audio", "/tmp/song.mp3", "song.mp3")));
+        (*steps_ptr).push((
+            "sound-name",
+            call!("textOf", QString::from("soundAside"), QString::from("text")),
         ));
         (*steps_ptr).push(("card", show!("Vcard", "/tmp/ada.vcf", "ada.vcf")));
         (*steps_ptr).push((
@@ -636,8 +643,13 @@ fn assert_outcome(steps: &[(&str, String)]) {
 
     assert_eq!(
         value("voice-name"),
-        "Voice message",
-        "a voice message was named by its file rather than by what it is. {context}"
+        "",
+        "a voice message was named by its file, which says nothing. {context}"
+    );
+    assert_eq!(
+        value("sound-name"),
+        "song.mp3",
+        "a sound file is not named. {context}"
     );
     assert_eq!(
         value("voice-time"),
@@ -646,7 +658,7 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         value("voice-known-time"),
-        "0:00 / 1:05",
+        "1:05",
         "a voice message whose length the core knows did not say it before \
          it was played. {context}"
     );
