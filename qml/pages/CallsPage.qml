@@ -299,7 +299,8 @@ Page {
                 text: model.loaded && model.timestamp > 0
                       ? Qt.formatDate(new Date(model.timestamp * 1000),
                                       Qt.DefaultLocaleShortDate)
-                        + " " + Qt.formatTime(new Date(model.timestamp * 1000), "hh:mm")
+                        + " " + Format.formatDate(new Date(model.timestamp * 1000),
+                                                  Formatter.TimeValue)
                       : ""
             }
         }

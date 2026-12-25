@@ -98,6 +98,8 @@ const PROBE_QML: &str = r"
             loader.item.errorMessage = message
             return 'ok'
         }
+        function retry() { loader.item.run(); return loader.item.errorMessage }
+        function notSent() { findIn(loader.item, 'app').not_sent(); return 'ok' }
         // Engine taking the view, some time after the page made it: only
         // now do messages to frame scripts get through.
         function initialize() {
@@ -149,7 +151,12 @@ const PROBE_QML: &str = r"
             var view = findIn(loader.item, 'webxdcView')
             if (!view) { return 'missing:webxdcView' }
             view.recvAsyncMessage('piirit:unguarded', {})
-            return '' + view.url + '|' + loader.item.errorMessage
+            // Blank page in the app's place loads too.
+            loader.item.drew = true
+            return '' + view.url + '|' + view.opacity + '|'
+                   + findIn(loader.item, 'webxdcWaiting').visible + '|'
+                   + findIn(loader.item, 'webxdcWaiting').text + '|'
+                   + findIn(loader.item, 'errorBanner').text
         }
         function frames() {
             var view = findIn(loader.item, 'webxdcView')
@@ -321,8 +328,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             "serving-said",
             call!("get", QString::from("webxdcWaiting"), QString::from("text"))
         );
-        // Reason shown on page: banner clears itself in seconds; a never-drawn view would say
-        // nothing.
+        // Reason in the page's middle; banner empty until app draws.
         record!(
             "failed",
             call!("fail", QString::from("cannot serve the app: no such file"))
@@ -340,10 +346,20 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             )
         );
         record!(
+            "failed-banner",
+            call!("get", QString::from("errorBanner"), QString::from("text"))
+        );
+        record!(
             "failed-busy",
             call!("get", QString::from("webxdcBusy"), QString::from("running"))
         );
-        record!("cleared", call!("fail", QString::from("")));
+        // Banner clears its text in seconds: reason stays out of it until app is there.
+        record!(
+            "failed-banner",
+            call!("get", QString::from("errorBanner"), QString::from("text"))
+        );
+        // Core back: tried anew, reason gone.
+        record!("retried", call!("retry"));
         // Address came before engine took view: sweep not lost to it.
         record!("initialized", call!("initialize"));
         // The engine says it has the app.
@@ -366,6 +382,12 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         );
         record!(
             "banner",
+            call!("get", QString::from("errorBanner"), QString::from("text"))
+        );
+        // Update refused under a running app: said over it.
+        record!("not-sent", call!("notSent"));
+        record!(
+            "not-sent-banner",
             call!("get", QString::from("errorBanner"), QString::from("text"))
         );
         // Off its own address, back home.
@@ -479,7 +501,22 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
                 call!("get", QString::from("webxdcView"), QString::from("url"))
             );
             // A window kept WebRTC: app gone, reason shown.
+            call!("arrived");
             record!("unguarded", call!("unguard"));
+            // App drawn before, core back after: reason stays, on page.
+            record!("unguarded-retried", call!("retry"));
+            record!(
+                "unguarded-said",
+                call!(
+                    "get",
+                    QString::from("webxdcWaiting"),
+                    QString::from("visible")
+                )
+            );
+            record!(
+                "unguarded-banner",
+                call!("get", QString::from("errorBanner"), QString::from("text"))
+            );
             record!(
                 "empty",
                 call!(
@@ -579,9 +616,9 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     );
     assert_eq!(
         value("unguarded"),
-        "about:blank|Piirit could not block this app's internet access.",
+        "about:blank|0|true|Piirit could not block this app's internet access.|",
         "a view the guard reported as still holding WebRTC kept its app, or \
-         said nothing. {context}"
+         did not say so for good. {context}"
     );
     assert_eq!(
         value("unguarded-url"),
@@ -623,6 +660,20 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the page did not say it was working while the app had drawn \
          nothing. {context}"
     );
+    let blocked = "Piirit could not block this app's internet access.";
+    for (label, want) in [
+        ("failed-banner", ""),
+        ("retried", ""),
+        (
+            "not-sent-banner",
+            "The app could not send your last change.",
+        ),
+        ("unguarded-retried", blocked),
+        ("unguarded-said", "true"),
+        ("unguarded-banner", ""),
+    ] {
+        assert_eq!(value(label), want, "{label}. {context}");
+    }
     assert_eq!(value("failed"), "ok", "the page took no reason. {context}");
     assert_eq!(
         value("failed-said"),
@@ -636,15 +687,15 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         "the reason an app will not open is not on the screen. {context}"
     );
     assert_eq!(
+        value("failed-banner"),
+        "",
+        "the banner takes the reason with it as it clears itself. {context}"
+    );
+    assert_eq!(
         value("failed-busy"),
         "false",
         "the page is still saying it is working on an app that failed. \
          {context}"
-    );
-    assert_eq!(
-        value("cleared"),
-        "ok",
-        "the reason did not clear. {context}"
     );
     assert_eq!(value("initialized"), "ok", "{context}");
     assert_eq!(value("arrived"), "ok", "the view did not arrive. {context}");

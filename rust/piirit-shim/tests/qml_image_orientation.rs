@@ -197,10 +197,10 @@ fn assert_outcome(steps: &[(&str, String)]) {
          its side. {context}"
     );
 
-    // 160 wide, twice as high once turned.
+    // 160 wide, twice as high once turned: as high as a bubble's picture gets.
     assert_eq!(
         value("row-height"),
-        (BUBBLE * 2).to_string(),
+        (BUBBLE * 16 / 9).to_string(),
         "the row was measured from the dimensions the core read out of the \
          file's header, which are the ones before the turn. The picture \
          fits itself into the box, so a box shaped the other way round \

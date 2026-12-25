@@ -13,6 +13,7 @@ use std::sync::{Mutex, PoisonError};
 use qmetaobject::*;
 
 use crate::chat::local_path;
+use crate::reasons;
 
 /// Copy file out of blob dir.
 ///
@@ -116,7 +117,7 @@ impl FileSaver {
                 });
             match started {
                 Ok(_) => return,
-                Err(err) => self.error(format!("could not start saving: {err}").into()),
+                Err(err) => self.error(reasons::not_saved(&err).into()),
             }
         }
         self.busy = false;
@@ -135,11 +136,8 @@ pub(crate) fn copy_into(
     name: &str,
     reuse: bool,
 ) -> Result<String, String> {
-    if source.is_empty() {
-        return Err("nothing to save".to_string());
-    }
-    if folder.is_empty() {
-        return Err("nowhere to save to".to_string());
+    if source.is_empty() || folder.is_empty() {
+        return Err(reasons::NOT_SAVED.to_string());
     }
     let source = std::path::Path::new(source);
     let name = match plain_name(name) {
@@ -148,11 +146,10 @@ pub(crate) fn copy_into(
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .filter(|name| !name.is_empty())
-            .ok_or_else(|| format!("{} has no file name", source.display()))?,
+            .ok_or(reasons::NOT_SAVED)?,
     };
     let folder = std::path::Path::new(folder);
-    std::fs::create_dir_all(folder)
-        .map_err(|err| format!("cannot create {}: {err}", folder.display()))?;
+    std::fs::create_dir_all(folder).map_err(|err| reasons::not_saved(&err))?;
     // Poisoned: safe, name re-picked.
     let _copying = COPYING.lock().unwrap_or_else(PoisonError::into_inner);
     let (target, there) = free_name(folder, &name, reuse.then_some(source));
@@ -162,11 +159,7 @@ pub(crate) fn copy_into(
     if let Err(err) = std::fs::copy(source, &target) {
         // Cut-off copy looks saved. Name was free just now, under lock: file is this copy's.
         std::fs::remove_file(&target).ok();
-        return Err(format!(
-            "cannot copy {} to {}: {err}",
-            source.display(),
-            target.display()
-        ));
+        return Err(reasons::not_saved(&err).to_string());
     }
     Ok(target.to_string_lossy().into_owned())
 }
@@ -311,7 +304,7 @@ mod tests {
         let downloads = temp.join("Downloads");
         let error = copy_into(source, &downloads.to_string_lossy(), "clip.mp4", false)
             .expect_err("copy that fails midway");
-        assert!(error.contains("cannot copy"), "{error}");
+        assert_eq!(error, crate::reasons::NOT_SAVED);
         let left: Vec<_> = std::fs::read_dir(&downloads)
             .expect("Downloads made")
             .map(|entry| entry.expect("entry").file_name())

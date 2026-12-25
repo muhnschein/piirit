@@ -33,7 +33,8 @@ trap 'rm -rf "$work"' EXIT
 
 url="https://static.crates.io/crates/qmetaobject/qmetaobject-$version.crate"
 # -L follows redirects; the two --proto flags keep every hop on HTTPS.
-if ! curl -sSfL --proto '=https' --proto-redir '=https' "$url" -o "$work/crate.tar.gz"; then
+if ! curl -sSfL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors \
+    "$url" -o "$work/crate.tar.gz"; then
     echo "vendor-check: FAIL could not fetch $url" >&2
     exit 1
 fi

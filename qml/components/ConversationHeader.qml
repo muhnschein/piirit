@@ -28,13 +28,21 @@ Item {
     /// Second line drawn: set, and room for it.
     readonly property bool showsSubtitle:
         subtitleLabel.text.length > 0
-        && titleLabel.height + subtitleLabel.height <= root.height
+        && titleLabel.height + subtitleLabel.height <= Theme.itemSizeLarge
+
+    /// Page upright, notch at its top. Landscape: Silica clears it.
+    property bool portrait: false
+
+    /// Lines centred, or pushed down below notch: header grows by that much, as PageHeader.
+    readonly property real _centredY:
+        Math.floor((Theme.itemSizeLarge - titleLabel.height
+                    - (root.showsSubtitle ? subtitleLabel.height : 0)) / 2)
 
     /// Page decides what opens.
     signal clicked()
 
     width: parent ? parent.width : 0
-    height: Theme.itemSizeLarge
+    height: Theme.itemSizeLarge + titleLabel.y - root._centredY
 
     MouseArea {
         objectName: "headerTap"
@@ -48,9 +56,7 @@ Item {
         // No wider than text or page less margins.
         width: Math.min(implicitWidth, root.width - 2 * Theme.horizontalPageMargin)
         // PageHeader's first-line spot; with subtitle, pair centred there.
-        y: root.showsSubtitle
-           ? Math.floor((root.height - height - subtitleLabel.height) / 2)
-           : Math.floor((root.height - height) / 2)
+        y: Math.max(root._centredY, root.portrait ? Screen.topCutout.height : 0)
         anchors {
             right: parent.right
             rightMargin: Theme.horizontalPageMargin

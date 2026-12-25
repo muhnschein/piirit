@@ -1,5 +1,8 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Format.js" as AppFormat
+import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -36,6 +39,9 @@ SilicaListView {
     property bool selfTalk: false
     /// Chat's profile, for voice transcripts.
     property int accountId: 0
+    /// App's `SoundPlayer`; null (tests, loaded alone): nothing plays.
+    property QtObject sounds: typeof appWindow !== "undefined" ? appWindow.sounds : null
+    Component.onDestruction: if (root.sounds) root.sounds.release(root)
     /// App-wide `Transcriber`; null (tests, loaded alone): no transcripts.
     property QtObject transcriber: typeof appWindow !== "undefined" ? appWindow.transcriber : null
     /// See AttachmentPreview.
@@ -45,6 +51,9 @@ SilicaListView {
 
     /// View moved: rows want filling (model fills only rows looked at). Component knows no core.
     signal hydrateRequested(int first, int last)
+
+    /// Topmost row on screen, as of last ask.
+    property int firstShown: 0
 
     /// Fill on-screen rows. Walks view (`indexAt` misses gaps); debounced, else flicks ask
     /// per frame.
@@ -61,6 +70,7 @@ SilicaListView {
             }
         }
         if (first >= 0) {
+            root.firstShown = first
             root.hydrateRequested(first, last)
         }
     }
@@ -117,6 +127,8 @@ SilicaListView {
     signal saveRequested(url fileUrl, string fileName)
     /// Author travels: row may be gone by build.
     signal fullTextRequested(int messageId, string author)
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Rest of a message held back by the download limit.
     signal downloadRequested(int messageId)
     /// Webxdc app tapped; page runs it.
@@ -170,7 +182,7 @@ SilicaListView {
         : ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     /// Picture/video open in PicturePage/VideoPage (ConversationPage.openAttachment),
-    /// which offer Open and Save; row menu omits them.
+    /// which offer Open and Save; row menu omits them. Not one Qt can't draw: opens as "File".
     function opensOnItsOwnPage(viewType) {
         return viewType === "Image" || viewType === "Gif"
                || viewType === "Sticker" || viewType === "Video"
@@ -206,9 +218,9 @@ SilicaListView {
         }
     }
 
-    /// View resized by a bar beside it (pinned message, picked file): Flickable keeps its top, so
-    /// newest would slide under the edge. Following view returns to end.
-    function keepEnd() {
+    // View resized (keyboard, bars, growing field): Flickable keeps its top, so newest would slide
+    // under the edge.
+    onHeightChanged: {
         if (root.following && !root.menuOpen) {
             toEnd.restart()
         }
@@ -230,8 +242,10 @@ SilicaListView {
 
     /// Releases held row, as a drag would.
     function menuOpened(row) {
-        root.openMenuRow = row
         root.releaseRow()
+        // Before menu's room counts as content below.
+        root.followIfAtNewest()
+        root.openMenuRow = row
     }
 
     /// Close open menu. Cleared first: late close answers nothing.
@@ -304,6 +318,25 @@ SilicaListView {
                 && !root.restoring && root.pendingRow < 0 && !root.nearBottom
                 && !root.menuOpen) {
             root.stickToBottom = false
+        }
+        if (!root.stickToBottom && root.nearBottom) {
+            atRest.restart()
+        }
+    }
+
+    // View came to rest near newest, not by drag (Silica's quick-scroll arrow animates `contentY`).
+    Timer {
+        id: atRest
+        interval: 100
+        onTriggered: root.followIfAtNewest()
+    }
+
+    /// Reader is at newest, however they got there: follow, as after a drag.
+    function followIfAtNewest() {
+        if (root.nearBottom && !root.held && !root.away && !root.menuOpen
+                && root.pendingRow < 0) {
+            root.stickToBottom = true
+            root.missedCount = 0
         }
     }
 
@@ -408,7 +441,10 @@ SilicaListView {
     Timer {
         id: holdDeadline
         interval: 6000
-        onTriggered: root.releaseRow()
+        onTriggered: {
+            root.releaseRow()
+            root.followIfAtNewest()
+        }
     }
 
     /// Place before a page covers this: row + top offset, for pixel-exact return. Reload or
@@ -486,6 +522,9 @@ SilicaListView {
         root.contentHeight <= root.height
         || root.contentY + root.height
            >= root.contentHeight + root.originY - root.bottomSlack
+
+    // Last step of a coarse animation: `contentYChanged` comes before this has its new value.
+    onNearBottomChanged: if (root.nearBottom && !root.stickToBottom) atRest.restart()
 
     // Settle follow state on stop.
     onMovementEnded: {
@@ -634,35 +673,44 @@ SilicaListView {
                 }
                 MenuItem {
                     objectName: "transcribeItem"
+                    /// Names, if refused or read in a language not selected; else none.
+                    readonly property var again: messageRow.transcript !== null
+                        ? Speech.readAgainIn(messageRow.transcript.state,
+                                             messageRow.transcript.language,
+                                             root.transcriber.languages) : []
                     // Not done, not under way; failed tries again.
                     visible: messageRow.transcript !== null
                              && (messageRow.transcript.state === 0
                                  || messageRow.transcript.state === 6
                                  || (messageRow.transcript.state === 1
-                                     && !messageRow.transcript.manual))
+                                     && !messageRow.transcript.manual)
+                                 || again.length > 0)
                     //: Turns a voice message into text on the phone.
-                    text: qsTr("Transcribe")
-                    onClicked: messageRow.transcript.transcribe(false)
+                    text: again.length > 0 ? Transcription.transcribeIn(again)
+                                           : qsTr("Transcribe")
+                    onClicked: again.length > 0
+                               ? messageRow.transcript.transcribe_selected()
+                               : messageRow.transcript.transcribe(false)
                 }
                 MenuItem {
                     objectName: "openItem"
                     // Files only; not pictures/videos (own page), voice (plays in row) or Webxdc
                     // while apps on.
                     visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(model.view_type)
+                             && !root.opensOnItsOwnPage(messageRow.openAs)
                              && model.view_type !== "Voice"
                              && !(root.appsEnabled
                                   && model.view_type === "Webxdc")
                     text: qsTr("Open")
                     onClicked: root.openRequested(
                                    "file://" + model.file_path, model.file_name,
-                                   model.view_type, 0, model.message_id)
+                                   messageRow.openAs, 0, model.message_id)
                 }
                 MenuItem {
                     objectName: "saveItem"
                     // Copy outside app; skipped where own page offers it.
                     visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(model.view_type)
+                             && !root.opensOnItsOwnPage(messageRow.openAs)
                     text: qsTr("Save")
                     onClicked: root.saveRequested("file://" + model.file_path,
                                                   model.file_name)
@@ -670,7 +718,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "forwardItem"
                     // Not on core notices.
-                    visible: !model.is_info
+                    visible: !model.is_info && !messageRow.heldBack
                     text: qsTr("Forward")
                     // Id read now: row may be gone by chat pick.
                     onClicked: root.forwardRequested(model.message_id)
@@ -678,7 +726,7 @@ SilicaListView {
                 MenuItem {
                     objectName: "saveMessageItem"
                     // As reference clients: not core notices, not from Saved Messages.
-                    visible: !root.selfTalk && !model.is_info
+                    visible: !root.selfTalk && !model.is_info && !messageRow.heldBack
                              && !((model.saved_message_id || 0) > 0)
                     //: Message menu: copies the message into the "Saved Messages" chat.
                     text: qsTr("Save message")
@@ -744,8 +792,12 @@ SilicaListView {
         /// Pending delete.
         readonly property bool doomed: doomedMessages.pending(model.message_id)
 
+        /// File not here yet: core would forward or save its name and size as plain text.
+        readonly property bool heldBack: (model.download_state || "Done") !== "Done"
+
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null
+        readonly property string openAs: body.item ? body.item.openAs : model.view_type
 
         /// Countdown up: answer and rebuild both raise it; second `execute` resets it.
         property bool countingDown: false
@@ -795,7 +847,8 @@ SilicaListView {
         // pending; placeholder opens nothing.
         onClicked: {
             if (body.item) {
-                body.item.tapped()
+                var at = messageRow.mapToItem(body.item, messageRow.mouseX, messageRow.mouseY)
+                body.item.tapped(at.x, at.y)
             }
         }
 
@@ -914,6 +967,8 @@ SilicaListView {
                 isFound: root.foundMessageId === model.message_id
                 deliveryState: model.state
                 sentAt: model.timestamp
+                sentOtherDay: model.day_number > 0
+                              && !AppFormat.sentOnDay(model.timestamp, model.day_number)
                 senderName: model.sender_name
                 senderColor: model.sender_color
                 showSender: root.showSender
@@ -944,6 +999,8 @@ SilicaListView {
                 accountId: root.accountId
                 messageId: model.message_id
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root
                 transcriptMaker: root.transcriptMaker
                 callState: model.call_state
                 callHasVideo: model.call_has_video
@@ -955,6 +1012,7 @@ SilicaListView {
                                                     previewWidth, model.message_id)
                 onFullTextRequested: root.fullTextRequested(model.message_id,
                                                            model.sender_name)
+                onInviteRequested: root.inviteRequested(link)
                 onAppRequested: root.appRequested(model.message_id)
                 onCallRequested: root.callRequested(model.message_id,
                                                     model.is_outgoing,

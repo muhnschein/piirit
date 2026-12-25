@@ -111,7 +111,7 @@ if [ -n "$rpm" ]; then
 fi
 if [ "$download" = 1 ]; then
     # https only, redirects too.
-    get() { curl -sSfL --proto '=https' --proto-redir '=https' "$@"; }
+    get() { curl -sSfL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors "$@"; }
     if [ -z "$version" ]; then
         version=$(get "https://api.github.com/repos/$github/releases/latest" |
             sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -1) ||

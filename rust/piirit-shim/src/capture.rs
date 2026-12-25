@@ -6,7 +6,7 @@
 //! Leftovers (chat closed mid-send, app stopped) swept at run's first `Captures` (chat list's):
 //! files over a day old here and in recoded-video dir (`video.rs`).
 
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::{Duration, SystemTime};
@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use qmetaobject::*;
 
 use crate::qr::cache_file;
+use crate::reasons;
 
 /// Captures dir in cache.
 const CAPTURES_DIR: &str = "captures";
@@ -34,8 +35,13 @@ pub struct Captures {
 
     /// Fresh path for `kind`, `extension`; dir made if absent. Empty on failure (`error`).
     pub new_path: qt_method!(fn(&mut self, kind: QString, extension: QString) -> QString),
+    /// Write `text` as a capture named `name` (shared contact: recipient sees its name); answers
+    /// path. Empty on failure (`error`).
+    pub keep: qt_method!(fn(&mut self, name: QString, text: QString) -> QString),
     /// Remove `path` if capture; else leave alone.
     pub discard: qt_method!(fn(&mut self, path: QString)),
+    /// `path` is a capture: this file only, unlike one from the gallery.
+    pub holds: qt_method!(fn(&self, path: QString) -> bool),
     /// Capture `path` renamed so its extension says what container it holds; answers path now in
     /// use. Recorder picks container itself on some phones; name goes to other people.
     pub named_by_content: qt_method!(fn(&mut self, path: QString) -> QString),
@@ -115,6 +121,26 @@ impl Captures {
         }
     }
 
+    /// Write shared text as a file.
+    pub fn keep(&mut self, name: QString, text: QString) -> QString {
+        let kept = cache_file(CAPTURES_DIR)
+            .and_then(|dir| write_named(&dir, &name.to_string(), &text.to_string()));
+        match kept {
+            Ok(path) => path.to_string_lossy().into_owned().into(),
+            Err(err) => {
+                self.error(err.into());
+                QString::default()
+            }
+        }
+    }
+
+    /// See [`Self::holds`] property.
+    #[must_use]
+    pub fn holds(&self, path: QString) -> bool {
+        let path = crate::chat::local_path(&path.to_string());
+        cache_file(CAPTURES_DIR).is_ok_and(|dir| is_capture(Path::new(&path), &dir))
+    }
+
     /// Remove a capture.
     pub fn discard(&mut self, path: QString) {
         let path = crate::chat::local_path(&path.to_string());
@@ -125,6 +151,7 @@ impl Captures {
             if let Err(err) = std::fs::remove_file(&path) {
                 eprintln!("piirit: removing capture {path}: {err}");
             }
+            crate::thumbnails::forget(&path);
         }
     }
 }
@@ -133,6 +160,56 @@ impl Captures {
 pub(crate) fn new_capture(kind: &str, extension: &str) -> Result<PathBuf, String> {
     let name = capture_name(kind, extension, now_stamp());
     cache_file(&format!("{CAPTURES_DIR}/{name}"))
+}
+
+/// Most name bytes kept: file systems take 255, `-99` and suffix on top.
+const NAME_BYTES: usize = 200;
+
+/// `text` into a new file in `dir` (made if absent) called `name`, numbered while taken: earlier
+/// one may wait on another chat's bar. Only last part of `name` counts, other app chose it.
+fn write_named(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|err| reasons::not_saved(&err))?;
+    let given = Path::new(name);
+    let extension = given
+        .extension()
+        .map(|extension| extension.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut stem = given
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().trim_start_matches('.').to_string())
+        .unwrap_or_default();
+    while stem.len() > NAME_BYTES {
+        stem.pop();
+    }
+    if stem.is_empty() {
+        stem.push_str("contact");
+    }
+    let mut number: u32 = 1;
+    loop {
+        let path = dir.join(if number == 1 {
+            format!("{stem}.{extension}")
+        } else {
+            format!("{stem}-{number}.{extension}")
+        });
+        let made = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path);
+        match made {
+            Ok(mut file) => {
+                if let Err(err) = file.write_all(text.as_bytes()) {
+                    // Cut-off copy of no use.
+                    std::fs::remove_file(&path).ok();
+                    return Err(reasons::not_saved(&err).to_string());
+                }
+                return Ok(path);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists && number < 99 => {
+                number = number.saturating_add(1);
+            }
+            Err(err) => return Err(reasons::not_saved(&err).to_string()),
+        }
+    }
 }
 
 impl Captures {
@@ -252,7 +329,7 @@ fn now_stamp() -> String {
 mod tests {
     use super::{
         capture_name, container_extension, is_capture, named_in, now_stamp, rename_by_content,
-        sweep, STALE_AFTER,
+        sweep, write_named, STALE_AFTER,
     };
 
     /// First bytes as `GStreamer`'s muxers write them.
@@ -278,6 +355,33 @@ mod tests {
         assert_eq!(container_extension(b"\xff\xd8\xff\xe0\x00\x10JFIF"), None);
         assert_eq!(container_extension(b"ftyp"), None);
         assert_eq!(container_extension(b""), None);
+    }
+
+    #[test]
+    fn a_name_from_another_app_stays_in_the_directory() {
+        let dir = std::env::temp_dir().join(format!("piirit-kept-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let kept = |name: &str| {
+            let path = write_named(&dir, name, "words").expect("write");
+            assert_eq!(path.parent(), Some(dir.as_path()), "{name}");
+            assert_eq!(std::fs::read_to_string(&path).expect("read"), "words");
+            path.file_name()
+                .expect("name")
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(kept("../../etc/Ada Lovelace.vcf"), "Ada Lovelace.vcf");
+        // Taken: numbered, first one untouched.
+        assert_eq!(kept("Ada Lovelace.vcf"), "Ada Lovelace-2.vcf");
+        assert_eq!(kept("..Ada.vcf"), "Ada.vcf");
+        assert_eq!(kept("...vcf"), "contact.vcf");
+        // Over file system's 255 bytes, cut between characters.
+        let long = kept(&format!("{}.vcf", "ä".repeat(300)));
+        assert_eq!(long, format!("{}.vcf", "ä".repeat(100)));
+        // File in directory's place: reader gets a reason, not system's words.
+        let blocked = write_named(&dir.join("Ada.vcf"), "a.vcf", "words");
+        assert_eq!(blocked, Err(crate::reasons::NOT_SAVED.to_string()));
+        std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
     #[test]

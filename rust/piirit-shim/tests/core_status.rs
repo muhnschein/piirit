@@ -18,7 +18,13 @@ const PROBE_QML: &str = r"
         // single sample cannot tell 'never left ready' from 'went away and
         // came back'.
         property string trail: ''
-        ChatMessages { id: chat; account_id: 1; chat_id: 1 }
+        property string refused: ''
+        ChatMessages {
+            id: chat
+            account_id: 1
+            chat_id: 1
+            onError: refused = message
+        }
         Connections {
             target: core
             onCore_error: lastError = message
@@ -26,7 +32,7 @@ const PROBE_QML: &str = r"
         }
         function resumeIo() { core.start_account_io(1) }
         function fail() { chat.send('please fail') }
-        function report() { return lastError + '#' + core.status }
+        function report() { return lastError + '|' + refused + '#' + core.status }
         function seen() { return trail }
     }
 ";
@@ -83,7 +89,7 @@ fn a_core_failure_reaches_qml_and_a_dead_server_is_replaced() {
     let before_ptr: *mut String = std::ptr::addr_of_mut!(before_death);
     plan.until(1, 30, move |last| unsafe {
         let now = report();
-        if !now.starts_with("could not send") && !last {
+        if !now.starts_with("|could not send") && !last {
             return false;
         }
         *before_ptr = now;
@@ -123,16 +129,17 @@ fn a_core_failure_reaches_qml_and_a_dead_server_is_replaced() {
     engine.exec();
 
     assert_eq!(
-        before_death, "could not send#ready",
-        "the core's own Error event did not reach QML as a typed signal"
+        before_death, "|could not send#ready",
+        "a refused send did not say why, or core's Error event, a log line, reached the reader"
     );
     assert!(
         trail.contains("reconnecting"),
         "the server died and the app was never told: {trail:?}"
     );
     assert_eq!(
-        after_restart, "could not send#ready",
-        "the server died and nothing replaced it. Statuses seen: {trail:?}"
+        after_restart, "|could not send#ready",
+        "the server died and nothing replaced it, or core's Error event reached the reader. \
+         Statuses seen: {trail:?}"
     );
 
     // Fresh server: account files, no IO. Without resume app reads history, receives nothing:

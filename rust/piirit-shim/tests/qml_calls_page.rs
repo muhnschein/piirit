@@ -16,6 +16,7 @@ mod common;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     Item {
         id: probe
         property string asked: ''
@@ -53,6 +54,8 @@ const PROBE_QML: &str = r"
             return findIn(root, function (node) { return node.objectName === name })
         }
         function load(url) {
+            // Phone on 12-hour clock.
+            Format.lc_timeformat24h = '12'
             holder.setSource(url, { accountId: 1, chatId: 1, contactName: 'Ada <b>Lovelace</b>' })
             return holder.status === Loader.Ready ? 'ok' : 'load-failed'
         }
@@ -76,7 +79,7 @@ const PROBE_QML: &str = r"
             var row = firstRow()
             if (!row) { return 'no row' }
             return named(row, 'callTitle').text + '|' + named(row, 'callDetail').text
-                   + '|' + (named(row, 'callWhen').text.length > 0)
+                   + '|' + named(row, 'callWhen').text
         }
         function tapRow() {
             var row = firstRow()
@@ -100,6 +103,7 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
         std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
         std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
         std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "300");
+        std::env::set_var("TZ", "UTC");
     }
 
     piirit_shim::register_qml_types();
@@ -221,7 +225,7 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
     );
     let row = value("row");
     assert!(
-        row.starts_with("Incoming call|Ringing…|true"),
+        row.starts_with("Incoming call|Ringing…|") && row.ends_with(" 11:13 PM"),
         "the call's row does not say which way it went, how it stands, \
          and when: {row}. {context}"
     );

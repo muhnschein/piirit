@@ -368,6 +368,38 @@ fn every_searchable_list_marks_what_was_found() {
     );
 }
 
+/// Silica's `ValueButton` (`ComboBox` is one) has no height while a page covers its own: page
+/// measured by its column comes back at the top (#113). See components/PageColumn.qml.
+#[test]
+fn a_page_of_value_buttons_keeps_its_place_under_another_page() {
+    let holds = |text: &str| {
+        [
+            "ComboBox {",
+            "ValueButton {",
+            "QuickActionSetting {",
+            "TranscriptionWhen {",
+            "ChatNotifications {",
+            "DisappearingMessages {",
+        ]
+        .iter()
+        .any(|kind| text.lines().any(|line| line.trim() == *kind))
+    };
+    let mut kept = 0;
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read QML");
+        if !holds(&text) {
+            continue;
+        }
+        assert!(
+            !text.contains("contentHeight: column.height"),
+            "{}: use PageColumn and its pageHeight",
+            file.display()
+        );
+        kept += usize::from(text.contains("contentHeight: column.pageHeight"));
+    }
+    assert!(kept >= 9, "rule found only {kept} pages; names changed?");
+}
+
 /// Time label positions off row, not off label its width decides.
 /// `SearchResultRow` had a cycle (title width minus time label's; time label anchored to
 /// title): on device title kept natural width, long names ran off edge.
@@ -595,8 +627,9 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
 #[test]
 fn text_from_the_other_end_is_pinned_to_plain() {
     // Bindings core fills from message, contact or chat: remote input.
-    const REMOTE: [&str; 30] = [
+    const REMOTE: [&str; 31] = [
         "model.",
+        "root.caption",
         "root.messageText",
         // Search-marked name, preview (Marks.js).
         "root.marked",
@@ -740,13 +773,42 @@ fn uncompared(value: &str) -> String {
         .join(" ")
 }
 
+/// Shim's rendering holds `<tt>`, which `StyledText` skips: drawn only with code coloured.
+#[test]
+fn every_rendered_message_marks_its_code() {
+    let mut drawn = 0;
+    let mut offenders = Vec::new();
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read qml");
+        for (index, line) in text.lines().enumerate() {
+            let line = line.trim();
+            // Property's own definition, hand-over to row, test for empty.
+            if !(line.contains(".styled_text") || line.contains(".styledText"))
+                || line.starts_with("styledText:")
+                || line.contains(".length")
+            {
+                continue;
+            }
+            drawn += 1;
+            if !line.contains("Code.coloured(") {
+                offenders.push(format!("{}:{}: {line}", file.display(), index + 1));
+            }
+        }
+    }
+    assert!(drawn >= 2, "bubble and message page draw it: {drawn}");
+    assert!(
+        offenders.is_empty(),
+        "inline code not marked: {offenders:#?}"
+    );
+}
+
 /// Every label drawing someone's name draws its emoji as Twemoji (Emoji.js `inText` or
 /// `drawn`): Sailfish's font has few, so a name shows boxes on one page, pictures on next.
 /// Label's text binding must name a property its file builds from `Emoji.`.
 #[test]
 fn every_name_draws_its_emoji_as_pictures() {
     // Bindings naming a peer, chat or contact.
-    const NAMES: [&str; 7] = [
+    const NAMES: [&str; 11] = [
         "peer_name",
         "senderName",
         "quoteAuthor",
@@ -754,6 +816,11 @@ fn every_name_draws_its_emoji_as_pictures() {
         "displayName",
         "contactName",
         "vcardName",
+        "sender_name",
+        "groupName",
+        "ownName",
+        // Viewer's top line: sender, day.
+        "caption",
     ];
     let mut names = 0;
     let mut offenders = Vec::new();
@@ -811,7 +878,8 @@ fn every_name_draws_its_emoji_as_pictures() {
                 .filter_map(|above| above.trim().strip_suffix('{').map(str::trim))
                 .find(|name| name.starts_with(char::is_uppercase))
                 .unwrap_or_default();
-            if element != "Label" && element != "Text" {
+            // `NameLabel` takes `name:`; `text:` on it skips its pictures.
+            if !matches!(element, "Label" | "Text" | "NameLabel") {
                 continue;
             }
             names += 1;
@@ -1325,9 +1393,9 @@ fn the_call_view_holds_its_page_running_only_once_it_has_come_up() {
     );
 }
 
-/// Share methods in desktop file must match `ShareProvider`s in app.
+/// Share methods in desktop file must match app's D-Bus objects.
 ///
-/// Mismatch = dead sheet entry or unreached provider, phone only.
+/// Mismatch = dead sheet entry or unreached object, phone only.
 /// Sheet reads descriptions from desktop file, which no catalogue reaches: repeated in
 /// `ShareTarget.qml` under `qsTr` for `lupdate`, and must match.
 #[test]
@@ -1356,20 +1424,20 @@ fn the_share_methods_and_what_answers_them_agree() {
          the phone's share sheet at all"
     );
 
-    // App side: one provider per method. Names are literals: keep strings.
+    // App side: one object per method. Paths are literals: keep strings.
     let answered: Vec<String> = without_comments(&target)
         .lines()
         .filter_map(|line| {
             line.trim()
-                .strip_prefix("method:")
-                .map(|value| value.trim().trim_matches('"').to_string())
+                .strip_prefix("path: \"/share/")
+                .map(|value| value.trim_end_matches('"').to_string())
         })
         .collect();
     for name in &offered {
         assert!(
             answered.contains(name),
             "the desktop entry offers the share method {name:?} and no \
-             ShareProvider answers it: {answered:?}"
+             object of that path answers it: {answered:?}"
         );
         let group = format!("[X-Share Method {name}]");
         let description = block_of(&desktop, &group)
@@ -1392,7 +1460,7 @@ fn the_share_methods_and_what_answers_them_agree() {
     for name in &answered {
         assert!(
             offered.contains(name),
-            "a ShareProvider answers {name:?}, which the desktop entry does \
+            "an object answers {name:?}, which the desktop entry does \
              not offer, so nothing will ever reach it: {offered:?}"
         );
     }
@@ -1446,7 +1514,7 @@ fn a_share_to_the_closed_app_can_start_it() {
 }
 
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
-/// files only from a `Loader` (window's share target, viewer's share sheet):
+/// files only from a `Loader` (viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory
 /// as types either.
 #[test]
@@ -1863,7 +1931,7 @@ fn qml_reads_no_name_that_is_not_there() {
         "pinch",
         // MouseEvent to MouseArea handlers.
         "mouse",
-        // Text `linkActivated` argument; message bubble, message page.
+        // Text `linkActivated` argument; message page.
         "link",
         // Delegate scope.
         "model",
@@ -3166,6 +3234,48 @@ fn console_writes(source: &str) -> Vec<(usize, &str)> {
         .chain(own_word(&code, "print", &['(']).filter(|at| !code[..*at].trim_end().ends_with('.')))
         .map(|at| line_of(&code, at));
     lines_at(source, found)
+}
+
+/// Time of day comes from Silica's `Format.formatDate(when, Formatter.TimeValue)`: only it
+/// reads phone's 12/24-hour setting (#572). `Format.js` under Silica's name hides it.
+#[test]
+fn a_time_of_day_follows_the_phones_clock_setting() {
+    const OWN_FORMAT: [&str; 6] = [
+        "formatTime(",
+        "formatDateTime(",
+        "toLocaleTimeString(",
+        "toLocaleString(",
+        "h:mm",
+        "getHours(",
+    ];
+    let mut asked = 0;
+    let mut offenders = Vec::new();
+    for file in qml_and_scripts() {
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
+        let silicas = code.contains("Formatter.TimeValue");
+        asked += usize::from(silicas);
+        for (number, line) in code.lines().enumerate() {
+            if OWN_FORMAT.iter().any(|own| line.contains(own))
+                || (silicas && line.trim_end().ends_with("as Format"))
+            {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+    assert!(
+        asked >= 4,
+        "only {asked} files show a time of day; scan lost them"
+    );
+    assert!(
+        offenders.is_empty(),
+        "these write a time of day their own way, or hide Silica's `Format`:\n  {}",
+        offenders.join("\n  ")
+    );
 }
 
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").

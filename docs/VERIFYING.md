@@ -37,12 +37,18 @@ $ scripts/verify-release.sh --upstream-sdk
 ```
 
 ~5 GB more download, ~30 min more. Rootless Podman: upstream's build user is
-uid 100000, beyond the 65536 subordinate ids a user gets by default. Once:
+uid 100000, beyond the 65536 subordinate ids a user gets by default. Shared machine
+(other users in `/etc/subuid`, `/etc/subgid`): don't run this, their ranges may start inside
+the wider one; have the administrator give you 1000000 ids nobody else has. Else, once:
 
 ```
-$ sudo usermod --add-subuids 100000-599999 --add-subgids 100000-599999 $USER
+$ sudo sed -i "s/^$USER:\([0-9]*\):.*/$USER:\1:1000000/" /etc/subuid /etc/subgid
 $ podman system migrate
 ```
+
+Widens the range you have. Don't add a second one (`usermod --add-subuids`):
+Podman refuses to start when the two overlap. Added one already: delete that line
+first.
 
 ## An RPM from elsewhere
 

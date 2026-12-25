@@ -331,7 +331,8 @@ impl VoiceRecorder {
         }
         let handle = self.recorder();
         let (duration, status, state, error) = read_progress(handle);
-        if duration != self.duration_ms {
+        // Stopped: backend may say 0, page still shows length.
+        if duration != self.duration_ms && !self.finishing {
             self.duration_ms = duration;
             self.duration_changed();
         }

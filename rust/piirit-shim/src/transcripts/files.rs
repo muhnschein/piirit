@@ -1,6 +1,7 @@
 //! Where speech files live, which model to fetch.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// File name on phone.
 pub(crate) const MODEL_FILE: &str = "ggml-small-q5_1.bin";
@@ -8,6 +9,9 @@ pub(crate) const MODEL_FILE: &str = "ggml-small-q5_1.bin";
 const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin";
 const MODEL_SHA256: &str = "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
 const MODEL_BYTES: u64 = 190_085_487;
+
+/// Longest wait for data before the connection counts as dead.
+const STALL: Duration = Duration::from_secs(30);
 
 /// Engine libraries in package (Harbour: ELF `.so` only under `/usr/share/<name>/lib/`).
 const BUNDLED_LIBS: &str = "/usr/share/harbour-piirit/lib/speech";
@@ -49,6 +53,14 @@ impl ModelSpec {
             _ => pinned,
         }
     }
+}
+
+/// [`STALL`]; tests: `PIIRIT_SPEECH_STALL_MS`.
+pub(crate) fn stall() -> Duration {
+    std::env::var("PIIRIT_SPEECH_STALL_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+        .map_or(STALL, Duration::from_millis)
 }
 
 /// `speech/` beside accounts dir: `PIIRIT_ACCOUNTS_DIR`'s parent, else

@@ -9,7 +9,9 @@
 //! shown only while this writes.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use deltachat_jsonrpc::RpcClient;
 use qmetaobject::*;
@@ -56,8 +58,8 @@ pub struct Backup {
     /// Nothing written; core's words.
     pub error: qt_signal!(message: QString),
 
-    /// Reader stopped; core's refusal not a failure.
-    cancelled: bool,
+    /// Running write's: reader stopped it; core's refusal not a failure.
+    cancelled: Arc<AtomicBool>,
 }
 
 impl Backup {
@@ -77,17 +79,25 @@ impl Backup {
             self.error(QString::from("not started"));
             return;
         };
-        self.cancelled = false;
+        let asked = folder.clone();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        self.cancelled = cancelled.clone();
         self.set_permille(0);
         self.set_running(true);
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
+        let (stopped, worker) = (cancelled.clone(), runtime.clone());
         let done = queued_callback(move |result: Result<String, String>| {
+            let cancelled = stopped.load(Ordering::SeqCst);
+            // Stopped after `export` looked, before this ran: page is gone, nobody told of it.
+            if let Some(backup) = unwanted(&result, cancelled, &asked) {
+                worker.spawn(remove(backup));
+            }
             let Some(this) = ptr.as_pinned() else { return };
             this.borrow_mut().set_running(false);
-            let cancelled = this.borrow().cancelled;
             match result {
-                Ok(path) => this.borrow().written(path.into()),
+                Ok(path) if !cancelled => this.borrow().written(path.into()),
+                Ok(_) => {}
                 // Stopped write's refusal is not news.
                 Err(err) => {
                     if !cancelled {
@@ -98,7 +108,7 @@ impl Backup {
         });
 
         runtime.spawn(async move {
-            done(export(&rpc, account_id, &folder).await);
+            done(export(&rpc, account_id, &folder, &cancelled).await);
         });
     }
 
@@ -108,7 +118,7 @@ impl Backup {
             return;
         }
         // Set first: refusal answer must know who asked.
-        self.cancelled = true;
+        self.cancelled.store(true, Ordering::SeqCst);
         let account_id = self.account_id;
         let Some((rpc, runtime)) = connection() else {
             return;
@@ -159,10 +169,20 @@ impl Backup {
 
 /// Run core export into `folder`; answer with what it wrote.
 ///
-/// One new `.tar` = backup; none or several: folder.
-async fn export(rpc: &RpcClient, account_id: u32, folder: &str) -> Result<String, String> {
+/// One new `.tar` = backup; none or several: folder. Cancelled: not asked, or, stop too late,
+/// file removed (page gone, nobody told a whole profile lies there).
+async fn export(
+    rpc: &RpcClient,
+    account_id: u32,
+    folder: &str,
+    cancelled: &AtomicBool,
+) -> Result<String, String> {
     let path = folder.to_string();
     let before = off_the_runtime(move || prepare(&path)).await?;
+    // Stop sent before export: found nothing to stop.
+    if cancelled.load(Ordering::SeqCst) {
+        return Err("cancelled".to_string());
+    }
     rpc.call_untimed::<_, ()>(
         "export_backup",
         (account_id, folder, Option::<String>::None),
@@ -176,8 +196,28 @@ async fn export(rpc: &RpcClient, account_id: u32, folder: &str) -> Result<String
     }
     let mut written = written.into_iter();
     match (written.next(), written.next()) {
+        (Some(one), None) if cancelled.load(Ordering::SeqCst) => {
+            remove(one).await;
+            Err("cancelled".to_string())
+        }
         (Some(one), None) => Ok(one.to_string_lossy().into_owned()),
         _ => Ok(folder.to_string()),
+    }
+}
+
+/// Written file to delete, if write was cancelled. Never `folder` itself: `export` names it when
+/// it can't tell the file.
+fn unwanted(result: &Result<String, String>, cancelled: bool, folder: &str) -> Option<PathBuf> {
+    match result {
+        Ok(path) if cancelled && path != folder => Some(PathBuf::from(path)),
+        _ => None,
+    }
+}
+
+/// Delete a cancelled backup.
+async fn remove(backup: PathBuf) {
+    if let Err(err) = off_the_runtime(move || discard(&backup)).await {
+        eprintln!("piirit: removing a cancelled backup: {err}");
     }
 }
 
@@ -200,8 +240,13 @@ where
 ///
 /// Core makes it too, but late: fail now, not after a minute. Plain fn for `off_the_runtime`.
 fn prepare(folder: &str) -> Result<BTreeSet<PathBuf>, String> {
-    std::fs::create_dir_all(folder).map_err(|err| format!("cannot use {folder}: {err}"))?;
+    std::fs::create_dir_all(folder).map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(tars_in(folder))
+}
+
+/// Delete backup nobody wants. Plain fn for `off_the_runtime`.
+fn discard(backup: &Path) -> Result<(), String> {
+    std::fs::remove_file(backup).map_err(|err| err.to_string())
 }
 
 /// `.tar` files in folder; none if unreadable.
@@ -218,7 +263,46 @@ fn tars_in(folder: &str) -> BTreeSet<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::tars_in;
+    use std::sync::atomic::AtomicBool;
+
+    use deltachat_jsonrpc::RpcClient;
+
+    use super::{export, tars_in, unwanted};
+
+    /// Server notes that it was asked anything, then dies.
+    #[test]
+    #[allow(clippy::expect_used)]
+    fn a_write_cancelled_before_the_folder_is_ready_is_never_asked_for() {
+        let folder = std::env::temp_dir().join(format!("piirit-unasked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("create the folder");
+        let asked = folder.join("asked");
+        let result = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .expect("a runtime")
+            .block_on(async {
+                let script = r#"read -r line && echo "$line" > "$0""#;
+                let server = ["-c".as_ref(), script.as_ref(), asked.as_os_str()];
+                let rpc = RpcClient::spawn("sh", server).await.expect("a server");
+                export(&rpc, 1, &folder.to_string_lossy(), &AtomicBool::new(true)).await
+            });
+        assert_eq!(result, Err("cancelled".to_string()));
+        assert!(!asked.exists(), "the cancelled export still went out");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Reader taps Cancel while "written" is on its way to the page.
+    #[test]
+    fn a_backup_cancelled_as_it_ends_is_the_file_to_delete() {
+        let written = Ok("/documents/one.tar".to_string());
+        let gone = unwanted(&written, true, "/documents");
+        assert_eq!(gone, Some("/documents/one.tar".into()));
+        assert_eq!(unwanted(&written, false, "/documents"), None);
+        let folder = Ok("/documents".to_string());
+        assert_eq!(unwanted(&folder, true, "/documents"), None);
+    }
 
     #[test]
     fn a_folder_that_is_not_there_holds_no_backups() {

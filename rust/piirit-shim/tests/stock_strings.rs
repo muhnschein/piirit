@@ -157,6 +157,9 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
         "the window handed over {entries} stock strings, not the table. {context}"
     );
     assert_eq!(table["3"], "Draft", "{context}");
+    // Live location's start and end (#603).
+    assert_eq!(table["64"], "Location streaming enabled.", "{context}");
+    assert_eq!(table["65"], "Location streaming disabled.", "{context}");
     assert_eq!(table["129"], "Member %1$s added by %2$s.", "{context}");
     assert_eq!(table["250"], NO_MORE_UNENCRYPTED, "{context}");
 

@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "Phone.js" as Phone
 
 // Stub: device-only Notification. Records raise and take-down. Same idea as
 // tests/silica-stubs/Sailfish/Silica.
@@ -34,9 +35,23 @@ QtObject {
             bannerCount += 1
         }
         // Real one allocates id on first publish, reuses it.
-        if (replacesId === 0) {
-            replacesId = publishCount
-        }
+        Phone.show(this)
+    }
+
+    // Real one: C++ only (NotificationHints calls it).
+    property var hints: ({})
+    function setHintValue(hint, value) {
+        hints[hint] = value
+    }
+
+    Component.onCompleted: Phone.objects.push(this)
+    Component.onDestruction: {
+        var gone = Phone.objects.indexOf(this)
+        Phone.objects.splice(gone, 1)
+    }
+
+    function notifications() {
+        return Phone.list(Qt.createComponent("Notification.qml"))
     }
 
     // Real one: platform took it down (reason: 0 expired, 1 dismissed by user, 2 closed).
@@ -47,14 +62,17 @@ QtObject {
         if (replacesId === 0) {
             return
         }
-        isPublished = false
-        closed(reason)
-        replacesId = 0
+        Phone.takeDown(replacesId, reason)
     }
 
     function close() {
         isPublished = false
         closeCount += 1
+        // Own `closed` stays silent: id goes first.
+        var id = replacesId
         replacesId = 0
+        if (id !== 0) {
+            Phone.takeDown(id, 2)
+        }
     }
 }

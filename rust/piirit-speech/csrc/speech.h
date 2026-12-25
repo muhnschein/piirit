@@ -22,14 +22,38 @@ extern "C" {
 
 struct piirit_speech;
 
+/* Part of clip decoded by itself: 30 s at most, whisper's own window. */
+struct piirit_speech_window {
+    int32_t start;
+    int32_t n_samples;
+    /* Encoder positions (1500 = 30 s). */
+    int32_t audio_ctx;
+};
+
+/* Detector afresh on `n_samples` from `start`: `n` probabilities, valid till next
+ * use; NULL if stopped or failed. */
+struct piirit_speech_ear {
+    void *context;
+    const float *(*listen)(void *context, int32_t start, int32_t n_samples, int32_t *n);
+};
+
+/* Windows to transcribe, in order; none stops. Valid till run returns. */
+struct piirit_speech_plan {
+    const struct piirit_speech_window *windows;
+    int32_t n_windows;
+    /* Window language is detected on. */
+    int32_t clearest;
+};
+
 /* Called on the running thread. */
 struct piirit_speech_hooks {
     void *context;
-    /* Once, first: highest speech probability (Silero VAD) in any 32 ms of
-     * clip. Zero stops. */
-    int32_t (*heard)(void *context, float speech);
-    /* Once, from first 30 s: probability per language (`n` codes). Index to
-     * transcribe in, or negative to stop. */
+    /* Once, first: speech probability (Silero VAD) of each of clip's `n` 32 ms,
+     * valid till `ear` is used. */
+    struct piirit_speech_plan (*plan)(void *context, const float *speech, int32_t n,
+                                      const struct piirit_speech_ear *ear);
+    /* Once, from plan's clearest window: probability per language (`n` codes).
+     * Index to transcribe in, or negative to stop. */
     int32_t (*choose)(void *context, const char *const *codes,
                       const float *probs, int32_t n);
     /* 0..=1000. */
@@ -50,8 +74,6 @@ struct piirit_speech_job {
     int32_t threads;
     /* Calling thread to lowest priority, for good. */
     int32_t background;
-    /* Encoder positions (1500 = 30 s); 0 = model's. */
-    int32_t audio_ctx;
 };
 
 /* `model`: whisper, `vad_model`: Silero VAD, both ggml. NULL on failure, reason
@@ -62,12 +84,13 @@ struct piirit_speech *piirit_speech_load(const char *model, const char *vad_mode
 void piirit_speech_free(struct piirit_speech *speech);
 
 /* Pins and may lower calling thread for good: call on a thread of its own.
- * Spoken language's code to `language`. */
-int piirit_speech_run(struct piirit_speech *speech,
-                      const struct piirit_speech_job *job,
-                      const struct piirit_speech_hooks *hooks,
-                      char *language, size_t language_len,
-                      char *error, size_t error_len);
+ * Spoken language's code to `language`. Structs changed: new name, as an app updated while
+ * running loads new library with its own old ones. */
+int piirit_speech_run_windows(struct piirit_speech *speech,
+                              const struct piirit_speech_job *job,
+                              const struct piirit_speech_hooks *hooks,
+                              char *language, size_t language_len,
+                              char *error, size_t error_len);
 
 #ifdef __cplusplus
 }

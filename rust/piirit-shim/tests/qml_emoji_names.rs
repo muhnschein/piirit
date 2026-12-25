@@ -1,5 +1,6 @@
 //! Emoji in names (chat list, contact rows, search hit titles, chat header, contact and group
-//! page name, sender in bubble and quote, contact request bar) drawn as Twemoji, as bubbles
+//! page name, sender in bubble and quote, contact request bar, viewer's top line, questions
+//! naming a group) drawn as Twemoji, as bubbles
 //! draw them, colour muted (not grey as subtitles): Sailfish's font has few. Pinned per
 //! component: name with emoji is escaped `StyledText` with `<img>` of shipped picture, search
 //! marks kept, app's own mail mark left the font's; name without stays plain. Name field (`TextField`, no pictures) drawn by a
@@ -218,6 +219,20 @@ fn names_draw_their_emoji_as_twemoji() {
             "shown": true, "chatName": "Dee 🦊"
         });
         label!("request-text", "requestText");
+
+        // Lines with a name in them.
+        load!("viewer", component("ViewerOverlay.qml"), {
+            "caption": "Anna 🌻 <b>, 23/12/2026"
+        });
+        label!("viewer-caption", "caption");
+        set!("caption", QString::from("Anna <b>, 23/12/2026"));
+        label!("viewer-plain", "caption");
+        load!("leave", common::page_url("LeaveGroupDialog.qml"), { "groupName": "Team 🌻" });
+        label!("leave-text", "leaveText");
+        load!("decline", common::page_url("DeleteGroupRequestDialog.qml"), {
+            "groupName": "Team 🌻"
+        });
+        label!("decline-text", "deleteGroupText");
     });
     plan.after(1, move || unsafe {
         (*engine_ptr).quit();
@@ -229,7 +244,8 @@ fn names_draw_their_emoji_as_twemoji() {
     let value = |label: &str| common::value_of(&steps, label).to_string();
     let context = format!("steps: {steps:?}");
     for which in [
-        "chat", "contact", "result", "header", "field", "fallback", "bubble", "request",
+        "chat", "contact", "result", "header", "field", "fallback", "bubble", "request", "viewer",
+        "leave", "decline",
     ] {
         assert_eq!(
             value(&format!("{which}-load")),
@@ -322,5 +338,21 @@ fn names_draw_their_emoji_as_twemoji() {
         value("request-text")
             .starts_with(&format!("styled:Dee&nbsp;{}&nbsp;isn", img("1f98a", 12.0))),
         "the contact request bar's name loses its pictures. {context}"
+    );
+    assert_eq!(
+        (value("viewer-caption"), value("viewer-plain")),
+        (
+            format!(
+                "styled:Anna&nbsp;{}&nbsp;&lt;b&gt;, 23/12/2026",
+                img("1f33b", 12.0)
+            ),
+            "plain:Anna <b>, 23/12/2026".to_string()
+        ),
+        "the viewer's top line loses its pictures, or its name became markup. {context}"
+    );
+    let team = format!("Team&nbsp;{}", img("1f33b", 16.0));
+    assert!(
+        value("leave-text").contains(&team) && value("decline-text").contains(&team),
+        "a group's name in a question loses its pictures. {context}"
     );
 }

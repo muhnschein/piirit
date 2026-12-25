@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>இன்னும் தொடர்புகள் இல்லை</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>யாரும் பொருந்தவில்லை</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -374,7 +378,11 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>இந்த தொடர்பை முடக்கவா ?</translation>
+        <translation>இந்தத் தொடர்பைத் தடுக்கவா?
+
+தடுக்கப்பட்ட தொடர்புகளின் நேரடிச் செய்திகளும் அவர்கள் உருவாக்கிய குழுக்களும் காட்டப்படாது.
+
+தடுக்கப்பட்ட தொடர்புகள் உள்ள மற்ற குழுக்களில் அவர்களின் செய்திகள் தொடர்ந்து காட்டப்படும்.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
@@ -409,7 +417,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Blocked contacts</source>
-        <translation>தடுக்கபட்ட தொடர்புகள்</translation>
+        <translation>தடுக்கப்பட்ட தொடர்புகள்</translation>
     </message>
     <message>
         <source>Blocked contacts will appear here.</source>
@@ -499,6 +507,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>உள்வரும் வீடியோ அழைப்பு</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>கேமரா கிடைக்கவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -792,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>அறிவிப்புகள்</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>வெளியேறி நீக்கு</translation>
     </message>
 </context>
 <context>
@@ -1109,6 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>அசல் செய்தி கிடைக்கவில்லை</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>சேனல்</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1336,6 +1359,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>இது அழைப்புக் குறியீடோ அழைப்பு இணைப்போ அல்ல.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>சிலரைச் சேர்க்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>கோப்பைச் சேமிக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>சேமிப்பிடம் நிரம்பியுள்ளதால் கோப்பைச் சேமிக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit தயாராக இல்லை. மீண்டும் முயலுங்கள் அல்லது Piirit-ஐ மறுதொடக்கம் செய்யுங்கள்.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>பதில் வரவில்லை. மீண்டும் முயல்வதற்கு முன் வேலை முடிந்ததா எனச் சரிபாருங்கள்.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>எதுவும் பதிவாகவில்லை.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>சேமிப்பிடம் நிரம்பியுள்ளது.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>சேவையகத்துடன் இணைக்க முடியவில்லை. உங்கள் இணைய இணைப்பைச் சரிபார்க்கவும்.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1395,6 +1460,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>இந்தத் தொலைபேசியால் இந்த வீடியோவைக் காட்ட முடியாது.</translation>
     </message>
 </context>
 <context>
@@ -1457,6 +1527,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>அமைப்புகள்</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>சேனலிலிருந்து வெளியேறு</translation>
     </message>
 </context>
 <context>
@@ -1532,6 +1607,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>&quot;%1&quot; குழுவில் சேர விரும்புகிறீர்களா?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>&quot;%1&quot; சேனலில் சேர விரும்புகிறீர்களா?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 உடன் அரட்டையடிக்கவா?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>இது உங்கள் சொந்த அழைப்பு இணைப்பு.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1549,6 +1649,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 விட்டு விலகவா? உங்களை மீண்டும் சேர்க்க உறுப்பினரால் மட்டுமே முடியும்.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>சேனலிலிருந்து வெளியேறு</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 சேனலை விட்டு விலகவா? மீண்டும் சேர அதன் அழைப்பு தேவைப்படும்.</translation>
     </message>
 </context>
 <context>
@@ -1912,6 +2021,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>தொடர்பைச் சேர்க்க, அரட்டைப் பட்டியலில் &quot;QR குறியீடு&quot; ஐப் பயன்படுத்துங்கள்.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>யாரும் பொருந்தவில்லை</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2010,6 +2123,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>சேனலில் உள்ள அனைவரும் பெயரைப் பார்க்கிறார்கள்</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>%1 இல்லாமல் குழு உருவாக்கப்பட்டது.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>படத்தை அமைக்க முடியவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -2302,6 +2425,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>&quot;%1&quot; குழுவில் சேர ஸ்கேன் செய்யவும்</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>இது உங்கள் சொந்த அழைப்பு இணைப்பு.</translation>
     </message>
 </context>
 <context>
@@ -2600,6 +2727,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>பரிமாற்றம்…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>மற்ற சாதனத்தில் Piirit இயங்கினால், &quot;சுயவிவரங்கள்&quot; என்பதற்குச் சென்று, சுயவிவரத்தை அழுத்திப் பிடித்து, &quot;இரண்டாவது சாதனத்தைச் சேர்&quot; என்பதைத் தட்டுங்கள்.</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2833,9 +2965,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>மார்க்டௌன் வடிவமைப்பைக் காட்டு</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>செய்திகளில் *தடிமன்*, _சாய்வு_ மற்றும் `குறியீடு` ஆகியவற்றை வடிவமைக்கிறது.</translation>
+        <translation>செய்திகளில் **தடிமன்**, _சாய்வு_ மற்றும் `குறியீடு` ஆகியவற்றை வடிவமைக்கிறது.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -2976,7 +3108,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Blocked contacts</source>
-        <translation>தடுக்கபட்ட தொடர்புகள்</translation>
+        <translation>தடுக்கப்பட்ட தொடர்புகள்</translation>
     </message>
     <message numerus="yes">
         <source>%n contact(s)</source>
@@ -3644,6 +3776,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 நீங்கள் முன்பு மறைகுறியாக்கப்படாத அரட்டைகளைப் பயன்படுத்தியிருந்தால், அவை இழக்கப்படவில்லை, இன்னும் படிக்கலாம். இனியும் மறைகுறியாக்கப்படாத மின்னஞ்சல்களை அனுப்பவும் பெறவும், வழக்கமான மின்னஞ்சல் செயலியைப் பயன்படுத்தவும்.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>இருப்பிடப் பகிர்வு இயக்கப்பட்டது.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>இருப்பிடப் பகிர்வு முடக்கப்பட்டது.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3681,6 +3823,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>பேட்டரி அளவு குறைந்தது 50% ஆக இருக்க வேண்டும்.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>தேர்ந்தெடுத்த மொழியில் எழுத்தாக்கு</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>எழுத்தாக்கு (%1)</translation>
     </message>
 </context>
 <context>
@@ -3769,6 +3921,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>பதிவு செய்கிறது %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>குரல் செய்தி</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3817,10 +3974,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>இப்போது எழுத்தாக்கு</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>இருந்தாலும் எழுத்தாக்கு</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>மீண்டும் முயல்க</translation>
     </message>
@@ -3832,6 +3985,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>பேட்டரி அளவு குறைந்தது 50% ஆக இருக்க வேண்டும்.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>எழுத்தாக்கப்படுகிறது…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>பேச்சு மாதிரியைப் பதிவிறக்க முடியவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -3849,6 +4011,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>இந்தச் செயலியின் இணைய அணுகலை Piirit-ஆல் தடுக்க முடியவில்லை.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>உங்கள் கடைசி மாற்றத்தைச் செயலியால் அனுப்ப முடியவில்லை.</translation>
     </message>
 </context>
 <context>
@@ -3877,6 +4044,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>உங்கள் சுயவிவரத்தை அமையுங்கள்</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit புதுப்பிக்கப்பட்டது</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit ஐ மீண்டும் தொடங்கவும்.</translation>
     </message>
 </context>
 </TS>

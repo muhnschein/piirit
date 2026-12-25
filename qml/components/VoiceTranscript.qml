@@ -1,9 +1,11 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../js/Speech.js" as Speech
+import "../js/Transcription.js" as Transcription
 
 /*
- * Voice message's transcript under its player: text, state line, one button. Plain
+ * Voice message's transcript under its player: text, state line, one button, a second one
+ * when refused for its language. Plain
  * properties: parent binds them from `Transcript` and `Transcriber`; tests set each.
  * Draws nothing until file is on phone. Bindings, not Column: see AttachmentPreview.
  */
@@ -15,6 +17,8 @@ Item {
     property int transcriptState: 0
     /// Queued or run by a tap.
     property bool manual: false
+    /// Queued: runs only while `charging`.
+    property bool needsCharger: false
     /// Running: 0..1000.
     property int permille: 0
     /// Done: transcript; running: text so far. From the sender's voice: plain.
@@ -29,18 +33,22 @@ Item {
     /// Battery saving mode on; charger lets automatic jobs run (`Transcriber.charger_ready`).
     property bool powerSaving: false
     property bool charging: false
-    /// Auto-transcribe: 0 never, 1 while charging, 2 always.
-    property int mode: 0
+    /// `Transcriber.languages`.
+    property string selected: ""
     /// Audio list: folds to three lines, tap unfolds. Chat: six, "Show all".
     property bool compact: false
 
     /// Button: queue now; `anyLanguage` skips language check.
     signal transcribeRequested(bool anyLanguage)
+    /// Second button: queue now, as spoken in a selected language.
+    signal transcribeSelectedRequested()
+    /// "Try again" on a queued one: download model again.
+    signal modelRequested()
     /// Running line tapped: stop.
     signal stopRequested()
 
     /// Drawn state (States board): hidden, ready, charger, saving, waiting, model,
-    /// running, done, other, nospeech, failed.
+    /// nomodel, running, done, other, nospeech, failed.
     readonly property string drawn: {
         if (!root.hasFile) {
             return "hidden"
@@ -52,14 +60,16 @@ Item {
             if (root.modelState === 1) {
                 return "model"
             }
+            if (root.modelState === 3) {
+                return "nomodel"
+            }
             if (root.manual) {
                 return "waiting"
             }
             if (root.powerSaving) {
                 return "saving"
             }
-            // Mode 0: only backlog queues on its own, and backlog waits for charger.
-            if (root.mode !== 2 && !root.charging) {
+            if (root.needsCharger && !root.charging) {
                 return "charger"
             }
             return "waiting"
@@ -103,7 +113,14 @@ Item {
             //: %1 is a percentage of the speech model downloaded so far.
             return qsTr("Downloading the speech model… %1%")
                 .arg(Math.floor(root.modelPermille / 10))
+        case "nomodel":
+            return qsTr("The speech model could not be downloaded.")
         case "running":
+            // Engine counts per 30 s decoded: shorter message has no number to show.
+            if (root.permille < 10) {
+                //: Under a voice message while the phone turns it into text.
+                return qsTr("Transcribing…")
+            }
             //: %1 is how much of the voice message is transcribed, as a percentage.
             return qsTr("Transcribing… %1%").arg(Math.floor(root.permille / 10))
         case "other":
@@ -129,7 +146,9 @@ Item {
             return qsTr("Transcribe now")
         case "other":
             // Only if that language could be picked.
-            return Speech.isAvailable(root.language) ? qsTr("Transcribe anyway") : ""
+            return Speech.isAvailable(root.language)
+                    ? Transcription.transcribeIn([root.languageName]) : ""
+        case "nomodel":
         case "failed":
             return qsTr("Try again")
         default:
@@ -138,12 +157,14 @@ Item {
     }
 
     visible: root.drawn !== "hidden"
-    height: root.drawn === "hidden" ? 0 : button.y + button.height
+    height: root.drawn === "hidden" ? 0 : selectedButton.y + selectedButton.height
 
     /// Button pressed.
     function act() {
         if (root.drawn === "other") {
             root.transcribeRequested(true)
+        } else if (root.drawn === "nomodel") {
+            root.modelRequested()
         } else if (root.buttonText.length > 0) {
             root.transcribeRequested(false)
         }
@@ -222,7 +243,7 @@ Item {
             width: parent.width - x
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
-            color: root.drawn === "failed" ? Theme.errorColor
+            color: root.drawn === "failed" || root.drawn === "nomodel" ? Theme.errorColor
                    : root.drawn === "model" || root.drawn === "running"
                      ? Theme.highlightColor : Theme.secondaryColor
             textFormat: Text.PlainText
@@ -253,9 +274,27 @@ Item {
         objectName: "transcriptButton"
         readonly property bool shown: root.buttonText.length > 0
         y: bar.y + bar.height + (button.shown ? Theme.paddingSmall : 0)
+        // Language names may outgrow bubble: button fades its text.
+        width: Math.min(implicitWidth, root.width)
         visible: button.shown
         height: button.shown ? implicitHeight : 0
         text: root.buttonText
         onClicked: root.act()
+    }
+
+    // Detection is often wrong on short messages. Greyed language found: only button.
+    Button {
+        id: selectedButton
+        objectName: "transcriptSelectedButton"
+        readonly property var names:
+            root.drawn === "other"
+            ? Speech.readAgainIn(root.transcriptState, root.language, root.selected) : []
+        readonly property bool shown: selectedButton.names.length > 0
+        y: button.y + button.height + (selectedButton.shown ? Theme.paddingSmall : 0)
+        width: Math.min(implicitWidth, root.width)
+        visible: selectedButton.shown
+        height: selectedButton.shown ? implicitHeight : 0
+        text: selectedButton.shown ? Transcription.transcribeIn(selectedButton.names) : ""
+        onClicked: root.transcribeSelectedRequested()
     }
 }

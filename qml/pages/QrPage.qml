@@ -34,6 +34,8 @@ Page {
 
     /// No quick actions: jump drops code mid-read. See piirit.qml.
     readonly property bool pausesQuickActions: true
+    /// Tapped notification leaves, unless code is being acted on.
+    readonly property bool staysForTap: page.joining
 
     property int accountId
     property string errorMessage: ""
@@ -55,14 +57,8 @@ Page {
         id: contacts
         objectName: "contacts"
         account_id: page.accountId
-        onError: {
-            // Before `joining`: activation starts camera only if view holds no text.
-            if (scanLoader.item) {
-                scanLoader.item.done = false
-            }
-            page.joining = false
-            page.errorMessage = message
-        }
+        onError: page.refuse(message)
+        onOwn_invite: page.refuse(qsTr("This is your own invite link."))
         onInvite_ready: page.myInvite = link
         // Relay code, not invite: one more relay; replaces page.
         onRelay_offered: {
@@ -83,6 +79,16 @@ Page {
                 chatName: qsTr("Chat")
             })
         }
+    }
+
+    /// Not followed: said, scanner free again.
+    function refuse(message) {
+        // Before `joining`: activation starts camera only if view holds no text.
+        if (scanLoader.item) {
+            scanLoader.item.done = false
+        }
+        page.joining = false
+        page.errorMessage = message
     }
 
     function fetchInvite() {

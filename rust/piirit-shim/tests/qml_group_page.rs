@@ -27,6 +27,7 @@ struct PageStackProbe {
     log: qt_property!(QString; NOTIFY log_changed),
     log_changed: qt_signal!(),
     push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
+    find: qt_method!(fn(&self, matches: QJSValue) -> QVariant),
 }
 
 impl PageStackProbe {
@@ -36,6 +37,12 @@ impl PageStackProbe {
         let current = self.log.to_string();
         self.log = format!("{current}push:{name}|").into();
         self.log_changed();
+        QVariant::default()
+    }
+
+    /// Page being left is off the stack already.
+    #[allow(clippy::unused_self)]
+    fn find(&self, _matches: QJSValue) -> QVariant {
         QVariant::default()
     }
 }

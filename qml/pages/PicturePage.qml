@@ -17,6 +17,9 @@ Page {
     /// Width conversation drew it at; 0 if not from there. See PictureView.
     property real previewWidth: 0
 
+    // Black page: see GalleryPage.
+    palette.colorScheme: Theme.LightOnDark
+
     /// Page in place (transition over, or none). Until then picture waits; see PictureView.
     property bool settled: false
     onStatusChanged: if (page.status === PageStatus.Active) page.settled = true

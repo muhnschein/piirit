@@ -287,7 +287,7 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
         ),
         (
             "refused",
-            "deltachat-rpc-server returned an error (-32000): Message is not pinnable.",
+            "Message is not pinnable.",
             "the core's refusal to pin was not reported",
         ),
         (

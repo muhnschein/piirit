@@ -171,6 +171,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         record!("on-count", get!("chats", "count"));
         record!("laid-out", call!("layout", QString::from("chatList")));
         record!("placeholder", get!("chatListPlaceholder", "enabled"));
+        record!("placeholder-shown", get!("chatListPlaceholder", "visible"));
         record!("placeholder-text", get!("chatListPlaceholder", "text"));
         record!("placeholder-hint", get!("chatListPlaceholder", "hintText"));
         record!(
@@ -214,6 +215,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
     plan.after(1, move || unsafe {
         record!("count-after", get!("chats", "count"));
         record!("placeholder-off", get!("chatListPlaceholder", "enabled"));
+        record!("placeholder-left", get!("chatListPlaceholder", "visible"));
         record!("placeholder-seen", call!("seen"));
         record!("field-opened", get!("chatSearchField", "visible"));
         record!("pill-opened", get!("chatSearchPill", "visible"));
@@ -294,6 +296,11 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         value("placeholder"),
         "true",
         "an empty filtered list shows nothing at all. {context}"
+    );
+    assert_eq!(
+        (value("placeholder-shown"), value("placeholder-left")),
+        ("true".into(), "false".into()),
+        "the empty list's words fade out over the rows that are back. {context}"
     );
     assert_eq!(
         value("placeholder-text"),

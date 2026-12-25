@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>अभी कोई संपर्क नहीं</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>कोई मेल नहीं खाता</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -503,6 +507,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>इनकमिंग वीडियो कॉल</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>कैमरा उपलब्ध नहीं है।</translation>
     </message>
 </context>
 <context>
@@ -796,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>सूचनाएँ</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>छोड़ें और हटाएँ</translation>
     </message>
 </context>
 <context>
@@ -1113,6 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>मूल संदेश नहीं मिला</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>चैनल</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1340,6 +1359,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>यह आमंत्रण कोड या आमंत्रण लिंक नहीं है।</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>कुछ लोगों को जोड़ा नहीं जा सका।</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>फ़ाइल सहेजी नहीं जा सकी।</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>स्टोरेज भर जाने के कारण फ़ाइल सहेजी नहीं जा सकी।</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit तैयार नहीं है। कृपया फिर से कोशिश करें या Piirit को फिर से शुरू करें।</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>कोई जवाब नहीं मिला। फिर से कोशिश करने से पहले कृपया जाँच लें कि काम हुआ या नहीं।</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>कुछ भी रिकॉर्ड नहीं हुआ।</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>स्टोरेज भर गया है।</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>सर्वर से कनेक्ट नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जाँचें।</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1399,6 +1460,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>यह फ़ोन यह वीडियो नहीं दिखा सकता।</translation>
     </message>
 </context>
 <context>
@@ -1461,6 +1527,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>सेटिंग्स</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>चैनल छोड़ें</translation>
     </message>
 </context>
 <context>
@@ -1536,6 +1607,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>क्या आप &quot;%1&quot; समूह में शामिल होना चाहते हैं?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>क्या आप &quot;%1&quot; चैनल से जुड़ना चाहते हैं?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 के साथ चैट करें?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>यह आपका अपना आमंत्रण लिंक है।</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1553,6 +1649,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 छोड़ें? आपको वापस केवल कोई सदस्य ही जोड़ सकता है।</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>चैनल छोड़ें</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 छोड़ें? फिर से जुड़ने के लिए आपको इसका आमंत्रण चाहिए होगा।</translation>
     </message>
 </context>
 <context>
@@ -1916,6 +2021,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>संपर्क जोड़ने के लिए चैट सूची में &quot;QR कोड&quot; का उपयोग करें।</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>कोई मेल नहीं खाता</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2014,6 +2123,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>चैनल में सभी नाम देखते हैं</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>समूह %1 के बिना बनाया गया।</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>चित्र सेट नहीं किया जा सका।</translation>
     </message>
 </context>
 <context>
@@ -2306,6 +2425,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>&quot;%1&quot; समूह में शामिल होने के लिए स्कैन करें</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>यह आपका अपना आमंत्रण लिंक है।</translation>
     </message>
 </context>
 <context>
@@ -2604,6 +2727,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>स्थानांतरित हो रहा है…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>अगर दूसरे डिवाइस पर Piirit चलता है, तो &quot;प्रोफ़ाइल&quot; में जाएँ, प्रोफ़ाइल को दबाकर रखें और &quot;दूसरा उपकरण जोड़ें&quot; पर टैप करें।</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2837,9 +2965,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>मार्कडाउन स्वरूपण दिखाएँ</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>संदेशों में *बोल्ड*, _इटैलिक_ और `कोड` का स्वरूपण करता है।</translation>
+        <translation>संदेशों में **बोल्ड**, _इटैलिक_ और `कोड` का स्वरूपण करता है।</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3648,6 +3776,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 अगर आपने पहले बिना एन्क्रिप्शन वाली चैट इस्तेमाल की थीं, तो वे खोई नहीं हैं और पढ़ी जा सकती हैं। आगे भी बिना एन्क्रिप्शन वाले ईमेल भेजने और पाने के लिए, कोई सामान्य ईमेल ऐप इस्तेमाल करें।</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>स्थान स्ट्रीमिंग चालू हुई।</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>स्थान स्ट्रीमिंग बंद हुई।</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3685,6 +3823,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>बैटरी का स्तर कम से कम 50% होना चाहिए।</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>चुनी हुई भाषा में लिप्यंतरण करें</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1 में लिप्यंतरण करें</translation>
     </message>
 </context>
 <context>
@@ -3773,6 +3921,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>रिकॉर्डिंग %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>वॉइस संदेश</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3821,10 +3974,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>अभी लिप्यंतरण करें</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>फिर भी लिप्यंतरण करें</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>फिर से कोशिश करें</translation>
     </message>
@@ -3836,6 +3985,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>बैटरी का स्तर कम से कम 50% होना चाहिए।</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>लिप्यंतरण हो रहा है…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>स्पीच मॉडल डाउनलोड नहीं हो सका।</translation>
     </message>
 </context>
 <context>
@@ -3853,6 +4011,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit इस ऐप की इंटरनेट पहुँच को रोक नहीं सका।</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>ऐप आपका आखिरी बदलाव नहीं भेज सका।</translation>
     </message>
 </context>
 <context>
@@ -3881,6 +4044,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>अपनी प्रोफ़ाइल सेट करें</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit अपडेट किया गया</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit को फिर से शुरू करें।</translation>
     </message>
 </context>
 </TS>

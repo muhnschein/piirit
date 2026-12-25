@@ -35,8 +35,9 @@ One finished sentence per string:
 
 - One clause, subject + verb. No fragment coda, epigram, rule of three.
 - Literal verbs ("formats" not "draws", "stores" not "holds"); plain over phrasal ("copy" not "take over").
-- Delta Chat's noun where it has one; better, its whole string verbatim: `values-<lang>/strings.xml` translation comes along, community-proofread.
+- Delta Chat's noun where it has one; better, its whole string verbatim: `values-<lang>/strings.xml` translation comes along, community-proofread. Some are wrong or translate older English (#584): read each against source, correct here.
 - Sentence case; `…`, not three dots.
+- One form of address per language, core's lines too (#585). Formal: cs, el, hu, lt, lv, pt, sk, sl, tr. Informal: de `du`, es `tú`, ro `tu`, zh_* `你`. Delta Chat string in other form → adapt. Button, menu, setting label = command to phone, not to user: bare imperative may stay. Unlisted language: follow its catalog's majority.
 
 Changed source string orphans translation in every catalog; `tests/translation_catalogs.rs` fails until all refilled. Wrong English costs 39×.
 

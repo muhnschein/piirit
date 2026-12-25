@@ -28,8 +28,10 @@ Dialog {
 
     onAccepted: {
         if (dialog.choice === "now") {
-            dialog.locationPicked(source.position.coordinate.latitude,
-                                  source.position.coordinate.longitude)
+            var place = source.current()
+            if (place !== null) {
+                dialog.locationPicked(place.latitude, place.longitude)
+            }
         } else if (dialog.choice === "stop") {
             dialog.sharingPicked(0)
         } else {
@@ -82,10 +84,10 @@ Dialog {
             TextSwitch {
                 objectName: "nowSwitch"
                 text: qsTr("Send current location")
-                description: source.ready && source.position.horizontalAccuracyValid
+                description: source.ready && source.place !== null && source.place.accuracy > 0
                              //: %n is how far off, in metres, the phone's position may be.
                              ? qsTr("Your location is accurate to %n metre(s).", "",
-                                    Math.round(source.position.horizontalAccuracy))
+                                    Math.round(source.place.accuracy))
                              : ""
                 automaticCheck: false
                 checked: dialog.choice === "now"

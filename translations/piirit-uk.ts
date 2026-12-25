@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Контактів ще немає</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ніхто не збігається</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -504,6 +508,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Вхідний відеовиклик</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Камера недоступна.</translation>
     </message>
 </context>
 <context>
@@ -798,6 +807,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Сповіщення</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Покинути й видалити</translation>
     </message>
 </context>
 <context>
@@ -1118,6 +1132,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Первісне повідомлення не знайдено</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Канал</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1346,6 +1365,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Це не код запрошення і не посилання-запрошення.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Деяких людей не вдалося додати.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Не вдалося зберегти файл.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Не вдалося зберегти файл, бо сховище заповнене.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit не готовий. Спробуйте ще раз або перезапустіть Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Відповіді не було. Перш ніж пробувати знову, перевірте, чи все вдалося.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Нічого не записано.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Сховище заповнене.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Не вдалося зв&apos;язатися із сервером. Перевірте підключення до інтернету.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1406,6 +1467,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Цей телефон не може показати це відео.</translation>
     </message>
 </context>
 <context>
@@ -1469,6 +1535,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>Налаштування</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Покинути канал</translation>
     </message>
 </context>
 <context>
@@ -1544,6 +1615,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Приєднатися до групи «%1»?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Приєднатися до каналу «%1»?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Створити чат з %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Це ваше власне посилання-запрошення.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1561,6 +1657,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Покинути %1? Повернути вас може лише учасник.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Покинути канал</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Покинути канал %1? Щоб приєднатися знову, знадобиться запрошення.</translation>
     </message>
 </context>
 <context>
@@ -1928,6 +2033,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Щоб додати контакт, скористайтеся «QR-код» у списку чатів.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ніхто не збігається</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2027,6 +2136,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Назву бачать усі в каналі</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Групу створено, але не вдалося додати: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Не вдалося встановити зображення.</translation>
     </message>
 </context>
 <context>
@@ -2320,6 +2439,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Відскануйте, щоб приєднатися до групи «%1»</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Це ваше власне посилання-запрошення.</translation>
     </message>
 </context>
 <context>
@@ -2618,6 +2741,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>Передача…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Якщо на іншому пристрої Piirit, відкрийте «Профілі», утримуйте профіль і торкніться «Додати другий пристрій».</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2851,9 +2979,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Показувати розмітку Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Форматує *жирний*, _курсив_ і `код` у повідомленнях.</translation>
+        <translation>Форматує **жирний**, _курсив_ і `код` у повідомленнях.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3149,11 +3277,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Виходьте на зв&apos;язок!
 
-🙌 Торкніться &quot;QR-код&quot; на головному екрані обох пристроїв. Виберіть &quot;Відсканувати QR-код&quot; на одному пристрої та наведіть його на інший
+🙌 Торкніться &quot;QR-код&quot; на головному екрані обох пристроїв. Виберіть &quot;Сканувати QR-код&quot; на одному пристрої та наведіть його на інший
 
-🌍 Якщо ви не перебуваєте в одній кімнаті, відскануйте за допомогою відеодзвінка або поділіться посиланням-запрошенням зі сторінки &quot;Відсканувати QR-код&quot;
+🌍 Якщо ви не перебуваєте в одній кімнаті, відскануйте за допомогою відеодзвінка або поділіться посиланням-запрошенням зі сторінки &quot;Сканувати QR-код&quot;
 
-Потім: Насолоджуйтесь спілкуванням у найбільшій децентралізованій мережі, яка коли-небудь існувала -- електронній пошті. І, на відміну від інших популярних додатків, без централізованого контролю, відстеження або продажу вас, друзів, колег чи сім&apos;ї великим організаціям.</translation>
+Потім: насолоджуйтесь децентралізованим месенджером. На відміну від інших популярних додатків, без централізованого контролю, стеження та продажу вас, друзів, колег чи сім&apos;ї великим організаціям.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3521,7 +3649,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Встановлення гарантованого наскрізного шифрування, будь ласка, зачекайте...</translation>
+        <translation>Встановлення з&apos;єднання, будь ласка, зачекайте…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3592,7 +3720,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>У вкладенні міститься анонімна статистика використання, яка допомагає нам покращити Delta Chat. Дивіться https://delta.чат/help#statssending для отримання додаткової інформації. Дякуємо!</translation>
+        <translation>У вкладенні міститься анонімна статистика використання, яка допомагає нам покращити Delta Chat. Дивіться https://delta.chat/help#statssending для отримання додаткової інформації. Дякуємо!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3663,6 +3791,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Якщо ви раніше користувалися незашифрованими чатами, вони не втрачені й залишаються доступними для читання. Щоб і надалі надсилати й отримувати незашифровані листи, використовуйте звичайний поштовий застосунок.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Стримінг геоданих увімкнено.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Стримінг геоданих вимкнено.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3700,6 +3838,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Рівень заряду батареї має бути не нижче 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Розшифрувати вибраною мовою</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Розшифрувати (%1)</translation>
     </message>
 </context>
 <context>
@@ -3788,6 +3936,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Запис %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Голосове повідомлення</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3836,10 +3989,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>Розшифрувати зараз</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Усе одно розшифрувати</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Спробувати ще раз</translation>
     </message>
@@ -3851,6 +4000,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Рівень заряду батареї має бути не нижче 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Розшифрування…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Не вдалося завантажити мовну модель.</translation>
     </message>
 </context>
 <context>
@@ -3868,6 +4026,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit не вдалося заблокувати доступ цього застосунку до інтернету.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Застосунку не вдалося надіслати вашу останню зміну.</translation>
     </message>
 </context>
 <context>
@@ -3896,6 +4059,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>Налаштуйте свій профіль</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit оновлено</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Перезапустіть Piirit.</translation>
     </message>
 </context>
 </TS>

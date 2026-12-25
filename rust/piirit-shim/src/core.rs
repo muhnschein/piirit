@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -108,6 +109,84 @@ const UNREAD_EVENT_KINDS: &[&str] = &[
 /// Kinds `relay` turns into typed signals. Keep in step by hand.
 const SIGNALLED_EVENT_KINDS: &[&str] = &["ConfigureProgress", "Error", "ImexProgress"];
 
+/// Remove thumbnails of files `events` name as gone; accounts that lost unnamed ones go to `lost`,
+/// for [`forget_recent`].
+fn forget_thumbnails(events: &[CoreEvent], lost: &tokio::sync::mpsc::UnboundedSender<u32>) {
+    let mut gone: Vec<String> = Vec::new();
+    for event in events {
+        match json::str_at(&event.event, "kind") {
+            "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_string()),
+            "MsgDeleted" | "ChatDeleted" => {
+                lost.send(event.context_id).ok();
+            }
+            _ => {}
+        }
+    }
+    if !gone.is_empty() {
+        tokio::task::spawn_blocking(move || {
+            for file in &gone {
+                crate::thumbnails::forget(file);
+            }
+        });
+    }
+}
+
+/// Core keeps a deleted message's file for a day if written or read in the last hour, and doesn't
+/// say which: thumbnails of all such files go, one still needed is made again.
+async fn forget_recent(rpc: Arc<RpcClient>, accounts: BTreeSet<u32>) {
+    for account in accounts {
+        let files = blob_files(&rpc, account, crate::thumbnails::is_recent).await;
+        tokio::task::spawn_blocking(move || {
+            for file in &files {
+                crate::thumbnails::forget(file);
+            }
+        })
+        .await
+        .ok();
+    }
+}
+
+/// `work` on what arrives, one round at a time: all that came during a round shares the next, each
+/// once.
+async fn in_rounds<T: Ord, W>(
+    mut arriving: tokio::sync::mpsc::UnboundedReceiver<T>,
+    work: impl Fn(BTreeSet<T>) -> W,
+) where
+    W: std::future::Future<Output = ()>,
+{
+    let mut round = Vec::new();
+    while arriving.recv_many(&mut round, usize::MAX).await > 0 {
+        work(round.drain(..).collect()).await;
+    }
+}
+
+/// `wanted` files in `account_id`'s blob dir; none if unreadable.
+async fn blob_files(rpc: &RpcClient, account_id: u32, wanted: fn(&str) -> bool) -> Vec<String> {
+    let dir = rpc
+        .call::<_, Option<String>>("get_blob_dir", (account_id,))
+        .await;
+    match dir {
+        Ok(Some(dir)) => files_in(dir, wanted).await,
+        _ => Vec::new(),
+    }
+}
+
+/// `wanted` files in `dir`. Off the workers: thousands of files, slow storage.
+async fn files_in(dir: String, wanted: fn(&str) -> bool) -> Vec<String> {
+    tokio::task::spawn_blocking(move || {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        entries
+            .map_while(Result::ok)
+            .map(|entry| entry.path().to_string_lossy().into_owned())
+            .filter(|file| wanted(file))
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// Cross to Qt thread only if `core_event` or `relay` reads it.
 fn is_relayed(kind: &str) -> bool {
     HANDLED_EVENT_KINDS.contains(&kind)
@@ -156,11 +235,96 @@ pub fn server_pid() -> Option<u32> {
         .and_then(|(rpc, _)| rpc.pid())
 }
 
+/// Exit wait for core to take a message: photo is shrunk first, seconds on a phone, and till then
+/// is stored nowhere.
+const SEND_TAKEN_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// Exit wait for stored messages to go out. Short: what is left goes on next start, and Piirit
+/// can't be opened again while this one is closing.
+const SEND_GONE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Between looks at both.
+const SEND_POLL: Duration = Duration::from_millis(50);
+
+/// `get_connectivity` below this: no network.
+const CONNECTING: u32 = 2000;
+
+/// Messages handed to core, not answered yet.
+static OPEN_SENDS: AtomicUsize = AtomicUsize::new(0);
+
+/// Account last message went from; 0: none sent this run.
+static SENT_FROM: AtomicU32 = AtomicU32::new(0);
+
+/// Qt loop is over: no page takes answers any more.
+static CLOSING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn closing() -> bool {
+    CLOSING.load(Ordering::SeqCst)
+}
+
+/// One message on its way to core; hold until answered. Exit waits for it.
+pub(crate) struct OpenSend(());
+
+impl OpenSend {
+    pub(crate) fn new(account_id: u32) -> Self {
+        OPEN_SENDS.fetch_add(1, Ordering::SeqCst);
+        SENT_FROM.store(account_id, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for OpenSend {
+    fn drop(&mut self) {
+        OPEN_SENDS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Until what was sent this run is stored and, with network, out.
+async fn sends_done(rpc: &RpcClient) {
+    let account_id = SENT_FROM.load(Ordering::SeqCst);
+    if account_id == 0 {
+        return;
+    }
+    let taken = async {
+        while OPEN_SENDS.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    if tokio::time::timeout(SEND_TAKEN_TIMEOUT, taken)
+        .await
+        .is_err()
+    {
+        eprintln!("piirit: a message was not stored in time; stopping the core anyway");
+        return;
+    }
+    let gone = async {
+        // Core that can't say: no reason to stay.
+        while !rpc
+            .call_unit::<bool>("is_sending_finished")
+            .await
+            .unwrap_or(true)
+        {
+            let network: u32 = rpc
+                .call("get_connectivity", (account_id,))
+                .await
+                .unwrap_or_default();
+            if network < CONNECTING {
+                return;
+            }
+            tokio::time::sleep(SEND_POLL).await;
+        }
+    };
+    // Late: goes out on next start.
+    tokio::time::timeout(SEND_GONE_TIMEOUT, gone).await.ok();
+}
+
 /// Stop server after Qt loop returns, bounded; else child dies only with last `RpcClient` (statics
 /// never drop). Ends live call first, telling peer: only here is window (call host) up and server
-/// not yet gone. False: a call did not end in time (or the stop itself overran).
+/// not yet gone; then waits for messages being sent. False: a call did not end in time (or the
+/// stop itself overran).
 #[must_use]
 pub fn shutdown() -> bool {
+    CLOSING.store(true, Ordering::SeqCst);
     let Some((rpc, runtime)) = CONNECTION
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -177,6 +341,7 @@ pub fn shutdown() -> bool {
         if !ended {
             eprintln!("piirit: a call did not end in time; stopping the core anyway");
         }
+        sends_done(&rpc).await;
         if let Err(err) = rpc.shutdown().await {
             eprintln!("piirit: stopping the core: {err}");
         }
@@ -185,7 +350,12 @@ pub fn shutdown() -> bool {
     });
     // Timeout quits without goodbye.
     done_rx
-        .recv_timeout(CALL_END_TIMEOUT.saturating_add(SHUTDOWN_TIMEOUT))
+        .recv_timeout(
+            CALL_END_TIMEOUT
+                .saturating_add(SEND_TAKEN_TIMEOUT)
+                .saturating_add(SEND_GONE_TIMEOUT)
+                .saturating_add(SHUTDOWN_TIMEOUT),
+        )
         .unwrap_or(false)
 }
 
@@ -271,6 +441,10 @@ pub struct DeltaChatCore {
 
     /// All accounts known to core.
     pub account_list: qt_property!(RefCell<AccountListModel>; CONST),
+    /// Configured ones in `account_list`: failed "Add profile" leaves an account that is none.
+    pub profile_count: qt_property!(u32; NOTIFY profile_count_changed),
+    /// `profile_count` changed.
+    pub profile_count_changed: qt_signal!(),
 
     /// Core `download_limit`: attachments over this many bytes fetched on request; 0: all. Future
     /// messages only. Reader's, all accounts: written on set and on list reads to accounts lacking
@@ -331,6 +505,9 @@ pub struct DeltaChatCore {
     /// Core `maybe_network` hint: wi-fi/mobile switch kills connection silently, noticed only at
     /// IDLE timeout (5 min); this reconnects now.
     pub maybe_network: qt_method!(fn(&mut self)),
+
+    /// Whether an update replaced app's files since it started. See `update.rs`.
+    pub was_updated: qt_method!(fn(&self) -> bool),
 
     /// Default chatmail server's `dcaccount:` payload.
     pub default_provider_qr: qt_method!(fn(&mut self) -> QString),
@@ -517,6 +694,7 @@ impl DeltaChatCore {
                     }
                     // Rows of messages gone while away dropped; backlog read.
                     crate::transcripts::connected();
+                    crate::chat::connected();
                     // Last: handler may call back in.
                     this.borrow().status_changed();
                 }
@@ -687,7 +865,7 @@ impl DeltaChatCore {
 
     /// Move profile from old app name, once. Best effort: confined app can't see old dir. Never
     /// overwrites.
-    fn adopt_legacy_accounts(legacy: &std::path::Path, wanted: &std::path::Path) {
+    fn adopt_legacy_accounts(legacy: &Path, wanted: &Path) {
         if wanted.exists() || !legacy.is_dir() {
             return;
         }
@@ -729,8 +907,14 @@ impl DeltaChatCore {
         });
         runtime.spawn_untracked(async move {
             let (mut events, _handle) = spawn_event_loop(rpc.clone());
+            let (lost, losing) = tokio::sync::mpsc::unbounded_channel();
+            let cleaner = rpc.clone();
+            tokio::spawn(in_rounds(losing, move |accounts| {
+                forget_recent(cleaner.clone(), accounts)
+            }));
             let mut arrived = Vec::new();
             while events.recv_many(&mut arrived, EVENT_BATCH_LIMIT).await > 0 {
+                forget_thumbnails(&arrived, &lost);
                 let batch: Vec<CoreEvent> = arrived
                     .drain(..)
                     .filter(|event| {
@@ -757,11 +941,8 @@ impl DeltaChatCore {
             kind => kind.to_string(),
         };
         if kind == "Error" {
-            let text = match json::str_at(&event.event, "msg") {
-                "" => "the core reported an error",
-                text => text,
-            };
-            self.core_error(text.into());
+            // Core's log line, no answer to anything asked: not for the reader.
+            eprintln!("piirit: core: {}", json::str_at(&event.event, "msg"));
         }
         if kind == "ConfigureProgress" {
             if let Some(permille) = json::u32_opt(&event.event, "progress") {
@@ -877,11 +1058,18 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
+            // Core drops whole dir, naming no file: listed while there.
+            let files = blob_files(&rpc, account_id, |_| true).await;
             let result = rpc
                 .call::<_, ()>("remove_account", (account_id,))
                 .await
                 .map_err(|err| err.to_string());
             done(result);
+            tokio::task::spawn_blocking(move || {
+                for file in files.iter().filter(|file| !Path::new(file).exists()) {
+                    crate::thumbnails::forget(file);
+                }
+            });
         });
     }
 
@@ -1034,7 +1222,8 @@ impl DeltaChatCore {
                         .call::<_, ()>("set_config", (account_id, key, Some(value.clone())))
                         .await
                     {
-                        failed((account_id, format!("could not set {key}: {err}")));
+                        eprintln!("piirit: set_config {key}: {err:#}");
+                        failed((account_id, err.to_string()));
                     }
                 }
             })
@@ -1096,6 +1285,10 @@ impl DeltaChatCore {
                         let resume_account_id = resume_account(&items, selected);
                         let ids: Vec<u32> = items.iter().map(|item| item.account_id).collect();
                         reconcile_accounts(&mut this.borrow_mut().account_list.borrow_mut(), items);
+                        if this.borrow().profile_count != configured_count {
+                            this.borrow_mut().profile_count = configured_count;
+                            this.borrow().profile_count_changed();
+                        }
                         this.borrow().apply_settings(&ids);
                         this.borrow()
                             .accounts_refreshed(configured_count, resume_account_id);
@@ -1170,7 +1363,8 @@ impl DeltaChatCore {
         });
         runtime.spawn(async move {
             if let Err(err) = rpc.call::<_, ()>("select_account", (account_id,)).await {
-                failed(format!("could not remember the profile: {err}"));
+                eprintln!("piirit: select_account: {err:#}");
+                failed(err.to_string());
             }
         });
     }
@@ -1308,6 +1502,11 @@ impl DeltaChatCore {
         runtime.spawn(async move {
             rpc.call_unit::<()>("maybe_network").await.ok();
         });
+    }
+
+    /// Whether app's installed files are newer than running app.
+    pub fn was_updated(&self) -> bool {
+        crate::update::replaced()
     }
 
     /// `dcaccount:` payload, default chatmail server.
@@ -1605,7 +1804,7 @@ async fn send_stock_strings(rpc: &RpcClient, stock: &StockStrings) {
         return;
     }
     if let Err(err) = rpc.call::<_, ()>("set_stock_strings", (strings,)).await {
-        eprintln!("piirit: the core refused the stock strings: {err}");
+        eprintln!("piirit: the core refused the stock strings: {err:#}");
     }
 }
 
@@ -1725,10 +1924,12 @@ pub(crate) fn reconcile_rows<T, K>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::{
-        core_version_of, is_relayed, last_words, reconcile_accounts, restart_delay, resume_account,
-        server_path, AccountItem, AccountListModel, BUNDLED_SERVER, HANDLED_EVENT_KINDS,
-        RESTART_DELAY_MAX, RESTART_DELAY_MIN, RESTART_LIMIT,
+        core_version_of, files_in, in_rounds, is_relayed, last_words, reconcile_accounts,
+        restart_delay, resume_account, server_path, AccountItem, AccountListModel, BUNDLED_SERVER,
+        HANDLED_EVENT_KINDS, RESTART_DELAY_MAX, RESTART_DELAY_MIN, RESTART_LIMIT,
     };
 
     #[test]
@@ -1745,6 +1946,63 @@ mod tests {
         ]) {
             assert!(is_relayed(kind), "{kind:?} would never reach the app");
         }
+    }
+
+    #[test]
+    fn a_big_folder_is_not_read_on_a_worker() {
+        thread_local!(static WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+        WORKER.set(true);
+        let dir = std::env::temp_dir().join(format!("piirit-files-in-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("folder");
+        for name in ["old.jpg", "new.jpg"] {
+            std::fs::write(dir.join(name), "x").expect("file");
+        }
+        let folder = dir.to_string_lossy().into_owned();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .build()
+            .expect("runtime");
+        let files = runtime.block_on(async {
+            // Only blocking thread taken: a scan that goes on is on the worker.
+            let (free, taken) = std::sync::mpsc::channel::<()>();
+            tokio::task::spawn_blocking(move || taken.recv().ok());
+            let scan = tokio::spawn(files_in(folder.clone(), |file| {
+                assert!(!WORKER.get(), "file checked on a worker");
+                file.ends_with("new.jpg")
+            }));
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+            assert!(!scan.is_finished(), "folder read on a worker");
+            drop(free);
+            scan.await.expect("scan")
+        });
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(files, [format!("{folder}/new.jpg")]);
+    }
+
+    #[test]
+    fn what_arrives_during_a_round_shares_the_next() {
+        let (send, arriving) = tokio::sync::mpsc::unbounded_channel();
+        send.send(0).expect("sent");
+        let send = std::cell::RefCell::new(Some(send));
+        let rounds = std::cell::RefCell::new(Vec::new());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
+        runtime.block_on(in_rounds(arriving, |round| {
+            rounds.borrow_mut().push(round);
+            let send = send.take();
+            async move {
+                if let Some(send) = send {
+                    (0..300).for_each(|n| send.send(n % 3).expect("sent"));
+                }
+            }
+        }));
+        assert_eq!(
+            rounds.into_inner(),
+            [BTreeSet::from([0]), BTreeSet::from([0, 1, 2])]
+        );
     }
 
     #[test]

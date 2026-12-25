@@ -45,6 +45,14 @@ const PROBE_QML: &str = r"
             button.clicked()
             return 'ok'
         }
+        /// Current video's player refuses its file: InvalidMedia (8), stopped.
+        function refuse() {
+            var player = findIn(slides().currentItem, 'player')
+            player.stop()
+            player.status = 8
+            player.status = 0
+            return findIn(loader.item, 'viewerFailure').text
+        }
         function load(url, messageId, viewType, file, newestFirst, status) {
             loader.setSource('', {})
             loader.setSource(url, {
@@ -441,6 +449,9 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
             "flick-on-poster",
             call!("current", s!("poster"), s!("visible"))
         );
+        // Phone can't show it: said over slide, gone with it.
+        record!("play-refused", call!("play", s!("")));
+        record!("refused", call!("refuse"));
         // Played, controls brought back; off again: video paused, keeps file till list stops.
         record!("play-on", call!("play", s!("")));
         record!(
@@ -457,6 +468,10 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     plan.after(1, move || unsafe {
         record!("flick-off-moved", call!("watched", s!("sawMoving")));
         record!("flick-off-played", call!("watched", s!("playedMidSwipe")));
+        record!(
+            "refused-left",
+            call!("get", s!("viewerFailure"), s!("text"))
+        );
         record!("flick-off-dropped", call!("watched", s!("droppedMidSwipe")));
         record!("flick-off-at", call!("current", s!(""), s!("messageId")));
         record!(
@@ -644,6 +659,7 @@ fn assert_outcome(steps: &[(&str, String)], methods: &[String]) {
         "play",
         "show-controls",
         "flick-on",
+        "play-refused",
         "play-on",
         "show-controls-on",
         "flick-off",
@@ -662,6 +678,16 @@ fn assert_outcome(steps: &[(&str, String)], methods: &[String]) {
     }
 
     for (label, expected, complaint) in [
+        (
+            "refused",
+            "This phone cannot show this video.",
+            "a video the player refuses said nothing",
+        ),
+        (
+            "refused-left",
+            "",
+            "the words about a video stay on the next slide",
+        ),
         // Tapped one at once, at row's decode size.
         (
             "chat-placed-early",

@@ -8,7 +8,7 @@
 //!
 //! Trimmed: FFmpeg reads MP4/`QuickTime`, decodes H.264/HEVC/AAC, scales and
 //! resamples, encodes AAC, writes MP4; reads voice files (MP3, ADTS AAC, Ogg
-//! Opus/Vorbis, WAV) for piirit-speech; x264 does 8-bit 4:2:0 H.264. Nothing
+//! Opus/Vorbis, WAV) for piirit-speech; decodes still WebP; x264 does 8-bit 4:2:0 H.264. Nothing
 //! else, so binary grows a few MB, not a few dozen.
 //!
 //! Compiler is cargo's for this target (`cc` crate), so configure builds for
@@ -109,11 +109,12 @@ fn main() {
 }
 
 /// C glue between FFmpeg, x264 and Rust.
-const GLUE: [&str; 4] = [
+const GLUE: [&str; 5] = [
     "csrc/recode.c",
     "csrc/synth.c",
     "csrc/audio.c",
     "csrc/memory.c",
+    "csrc/webp.c",
 ];
 
 /// Media plugin source; Gecko stand-in drives it in tests.
@@ -482,6 +483,8 @@ fn build_ffmpeg(src: &Path, out: &Path, target: &Target) -> PathBuf {
             "--enable-demuxer=mp3,aac,ogg,wav",
             "--enable-decoder=mp3float,opus,vorbis,pcm_s16le",
             "--enable-parser=mpegaudio,opus,vorbis",
+            // Stickers: phone's Qt can't read them.
+            "--enable-decoder=webp",
         ]);
     if target.without_asm() {
         configure.arg("--disable-asm");

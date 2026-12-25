@@ -288,6 +288,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     plan.after(1, move || {
         common::record(&s, "device-foot", call!("bottomOf", "scanArea"));
         common::record(&s, "device-page", call!("pageProperty", "height"));
+        common::record(&s, "device-says", call!("get", "instructions", "text"));
         common::record(&s, "device-link", call!("viewProperty", "offerLink"));
         common::record(&s, "device-typed", call!("get", "typeLinkButton", "text"));
         common::record(
@@ -442,6 +443,14 @@ fn assert_device_half(steps: &[(String, String)], context: &str) {
          is a strip with the page scrolling under it -- which is the \
          view a code cannot be read out of. {context}",
         page - foot
+    );
+
+    let says = common::value_of(steps, "device-says");
+    assert!(
+        says.contains("Settings and tap \"Add second device\"")
+            && says.contains("Profiles")
+            && says.contains("tap \"Add a second device\""),
+        "the way in is told for Delta Chat or for Piirit, not both: {says:?}. {context}"
     );
 
     // Camera that will not read is dead end without this; other device shows same string as

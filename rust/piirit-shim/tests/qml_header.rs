@@ -50,12 +50,20 @@ const PROBE_QML: &str = r"
             loader.item.subtitle = text
             return 'ok'
         }
-        // The header made too short for two lines. A binding broken on
-        // purpose: the header is PageHeader-tall in the app, and this is
-        // the reader whose fonts fill that with the name alone.
-        function setHeight(height) {
-            loader.item.height = height
+        // Header too short for two lines: reader whose fonts fill it with
+        // the name alone.
+        function setRoom(height) {
+            Theme.itemSizeLarge = height
             return 'ok'
+        }
+        // Phone with a notch this tall, page upright or turned: title's
+        // top, room under it, header's height.
+        function notch(height, portrait) {
+            Screen.topCutout = Qt.rect(400, 0, 200, height)
+            loader.item.portrait = portrait
+            var title = findIn(loader.item, 'headerTitle')
+            return title.y + ',' + (loader.item.height - title.y - title.height)
+                + ',' + loader.item.height
         }
         // Whether the second line is drawn, its width and left edge, the
         // gap between it and the title, and the room left above the
@@ -130,8 +138,15 @@ fn the_header_is_laid_out_as_a_page_header() {
         record!("subtitle", call!("setSubtitle", QString::from("7 members")));
         record!("second-line", call!("secondLine"));
         // No room.
-        record!("shrink", call!("setHeight", 20));
+        record!("shrink", call!("setRoom", 20));
         record!("no-room", call!("secondLine"));
+        call!("setRoom", 120);
+        // Notch: title below it, header taller by as much.
+        call!("load", QString::from(header.clone()), QString::from("Ada"));
+        record!("no-notch", call!("notch", 0, true));
+        record!("notch-turned", call!("notch", 80, false));
+        record!("small-notch", call!("notch", 5, true));
+        record!("notch", call!("notch", 80, true));
         (*engine_ptr).quit();
     });
 
@@ -191,7 +206,29 @@ fn assert_layout(steps: &[(&str, String)]) {
         colour, "primary",
         "a header that leads somewhere is not drawn in the page's colour. {context}"
     );
+    assert_clear_of_notch(&value, &context);
     assert_second_line(&value("second-line"), &value("no-room"), context.as_str());
+}
+
+/// Upright, title starts below notch, room under it kept (#168). Turned page or notch above the
+/// title anyway: header as on any phone.
+fn assert_clear_of_notch(value: &dyn Fn(&str) -> String, context: &str) {
+    let numbers = |label: &str| -> Vec<f64> {
+        value(label)
+            .split(',')
+            .filter_map(|number| number.parse().ok())
+            .collect()
+    };
+    let plain = numbers("no-notch");
+    assert_eq!(plain.len(), 3, "no header to measure. {context}");
+    assert_eq!(numbers("notch-turned"), plain, "{context}");
+    assert_eq!(numbers("small-notch"), plain, "{context}");
+    let notched = numbers("notch");
+    assert_eq!(
+        notched,
+        [80.0, plain[1], plain[2] + 80.0 - plain[0]],
+        "the title is under the notch, or the header did not grow with it. {context}"
+    );
 }
 
 /// Second line: right-aligned at own width under title, no gap, pair centred where title alone

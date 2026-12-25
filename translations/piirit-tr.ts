@@ -79,7 +79,7 @@
     </message>
     <message>
         <source>Piirit works only with chatmail relays. These are a particular kind of e-mail server; ordinary e-mail servers are not supported. For more, see &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt;. A full list of public, free-to-use chatmail relays is at &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt;.</source>
-        <translation>Piirit yalnızca chatmail röleleriyle çalışır. Bunlar özel bir tür e-posta sunucusudur; sıradan e-posta sunucuları desteklenmez. Daha fazlası için &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt; adresine bak. Herkese açık, ücretsiz chatmail rölelerinin tam listesi &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt; adresinde.</translation>
+        <translation>Piirit yalnızca chatmail röleleriyle çalışır. Bunlar özel bir tür e-posta sunucusudur; sıradan e-posta sunucuları desteklenmez. Daha fazlası için &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt; adresine bakın. Herkese açık, ücretsiz chatmail rölelerinin tam listesi &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt; adresinde.</translation>
     </message>
     <message>
         <source>Automatic</source>
@@ -91,7 +91,7 @@
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
-        <translation>Bir ad seç. Başka bir şey gerekmez.</translation>
+        <translation>Bir ad seçin. Başka bir şey gerekmez.</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -174,15 +174,15 @@
     </message>
     <message>
         <source>Select a public chatmail relay</source>
-        <translation>Herkese açık bir chatmail rölesi seç</translation>
+        <translation>Herkese açık bir chatmail rölesi seçin</translation>
     </message>
     <message>
         <source>Use a custom chatmail relay</source>
-        <translation>Kendi chatmail röleni kullan</translation>
+        <translation>Kendi chatmail rölenizi kullanın</translation>
     </message>
     <message>
         <source>Piirit works only with chatmail relays. These are a particular kind of e-mail server; ordinary e-mail servers are not supported. For more, see &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt;. A full list of public, free-to-use chatmail relays is at &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt;.</source>
-        <translation>Piirit yalnızca chatmail röleleriyle çalışır. Bunlar özel bir tür e-posta sunucusudur; sıradan e-posta sunucuları desteklenmez. Daha fazlası için &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt; adresine bak. Herkese açık, ücretsiz chatmail rölelerinin tam listesi &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt; adresinde.</translation>
+        <translation>Piirit yalnızca chatmail röleleriyle çalışır. Bunlar özel bir tür e-posta sunucusudur; sıradan e-posta sunucuları desteklenmez. Daha fazlası için &lt;a href=&quot;https://chatmail.at&quot;&gt;chatmail.at&lt;/a&gt; adresine bakın. Herkese açık, ücretsiz chatmail rölelerinin tam listesi &lt;a href=&quot;https://chatmail.at/relays&quot;&gt;chatmail.at/relays&lt;/a&gt; adresinde.</translation>
     </message>
     <message>
         <source>Contacting %1…</source>
@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Röleye ulaşılamadı. Başka birini dene.</translation>
+        <translation>Röleye ulaşılamadı. Başka birini deneyin.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -216,6 +216,10 @@
     <message>
         <source>No contacts yet</source>
         <translation>Henüz kişi yok</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Kimse eşleşmiyor</translation>
     </message>
 </context>
 <context>
@@ -338,7 +342,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Sohbetlerine doğru kaydır.</translation>
+        <translation>Sohbetlerinize doğru kaydırın.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -350,7 +354,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>İletilerini, kişilerini ve uçtan uca şifreleme kurulumunu bir yedek dosyasına kaydeder. Bu dosyayı güvenli bir yerde sakla.</translation>
+        <translation>İletilerinizi, kişilerinizi ve uçtan uca şifreleme kurulumunuzu bir yedek dosyasına kaydeder. Bu dosyayı güvenli bir yerde saklayın.</translation>
     </message>
 </context>
 <context>
@@ -361,7 +365,7 @@
     </message>
     <message>
         <source>Unblock contact</source>
-        <translation>Kişiyi Engelleme</translation>
+        <translation>Kişinin engelini kaldır</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -381,7 +385,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Bu kişi engellenmesin mi?</translation>
+        <translation>Bu kişinin engeli kaldırılsın mı?</translation>
     </message>
 </context>
 <context>
@@ -502,6 +506,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Incoming video call</source>
         <translation>Gelen görüntülü arama</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera kullanım dışı.</translation>
     </message>
 </context>
 <context>
@@ -647,7 +656,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <name>ChatListPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;yi yeniden başlatın.</translation>
+        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;i yeniden başlatın.</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -794,6 +803,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Bildirimler</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Ayrıl ve sil</translation>
     </message>
 </context>
 <context>
@@ -1056,7 +1070,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Unsave</source>
         <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Kaydetme</translation>
+        <translation>Kaydedilenlerden çıkar</translation>
     </message>
     <message>
         <source>Show in chat</source>
@@ -1068,7 +1082,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <name>ConversationPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;yi yeniden başlatın.</translation>
+        <translation>Delta Chat çekirdeğiyle bağlantı koptu. Piirit&apos;i yeniden başlatın.</translation>
     </message>
     <message>
         <source>No messages yet</source>
@@ -1107,6 +1121,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Özgün ileti bulunamadı</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1170,11 +1189,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Herkeste yalnızca kendi gönderdiğin şifreli bir mesaj silinebilir.</translation>
+        <translation>Herkeste yalnızca kendi gönderdiğiniz şifreli bir mesaj silinebilir.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Bu mesajı nasıl silmek istersin? Bu geri alınamaz.</translation>
+        <translation>Bu mesajı nasıl silmek istersiniz? Bu geri alınamaz.</translation>
     </message>
 </context>
 <context>
@@ -1334,6 +1353,48 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Bu bir davet kodu veya davet bağlantısı değil.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Bazı kişiler eklenemedi.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Dosya kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Depolama alanı dolu olduğu için dosya kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit hazır değil. Lütfen yeniden deneyin veya Piirit&apos;i yeniden başlatın.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Yanıt gelmedi. Yeniden denemeden önce lütfen işlemin tamamlanıp tamamlanmadığını kontrol edin.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Hiçbir şey kaydedilmedi.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Depolama alanı dolu.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Sunucuya ulaşılamadı. Lütfen internet bağlantınızı kontrol edin.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1392,6 +1453,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Bu telefon bu videoyu gösteremiyor.</translation>
     </message>
 </context>
 <context>
@@ -1454,6 +1520,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>Settings</source>
         <translation>Ayarlar</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Kanaldan ayrıl</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1496,11 +1567,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Profilin bu telefonda oluşturulur. Ne telefon numarası ne de kayıt gerekir.</translation>
+        <translation>Profiliniz bu telefonda oluşturulur. Ne telefon numarası ne de kayıt gerekir.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Herkese açık bir dizin yoktur. Başkaları sana davet kodunu okutarak ya da davet bağlantını açarak ulaşır.</translation>
+        <translation>Herkese açık bir dizin yoktur. Başkaları size davet kodunuzu okutarak ya da davet bağlantınızı açarak ulaşır.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1528,6 +1599,31 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>“%1” grubuna katılmak istiyor musunuz?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>“%1” kanalına katılmak istiyor musunuz?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 ile sohbet edilsin mi?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Bu sizin kendi davet bağlantınız.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1544,7 +1640,16 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>%1 grubundan çıkılsın mı? Seni ancak bir üye geri ekleyebilir.</translation>
+        <translation>%1 grubundan çıkılsın mı? Sizi ancak bir üye geri ekleyebilir.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Kanaldan ayrıl</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 kanalından çıkılsın mı? Yeniden katılmak için kanalın davetine ihtiyacınız olacak.</translation>
     </message>
 </context>
 <context>
@@ -1902,7 +2007,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kişi eklemek için sohbet listesindeki &quot;QR kodu&quot; seçeneğini kullan.</translation>
+        <translation>Kişi eklemek için sohbet listesindeki &quot;QR kodu&quot; seçeneğini kullanın.</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Kimse eşleşmiyor</translation>
     </message>
 </context>
 <context>
@@ -2001,6 +2110,16 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Adı kanaldaki herkes görür</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Grup %1 olmadan oluşturuldu.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Resim ayarlanamadı.</translation>
     </message>
 </context>
 <context>
@@ -2179,7 +2298,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Röleye ulaşılamadı. Başka birini dene.</translation>
+        <translation>Röleye ulaşılamadı. Başka birini deneyin.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2202,7 +2321,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Profilini ayarla</translation>
+        <translation>Profilinizi ayarlayın</translation>
     </message>
 </context>
 <context>
@@ -2293,6 +2412,10 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>“%1” grubuna katılmak için tarayın</translation>
     </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Bu sizin kendi davet bağlantınız.</translation>
+    </message>
 </context>
 <context>
     <name>QuickActionSetting</name>
@@ -2324,7 +2447,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Bir sohbet seç</translation>
+        <translation>Bir sohbet seçin</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2556,11 +2679,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Diğer cihazda bir yedek al, dosyayı buraya kopyala, sonra onu seç.</translation>
+        <translation>Diğer cihazda bir yedek alın, dosyayı buraya kopyalayın, sonra onu seçin.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Bu profil bu telefonda zaten var. Onu profiller listesinden aç.</translation>
+        <translation>Bu profil bu telefonda zaten var. Onu profiller listesinden açın.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2572,7 +2695,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Bu bir ikinci cihaz kodu değil. Diğer cihazın gösterdiği kodu kullan.</translation>
+        <translation>Bu bir ikinci cihaz kodu değil. Diğer cihazın gösterdiği kodu kullanın.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2580,15 +2703,20 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Bu cihazda kamera yok. Bunun yerine bir yedek dosyasından geri yükleyebilirsin.</translation>
+        <translation>Bu cihazda kamera yok. Bunun yerine bir yedek dosyasından geri yükleyebilirsiniz.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Diğer cihazda Ayarlar&apos;a git ve &quot;İkinci cihaz ekle&quot; seçeneğine dokun. Her iki cihaz da aynı ağda olmalı.</translation>
+        <translation>Diğer cihazda Ayarlar&apos;a gidin ve &quot;İkinci cihaz ekle&quot; seçeneğine dokunun. Her iki cihaz da aynı ağda olmalı.</translation>
     </message>
     <message>
         <source>Transferring…</source>
         <translation>Aktarılıyor…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Diğer cihazda Piirit varsa &quot;Profiller&quot; sayfasına gidin, profile basılı tutun ve &quot;İkinci cihaz ekle&quot; seçeneğine dokunun.</translation>
     </message>
 </context>
 <context>
@@ -2650,7 +2778,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Sohbetlerine doğru kaydır.</translation>
+        <translation>Sohbetlerinize doğru kaydırın.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2670,15 +2798,15 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profil ikinci cihazına aktarıldı. Her iki cihaz da artık tüm yeni iletileri alıyor.</translation>
+        <translation>Profil ikinci cihazınıza aktarıldı. Her iki cihaz da artık tüm yeni iletileri alıyor.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Diğer cihazda &quot;İkinci cihaz olarak ekle&quot; seçeneğini seç ve bu kodu okut. Her iki cihaz da aynı ağda olmalı.</translation>
+        <translation>Diğer cihazda &quot;İkinci cihaz olarak ekle&quot; seçeneğini seçin ve bu kodu okutun. Her iki cihaz da aynı ağda olmalı.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Bu kodu istenmeyen hiçbir gözlemcinin ya da kameranın görmediğinden emin ol. Kod gösterildiği sürece bu profil ileti almaz.</translation>
+        <translation>Bu kodu istenmeyen hiçbir gözlemcinin ya da kameranın görmediğinden emin olun. Kod gösterildiği sürece bu profil ileti almaz.</translation>
     </message>
 </context>
 <context>
@@ -2823,9 +2951,9 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <translation>Markdown biçimlendirmesini göster</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Mesajlarda *kalın*, _italik_ ve `kod` biçimlendirir.</translation>
+        <translation>Mesajlarda **kalın**, _italik_ ve `kod` biçimlendirir.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -2846,12 +2974,12 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Profilini sohbet listesinde göster</translation>
+        <translation>Profilinizi sohbet listesinde göster</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Profil resmini ve adını sohbet listesinin en üstünde gösterir.</translation>
+        <translation>Profil resminizi ve adınızı sohbet listesinin en üstünde gösterir.</translation>
     </message>
 </context>
 <context>
@@ -2957,7 +3085,7 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Gönderdiğin bağlantılardan tıklama kimliklerini ve kampanya etiketlerini kaldırır.</translation>
+        <translation>Gönderdiğiniz bağlantılardan tıklama kimliklerini ve kampanya etiketlerini kaldırır.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3119,11 +3247,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>İletişime geçin!
 
-🙌 Her iki aygıtın ana ekranındaki “QR Kodu”na dokunun. Bir aygıtta “QR Kodunu Tara”yı seçin ve onu diğerine doğrultun
+🙌 Her iki cihazın ana ekranında &quot;QR kodu&quot; öğesine dokunun. Bir cihazda &quot;QR kodu tara&quot; öğesini seçin ve onu diğerine doğrultun
 
-🌍 Aynı odada değilse, video araması aracılığıyla tarayın ya da “QR Kodu”ndan bir çağırma bağlantısı paylaşın
+🌍 Aynı odada değilseniz görüntülü arama üzerinden tarayın ya da &quot;QR kodu tara&quot; bölümünden bir davet bağlantısı paylaşın
 
-Daha sonra: Şimdiye kadar varolan en büyük merkezi olmayan ağ üzerinden ulak deneyiminizin keyfini çıkarın: E-posta. Ve diğer yaygın uygulamaların tersine, merkezi denetim ya da izleme olmayan ya da sizi, arkadaşlarınızı, iş arkadaşlarınızı ya da ailenizi büyük kuruluşlara satmayan.</translation>
+Sonra: Merkeziyetsiz mesajlaşmanın keyfini çıkarın. Diğer popüler uygulamaların aksine merkezi denetim ve izleme yoktur; siz, arkadaşlarınız, iş arkadaşlarınız ve aileniz büyük kuruluşlara satılmazsınız.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3241,7 +3369,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s yanıtladı; gruba eklenmesi bekleniyor…</translation>
+        <translation>%1$s yanıtladı; gruba eklenmeniz bekleniyor…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3562,7 +3690,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>İlişik, Delta Chat&apos;i geliştirmemize yardımcı olan belirsiz kullanım istatistikleri içerir. Daha fazla bilgi için https://delta.chat/help#statssending adresine bakın. Teşekkür ederiz!</translation>
+        <translation>Ek, Delta Chat&apos;i geliştirmemize yardımcı olan anonim kullanım istatistikleri içerir. Daha fazla bilgi için https://delta.chat/help#statssending adresine bakın. Teşekkür ederiz!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3633,6 +3761,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okunabilir durumda kalıyor. Gelecekte de şifrelenmemiş e-posta gönderip almak için normal bir e-posta uygulaması kullanın.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Konum akışı etkinleştirildi.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Konum akışı devre dışı bırakıldı.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3670,6 +3808,16 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Pil düzeyi en az yüzde 50 olmalıdır.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Seçili bir dilde yazıya dök</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1 dilinde yazıya dök</translation>
     </message>
 </context>
 <context>
@@ -3758,6 +3906,11 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Kaydediliyor %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Sesli mesaj</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3806,10 +3959,6 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <translation>Şimdi yazıya dök</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Yine de yazıya dök</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Yeniden dene</translation>
     </message>
@@ -3821,6 +3970,15 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Pil düzeyi en az yüzde 50 olmalıdır.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Yazıya dökülüyor…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Konuşma modeli indirilemedi.</translation>
     </message>
 </context>
 <context>
@@ -3838,6 +3996,11 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit bu uygulamanın internet erişimini engelleyemedi.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Uygulama, yaptığınız son değişikliği gönderemedi.</translation>
     </message>
 </context>
 <context>
@@ -3865,7 +4028,19 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Profilini ayarla</translation>
+        <translation>Profilinizi ayarlayın</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit güncellendi</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit&apos;i yeniden başlatın.</translation>
     </message>
 </context>
 </TS>

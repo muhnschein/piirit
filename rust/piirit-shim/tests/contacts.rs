@@ -177,10 +177,7 @@ fn assert_routes(calls: &[(String, Value)], listed: &str, report: &str) {
         "expected plain text and the fingerprint code each refused once, got {refusals:?}"
     );
     assert!(
-        refusals
-            .iter()
-            .all(|refusal| refusal
-                .starts_with("that link is not a contact, group or channel invite")),
+        refusals.iter().all(|refusal| *refusal == "not an invite"),
         "a refusal did not say that what was pasted is not an invite, got {refusals:?}"
     );
     // Relay code: neither invite nor refused. Offered back with its relay; added only when

@@ -1,9 +1,11 @@
 import QtQuick 2.0
 import Nemo.Notifications 1.0
+import Piirit 1.0
 
 /*
  * Notifies unseen arrivals; withdraws once seen. One per chat, reused (`replacesId`),
- * counting up. Edit updates it; deletion drops it or shows prior message, no banner.
+ * counting up; phone's ones from before restart or profile switch taken over (`adopt`).
+ * Edit updates it; deletion drops it or shows prior message: no banner, sound, screen.
  * ChatList decides arrivals, skips muted. Here: was reader there, how much to say (lock
  * screen shows anyone; `detail` follows setting).
  *
@@ -22,15 +24,60 @@ Item {
     /// loads alone.
     property int detail: 0
 
-    // `enabled` off: nothing announced, shown ones withdrawn. Page binds it.
-    onEnabledChanged: {
-        if (!enabled) {
+    // `enabled` off: nothing announced. Page binds it.
+
+    /// Reader wants none: every profile's withdrawn. Apart from `enabled`, off also where another
+    /// page's notifier announces. Page binds it.
+    property bool off: false
+    onOffChanged: {
+        if (off && notifier.built) {
             notifier.clearAll()
+        }
+    }
+
+    // Fewer details asked for: shown ones too, at once. More: from next message on. Not as page
+    // is built: shown ones follow setting already.
+    onDetailChanged: {
+        if (detail > 0 && enabled && notifier.built) {
+            notifier.adopt()
+            for (var id in notifier.notes) {
+                notifier.redact(notifier.notes[id], notifier.counts[id] || 0)
+            }
+            notifier.others.forEach(function (note) { notifier.redact(note, note.itemCount) })
         }
     }
 
     /// chatId -> Notification.
     property var notes: ({})
+    /// Other profiles' notifications, phone's own list at `adopt`.
+    property var others: []
+    property bool adopted: false
+    /// `adopt` found this profile's chat up, `count` messages announced on it.
+    signal tookOver(int chatId, int count)
+    /// Platform took it down (swiped away, tapped, expired): its messages are done with.
+    signal dismissed(int chatId)
+
+    // Bindings from page come before own properties' values.
+    property bool built: false
+    Component.onCompleted: {
+        notifier.built = true
+        if (notifier.off) {
+            notifier.clearAll()
+        }
+    }
+    // Early enough for list to withdraw them, not before first frame.
+    Timer {
+        interval: 0
+        running: notifier.built && notifier.enabled && notifier.accountId !== 0
+        onTriggered: notifier.adopt()
+    }
+    // C++ objects, phone's notifications stay up.
+    Component.onDestruction: {
+        for (var id in notifier.notes) {
+            hints.release(notifier.notes[id])
+        }
+        notifier.others.forEach(hints.release)
+    }
     /// chatId -> chat name (notification may not say it).
     property var names: ({})
     /// chatId -> messages announced since notification up.
@@ -58,6 +105,87 @@ Item {
             appName: "Piirit"
             appIcon: "harbour-piirit"
         }
+    }
+
+    NotificationHints { id: hints }
+
+    // Asks phone's list only; never published.
+    Notification { id: phone }
+
+    /// Take over chat notifications phone still holds: page and its notes go at quit, profile
+    /// switch, notifications stay. Once, at first need: blocking D-Bus call.
+    function adopt() {
+        if (notifier.adopted) {
+            return
+        }
+        notifier.adopted = true
+        // Older versions left one per run for a chat: newest kept.
+        var held = phone.notifications().sort(function (a, b) {
+            return b.replacesId - a.replacesId
+        })
+        held.forEach(function (note) {
+            var action = note.remoteActions.length > 0 ? note.remoteActions[0] : {}
+            if (action.iface !== notifier.busName) {
+                // Call's.
+                hints.release(note)
+                return
+            }
+            // Older versions' name chat alone, by `showChat`: whose profile's, unknown.
+            var chatId = action.arguments[1]
+            if (action.method !== "openChat" || action.arguments[0] !== notifier.accountId) {
+                notifier.others.push(note)
+            } else if (notifier.notes[chatId]) {
+                note.close()
+                hints.release(note)
+            } else {
+                notifier.keep(chatId, note, note.itemCount)
+                notifier.tookOver(chatId, note.itemCount)
+            }
+        })
+    }
+
+    function keep(chatId, note, count) {
+        // Edit must not raise it again. Own `close()` drops id first, so never signals here.
+        note.closed.connect(function () {
+            notifier.counts[chatId] = 0
+            notifier.dismissed(chatId)
+        })
+        notifier.notes[chatId] = note
+        notifier.counts[chatId] = count
+    }
+
+    /// `loud`: message arrived. Phone's category brings tone, screen on every publish; `chat`
+    /// adds vibration, as stock Messages. Else light alone: no feedback at all puts it out,
+    /// message still unread.
+    function publish(note, loud) {
+        hints.set(note, "x-nemo-feedback", loud ? "chat,chat_exists" : "communication_led")
+        hints.set(note, "x-nemo-display-on", loud ? "true" : "false")
+        note.publish()
+    }
+
+    /// Shown note, `count` messages, down to `detail`.
+    function redact(note, count) {
+        // No id: taken down. No body: says no more than arrivals already.
+        if (note.replacesId === 0 || (notifier.detail < 2 && note.body === "")) {
+            return
+        }
+        var says = notifier.wording(note.summary, "", "", count)
+        if (says.summary !== note.summary || says.body !== note.body) {
+            notifier.reword(note, says, count)
+        }
+    }
+
+    /// Changed, nothing arrived: no banner.
+    function reword(note, says, count) {
+        note.summary = says.summary
+        note.body = says.body
+        note.previewSummary = ""
+        note.previewBody = ""
+        note.itemCount = count
+        if (notifier.detail >= 2) {
+            note.icon = ""
+        }
+        notifier.publish(note, false)
     }
 
     /// Chat name, "" none: title tap opens chat under until core says.
@@ -89,16 +217,14 @@ Item {
         if (appActive && chatId === viewingChatId) {
             return
         }
+        notifier.adopt()
         var note = notifier.notes[chatId]
         if (!note) {
             note = noteComponent.createObject(notifier)
             if (!note) {
                 return
             }
-            // Platform took it down (swiped away, tapped, expired): edit must not raise it again.
-            // Own `close()` drops id first, so never signals here.
-            note.closed.connect(function () { notifier.counts[chatId] = 0 })
-            notifier.notes[chatId] = note
+            notifier.keep(chatId, note, 0)
         }
         notifier.names[chatId] = chatName
         var count = (notifier.counts[chatId] || 0) + 1
@@ -121,12 +247,16 @@ Item {
             "method": "openChat",
             "arguments": [notifier.accountId, chatId]
         }]
-        note.publish()
+        notifier.publish(note, true)
     }
 
     /// Restate after edit/delete with `unread` now; zero withdraws. None up: nothing raised;
     /// same text: unchanged.
     function restated(chatId, chatName, sender, preview, unread) {
+        if (!notifier.enabled) {
+            return
+        }
+        notifier.adopt()
         var note = notifier.notes[chatId]
         var shown = notifier.counts[chatId] || 0
         if (!note || shown === 0) {
@@ -144,17 +274,15 @@ Item {
         }
         notifier.names[chatId] = chatName
         notifier.counts[chatId] = count
-        note.summary = says.summary
-        note.body = says.body
-        // No banner: nothing arrived.
-        note.previewSummary = ""
-        note.previewBody = ""
-        note.itemCount = count
-        note.publish()
+        notifier.reword(note, says, count)
     }
 
     /// Withdraw chat's notification.
     function clear(chatId) {
+        if (!notifier.enabled) {
+            return
+        }
+        notifier.adopt()
         var note = notifier.notes[chatId]
         if (note) {
             note.close()
@@ -162,11 +290,15 @@ Item {
         notifier.counts[chatId] = 0
     }
 
-    /// Withdraw all, counts zeroed.
+    /// Withdraw all, every profile's, counts zeroed.
     function clearAll() {
+        notifier.adopt()
         for (var id in notifier.notes) {
-            notifier.clear(parseInt(id, 10))
+            notifier.notes[id].close()
+            notifier.counts[id] = 0
         }
+        notifier.others.forEach(function (note) { note.close() })
+        notifier.others = []
     }
 
     /// Chats with a notification up. For tests.

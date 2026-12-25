@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay se nepodařilo kontaktovat. Zkus jiný.</translation>
+        <translation>Relay se nepodařilo kontaktovat. Zkuste jiný.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -216,6 +216,10 @@
     <message>
         <source>No contacts yet</source>
         <translation>Zatím žádné kontakty</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
     </message>
 </context>
 <context>
@@ -340,7 +344,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Přejeď dál na své chaty.</translation>
+        <translation>Přejeďte dál na své chaty.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -352,7 +356,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Uloží tvé zprávy, kontakty a nastavení koncového šifrování do souboru zálohy. Tento soubor uchovávej na bezpečném místě.</translation>
+        <translation>Uloží vaše zprávy, kontakty a nastavení koncového šifrování do souboru zálohy. Tento soubor uchovávejte na bezpečném místě.</translation>
     </message>
 </context>
 <context>
@@ -504,6 +508,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Incoming video call</source>
         <translation>Příchozí videohovor</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Fotoaparát je nedostupný.</translation>
     </message>
 </context>
 <context>
@@ -798,6 +807,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Oznámení</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Opustit a smazat</translation>
     </message>
 </context>
 <context>
@@ -1118,6 +1132,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Původní zpráva nenalezena</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanál</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1180,11 +1199,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>U všech lze smazat jen tvoji vlastní šifrovanou zprávu.</translation>
+        <translation>U všech lze smazat jen vaši vlastní šifrovanou zprávu.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Jak chceš tuto zprávu smazat? Tohle nejde vzít zpět.</translation>
+        <translation>Jak chcete tuto zprávu smazat? Tohle nejde vzít zpět.</translation>
     </message>
 </context>
 <context>
@@ -1346,6 +1365,48 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Toto není kód ani odkaz pozvánky.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Některé lidi se nepodařilo přidat.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Soubor se nepodařilo uložit.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Soubor se nepodařilo uložit, protože úložiště je plné.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit není připraven. Zkuste to prosím znovu, nebo Piirit restartujte.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Nepřišla žádná odpověď. Než to zkusíte znovu, zkontrolujte prosím, zda se to podařilo.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nic se nenahrálo.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Úložiště je plné.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>K serveru se nepodařilo připojit. Zkontrolujte prosím připojení k internetu.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1406,6 +1467,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Tento telefon nemůže zobrazit toto video.</translation>
     </message>
 </context>
 <context>
@@ -1470,6 +1536,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Settings</source>
         <translation>Nastavení</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Opustit kanál</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1512,11 +1583,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tvůj profil vzniká v tomto telefonu. Není potřeba ani telefonní číslo, ani registrace.</translation>
+        <translation>Váš profil vzniká v tomto telefonu. Není potřeba ani telefonní číslo, ani registrace.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Neexistuje žádný veřejný adresář. Ostatní se k tobě dostanou naskenováním tvého kódu pozvánky nebo otevřením tvého odkazu pozvánky.</translation>
+        <translation>Neexistuje žádný veřejný adresář. Ostatní se k vám dostanou naskenováním vašeho kódu pozvánky nebo otevřením vašeho odkazu pozvánky.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1544,6 +1615,31 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Přejete si přidat se ke skupině „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Chcete se připojit ke kanálu „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Přejete si chatovat s uživatelem %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Toto je váš vlastní odkaz pozvánky.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1560,7 +1656,16 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Opustit %1? Zpátky tě může přidat jen člen.</translation>
+        <translation>Opustit %1? Zpátky vás může přidat jen člen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Opustit kanál</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Opustit kanál %1? K návratu budete potřebovat pozvánku.</translation>
     </message>
 </context>
 <context>
@@ -1926,7 +2031,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kontakt přidáš pomocí „QR kód“ v seznamu chatů.</translation>
+        <translation>Kontakt přidáte pomocí „QR kód“ v seznamu chatů.</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nikdo nevyhovuje</translation>
     </message>
 </context>
 <context>
@@ -2027,6 +2136,16 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Jméno vidí všichni v kanálu</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Skupina byla vytvořena, ale nepodařilo se přidat: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Obrázek se nepodařilo nastavit.</translation>
     </message>
 </context>
 <context>
@@ -2176,7 +2295,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>Při vypnutém čtení potvrzení se nezobrazí potvrzení o příjetí od ostatních.</translation>
+        <translation>Pokud jsou potvrzení o přečtení vypnutá, neuvidíte ani potvrzení o přečtení od ostatních.</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2207,7 +2326,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Relay se nepodařilo kontaktovat. Zkus jiný.</translation>
+        <translation>Relay se nepodařilo kontaktovat. Zkuste jiný.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2230,7 +2349,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
     </message>
 </context>
 <context>
@@ -2321,6 +2440,10 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Naskenujte pro připojení ke skupině „%1“</translation>
     </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Toto je váš vlastní odkaz pozvánky.</translation>
+    </message>
 </context>
 <context>
     <name>QuickActionSetting</name>
@@ -2352,7 +2475,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Vyber chat</translation>
+        <translation>Vyberte chat</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2584,11 +2707,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Udělej na druhém zařízení zálohu, zkopíruj soubor sem a pak ho vyber.</translation>
+        <translation>Udělejte na druhém zařízení zálohu, zkopírujte soubor sem a pak ho vyberte.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Tento profil už v tomto telefonu je. Otevři ho v seznamu profilů.</translation>
+        <translation>Tento profil už v tomto telefonu je. Otevřete ho v seznamu profilů.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2600,7 +2723,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Toto není kód druhého zařízení. Použij kód, který ukazuje druhé zařízení.</translation>
+        <translation>Toto není kód druhého zařízení. Použijte kód, který ukazuje druhé zařízení.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2608,15 +2731,20 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Toto zařízení nemá fotoaparát. Místo toho můžeš obnovit profil ze souboru zálohy.</translation>
+        <translation>Toto zařízení nemá fotoaparát. Místo toho můžete obnovit profil ze souboru zálohy.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Na druhém zařízení přejdi do Nastavení a klepni na „Přidat druhé zařízení“. Obě zařízení musí být ve stejné síti.</translation>
+        <translation>Na druhém zařízení přejděte do Nastavení a klepněte na „Přidat druhé zařízení“. Obě zařízení musí být ve stejné síti.</translation>
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Přenášení...</translation>
+        <translation>Přenášení…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Pokud na druhém zařízení běží Piirit, otevřete „Profily“, podržte prst na profilu a klepněte na „Přidat druhé zařízení“.</translation>
     </message>
 </context>
 <context>
@@ -2678,7 +2806,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Přejeď dál na své chaty.</translation>
+        <translation>Přejeďte dál na své chaty.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2694,19 +2822,19 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Transferring…</source>
-        <translation>Přenášení...</translation>
+        <translation>Přenášení…</translation>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profil byl přenesen na tvé druhé zařízení. Obě zařízení nyní dostávají všechny nové zprávy.</translation>
+        <translation>Profil byl přenesen na vaše druhé zařízení. Obě zařízení nyní dostávají všechny nové zprávy.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Na druhém zařízení zvol „Přidat jako druhé zařízení“ a naskenuj tento kód. Obě zařízení musí být ve stejné síti.</translation>
+        <translation>Na druhém zařízení zvolte „Přidat jako druhé zařízení“ a naskenujte tento kód. Obě zařízení musí být ve stejné síti.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Dbej na to, aby tento kód neviděl žádný nežádoucí pozorovatel ani fotoaparát. Tento profil nepřijímá zprávy, dokud je kód zobrazen.</translation>
+        <translation>Dbejte na to, aby tento kód neviděl žádný nežádoucí pozorovatel ani fotoaparát. Tento profil nepřijímá zprávy, dokud je kód zobrazen.</translation>
     </message>
 </context>
 <context>
@@ -2851,9 +2979,9 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <translation>Zobrazovat formátování Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formátuje *tučné*, _kurzívu_ a `kód` ve zprávách.</translation>
+        <translation>Formátuje **tučné**, _kurzívu_ a `kód` ve zprávách.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -2874,7 +3002,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Zobrazovat tvůj profil v seznamu chatů</translation>
+        <translation>Zobrazovat váš profil v seznamu chatů</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
@@ -2985,7 +3113,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Odstraňuje z odkazů, které odesíláš, identifikátory kliknutí a kampaňové značky.</translation>
+        <translation>Odstraňuje z odkazů, které odesíláte, identifikátory kliknutí a kampaňové značky.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3106,7 +3234,7 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>Uživatel %1$s ověřen.</translation>
+        <translation>Uživatel %1$s byl představen.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3149,11 +3277,11 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Spojte se!
 
-🙌 Stiskněte &quot;QR kód&quot; na hlavní obrazovcé obou zařízení. Vyberte &quot;Naskenovat QR kód&quot; na jednom zařízení a namiřte jej na druhé
+🙌 Na hlavní obrazovce obou zařízení klepněte na „QR kód“. Na jednom zařízení zvolte „Skenovat QR kód“ a namiřte ho na druhé
 
-🌍 Nejste-li ve stejné místnosti, naskenujte kód přes videohovor nebo nasdílejte odkaz z obrazovky &quot;Naskenovat QR kód&quot;
+🌍 Nejste-li ve stejné místnosti, naskenujte kód přes videohovor nebo nasdílejte odkaz pozvánky přes „Skenovat QR kód“
 
-Poté už si jen užívejte posílání zpráv na největší decentralizované síti všech dob: e-mailu. A navíc - narozdíl od jiných populárních aplikací - bez centralizované kontroly, sledování, či zaprodávání vás a vašich přátel, kolegů či rodin velkým organizacím.</translation>
+A pak si užívejte decentralizované posílání zpráv. Na rozdíl od jiných populárních aplikací bez centrální kontroly, bez sledování a bez prodávání vás, přátel, kolegů či rodiny velkým organizacím.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3227,17 +3355,17 @@ Aktualizace najdete na https://get.delta.chat nebo v obchodě s aplikacemi.</tra
     <message>
         <source>Connecting…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_connecting&quot;.</extracomment>
-        <translation>Připojování...</translation>
+        <translation>Připojování…</translation>
     </message>
     <message>
         <source>Updating…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;connectivity_updating&quot;.</extracomment>
-        <translation>Aktualizace...</translation>
+        <translation>Aktualizace…</translation>
     </message>
     <message>
         <source>Sending…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;sending&quot;.</extracomment>
-        <translation>Odesílání...</translation>
+        <translation>Odesílání…</translation>
     </message>
     <message>
         <source>Last message sent successfully.</source>
@@ -3266,12 +3394,12 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
         <translation>Uživatel %1$s vás pozval do této skupiny.
 
-Čekání na odpověď od zařízení uživatele %2$s...</translation>
+Čekání na odpověď od zařízení uživatele %2$s…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>Uživatel %1$s odpověděl, čekání na přidání do skupiny...</translation>
+        <translation>Uživatel %1$s odpověděl, čekání na přidání do skupiny…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3421,7 +3549,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s hours.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_hours_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s hodinách ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s hodin.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s hours by %2$s.</source>
@@ -3431,7 +3559,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s days.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_days_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s dnech ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s dní.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s days by %2$s.</source>
@@ -3441,7 +3569,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to %1$s weeks.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_you&quot;.</extracomment>
-        <translation>Samomazací zprávy vyprší po %1$s týdnech ode mě.</translation>
+        <translation>Nastavili jste časovač mizejících zpráv na %1$s týdnů.</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
@@ -3456,7 +3584,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_other&quot;.</extracomment>
-        <translation>Časovač zmizení zpráv nastavený na 1 rok pomocí %1$s.</translation>
+        <translation>Uživatel %1$s změnil časovač mizejících zpráv na 1 rok.</translation>
     </message>
     <message>
         <source>Scan to set up second device for %1$s</source>
@@ -3521,7 +3649,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Navazování koncově šifrovaného spojení, prosím, čekejte...</translation>
+        <translation>Navazuje se spojení, čekejte prosím…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3575,9 +3703,9 @@ https://delta.chat/donate</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s vás pozval, abyste se připojili k tomuto kanálu. 
+        <translation>Uživatel %1$s vás pozval do tohoto kanálu.
 
- Čekáme na zařízení %2$s odpovědět...</translation>
+Čekání na odpověď od zařízení uživatele %2$s…</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
@@ -3592,7 +3720,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>Příloha obsahuje anonymní statistiky používání, které nám pomáhají zlepšovat službu Delta Chat. Děkujeme vám!</translation>
+        <translation>Příloha obsahuje anonymní statistiky používání, které nám pomáhají zlepšovat Delta Chat. Více informací najdete na https://delta.chat/help#statssending. Děkujeme!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3663,6 +3791,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávají čitelné. Chcete-li i nadále odesílat a přijímat nešifrované e-maily, použijte běžnou e-mailovou aplikaci.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Vysílání polohy zapnuto.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Vysílání polohy vypnuto.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3700,6 +3838,16 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Baterie musí být nabitá alespoň na 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Přepsat ve vybraném jazyce</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Přepsat (%1)</translation>
     </message>
 </context>
 <context>
@@ -3788,6 +3936,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Nahrávání %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Hlasová zpráva</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3836,10 +3989,6 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <translation>Přepsat nyní</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Přesto přepsat</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Zkusit znovu</translation>
     </message>
@@ -3851,6 +4000,15 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Baterie musí být nabitá alespoň na 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Přepisování…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Řečový model se nepodařilo stáhnout.</translation>
     </message>
 </context>
 <context>
@@ -3868,6 +4026,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit nemohl zablokovat přístup této aplikace k internetu.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Aplikace nemohla odeslat vaši poslední změnu.</translation>
     </message>
 </context>
 <context>
@@ -3895,7 +4058,19 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nastav si profil</translation>
+        <translation>Nastavte si profil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit byl aktualizován</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Restartujte Piirit.</translation>
     </message>
 </context>
 </TS>

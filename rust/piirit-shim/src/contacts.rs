@@ -2,12 +2,13 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::RpcError;
+use deltachat_jsonrpc::{RpcClient, RpcError};
 use qmetaobject::*;
 
 use crate::core::{connection, reconcile_rows};
 use crate::json;
 use crate::models::{ContactItem, ContactListModel};
+use crate::reasons;
 
 /// Known unblocked contacts (or blocked, per `blocked`); calls that start chats.
 ///
@@ -69,6 +70,12 @@ pub struct ContactList {
     /// bare address can't be encrypted to (docs/PROJECT.md); groups, channels joined same way.
     /// Answers `chat_ready`, or `relay_offered` for relay code.
     pub join_by_invite: qt_method!(fn(&mut self, qr_content: QString)),
+    /// What invite leads to, nothing joined. Answers `invite_checked`.
+    pub check_invite: qt_method!(fn(&mut self, link: QString)),
+    /// `kind`: `contact`, `group`, `channel`. `name`: its name.
+    pub invite_checked: qt_signal!(kind: QString, name: QString),
+    /// `join_by_invite`, `check_invite` got this profile's own invite.
+    pub own_invite: qt_signal!(),
     /// `join_by_invite` got relay code (`dcaccount:`, `dclogin:`): add to this profile, as
     /// reference clients since 2.61. `relay`: core's relay name or address.
     pub relay_offered: qt_signal!(qr_content: QString, relay: QString),
@@ -101,6 +108,8 @@ pub struct ContactList {
 
     /// Chat ready to show.
     pub chat_ready: qt_signal!(chat_id: u32),
+    /// Group or channel made, but these contacts, or its picture, refused. `chat_ready` follows.
+    pub partly_made: qt_signal!(refused: QVariantList, picture_refused: bool),
 
     /// Counts loads: out-of-order stale answer must not land.
     generation: u64,
@@ -256,16 +265,14 @@ impl ContactList {
             }
         });
 
-        let method = if blocked {
-            "block_contact"
-        } else {
-            "unblock_contact"
-        };
         runtime.spawn(async move {
-            let result = rpc
-                .call::<_, ()>(method, (account_id, contact_id))
-                .await
-                .map_err(|err| err.to_string());
+            let result = if blocked {
+                block_contact(&rpc, account_id, contact_id).await
+            } else {
+                rpc.call::<_, ()>("unblock_contact", (account_id, contact_id))
+                    .await
+                    .map_err(|err| err.to_string())
+            };
             done(result);
         });
     }
@@ -343,24 +350,19 @@ impl ContactList {
     /// Create group or channel, add members, set picture; open it even if some refused.
     fn create(&mut self, made: Made, name: QString, picture_path: QString) {
         let account_id = self.account_id;
-        // Channel's only possible refusal: picture.
-        let partly = match made {
-            Made::Group(_) => "the group was made, but some people could not be added",
-            Made::Channel => "the channel was made, but its picture could not be set",
-        };
         let Some((rpc, runtime)) = connection() else {
             self.error(QString::from("not started"));
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let done = queued_callback(move |result: Result<(u32, Vec<String>), String>| {
+        let done = queued_callback(move |result: Result<(u32, Vec<u32>, bool), String>| {
             let Some(this) = ptr.as_pinned() else { return };
             match result {
-                Ok((chat_id, refused)) => {
-                    // Report, then open: chat exists; error on picker strands reader.
-                    if !refused.is_empty() {
-                        this.borrow()
-                            .error(format!("{partly} ({})", refused.join("; ")).into());
+                Ok((chat_id, refused, picture_refused)) => {
+                    // Report, then open: chat exists, opened page takes report along.
+                    if !refused.is_empty() || picture_refused {
+                        let refused = refused.into_iter().map(QVariant::from).collect();
+                        this.borrow().partly_made(refused, picture_refused);
                     }
                     this.borrow().chat_ready(chat_id);
                 }
@@ -401,19 +403,20 @@ impl ContactList {
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
                     {
-                        refused.push(format!("{member}: {err}"));
+                        eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
+                        refused.push(member);
                     }
                 }
-                // Picture last, on existing chat; refusal reported like member's.
-                if let Some(path) = picture {
-                    if let Err(err) = rpc
+                // Picture last, on existing chat; refusal reported apart from members'.
+                let picture_refused = match picture {
+                    Some(path) => rpc
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
-                    {
-                        refused.push(format!("picture: {err}"));
-                    }
-                }
-                Ok::<_, String>((chat_id, refused))
+                        .map_err(|err| eprintln!("piirit: set_chat_profile_image: {err:#}"))
+                        .is_err(),
+                    None => false,
+                };
+                Ok::<_, String>((chat_id, refused, picture_refused))
             }
             .await;
             done(result);
@@ -435,6 +438,7 @@ impl ContactList {
                 Ok(Followed::Relay(qr, relay)) => {
                     this.borrow().relay_offered(qr.into(), relay.into());
                 }
+                Ok(Followed::Own) => this.borrow().own_invite(),
                 Err(err) => this.borrow().error(err.into()),
             }
         });
@@ -442,16 +446,7 @@ impl ContactList {
         let qr_content = qr_content.to_string();
         runtime.spawn(async move {
             let result = async {
-                // Core decides payload kind; guessing is protocol work (docs/PROJECT.md).
-                // Unreadable: "not an invite" (since 2.61 incl. fingerprint without invite,
-                // unknown key). Lost connection passed on.
-                let qr: serde_json::Value = rpc
-                    .call("check_qr", (account_id, qr_content.clone()))
-                    .await
-                    .map_err(|err| match err {
-                        RpcError::Remote(refusal) => not_an_invite(&refusal.message),
-                        err => err.to_string(),
-                    })?;
+                let qr = check_qr(&rpc, account_id, &qr_content).await?;
                 let kind = json::str_at(&qr, "kind");
                 // Relay code goes to page, which asks before adding.
                 let relay = match kind {
@@ -462,11 +457,11 @@ impl ContactList {
                 if let Some(relay) = relay {
                     return Ok(Followed::Relay(qr_content, relay.to_string()));
                 }
+                if is_own(kind) {
+                    return Ok(Followed::Own);
+                }
                 // Channel: only way in, owner can't add subscribers.
-                if !matches!(
-                    kind,
-                    "askVerifyContact" | "askVerifyGroup" | "askJoinBroadcast"
-                ) {
+                if invited_to(kind).is_none() {
                     return Err(not_an_invite(kind));
                 }
                 // Returns once chat exists; handshake in background.
@@ -474,6 +469,59 @@ impl ContactList {
                     .await
                     .map(Followed::Chat)
                     .map_err(|err| err.to_string())
+            }
+            .await;
+            done(result);
+        });
+    }
+
+    /// Read invite, join nothing.
+    pub fn check_invite(&mut self, link: QString) {
+        let account_id = self.account_id;
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(
+            move |result: Result<Option<(&'static str, String)>, String>| {
+                let Some(this) = ptr.as_pinned() else { return };
+                match result {
+                    Ok(Some((kind, name))) => {
+                        this.borrow().invite_checked(kind.into(), name.into());
+                    }
+                    Ok(None) => this.borrow().own_invite(),
+                    Err(err) => this.borrow().error(err.into()),
+                }
+            },
+        );
+
+        let link = link.to_string();
+        runtime.spawn(async move {
+            let result = async {
+                let qr = check_qr(&rpc, account_id, &link).await?;
+                let kind = json::str_at(&qr, "kind");
+                if is_own(kind) {
+                    return Ok(None);
+                }
+                let Some(what) = invited_to(kind) else {
+                    return Err(not_an_invite(kind));
+                };
+                let name = match what {
+                    "group" => json::str_at(&qr, "grpname").to_string(),
+                    "channel" => json::str_at(&qr, "name").to_string(),
+                    _ => {
+                        let contact = rpc
+                            .call::<_, serde_json::Value>(
+                                "get_contact",
+                                (account_id, json::u32_at(&qr, "contact_id")),
+                            )
+                            .await
+                            .map_err(|err| err.to_string())?;
+                        json::str_at(&contact, "displayName").to_string()
+                    }
+                };
+                Ok(Some((what, name)))
             }
             .await;
             done(result);
@@ -543,11 +591,66 @@ enum Followed {
     Chat(u32),
     /// Code and its relay.
     Relay(String, String),
+    /// This profile's own invite.
+    Own,
 }
 
-/// Payload not followed: not an invite. Core's word in brackets.
+/// Core decides payload kind; guessing is protocol work (docs/PROJECT.md). Unreadable: "not an
+/// invite" (since 2.61 incl. fingerprint without invite, unknown key). Lost connection passed on.
+async fn check_qr(
+    rpc: &RpcClient,
+    account_id: u32,
+    content: &str,
+) -> Result<serde_json::Value, String> {
+    rpc.call("check_qr", (account_id, content))
+        .await
+        .map_err(|err| match err {
+            RpcError::Remote(refusal) => not_an_invite(&refusal.message),
+            err => err.to_string(),
+        })
+}
+
+/// What invite of this kind leads to; `None`: no invite.
+fn invited_to(kind: &str) -> Option<&'static str> {
+    match kind {
+        "askVerifyContact" => Some("contact"),
+        "askVerifyGroup" => Some("group"),
+        "askJoinBroadcast" => Some("channel"),
+        _ => None,
+    }
+}
+
+/// Invite this profile made: reference clients offer to switch it off (`withdraw…`) or on
+/// (`revive…`).
+fn is_own(kind: &str) -> bool {
+    kind.starts_with("withdraw") || kind.starts_with("revive")
+}
+
+/// Block contact. Live location to their chat stopped first: core goes on sending it, and finds
+/// no blocked chat by contact.
+pub(crate) async fn block_contact(
+    rpc: &RpcClient,
+    account_id: u32,
+    contact_id: u32,
+) -> Result<(), String> {
+    let block = async {
+        let chat: Option<u32> = rpc
+            .call("get_chat_id_by_contact_id", (account_id, contact_id))
+            .await?;
+        if let Some(chat_id) = chat {
+            rpc.call::<_, ()>("send_locations_to_chat", (account_id, chat_id, 0))
+                .await?;
+        }
+        rpc.call::<_, ()>("block_contact", (account_id, contact_id))
+            .await
+    };
+    block.await.map_err(|err| err.to_string())
+}
+
+/// Payload not followed: not an invite. Core's word: log.
 fn not_an_invite(what: &str) -> String {
-    format!("that link is not a contact, group or channel invite ({what})")
+    eprintln!("piirit: not an invite: {what}");
+    reasons::NOT_AN_INVITE.to_string()
 }
 
 /// `DC_CONTACT_ID_SELF`: own contact. Not in `get_contacts`, in every group.

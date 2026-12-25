@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 /// How to answer one request.
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +17,8 @@ pub enum Answer {
     HoldAfter(usize),
     /// 200 whole, one byte changed (same size, wrong hash).
     Corrupt,
+    /// 200 whole, in `n` pieces, a gap before each.
+    Drip(u32, Duration),
 }
 
 struct Shared {
@@ -131,6 +134,21 @@ fn answer(shared: &Shared, mut stream: TcpStream) {
             let mut body = shared.body.clone();
             body[total / 2] ^= 0xff;
             whole(&body)
+        }
+        Answer::Drip(pieces, gap) => {
+            let out = whole(&shared.body);
+            for piece in out.chunks(out.len().div_ceil(pieces as usize)) {
+                let released = shared.released.lock().expect("release lock");
+                // Gap, cut short by release.
+                drop(
+                    shared
+                        .wake
+                        .wait_timeout_while(released, gap, |released| !*released),
+                );
+                let _ = stream.write_all(piece);
+                let _ = stream.flush();
+            }
+            return;
         }
         Answer::HoldAfter(count) => {
             let mut out = whole(&shared.body);

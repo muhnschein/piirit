@@ -229,6 +229,11 @@ impl Attempt {
                 return Taken::Refused(reason);
             }
         }
+        // Cancelled meanwhile: stop already sent, found nothing to stop.
+        if !self.shared.is_current(self.id) {
+            self.shared.release(account_id);
+            return Taken::Failed("cancelled".to_string());
+        }
         // Own task, like transport call.
         let call = runtime.spawn(import_call(
             rpc.clone(),
@@ -273,6 +278,10 @@ impl Attempt {
             .call_unit("get_all_accounts")
             .await
             .map_err(|err| err.to_string())?;
+        // Cancelled: no account made for nobody.
+        if !self.shared.is_current(self.id) {
+            return Err("cancelled".to_string());
+        }
         {
             let mut busy = self.shared.busy();
             let free = accounts
@@ -420,7 +429,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
             .await
             .map_err(|err| {
                 // Reader sees "not-a-backup"; core's reason is logged.
-                eprintln!("piirit: checking a code for a profile: {err}");
+                eprintln!("piirit: checking a code for a profile: {err:#}");
                 "not-a-backup"
             })?;
     match json::str_at(&checked, "kind") {
@@ -435,7 +444,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
 pub(crate) async fn discard(rpc: &RpcClient, account_id: u32) {
     // Failure leaves empty profile in switcher; logged only.
     if let Err(err) = rpc.call::<_, ()>("remove_account", (account_id,)).await {
-        eprintln!("piirit: removing an abandoned profile: {err}");
+        eprintln!("piirit: removing an abandoned profile: {err:#}");
     }
 }
 

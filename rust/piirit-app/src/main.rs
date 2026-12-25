@@ -88,6 +88,7 @@ fn main() {
     piirit_shim::install_pictures(view.engine());
 
     let main_qml = qml_dir().join("piirit.qml");
+    piirit_shim::remember_installed(&main_qml);
     view.set_source(QString::from(main_qml.to_string_lossy().into_owned()));
     view.show();
     view.engine().exec();

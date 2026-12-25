@@ -205,8 +205,65 @@ fn a_long_clip_is_reported_window_by_window() {
         },
     );
     assert_eq!(result, Err(Error::Cancelled));
-    // 45 s: windows start at 0 and 30 s.
-    assert_eq!(seen, vec![0, 660]);
+    // 45 s without a gap: cut once, in a pause shortly before 30 s.
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert_eq!(seen[0], 0);
+    assert!((600..=666).contains(&seen[1]), "{seen:?}");
+}
+
+/// #595: window of silence was decoded once another held speech: "Thank you.".
+#[test]
+fn silence_after_or_between_speech_is_not_decoded() {
+    let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    let silence = vec![0.0; 34 * SAMPLE_RATE as usize];
+    let mut run = |clip: &[f32]| {
+        let mut seen = Vec::new();
+        let outcome = engine.transcribe(clip, &Options::default(), &NO_STOP, &mut |progress| {
+            seen.push(progress.permille);
+            true
+        });
+        assert_eq!(outcome, Ok(Outcome::NoSpeech), "weightless: no text");
+        seen
+    };
+    assert_eq!(run(&[jfk(), silence.clone()].concat()), [0, 1000]);
+    // Progress counts sound decoded: two windows alike.
+    let seen = run(&[jfk(), silence, jfk()].concat());
+    assert!(
+        matches!(seen[..], [0, 450..=550, 1000]),
+        "not one window per speech: {seen:?}"
+    );
+}
+
+/// Detector remembers loud speech and misses quieter speech after it, which it hears alone.
+#[test]
+fn quiet_speech_after_loud_speech_is_decoded() {
+    let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    let quiet: Vec<f32> = jfk().iter().map(|sample| sample * 0.0316).collect();
+    let room = |seconds| {
+        hiss(seconds)
+            .iter()
+            .map(|sample| sample * 0.5)
+            .collect::<Vec<_>>()
+    };
+    let mut run = |clip: &[Vec<f32>]| {
+        let mut seen = Vec::new();
+        let options = Options::default();
+        let outcome = engine.transcribe(&clip.concat(), &options, &NO_STOP, &mut |progress| {
+            seen.push(progress.permille);
+            true
+        });
+        assert_eq!(outcome, Ok(Outcome::NoSpeech), "weightless: no text");
+        seen
+    };
+    // 11 s aloud, 24 s of nothing, 11 s 30 dB down: two windows, about as long.
+    let seen = run(&[jfk(), room(24), quiet.clone()]);
+    assert!(matches!(seen[..], [0, 450..=560, 1000]), "{seen:?}");
+    // Loud again last: detector starts over for what lies between.
+    let seen = run(&[jfk(), room(24), quiet, room(24), jfk()]);
+    assert!(
+        matches!(seen[..], [0, 310..=350, 650..=700, 1000]),
+        "{seen:?}"
+    );
 }
 
 /// #413: stop set between reports is seen mid-window, not after window's work.
@@ -277,6 +334,20 @@ fn languages_are_detected_chosen_or_given() {
             ),
             "{language}: {outcome:?}"
         );
+    }
+}
+
+#[test]
+fn a_language_said_to_be_spoken_is_never_refused() {
+    let mut engine = Engine::load(libs(), &test_model()).expect("load the test model");
+    for language in ["en", "da"] {
+        let certain = Options {
+            languages: vec![language.into()],
+            certain: true,
+            ..Options::default()
+        };
+        let outcome = engine.transcribe(&one_second(), &certain, &NO_STOP, &mut |_| false);
+        assert_eq!(outcome, Err(Error::Cancelled), "{language}: under way");
     }
 }
 
@@ -414,6 +485,7 @@ fn a_background_run_is_pinned_and_lowered_on_its_own_threads_only() {
         languages: vec!["en".into()],
         cpus: vec![0],
         background: true,
+        ..Options::default()
     };
     let mut during = Vec::new();
     let result = engine.transcribe(&jfk(), &options, &NO_STOP, &mut |_| {
@@ -570,4 +642,31 @@ fn real_short_speech_is_transcribed() {
         matches!(&outcome, Outcome::Text { text, .. } if !text.is_empty()),
         "{outcome:?}"
     );
+}
+
+/// #595.
+#[test]
+fn real_speech_with_silence_between_and_after_is_whole_and_nothing_more() {
+    let Some(model) = real_model() else {
+        eprintln!("PIIRIT_SPEECH_MODEL unset: skipped");
+        return;
+    };
+    let mut engine = Engine::load(libs(), &model).expect("load the model");
+    let silence = vec![0.0; 34 * SAMPLE_RATE as usize];
+    let clip = [jfk(), silence.clone(), jfk(), silence].concat();
+    let english = Options {
+        languages: vec!["en".into()],
+        ..Options::default()
+    };
+    let outcome = engine
+        .transcribe(&clip, &english, &NO_STOP, &mut keep_going)
+        .expect("transcribe");
+    let Outcome::Text { text, .. } = outcome else {
+        panic!("no text: {outcome:?}");
+    };
+    let text = words(&text);
+    let said = "ask not what your country can do for you";
+    assert_eq!(text.matches(said).count(), 2, "{text}");
+    // Whisper's words for silence.
+    assert!(!text.contains("thank"), "{text}");
 }

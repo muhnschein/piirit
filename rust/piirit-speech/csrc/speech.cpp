@@ -13,7 +13,6 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <exception>
@@ -80,14 +79,6 @@ bool encoder_may_begin(whisper_context *, whisper_state *, void *data)
     return !stop_asked(data);
 }
 
-void on_progress(whisper_context *, whisper_state *, int percent, void *data)
-{
-    auto *run = static_cast<run_state *>(data);
-    /* Past 100 when last window ends beyond the clip. */
-    const int32_t permille = percent < 0 ? 0 : percent >= 100 ? 1000 : percent * 10;
-    run->hooks->progress(run->hooks->context, permille);
-}
-
 void on_segments(whisper_context *, whisper_state *state, int n_new, void *data)
 {
     auto *run = static_cast<run_state *>(data);
@@ -135,36 +126,65 @@ struct state_guard {
     }
 };
 
-/* Highest speech probability Silero gives any 32 ms of clip; negative if it failed. */
-float loudest_speech(whisper_vad_context *vad, const piirit_speech_job *job)
+/* Window before left these positions: 1500 is no multiple of 256, whisper.cpp pads
+ * it to 1536 unmasked, so it would read what a shorter window wrote there. State's
+ * buffers start zeroed: new one. */
+bool renew(whisper_context *context, state_guard *guard, int32_t *audio_ctx, int32_t wanted)
 {
-    if (!whisper_vad_detect_speech(vad, job->samples, job->n_samples)) {
-        return -1.0f;
+    if (wanted > *audio_ctx) {
+        /* Freed first: two would not fit a small phone. */
+        whisper_free_state(guard->state);
+        guard->state = nullptr;
+        guard->state = whisper_init_state(context);
+        if (!guard->state) {
+            return false;
+        }
     }
-    const float *probs = whisper_vad_probs(vad);
-    float top = 0.0f;
-    for (int i = 0; probs && i < whisper_vad_n_probs(vad); i++) {
-        top = std::fmax(top, probs[i]);
+    *audio_ctx = wanted;
+    return true;
+}
+
+/* Behind plan's `ear`. */
+struct ear_state {
+    whisper_vad_context *vad;
+    const piirit_speech_job *job;
+    run_state *run;
+};
+
+const float *listen(void *data, int32_t start, int32_t n_samples, int32_t *n)
+{
+    auto *ear = static_cast<ear_state *>(data);
+    *n = 0;
+    if (start < 0 || n_samples <= 0 || start >= ear->job->n_samples || stop_asked(ear->run)) {
+        return nullptr;
     }
-    return top;
+    const int32_t left = ear->job->n_samples - start;
+    if (!whisper_vad_detect_speech(ear->vad, ear->job->samples + start,
+                                   n_samples < left ? n_samples : left)) {
+        return nullptr;
+    }
+    *n = whisper_vad_n_probs(ear->vad);
+    return whisper_vad_probs(ear->vad);
 }
 
 bool refuse(whisper_context *, whisper_state *, void *) { return false; }
 
 /* Detects language; choose() sets `params.language` or STOPPED. Only API that sets
  * state's audio_ctx is whisper_full: run it, refused before encoding, so detection
- * sees clip, not 30 s window. FLEURS, 9 languages: sentences same pick, twice as
+ * sees that window, not 30 s. FLEURS, 9 languages: sentences same pick, twice as
  * fast; 1-2 s cuts 5x faster, up to 4 % more wrong picks. */
 int pick_language(whisper_context *context, whisper_state *state,
-                  const piirit_speech_job *job, run_state *run,
-                  whisper_full_params *params, char *error, size_t error_len)
+                  const piirit_speech_job *job, const piirit_speech_window &window,
+                  run_state *run, whisper_full_params *params, char *error,
+                  size_t error_len)
 {
     whisper_full_params prime = *params;
     prime.language = "en";
-    prime.progress_callback = nullptr;
+    prime.audio_ctx = window.audio_ctx;
     prime.new_segment_callback = nullptr;
     prime.encoder_begin_callback = refuse;
-    if (whisper_full_with_state(context, state, prime, job->samples, job->n_samples) != 0) {
+    if (whisper_full_with_state(context, state, prime, job->samples + window.start,
+                                window.n_samples) != 0) {
         say(error, error_len, "could not read the sound");
         return PIIRIT_SPEECH_FAILED;
     }
@@ -211,16 +231,27 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
     if (job->n_samples < SHORTEST) {
         return PIIRIT_SPEECH_OK;
     }
-    const float speech_p = loudest_speech(speech->vad, job);
-    if (speech_p < 0.0f) {
+    if (!whisper_vad_detect_speech(speech->vad, job->samples, job->n_samples)) {
         say(error, error_len, "could not listen for speech");
         return PIIRIT_SPEECH_FAILED;
     }
     if (stop_asked(&run)) {
         return PIIRIT_SPEECH_CANCELLED;
     }
-    if (hooks->heard(hooks->context, speech_p) == 0) {
+    ear_state heard = {speech->vad, job, &run};
+    const piirit_speech_ear ear = {&heard, listen};
+    const piirit_speech_plan plan =
+        hooks->plan(hooks->context, whisper_vad_probs(speech->vad),
+                    whisper_vad_n_probs(speech->vad), &ear);
+    if (stop_asked(&run)) {
+        return PIIRIT_SPEECH_CANCELLED;
+    }
+    if (plan.n_windows <= 0) {
         return PIIRIT_SPEECH_STOPPED;
+    }
+    int64_t total = 0;
+    for (int32_t i = 0; i < plan.n_windows; i++) {
+        total += plan.windows[i].n_samples;
     }
     state_guard guard = {whisper_init_state(speech->context)};
     if (!guard.state) {
@@ -242,9 +273,6 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
     /* Silero decided speech is there: whisper's own no-speech skip (> 0.6 and
      * avg logprob < -1) dropped 4 of 100 short FLEURS clips whole. */
     params.no_speech_thold = 1.0f;
-    params.audio_ctx = job->audio_ctx;
-    params.progress_callback = on_progress;
-    params.progress_callback_user_data = &run;
     params.new_segment_callback = on_segments;
     params.new_segment_callback_user_data = &run;
     params.encoder_begin_callback = encoder_may_begin;
@@ -252,22 +280,39 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
     params.abort_callback = stop_asked;
     params.abort_callback_user_data = &run;
 
-    int result = pick_language(speech->context, guard.state, job, &run, &params,
-                               error, error_len);
+    const piirit_speech_window &clearest = plan.windows[plan.clearest];
+    int result = pick_language(speech->context, guard.state, job, clearest, &run,
+                               &params, error, error_len);
     if (result != PIIRIT_SPEECH_OK) {
         return result;
     }
-    const int code = whisper_full_with_state(speech->context, guard.state, params,
-                                             job->samples, job->n_samples);
-    if (run.stopped) {
-        return PIIRIT_SPEECH_CANCELLED;
+    int32_t audio_ctx = clearest.audio_ctx;
+    int64_t done = 0;
+    for (int32_t i = 0; i < plan.n_windows; i++) {
+        /* Own samples per window, not offset_ms: encoder reads 30 s from there on,
+         * so sound past window's end would come out twice. */
+        const piirit_speech_window &window = plan.windows[i];
+        hooks->progress(hooks->context, static_cast<int32_t>(done * 1000 / total));
+        if (!renew(speech->context, &guard, &audio_ctx, window.audio_ctx)) {
+            say(error, error_len, "could not start the engine");
+            return PIIRIT_SPEECH_FAILED;
+        }
+        params.audio_ctx = window.audio_ctx;
+        const int code = whisper_full_with_state(speech->context, guard.state, params,
+                                                 job->samples + window.start,
+                                                 window.n_samples);
+        if (run.stopped) {
+            return PIIRIT_SPEECH_CANCELLED;
+        }
+        if (code != 0) {
+            char what[64];
+            snprintf(what, sizeof what, "the engine stopped (%d)", code);
+            say(error, error_len, what);
+            return PIIRIT_SPEECH_FAILED;
+        }
+        done += window.n_samples;
     }
-    if (code != 0) {
-        char what[64];
-        snprintf(what, sizeof what, "the engine stopped (%d)", code);
-        say(error, error_len, what);
-        return PIIRIT_SPEECH_FAILED;
-    }
+    hooks->progress(hooks->context, 1000);
     const char *spoken = whisper_lang_str(whisper_full_lang_id_from_state(guard.state));
     if (language && language_len > 0 && spoken) {
         snprintf(language, language_len, "%s", spoken);
@@ -327,11 +372,11 @@ EXPORT void piirit_speech_free(piirit_speech *speech)
     }
 }
 
-EXPORT int piirit_speech_run(piirit_speech *speech,
-                             const piirit_speech_job *job,
-                             const piirit_speech_hooks *hooks,
-                             char *language, size_t language_len,
-                             char *error, size_t error_len)
+EXPORT int piirit_speech_run_windows(piirit_speech *speech,
+                                     const piirit_speech_job *job,
+                                     const piirit_speech_hooks *hooks,
+                                     char *language, size_t language_len,
+                                     char *error, size_t error_len)
 {
     try {
         return run(speech, job, hooks, language, language_len, error, error_len);

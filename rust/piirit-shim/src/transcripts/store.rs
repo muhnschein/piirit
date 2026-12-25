@@ -110,6 +110,12 @@ impl Store {
             Err(err) => return Err(err),
         };
         connection.pragma_update(None, "user_version", VERSION)?;
+        // `Error::Unavailable` says nothing of the message (an app updated while it ran finds
+        // no engine it knows): tried again.
+        connection.execute(
+            "DELETE FROM transcripts WHERE error LIKE 'speech engine unavailable:%'",
+            [],
+        )?;
         Ok(Self { connection, search })
     }
 
@@ -223,6 +229,32 @@ impl Store {
         }
         transaction.commit()?;
         Ok(gone)
+    }
+
+    /// Delete `state` rows in `languages`; whose they were, as (account, message).
+    pub(crate) fn take(
+        &self,
+        state: u32,
+        languages: &[String],
+    ) -> rusqlite::Result<Vec<(u32, u32)>> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut taken = Vec::new();
+        for language in languages {
+            let mut statement = transaction.prepare(
+                "SELECT account, msg FROM transcripts WHERE state = ?1 AND language = ?2",
+            )?;
+            let rows = statement.query_map(params![state, language], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?;
+            for row in rows {
+                taken.push(row?);
+            }
+        }
+        for (account, msg) in &taken {
+            self.delete(*account, *msg)?;
+        }
+        transaction.commit()?;
+        Ok(taken)
     }
 
     /// Profile's `state` rows whose text holds `query`, any case: core's message search

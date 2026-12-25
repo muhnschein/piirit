@@ -150,14 +150,14 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
     );
     assert_eq!(value("land"), "ok", "sending failed. {context}");
     assert_eq!(value("picture"), "ok", "{context}");
-    // Fake row summary is "last in <chat>"; real core's is message text. Picture: round copy
-    // in the cache, as the platform crops square.
+    // Message's own words, not row's ("last in <chat>" here). Picture: round copy in the cache,
+    // as the platform crops square.
     let round = temp.join("cache/piirit/piirit/notify/chat-2-128.png");
     assert_eq!(
         value("heard"),
-        format!("2:chat 2::last in 2:{}|", round.display()),
+        format!("2:chat 2:Ada Lovelace:message 101:{}|", round.display()),
         "the arrival was not announced exactly once, with the chat's name, \
-         its row's preview and its round picture, after the list event that \
+         its sender, its words and its round picture, after the list event that \
          follows it. {context}"
     );
     let (width, height, alpha) = png_alpha(&round);

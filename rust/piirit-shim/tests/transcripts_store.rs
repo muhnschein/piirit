@@ -146,6 +146,49 @@ fn rows_go_with_their_message_or_profile() {
     assert!(store.get(2, 10).unwrap().is_none());
 }
 
+/// App updated while running finds no engine it knows: its failures are not the messages' own.
+#[test]
+fn a_message_that_only_lacked_an_engine_is_forgotten_at_the_next_start() {
+    let scratch = Scratch::new("no-engine");
+    let store = Store::open(&scratch.file()).unwrap();
+    store.put(&row(1, 10, FAILED, "")).unwrap();
+    store
+        .put(&Row {
+            error: piirit_speech::Error::Unavailable("no piirit_speech_run".into()).to_string(),
+            ..row(1, 11, FAILED, "")
+        })
+        .unwrap();
+    store.put(&row(1, 12, DONE, "hello")).unwrap();
+    drop(store);
+    let store = Store::open(&scratch.file()).unwrap();
+    assert_eq!(store.messages(1).unwrap(), [10, 12]);
+}
+
+#[test]
+fn only_rows_of_that_state_and_language_are_taken() {
+    const OTHER_LANGUAGE: u32 = 5;
+    let store = Store::open_in_memory().unwrap();
+    let spoken = |account, msg, state, language: &str| Row {
+        language: language.into(),
+        ..row(account, msg, state, "")
+    };
+    for row in [
+        spoken(1, 1, OTHER_LANGUAGE, "es"),
+        spoken(1, 2, OTHER_LANGUAGE, "fi"),
+        spoken(1, 3, DONE, "es"),
+        spoken(2, 1, OTHER_LANGUAGE, "de"),
+        spoken(2, 4, OTHER_LANGUAGE, "es"),
+    ] {
+        store.put(&row).unwrap();
+    }
+    let languages = ["es".to_owned(), "de".to_owned()];
+    let mut taken = store.take(OTHER_LANGUAGE, &languages).unwrap();
+    taken.sort_unstable();
+    assert_eq!(taken, vec![(1, 1), (2, 1), (2, 4)]);
+    assert_eq!(store.messages(1).unwrap(), vec![2, 3]);
+    assert!(store.messages(2).unwrap().is_empty());
+}
+
 #[test]
 fn previews_read_done_transcripts_with_text_only() {
     const NO_SPEECH: u32 = 4;

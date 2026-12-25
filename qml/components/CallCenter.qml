@@ -60,7 +60,8 @@ Item {
         // Main lens: back camera.
         back_lenses: String(Settings.backLensLabels)
         onRinging: center.ring()
-        onEnded: center.over(reason)
+        onEnded: center.over()
+        onMissed: center.missed(account_id, chat_id, name, muted, told)
         onError: center.errorMessage = message
     }
 
@@ -77,6 +78,38 @@ Item {
         // Qt 5.6 handler syntax; see WelcomePage.qml.
         onCore_event: {
             call.handle_event(context_id, kind, payload_json)
+        }
+        onStatus_changed: center.placeWaiting()
+    }
+
+    /// Chat list on screen (ChatListPage.qml); window binds it. Null none.
+    property var chatList: null
+
+    /// Call back tapped before core was up (tap started app). Null none.
+    property var callWaiting: null
+    function placeWaiting() {
+        var wanted = center.callWaiting
+        if (wanted !== null && core.status === "ready") {
+            center.callWaiting = null
+            center.place(wanted.accountId, wanted.chatId)
+        }
+    }
+
+    /// Reader opened that chat, or came back to it. Not as call screen leaves it: call missed
+    /// meanwhile stays announced.
+    function chatSeen(accountId, chatId) {
+        if (center.page === null) {
+            missedCalls.withdraw(accountId, chatId)
+        }
+    }
+
+    /// `told`: core said it as a message too, which chat list notifies for its own profile.
+    function missed(accountId, chatId, name, muted, told) {
+        var list = center.chatList
+        // Chat before reader, no call screen over it: row says it.
+        var seen = center.page === null && list !== null && list.viewing(accountId, chatId)
+        if (!muted && !seen && !(told && list !== null && list.announces(accountId, chatId))) {
+            missedCalls.missed(accountId, chatId, name)
         }
     }
 
@@ -205,13 +238,10 @@ Item {
         call.hang_up()
     }
 
-    /// Call over: ringing stops; unanswered call left as missed.
-    function over(reason) {
+    /// Call over: ringing stops.
+    function over() {
         center.stopRinging()
         ringNote.withdraw()
-        if (reason === "missed") {
-            missedNote.missed(call.account_id, call.chat_id, call.peer_name)
-        }
     }
 
     // Pushed when stack takes it (mid-transition push refused, stderr only). See
@@ -267,6 +297,10 @@ Item {
                 ringSettle.stop()
                 center.ringSettled = false
                 center.unlockWanted = false
+                if (center.busy) {
+                    // Called back, or answered this time.
+                    missedCalls.withdraw(call.account_id, call.chat_id)
+                }
             } else if (center.page === null) {
                 // Taken from row: shown, no ring.
                 center.show()
@@ -422,15 +456,31 @@ Item {
             center.decline()
         }
         function showChat(accountId, chatId) {
-            missedNote.close()
             center.raise()
+            if (center.duringCall(accountId, chatId)) {
+                return
+            }
+            missedCalls.withdraw(accountId, chatId)
             center.chatRequested(accountId, chatId)
         }
         function callBack(accountId, chatId) {
-            missedNote.close()
             center.raise()
-            center.place(accountId, chatId)
+            if (center.duringCall(accountId, chatId)) {
+                return
+            }
+            missedCalls.withdraw(accountId, chatId)
+            center.callWaiting = { accountId: accountId, chatId: chatId }
+            center.placeWaiting()
         }
+    }
+
+    /// Call under way: its screen shown, tapped notification kept for after.
+    function duringCall(accountId, chatId) {
+        if (center.busy) {
+            missedCalls.keep(accountId, chatId)
+            center.show()
+        }
+        return center.busy
     }
 
     /// One remote action on own object.
@@ -493,25 +543,11 @@ Item {
         }
     }
 
-    // Missed call, phone's category. Latest only; chat holds each as row.
-    Notification {
-        id: missedNote
-        objectName: "missedNote"
-        category: "x-nemo.call.missed"
-        appName: "Piirit"
-        appIcon: "harbour-piirit"
-
-        function missed(accountId, chatId, name) {
-            missedNote.summary = name
-            missedNote.body = "📞 " + qsTr("Missed call")
-            missedNote.previewSummary = missedNote.summary
-            missedNote.previewBody = missedNote.body
-            missedNote.timestamp = new Date()
-            missedNote.remoteActions = [
-                center.action("default", "", "showChat", [accountId, chatId]),
-                center.action("callBack", qsTr("Call back"), "callBack", [accountId, chatId])
-            ]
-            missedNote.publish()
-        }
+    MissedCalls {
+        id: missedCalls
+        objectName: "missedCalls"
+        calls: center
+        word: qsTr("Missed call")
+        callBackWord: qsTr("Call back")
     }
 }

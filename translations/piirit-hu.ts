@@ -91,7 +91,7 @@
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
-        <translation>Válassz egy nevet. Más nem kell.</translation>
+        <translation>Válasszon egy nevet. Más nem kell.</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>A relé nem volt elérhető. Próbálj meg egy másikat.</translation>
+        <translation>A relé nem volt elérhető. Próbáljon meg egy másikat.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -199,7 +199,7 @@
     <message>
         <source>Add this relay?</source>
         <extracomment>Delta Chat&apos;s question, over a relay read off a scanned code.</extracomment>
-        <translation>Hozzáadod ezt a relét?</translation>
+        <translation>Hozzáadja ezt a relét?</translation>
     </message>
 </context>
 <context>
@@ -216,6 +216,10 @@
     <message>
         <source>No contacts yet</source>
         <translation>Még nincs névjegy</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Senki sem felel meg</translation>
     </message>
 </context>
 <context>
@@ -338,7 +342,7 @@
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Húzd tovább a csevegéseidhez.</translation>
+        <translation>Lapozzon tovább a csevegéseihez.</translation>
     </message>
     <message>
         <source>Start backup</source>
@@ -350,7 +354,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Az üzeneteidet, névjegyeidet és a végpontok közötti titkosítás beállítását biztonsági mentés fájlba menti. Ezt a fájlt tartsd biztonságos helyen.</translation>
+        <translation>Az üzeneteit, névjegyeit és a végpontok közötti titkosítás beállítását biztonsági mentés fájlba menti. Ezt a fájlt tartsa biztonságos helyen.</translation>
     </message>
 </context>
 <context>
@@ -373,11 +377,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Letiltja ezt a partnerét? Többé nem fog üzeneteket kapni tőle.</translation>
+        <translation>Letiltja ezt a névjegyet?
+
+A letiltott névjegyek közvetlen üzenetei és az általuk létrehozott csoportok nem jelennek meg.
+
+Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Feloldja ennek a partnerének a letiltását? Ezután képes lesz üzeneteket fogadni tőle.</translation>
+        <translation>Feloldja ennek a névjegynek a letiltását?</translation>
     </message>
 </context>
 <context>
@@ -498,6 +506,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Bejövő videohívás</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera nem elérhető.</translation>
     </message>
 </context>
 <context>
@@ -643,7 +656,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ChatListPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Piiritet.</translation>
     </message>
     <message>
         <source>Profiles</source>
@@ -791,6 +804,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Értesítések</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Kilépés és törlés</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -856,7 +874,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>You still get a notification when someone in this group replies to one of your messages.</source>
         <extracomment>Under the mute choices of a group, while &quot;Mentions&quot; is on in the notification settings.</extracomment>
-        <translation>Továbbra is kapsz értesítést, ha valaki ebben a csoportban válaszol valamelyik üzenetedre.</translation>
+        <translation>Továbbra is kap értesítést, ha valaki ebben a csoportban válaszol valamelyik üzenetére.</translation>
     </message>
 </context>
 <context>
@@ -1064,7 +1082,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <name>ConversationPage</name>
     <message>
         <source>Lost the connection to the Delta Chat core. Restart Piirit.</source>
-        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Postivenét.</translation>
+        <translation>Megszakadt a kapcsolat a Delta Chat magjával. Indítsa újra a Piiritet.</translation>
     </message>
     <message>
         <source>No messages yet</source>
@@ -1103,6 +1121,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Nem található az eredeti üzenet</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Csatorna</translation>
     </message>
 </context>
 <context>
@@ -1166,11 +1189,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Mindenkinél csak olyan titkosított üzenet törölhető, amelyet te magad küldtél.</translation>
+        <translation>Mindenkinél csak olyan titkosított üzenet törölhető, amelyet Ön maga küldött.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Hogyan szeretnéd törölni ezt az üzenetet? Ezt nem lehet visszavonni.</translation>
+        <translation>Hogyan szeretné törölni ezt az üzenetet? Ezt nem lehet visszavonni.</translation>
     </message>
 </context>
 <context>
@@ -1330,6 +1353,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Ez nem meghívókód vagy meghívó hivatkozás.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Néhány személyt nem sikerült hozzáadni.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>A fájlt nem sikerült menteni.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>A fájlt nem sikerült menteni, mert a tárhely megtelt.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>A Piirit nem áll készen. Próbálja újra, vagy indítsa újra a Piiritet.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Nem érkezett válasz. Mielőtt újra megpróbálja, ellenőrizze, hogy sikerült-e.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nem készült felvétel.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>A tárhely megtelt.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>A kiszolgáló nem érhető el. Kérjük, ellenőrizze az internetkapcsolatát.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1388,6 +1453,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Ez a telefon nem tudja megjeleníteni ezt a videót.</translation>
     </message>
 </context>
 <context>
@@ -1450,6 +1520,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>Beállítások</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Kilépés a csatornából</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1492,11 +1567,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>A profilod ezen a telefonon jön létre. Sem telefonszám, sem regisztráció nem kell hozzá.</translation>
+        <translation>A profilja ezen a telefonon jön létre. Sem telefonszám, sem regisztráció nem kell hozzá.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Nincs nyilvános névjegyzék. Mások úgy érnek el, hogy beolvassák a meghívókódodat vagy megnyitják a meghívólinkedet.</translation>
+        <translation>Nincs nyilvános névjegyzék. Mások úgy érik el Önt, hogy beolvassák a meghívókódját vagy megnyitják a meghívólinkjét.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1524,6 +1599,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Szeretne csatlakozni a(z) „%1” nevű csoporthoz?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Szeretne csatlakozni a(z) „%1” nevű csatornához?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Cseveg vele: %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Ez az Ön saját meghívó hivatkozása.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1540,7 +1640,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Kilépsz innen: %1? Csak egy tag tud visszavenni.</translation>
+        <translation>Kilép innen: %1? Csak egy tag tudja visszavenni Önt.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Kilépés a csatornából</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kilép innen: %1? Az újbóli csatlakozáshoz szüksége lesz a meghívójára.</translation>
     </message>
 </context>
 <context>
@@ -1558,16 +1667,16 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>A helyed %n méter pontosságú.</numerusform>
+            <numerusform>A helye %n méter pontosságú.</numerusform>
         </translation>
     </message>
     <message>
         <source>Turn on location in Settings to send it.</source>
-        <translation>A küldéshez kapcsold be a helymeghatározást a Beállításokban.</translation>
+        <translation>A küldéshez kapcsolja be a helymeghatározást a Beállításokban.</translation>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>Helyed meghatározása…</translation>
+        <translation>Helyének meghatározása…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1576,7 +1685,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>A Piirit a háttérben futva is küldi a helyedet.</translation>
+        <translation>A Piirit a háttérben futva is küldi a helyét.</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1605,7 +1714,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>A helyed meghatározása még tart. Be van kapcsolva a helymeghatározás a Beállításokban?</translation>
+        <translation>Helyének meghatározása még tart. Be van kapcsolva a helymeghatározás a Beállításokban?</translation>
     </message>
 </context>
 <context>
@@ -1898,7 +2007,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Névjegy hozzáadásához használd a csevegéslistában a „QR-kód” menüpontot.</translation>
+        <translation>Névjegy hozzáadásához használja a csevegéslistában a „QR-kód” menüpontot.</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Senki sem felel meg</translation>
     </message>
 </context>
 <context>
@@ -1914,7 +2027,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>You write to one person.</source>
-        <translation>Egy emberrel ír.</translation>
+        <translation>Egy embernek ír.</translation>
     </message>
     <message>
         <source>New group</source>
@@ -1997,6 +2110,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>A nevet a csatorna minden tagja látja</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>A csoport létrejött, de nem sikerült hozzáadni: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>A képet nem sikerült beállítani.</translation>
     </message>
 </context>
 <context>
@@ -2175,7 +2298,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>A relé nem volt elérhető. Próbálj meg egy másikat.</translation>
+        <translation>A relé nem volt elérhető. Próbáljon meg egy másikat.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2198,7 +2321,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Állítsd be a profilodat</translation>
+        <translation>Állítsa be a profilját</translation>
     </message>
 </context>
 <context>
@@ -2289,6 +2412,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Olvassa be a(z) „%1” csoporthoz való csatlakozáshoz</translation>
     </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Ez az Ön saját meghívó hivatkozása.</translation>
+    </message>
 </context>
 <context>
     <name>QuickActionSetting</name>
@@ -2320,7 +2447,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Válassz csevegést</translation>
+        <translation>Válasszon csevegést</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2374,7 +2501,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>The photo or video goes out the moment you tap a chat, with no chance to look it over first. Tap the wrong chat by mistake, and it goes there.</source>
         <extracomment>Asked before &quot;Send right away&quot; is turned on for a camera quick action on the cover.</extracomment>
-        <translation>A fotó vagy videó abban a pillanatban elmegy, amikor egy csevegésre koppintasz, előzetes átnézés nélkül. Ha véletlenül rossz csevegésre koppintasz, oda megy.</translation>
+        <translation>A fotó vagy videó abban a pillanatban elmegy, amikor egy csevegésre koppint, előzetes átnézés nélkül. Ha véletlenül rossz csevegésre koppint, oda megy.</translation>
     </message>
 </context>
 <context>
@@ -2552,11 +2679,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Készíts mentést a másik eszközön, másold ide a fájlt, majd válaszd ki.</translation>
+        <translation>Készítsen mentést a másik eszközön, másolja ide a fájlt, majd válassza ki.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Ez a profil már rajta van ezen a telefonon. Nyisd meg a profilok listájából.</translation>
+        <translation>Ez a profil már rajta van ezen a telefonon. Nyissa meg a profilok listájából.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2568,7 +2695,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Ez nem második eszközhöz tartozó kód. Használd a másik eszköz által mutatott kódot.</translation>
+        <translation>Ez nem második eszközhöz tartozó kód. Használja a másik eszköz által mutatott kódot.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2576,15 +2703,20 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Ezen az eszközön nincs kamera. Helyette visszaállíthatsz egy biztonsági mentés fájlból.</translation>
+        <translation>Ezen az eszközön nincs kamera. Helyette visszaállíthat egy biztonsági mentés fájlból.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>A másik eszközön nyisd meg a Beállításokat, és koppints a „Második eszköz hozzáadása” lehetőségre. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
+        <translation>A másik eszközön nyissa meg a Beállításokat, és koppintson a „Második eszköz hozzáadása” lehetőségre. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
     </message>
     <message>
         <source>Transferring…</source>
         <translation>Átvitel…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Ha a másik eszközön Piirit fut, nyissa meg a „Profilok” oldalt, tartsa nyomva a profilt, és koppintson a „Második eszköz hozzáadása” lehetőségre.</translation>
     </message>
 </context>
 <context>
@@ -2646,7 +2778,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Swipe on for your chats.</source>
-        <translation>Húzd tovább a csevegéseidhez.</translation>
+        <translation>Lapozzon tovább a csevegéseihez.</translation>
     </message>
     <message>
         <source>Show code again</source>
@@ -2666,15 +2798,15 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>A profil átkerült a második eszközödre. Mindkét eszköz megkapja mostantól az összes új üzenetet.</translation>
+        <translation>A profil átkerült a második eszközére. Mindkét eszköz megkapja mostantól az összes új üzenetet.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>A másik eszközön válaszd a „Hozzáadás második eszközként” lehetőséget, és olvasd be ezt a kódot. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
+        <translation>A másik eszközön válassza a „Hozzáadás második eszközként” lehetőséget, és olvassa be ezt a kódot. Mindkét eszköznek ugyanazon a hálózaton kell lennie.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Ügyelj arra, hogy illetéktelen szemlélő vagy kamera ne láthassa ezt a kódot. Ez a profil nem fogad üzeneteket, amíg a kód látható.</translation>
+        <translation>Ügyeljen arra, hogy illetéktelen szemlélő vagy kamera ne láthassa ezt a kódot. Ez a profil nem fogad üzeneteket, amíg a kód látható.</translation>
     </message>
 </context>
 <context>
@@ -2819,9 +2951,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Markdown-formázás megjelenítése</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formázza az üzenetekben a *félkövér*, _dőlt_ és `kód` részeket.</translation>
+        <translation>Formázza az üzenetekben a **félkövér**, _dőlt_ és `kód` részeket.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -2847,7 +2979,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Megjeleníti a profilképedet és a nevedet a csevegéslista tetején.</translation>
+        <translation>Megjeleníti a profilképét és a nevét a csevegéslista tetején.</translation>
     </message>
 </context>
 <context>
@@ -2953,7 +3085,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Eltávolítja a kattintásazonosítókat és kampánycímkéket az általad küldött linkekből.</translation>
+        <translation>Eltávolítja a kattintásazonosítókat és kampánycímkéket az Ön által küldött linkekből.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3032,7 +3164,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Me</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;self&quot;.</extracomment>
-        <translation>Ön</translation>
+        <translation>Én</translation>
     </message>
     <message>
         <source>Draft</source>
@@ -3119,7 +3251,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Ha nincsenek egy helyiségben, olvassa be egy videohívás segítségével, vagy küldjön egy meghívási hivatkozást a „QR-kód beolvasása” menüpontból
 
-Élvezze az üzenetküldési élményt a valaha létezett legnagyobb decentralizált hálózaton: az e-mailen. És más népszerű alkalmazásokkal ellentétben központi kiszolgáló vagy nyomon követés nélkül, illetve anélkül, hogy Önt, partnereit, kollégáit vagy családját nagy szervezeteknek adná el.</translation>
+Ezután élvezze a decentralizált üzenetküldést. Más népszerű alkalmazásokkal ellentétben központi irányítás és nyomon követés nélkül, és anélkül, hogy Önt, barátait, kollégáit vagy családját nagy szervezeteknek adnák el.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3230,14 +3362,14 @@ Ellenőrizze a https://get.delta.chat oldalon vagy az alkalmazásboltban a friss
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s meghívta önt, hogy csatlakozzon ehhez a csoporthoz.
+        <translation>%1$s meghívta Önt, hogy csatlakozzon ehhez a csoporthoz.
 
-%2$s eszközére várakozás a válaszhoz…</translation>
+Várakozás %2$s eszközének válaszára…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s válaszolt, várakozik, hogy fölvegyék a csoportba…</translation>
+        <translation>%1$s válaszolt. Várakozás a csoportba való felvételre…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3412,7 +3544,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to %1$s weeks by %2$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_weeks_by_other&quot;.</extracomment>
-        <translation>%2$s az eltűnő üzenetek időzítőjét%1$s hétre állította be.</translation>
+        <translation>%2$s az eltűnő üzenetek időzítőjét %1$s hétre állította be.</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
@@ -3432,7 +3564,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️ A profil átkerül az Ön második eszközére.</translation>
+        <translation>ℹ️ A profil átkerült az Ön második eszközére.</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3487,7 +3619,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Garantált végpontok közötti titkosítás létrehozása, várjon…</translation>
+        <translation>Kapcsolat létrehozása, kérjük, várjon…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3498,7 +3630,7 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ Úgy tűnik, hogy tetszik önnek a Delta Chat!
+        <translation>❤️ Úgy tűnik, hogy tetszik Önnek a Delta Chat!
 
 Fontolja meg az adományozást, hogy a Delta Chat mindenki számára ingyenes maradhasson.
 
@@ -3543,7 +3675,7 @@ Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
         <translation>%1$s meghívta Önt, hogy csatlakozzon ehhez a csatornához.
 
-%2$s eszközének válaszára várakozás…</translation>
+Várakozás %2$s eszközének válaszára…</translation>
     </message>
     <message>
         <source>Channel name changed from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
@@ -3627,7 +3759,17 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
         <translation>A biztonság további javítása érdekében a Delta Chat már nem támogatja a titkosítatlan üzenetek küldését és fogadását.
 
-Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretnél küldeni és fogadni, használj egy hagyományos e-mail-alkalmazást.</translation>
+Ha korábban titkosítatlan csevegéseket használt, azok nem vesztek el, és továbbra is olvashatók. Ha a jövőben is titkosítatlan e-maileket szeretne küldeni és fogadni, használjon egy hagyományos e-mail-alkalmazást.</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Folyamatos helymegosztás engedélyezve.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Folyamatos helymegosztás letiltva.</translation>
     </message>
 </context>
 <context>
@@ -3666,6 +3808,16 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Az akkumulátor töltöttségének legalább 50%-nak kell lennie.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Átírás egy kiválasztott nyelven</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Átírás (%1)</translation>
     </message>
 </context>
 <context>
@@ -3754,6 +3906,11 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Felvétel %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Hangüzenet</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3802,10 +3959,6 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
         <translation>Átírás most</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>Átírás mégis</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>Újra</translation>
     </message>
@@ -3817,6 +3970,15 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Az akkumulátor töltöttségének legalább 50%-nak kell lennie.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Átírás…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>A beszédmodellt nem sikerült letölteni.</translation>
     </message>
 </context>
 <context>
@@ -3834,6 +3996,11 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>A Piirit nem tudta letiltani az alkalmazás internet-hozzáférését.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Az alkalmazás nem tudta elküldeni az utolsó módosítását.</translation>
     </message>
 </context>
 <context>
@@ -3861,7 +4028,19 @@ Ha korábban titkosítatlan csevegéseket használtál, azok nem vesztek el, és
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Állítsd be a profilodat</translation>
+        <translation>Állítsa be a profilját</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>A Piirit frissült</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Indítsa újra a Piiritet.</translation>
     </message>
 </context>
 </TS>

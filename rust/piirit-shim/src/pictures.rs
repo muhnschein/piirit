@@ -19,6 +19,7 @@ use qmetaobject::{QByteArray, QString};
 
 cpp! {{
     #include <QtCore/QBuffer>
+    #include <QtCore/QCryptographicHash>
     #include <QtCore/QList>
     #include <QtCore/QUrl>
     #include <QtGui/QImage>
@@ -240,6 +241,15 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
         return true;
     });
     found.then_some((pixels, size.0, size.1))
+}
+
+/// SHA-1 of `text`, hex: how platform names a file's thumbnails (`thumbnails.rs`).
+pub(crate) fn sha1_hex(text: &str) -> String {
+    let text = QByteArray::from(text);
+    cpp!(unsafe [text as "QByteArray"] -> QByteArray as "QByteArray" {
+        return QCryptographicHash::hash(text, QCryptographicHash::Sha1).toHex();
+    })
+    .to_string()
 }
 
 /// Round copy of picture `file` for the platform's notification, `size` pixels square, as a

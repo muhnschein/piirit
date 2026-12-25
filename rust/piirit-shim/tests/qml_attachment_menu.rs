@@ -6,8 +6,8 @@
 //! Webxdc app: no Open where apps are on (run, not handed over); off, .xdc offered like a note.
 //! Save always offered. Tap: `qml_row_tap.rs`.
 //!
-//! Picture and video: no menu offers; their page's pull-down already has Open and Save. Voice:
-//! Save, no Open; plays in its row.
+//! Picture and video: no menu offers; their page's pull-down already has Open and Save. Picture
+//! Qt can't decode is a file: both offered (issue #557). Voice: Save, no Open; plays in its row.
 
 // Qt harness: see qml_reactions.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -20,12 +20,12 @@ const PROBE_QML: &str = r"
     import QtQuick 2.0
     Item {
         width: 540
-        height: 900
+        height: 3000
 
         property string raised: ''
 
         ListModel { id: rows }
-        Loader { id: list; width: 540; height: 900 }
+        Loader { id: list; width: 540; height: 3000 }
         function load(url) {
             // A note, and a message with nothing attached to it.
             rows.append({
@@ -143,6 +143,23 @@ const PROBE_QML: &str = r"
                 webxdc_summary: '', webxdc_icon: '', reactions: '',
                 my_reaction: '', loaded: true
             })
+            // Picture Qt can't decode: named like a file, opened like one.
+            rows.append({
+                message_id: 14, text: '', styled_text: '',
+                is_outgoing: false, is_info: false,
+                state: 16, timestamp: 1700000700, day_number: 19675,
+                sender_name: 'Ada', sender_color: '#00875a',
+                is_forwarded: false, quote_text: '', quote_author: '',
+                file_path: '/tmp/piirit-menu/broken.jpg',
+                file_name: 'broken.jpg',
+                file_mime: 'image/jpeg', file_bytes: 512,
+                view_type: 'Image', image_width: 640, image_height: 480,
+                is_new: false, has_html: false, is_edited: false,
+                download_state: 'Done', vcard_name: '', vcard_addr: '',
+                vcard_color: '', webxdc_name: '', webxdc_document: '',
+                webxdc_summary: '', webxdc_icon: '', reactions: '',
+                my_reaction: '', loaded: true
+            })
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
             list.item.openRequested.connect(
@@ -221,11 +238,22 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     }
 
+    // Drawable picture; the rest needs no file.
+    let files = common::temp_tree("attachment-menu");
+    std::fs::write(
+        files.join("photo.jpg"),
+        common::bmp(4, 3, |_, _| (200, 40, 40)),
+    )
+    .expect("write the picture");
+    let files = files.display().to_string();
+
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
-    engine.load_data(QByteArray::from(PROBE_QML));
+    engine.load_data(QByteArray::from(
+        PROBE_QML.replace("/tmp/piirit-menu", &files).as_str(),
+    ));
 
     let engine_ptr = std::ptr::addr_of_mut!(engine);
     let mut steps: Vec<(&str, String)> = Vec::new();
@@ -305,6 +333,11 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         record!("voice-open", call!("offered", 5, QString::from("openItem")));
         record!("voice-save", call!("offered", 5, QString::from("saveItem")));
         record!("sound-open", call!("offered", 6, QString::from("openItem")));
+        record!(
+            "broken-save",
+            call!("offered", 7, QString::from("saveItem"))
+        );
+        record!("broken-pick", call!("pick", 7, QString::from("openItem")));
         record!("raised", call!("raisedSignal"));
         (*engine_ptr).quit();
     });
@@ -399,8 +432,14 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     );
 
     assert_eq!(
+        (value("broken-save"), value("broken-pick")),
+        ("true".to_string(), "ok".to_string()),
+        "a picture that cannot be drawn has no page of its own: only the menu can keep it. {context}"
+    );
+
+    assert_eq!(
         value("raised"),
-        "open:TODO.md:File;save:file:///tmp/piirit-menu/TODO.md:TODO.md;",
+        format!("open:TODO.md:File;save:file://{files}/TODO.md:TODO.md;open:broken.jpg:File;"),
         "the menu did not say which file it meant, what the sender called \
          it, or what kind it is: a page opens a file by its kind, and a \
          copy is named as the sender named it. {context}"

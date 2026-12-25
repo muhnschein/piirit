@@ -2,7 +2,9 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Piirit 1.0
 import "../components"
+import "../js/Code.js" as Code
 import "../js/Emoji.js" as Emoji
+import "../js/Links.js" as Links
 
 /*
  * Whole message: bubble collapses long bodies, sender-cut ones hold only a start.
@@ -14,6 +16,8 @@ Page {
 
     /// Owning account.
     property int accountId: 0
+    /// Chat below, not opened again by its own invite.
+    property int chatId: 0
     /// Message to show.
     property int messageId: 0
     /// Author, under heading.
@@ -37,12 +41,22 @@ Page {
         onError: page.errorMessage = message
     }
 
+    InviteFollower {
+        id: invites
+        accountId: page.accountId
+        chatId: page.chatId
+        stack: pageStack
+        ready: page.status === PageStatus.Active
+        onFailed: page.errorMessage = message
+    }
+
     /// Body from shim rendering; see MessageDelegate.
     readonly property bool drawsStyled: page.markdownMode === 0
                                         && whole.styled_text.length > 0
     /// Body as setting wants.
     readonly property string shownText: page.drawsStyled
-                                        ? whole.styled_text
+                                        ? Code.coloured(whole.styled_text,
+                                                        Theme.secondaryHighlightColor)
                                         : whole.text
     /// Same, emoji as pictures; "" if none.
     readonly property string emojiText: Emoji.inText(page.shownText, page.drawsStyled,
@@ -145,9 +159,13 @@ Page {
                 text: page.emojiText.length > 0 ? page.emojiText : page.shownText
                 // Labelled link shows its address first (OpenLinkDialog).
                 onLinkActivated: {
-                    if (link.indexOf("piirit-ask:") === 0) {
-                        pageStack.push(Qt.resolvedUrl("OpenLinkDialog.qml"),
-                                       { url: link.substring("piirit-ask:".length) })
+                    var asks = link.indexOf("piirit-ask:") === 0
+                    var address = asks ? link.substring("piirit-ask:".length) : link
+                    if (Links.isInvite(address)) {
+                        page.errorMessage = ""
+                        invites.ask(address)
+                    } else if (asks) {
+                        pageStack.push(Qt.resolvedUrl("OpenLinkDialog.qml"), { url: address })
                     } else {
                         Qt.openUrlExternally(link)
                     }

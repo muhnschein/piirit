@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>ಇನ್ನೂ ಸಂಪರ್ಕಗಳಿಲ್ಲ</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>ಯಾರೂ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -503,6 +507,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>ಒಳಬರುವ ವೀಡಿಯೊ ಕರೆ</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>ಕ್ಯಾಮೆರಾ ಲಭ್ಯವಿಲ್ಲ.</translation>
     </message>
 </context>
 <context>
@@ -796,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Notifications</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>ಅಧಿಸೂಚನೆಗಳು</translation>
+    </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>ಹೊರಹೋಗಿ ಅಳಿಸಿ</translation>
     </message>
 </context>
 <context>
@@ -1113,6 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>ಮೂಲ ಸಂದೇಶ ಕಂಡುಬಂದಿಲ್ಲ</translation>
     </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>ಚಾನಲ್</translation>
+    </message>
 </context>
 <context>
     <name>CoverPage</name>
@@ -1340,6 +1359,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>ಇದು ಆಹ್ವಾನ ಕೋಡ್ ಅಥವಾ ಆಹ್ವಾನ ಲಿಂಕ್ ಅಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>ಕೆಲವು ಜನರನ್ನು ಸೇರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>ಫೈಲ್ ಅನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>ಸಂಗ್ರಹಣೆ ತುಂಬಿರುವುದರಿಂದ ಫೈಲ್ ಅನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit ಸಿದ್ಧವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ Piirit ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>ಯಾವುದೇ ಉತ್ತರ ಬರಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ಕೆಲಸ ಆಗಿದೆಯೇ ಎಂದು ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>ಏನೂ ರೆಕಾರ್ಡ್ ಆಗಲಿಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>ಸಂಗ್ರಹಣೆ ತುಂಬಿದೆ.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>ಸರ್ವರ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸಿ.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1399,6 +1460,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>ಈ ಫೋನ್‌ನಲ್ಲಿ ಈ ವೀಡಿಯೊವನ್ನು ತೋರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</translation>
     </message>
 </context>
 <context>
@@ -1461,6 +1527,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>ಸೆಟ್ಟಿಂಗ್‌ಗಳು</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>ಚಾನಲ್‌ನಿಂದ ಹೊರಹೋಗಿ</translation>
     </message>
 </context>
 <context>
@@ -1536,6 +1607,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>ನೀವು &quot;%1&quot; ಗುಂಪಿಗೆ ಸೇರಲು ಬಯಸುವಿರಾ?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>ನೀವು &quot;%1&quot; ಚಾನಲ್‌ಗೆ ಸೇರಲು ಬಯಸುವಿರಾ?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>%1 ಜೊತೆ ಚಾಟ್ ಮಾಡಬೇಕೇ?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>ಇದು ನಿಮ್ಮದೇ ಆಹ್ವಾನ ಲಿಂಕ್.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1553,6 +1649,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>%1 ಬಿಟ್ಟು ಹೋಗಬೇಕೆ? ನಿಮ್ಮನ್ನು ಮರಳಿ ಸೇರಿಸಬಲ್ಲವರು ಸದಸ್ಯರು ಮಾತ್ರ.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>ಚಾನಲ್‌ನಿಂದ ಹೊರಹೋಗಿ</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>%1 ಬಿಟ್ಟು ಹೋಗಬೇಕೆ? ಮತ್ತೆ ಸೇರಲು ಅದರ ಆಹ್ವಾನ ಬೇಕು.</translation>
     </message>
 </context>
 <context>
@@ -1916,6 +2021,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>ಸಂಪರ್ಕವನ್ನು ಸೇರಿಸಲು ಸಂಭಾಷಣೆ ಪಟ್ಟಿಯಲ್ಲಿನ &quot;QR ಕೋಡ್&quot; ಬಳಸಿ.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>ಯಾರೂ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -2014,6 +2123,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>ಚಾನಲ್‌ನಲ್ಲಿರುವ ಎಲ್ಲರೂ ಹೆಸರನ್ನು ನೋಡುತ್ತಾರೆ</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>%1 ಇಲ್ಲದೆ ಗುಂಪನ್ನು ರಚಿಸಲಾಗಿದೆ.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>ಚಿತ್ರವನ್ನು ಹೊಂದಿಸಲಾಗಲಿಲ್ಲ.</translation>
     </message>
 </context>
 <context>
@@ -2306,6 +2425,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>&quot;%1&quot; ಗುಂಪಿಗೆ ಸೇರಲು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>ಇದು ನಿಮ್ಮದೇ ಆಹ್ವಾನ ಲಿಂಕ್.</translation>
     </message>
 </context>
 <context>
@@ -2604,6 +2727,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>ವರ್ಗಾಯಿಸಲಾಗುತ್ತಿದೆ…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>ಇನ್ನೊಂದು ಸಾಧನದಲ್ಲಿ Piirit ಇದ್ದರೆ, &quot;ಪ್ರೊಫೈಲ್‌ಗಳು&quot; ಗೆ ಹೋಗಿ, ಪ್ರೊಫೈಲ್ ಅನ್ನು ಒತ್ತಿ ಹಿಡಿದು &quot;ಎರಡನೇ ಸಾಧನ ಸೇರಿಸಿ&quot; ಅನ್ನು ತಟ್ಟಿ.</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2837,9 +2965,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಮಾರ್ಕ್‌ಡೌನ್ ಸ್ವರೂಪ ತೋರಿಸಿ</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>ಸಂದೇಶಗಳಲ್ಲಿ *ದಪ್ಪ*, _ಓರೆ_ ಮತ್ತು `ಕೋಡ್` ಅನ್ನು ಸ್ವರೂಪಗೊಳಿಸುತ್ತದೆ.</translation>
+        <translation>ಸಂದೇಶಗಳಲ್ಲಿ **ದಪ್ಪ**, _ಓರೆ_ ಮತ್ತು `ಕೋಡ್` ಅನ್ನು ಸ್ವರೂಪಗೊಳಿಸುತ್ತದೆ.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3648,6 +3776,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 ನೀವು ಹಿಂದೆ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡದ ಚಾಟ್‌ಗಳನ್ನು ಬಳಸಿದ್ದರೆ, ಅವು ಕಳೆದುಹೋಗಿಲ್ಲ ಮತ್ತು ಓದಲು ಲಭ್ಯವಿವೆ. ಮುಂದೆಯೂ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡದ ಇಮೇಲ್ ಕಳುಹಿಸಲು ಮತ್ತು ಸ್ವೀಕರಿಸಲು, ಸಾಮಾನ್ಯ ಇಮೇಲ್ ಆ್ಯಪ್ ಬಳಸಿ.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>ಸ್ಥಳ ಸ್ಟ್ರೀಮಿಂಗ್ ಆನ್ ಆಗಿದೆ.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>ಸ್ಥಳ ಸ್ಟ್ರೀಮಿಂಗ್ ಆಫ್ ಆಗಿದೆ.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3685,6 +3823,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>ಬ್ಯಾಟರಿ ಮಟ್ಟ ಕನಿಷ್ಠ 50% ಇರಬೇಕು.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>ಆಯ್ಕೆ ಮಾಡಿದ ಭಾಷೆಯಲ್ಲಿ ಲಿಪ್ಯಂತರಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>%1 ಭಾಷೆಯಲ್ಲಿ ಲಿಪ್ಯಂತರಿಸಿ</translation>
     </message>
 </context>
 <context>
@@ -3773,6 +3921,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>ರೆಕಾರ್ಡಿಂಗ್ %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>ಧ್ವನಿ ಸಂದೇಶ</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
@@ -3821,10 +3974,6 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>ಈಗ ಲಿಪ್ಯಂತರಿಸಿ</translation>
     </message>
     <message>
-        <source>Transcribe anyway</source>
-        <translation>ಆದರೂ ಲಿಪ್ಯಂತರಿಸಿ</translation>
-    </message>
-    <message>
         <source>Try again</source>
         <translation>ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ</translation>
     </message>
@@ -3836,6 +3985,15 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>ಬ್ಯಾಟರಿ ಮಟ್ಟ ಕನಿಷ್ಠ 50% ಇರಬೇಕು.</translation>
+    </message>
+    <message>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>ಲಿಪ್ಯಂತರಿಸಲಾಗುತ್ತಿದೆ…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>ಮಾತಿನ ಮಾದರಿಯನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ.</translation>
     </message>
 </context>
 <context>
@@ -3853,6 +4011,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit ಈ ಆ್ಯಪ್‌ನ ಇಂಟರ್ನೆಟ್ ಪ್ರವೇಶವನ್ನು ನಿರ್ಬಂಧಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>ಆ್ಯಪ್‌ಗೆ ನಿಮ್ಮ ಕೊನೆಯ ಬದಲಾವಣೆಯನ್ನು ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</translation>
     </message>
 </context>
 <context>
@@ -3881,6 +4044,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>ನಿಮ್ಮ ಪ್ರೊಫೈಲನ್ನು ಸಿದ್ಧಪಡಿಸಿ</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit ಅನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Piirit ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.</translation>
     </message>
 </context>
 </TS>
