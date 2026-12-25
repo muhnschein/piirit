@@ -38,7 +38,8 @@ const PROBE_QML: &str = r"
             var base = {
                 transcriptState: 0, manual: false, permille: 0, text: '',
                 language: '', hasFile: true, modelState: 2, modelPermille: 0, selected: 'de',
-                compact: false, unfolded: false
+                compact: false, unfolded: false,
+                words: '', position: -1
             }
             var own = JSON.parse(json)
             for (var key in base) {
@@ -118,6 +119,16 @@ const PROBE_QML: &str = r"
         }
         function tappable(name) { return '' + findIn(loader.item, name).enabled }
         function heard() { return asked }
+        // Half of it said: same lines, same height.
+        function lit() {
+            var item = loader.item
+            var before = fold() + ':' + item.height
+            item.words = '[[0, 0], [' + item.text.indexOf('gas stove') + ', 1000]]'
+            item.position = 500
+            var label = findIn(item, 'transcriptText')
+            return label.text.indexOf('</font>gas stove') > 0
+                   ? (fold() + ':' + item.height === before ? 'same' : 'moved') : label.text
+        }
         // Lines drawn, and whether more were cut.
         function fold() {
             var label = findIn(loader.item, 'transcriptText')
@@ -218,6 +229,7 @@ fn each_state_shows_its_line_and_its_button() {
         ));
         common::record(&s, "8-long", call!("drawn"));
         common::record(&s, "8-fold", call!("fold"));
+        common::record(&s, "8-lit", call!("lit"));
         common::record(
             &s,
             "8-unfold",
@@ -409,6 +421,11 @@ fn each_state_shows_its_line_and_its_button() {
         value("8-fold"),
         "6:true",
         "a long transcript in chat is not cut at six lines. {context}"
+    );
+    assert_eq!(
+        value("8-lit"),
+        "same",
+        "lit words change the size of the transcript. {context}"
     );
     assert_eq!(
         value("double-tap"),

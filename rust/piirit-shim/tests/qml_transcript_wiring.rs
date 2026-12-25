@@ -41,6 +41,7 @@ const PROBE_QML: &str = r"
                 property bool manual: false
                 property int permille: 0
                 property string text: ''
+                property string words: ''
                 property string language: ''
                 property string error: ''
                 function transcribe(anyLanguage) {

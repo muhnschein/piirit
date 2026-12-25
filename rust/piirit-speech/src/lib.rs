@@ -19,6 +19,9 @@
 )]
 
 mod windows;
+mod words;
+
+pub use words::Word;
 
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
@@ -96,6 +99,8 @@ pub enum Outcome {
         language: String,
         /// Transcript.
         text: String,
+        /// When its words are said, in order.
+        words: Vec<Word>,
     },
     /// Nothing spoken.
     NoSpeech,
@@ -178,7 +183,7 @@ impl Engine {
             cpus: &cpus,
             shape,
         };
-        let (code, spoken, stop, error, text) = std::thread::scope(|scope| {
+        let (code, spoken, stop, error, (text, words)) = std::thread::scope(|scope| {
             let speech: &mut Self = self;
             let cancel = &cancel;
             let job = &job;
@@ -186,7 +191,8 @@ impl Engine {
                 .name("piirit-speech".into())
                 .spawn_scoped(scope, move || {
                     let mut hooks = Hooks {
-                        samples: samples.len(),
+                        samples,
+                        speech: Vec::new(),
                         windows: Vec::new(),
                         events,
                         cancel,
@@ -201,10 +207,12 @@ impl Engine {
                 .map_err(|err| Error::Failed(format!("no thread for the engine: {err}")))?;
             let mut now = Progress::default();
             let mut text = String::new();
+            let mut words = Vec::new();
             for event in received {
                 match event {
                     Event::Progress(permille) => now.permille = permille,
-                    Event::Segment(segment) => {
+                    Event::Segment(segment, said) => {
+                        words::append(&mut words, &text, said);
                         text.push_str(&segment);
                         text.trim().clone_into(&mut now.text);
                     }
@@ -221,13 +229,14 @@ impl Engine {
                     .unwrap_or("unknown");
                 Error::Failed(format!("the engine's thread panicked: {why}"))
             })?;
-            Ok((code, spoken, stop, error, text))
+            Ok((code, spoken, stop, error, (text, words)))
         })?;
         if cancel.load(Ordering::Relaxed) || code == ffi::CANCELLED {
             return Err(Error::Cancelled);
         }
         match code {
             ffi::OK => {
+                let words = words::trimmed(words, &text);
                 let text = text.trim();
                 Ok(if text.is_empty() {
                     Outcome::NoSpeech
@@ -235,6 +244,7 @@ impl Engine {
                     Outcome::Text {
                         language: spoken,
                         text: text.to_owned(),
+                        words,
                     }
                 })
             }
@@ -267,6 +277,7 @@ impl Engine {
             choose: on_choose,
             progress: on_progress,
             segment: on_segment,
+            more: on_more,
             cancelled: on_cancelled,
         };
         let mut spoken = [0; LANGUAGE_LEN];
@@ -451,7 +462,7 @@ struct Job<'a> {
 /// From engine's thread to caller's.
 enum Event {
     Progress(u16),
-    Segment(String),
+    Segment(String, Vec<Word>),
 }
 
 /// Why engine stopped before transcribing.
@@ -463,8 +474,9 @@ enum Stop {
 
 /// C hooks' context, on engine's thread.
 struct Hooks<'a> {
-    /// Clip's length.
-    samples: usize,
+    samples: &'a [f32],
+    /// Speech probability per frame, from [`windows::plan`].
+    speech: Vec<f32>,
     /// Handed to C by pointer: set once.
     windows: Vec<ffi::Window>,
     events: mpsc::Sender<Event>,
@@ -493,9 +505,11 @@ extern "C" fn on_plan(
     ear: *const ffi::Ear,
 ) -> ffi::Plan {
     let hooks = hooks(context);
-    let plan = windows::plan(probabilities(speech, count), hooks.samples, |frames| {
-        listen(ear, &frames)
-    });
+    let plan = windows::plan(
+        probabilities(speech, count),
+        hooks.samples.len(),
+        |frames| listen(ear, &frames),
+    );
     hooks.windows = plan
         .windows
         .iter()
@@ -508,6 +522,7 @@ extern "C" fn on_plan(
             })
         })
         .collect();
+    hooks.speech = plan.speech;
     if hooks.windows.is_empty() {
         hooks.stop = Some(Stop::Silent);
     }
@@ -590,7 +605,7 @@ extern "C" fn on_progress(context: *mut c_void, permille: i32) {
         .unwrap_or_default();
 }
 
-extern "C" fn on_segment(context: *mut c_void, text: *const c_char) {
+extern "C" fn on_segment(context: *mut c_void, text: *const c_char, start: i32, end: i32) {
     if text.is_null() {
         return;
     }
@@ -599,10 +614,22 @@ extern "C" fn on_segment(context: *mut c_void, text: *const c_char) {
     let text = unsafe { CStr::from_ptr(text) }
         .to_string_lossy()
         .into_owned();
-    hooks(context)
+    let hooks = hooks(context);
+    let sample = |at: i32| usize::try_from(at).unwrap_or(0).min(hooks.samples.len());
+    let sound = hooks.samples.get(sample(start)..sample(end));
+    let words = words::spread(&text, sample(start), sound.unwrap_or_default());
+    hooks
         .events
-        .send(Event::Segment(text))
+        .send(Event::Segment(text, words))
         .unwrap_or_default();
+}
+
+extern "C" fn on_more(context: *mut c_void, start: i32, end: i32) -> i32 {
+    let frame = |at: i32| usize::try_from(at).unwrap_or(0) / windows::FRAME;
+    i32::from(windows::says_something(
+        &hooks(context).speech,
+        frame(start)..frame(end),
+    ))
 }
 
 extern "C" fn on_cancelled(context: *mut c_void) -> i32 {
@@ -666,7 +693,7 @@ impl Library {
             Ok::<_, Error>((
                 symbol(b"piirit_speech_load\0")?,
                 symbol(b"piirit_speech_free\0")?,
-                symbol(b"piirit_speech_run_windows\0")?,
+                symbol(b"piirit_speech_run_timed\0")?,
             ))
         })();
         let (load, free, run) = match symbols {
@@ -773,7 +800,8 @@ mod ffi {
         pub plan: extern "C" fn(*mut c_void, *const f32, i32, *const Ear) -> Plan,
         pub choose: extern "C" fn(*mut c_void, *const *const c_char, *const f32, i32) -> i32,
         pub progress: extern "C" fn(*mut c_void, i32),
-        pub segment: extern "C" fn(*mut c_void, *const c_char),
+        pub segment: extern "C" fn(*mut c_void, *const c_char, i32, i32),
+        pub more: extern "C" fn(*mut c_void, i32, i32) -> i32,
         pub cancelled: extern "C" fn(*mut c_void) -> i32,
     }
 

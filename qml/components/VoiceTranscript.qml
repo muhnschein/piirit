@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Emoji.js" as Emoji
 import "../js/Speech.js" as Speech
 import "../js/Transcription.js" as Transcription
 
@@ -20,6 +21,10 @@ Item {
     property int permille: 0
     /// Done: transcript; running: text so far. From the sender's voice: plain.
     property string text: ""
+    /// `Transcript.words`.
+    property string words: ""
+    /// Playing or paused: ms into sound; else -1.
+    property int position: -1
     /// Done: spoken language; other language: detected one. Whisper code.
     property string language: ""
     /// Voice file on phone.
@@ -73,6 +78,28 @@ Item {
 
     readonly property bool showsText: (root.drawn === "done" || root.drawn === "running")
                                       && root.text.length > 0
+
+    /// Said so far: characters of `text`, by whole words.
+    readonly property int said: {
+        if (root.position < 0 || root.drawn !== "done" || root.starts.length === 0) {
+            return 0
+        }
+        // First word still to come.
+        var from = 0
+        var to = root.starts.length
+        while (from < to) {
+            var middle = (from + to) >> 1
+            if (root.starts[middle][1] <= root.position) {
+                from = middle + 1
+            } else {
+                to = middle
+            }
+        }
+        return from < root.starts.length ? root.starts[from][0] : root.text.length
+    }
+    /// Read for the message that plays only.
+    readonly property bool followed: root.position >= 0 && root.words.length > 0
+    readonly property var starts: root.followed ? JSON.parse(root.words) : []
 
     /// Detected language's own name.
     readonly property string languageName:
@@ -179,9 +206,13 @@ Item {
             truncationMode: TruncationMode.Elide
             maximumLineCount: root.unfolded ? 100000 : root.foldLines
             color: root.drawn === "running" ? Theme.secondaryColor : Theme.primaryColor
-            // Words of the sender's voice: never markup.
-            textFormat: Text.PlainText
-            text: root.showsText ? root.text : ""
+            // Words of the sender's voice: never markup, so escaped. Always styled: a format that
+            // changes with the text would parse one as the other in between.
+            textFormat: Text.StyledText
+            text: !root.showsText ? "" : root.said === 0 ? Emoji.escaped(root.text)
+                  : "<font color=\"" + Theme.highlightColor + "\">"
+                    + Emoji.escaped(root.text.substring(0, root.said)) + "</font>"
+                    + Emoji.escaped(root.text.substring(root.said))
         }
     }
 
