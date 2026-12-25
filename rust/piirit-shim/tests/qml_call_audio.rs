@@ -12,7 +12,8 @@
 //! named by app id into policy group `call` (low-latency output; route's own group lags through
 //! media output); then set of class `aliencall` registered, acquired, with video playback for
 //! loudspeaker (policy's call loudspeaker); updated for switch; both given back when manager
-//! refuses any of it or is absent. Nothing asked without app id
+//! refuses any of it or is absent. After call naming set stays till next one, streams in group
+//! `player`: gone, sounds started later are muted. Nothing asked without app id
 //! (would hold back call's own streams). One message at a time, each once last is answered, as
 //! libresource clients do: manager answers register only after asking bus who sent it, and refuses
 //! anything about the set sent before.
@@ -155,12 +156,32 @@ fn asked(id: u32, first: u32, loud: bool) -> String {
     )
 }
 
-/// Call over: call set `id` given back, then its naming set. Requests numbered from `first`.
+/// Whole call asked after call `last`: its naming set goes first.
+fn asked_after(last: u32, id: u32, first: u32, loud: bool) -> String {
+    format!(
+        "{};{}",
+        given_back(NAMING + last, first),
+        asked(id, first + 2, loud)
+    )
+}
+
+/// Call over: call set `id` given back, then streams to group `player`, by naming set that stays.
+/// Requests numbered from `first`.
 fn let_go(id: u32, first: u32) -> String {
+    format!(
+        "{};audio 7 {} {} player 1234 media.name 0 *",
+        given_back(id, first),
+        NAMING + id,
+        first + 2
+    )
+}
+
+/// Call set `id` and its naming set given back; request between: streams to `player`, not sent.
+fn both_given_back(id: u32, first: u32) -> String {
     format!(
         "{};{}",
         given_back(id, first),
-        given_back(NAMING + id, first + 2)
+        given_back(NAMING + id, first + 3)
     )
 }
 
@@ -488,8 +509,11 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
 
         // Late refusal, for a call already over: next call's set kept.
         call!("defer");
-        call!("answer", 13);
         set!("talking", true);
+        call!("flush");
+        // Now its naming set's register is out.
+        call!("answer", 13);
+        call!("flush");
         set!("talking", false);
         set!("talking", true);
         call!("answer", 0);
@@ -747,7 +771,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         (
             "video",
-            asked(2, 11, true),
+            asked_after(1, 2, 10, true),
             "a video call does not ask for video playback with its sound: the loudspeaker",
         ),
         (
@@ -755,16 +779,16 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "2|loud|speaker|held-back|shut|no-mic|still|switchable".into(),
             "{context}",
         ),
-        ("video-ear", changed(2, 15, false), "a video call was not switched to the earpiece"),
+        ("video-ear", changed(2, 16, false), "a video call was not switched to the earpiece"),
         ("blind-over", String::new(), "{context}"),
         ("blind-over-shutting", "true".into(), "without the watcher, nothing waits for the microphone"),
         ("blind-over-quieting", "false".into(), "{context}"),
         (
             "blind-shut",
-            let_go(2, 17),
+            let_go(2, 18),
             "without the watcher, the set was not given back a while after the call",
         ),
-        ("blind", asked(3, 21, false), "{context}"),
+        ("blind", asked_after(2, 3, 21, false), "{context}"),
         ("blind-tap", String::new(), "without the watcher, the switch moved the sound"),
         (
             "blind-state",
@@ -783,7 +807,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "3|ear|earpiece|ready|open|mic|still|switchable".into(),
             "a switch given up on did not put the microphone back, or the switch as the sound is",
         ),
-        ("silent-switch", "update 2 3 25 3 0 0 0 1234 aliencall 0".into(), "{context}"),
+        ("silent-switch", "update 2 3 27 3 0 0 0 1234 aliencall 0".into(), "{context}"),
         ("silent-switch-gave-up", String::new(), "{context}"),
         (
             "silent-switch-state",
@@ -795,25 +819,29 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             String::new(),
             "the rest of the switch went out with the microphone back",
         ),
-        ("silent-switch-over", "release 4 3 27".into(), "{context}"),
-        ("silent-switch-rest", format!("unregister 1 3 28;{}", given_back(NAMING + 3, 29)), "{context}"),
-        ("pictures-call", asked(4, 31, false), "{context}"),
+        ("silent-switch-over", "release 4 3 29".into(), "{context}"),
+        (
+            "silent-switch-rest",
+            "unregister 1 3 30;audio 7 65539 31 player 1234 media.name 0 *".into(),
+            "{context}",
+        ),
+        ("pictures-call", asked_after(3, 4, 32, false), "{context}"),
         ("pictures", String::new(), "pictures moved the sound with the microphone open"),
         (
             "pictures-state",
             "4|ear|speaker|ready|open|no-mic|switching|fixed".into(),
             "pictures did not start a switch to the loudspeaker",
         ),
-        ("pictures-moved", changed(4, 35, true), "{context}"),
-        ("chosen-moved", changed(4, 37, false), "{context}"),
+        ("pictures-moved", changed(4, 38, true), "{context}"),
+        ("chosen-moved", changed(4, 40, false), "{context}"),
         ("chosen-pictures", String::new(), "pictures overrode the reader's choice"),
         (
             "chosen-pictures-state",
             "4|ear|earpiece|ready|open|mic|still|switchable".into(),
             "pictures overrode the reader's choice",
         ),
-        ("pictures-over", let_go(4, 39), "{context}"),
-        ("first-call", asked(5, 43, false), "{context}"),
+        ("pictures-over", let_go(4, 42), "{context}"),
+        ("first-call", asked_after(4, 5, 45, false), "{context}"),
         (
             "next-call",
             String::new(),
@@ -836,11 +864,14 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "5|ear|earpiece|ready|open|mic|still|switchable".into(),
             "{context}",
         ),
-        ("next-call-over", let_go(5, 47), "{context}"),
-        ("refused-sent", "register 0 65542 51 1 0 0 0 1234 aliencall 0".into(), "{context}"),
+        ("next-call-over", let_go(5, 51), "{context}"),
+        ("refused-sent", "release 4 65541 54".into(), "{context}"),
         (
             "refused",
-            let_go(6, 55),
+            format!(
+                "unregister 1 65541 55;register 0 65542 56 1 0 0 0 1234 aliencall 0;{}",
+                both_given_back(6, 60)
+            ),
             "a set the manager refused was not given back, or acquired anyway",
         ),
         (
@@ -850,18 +881,18 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         ("refused-tap", String::new(), "refused once, the switch asked again"),
         ("refused-over", String::new(), "a set already given back was given back again"),
-        ("after-refusal", asked(7, 59, false), "a refusal outlived its call"),
+        ("after-refusal", asked(7, 65, false), "a refusal outlived its call"),
         (
             "after-refusal-quieting",
             "true".into(),
             "a page let up and gone is not waited out before the set goes",
         ),
-        ("after-refusal-over", let_go(7, 63), "{context}"),
-        ("mid-call", asked(8, 67, false), "{context}"),
-        ("mid-update", "update 2 8 71 3 0 0 0 1234 aliencall 0".into(), "{context}"),
+        ("after-refusal-over", let_go(7, 69), "{context}"),
+        ("mid-call", asked_after(7, 8, 72, false), "{context}"),
+        ("mid-update", "update 2 8 78 3 0 0 0 1234 aliencall 0".into(), "{context}"),
         (
             "mid-refused",
-            let_go(8, 73),
+            let_go(8, 80),
             "an update the manager refused did not give the set back",
         ),
         (
@@ -870,10 +901,13 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "refused mid-switch, the microphone did not come back, or the switch is not dimmed",
         ),
         ("mid-over", String::new(), "{context}"),
-        ("absent-sent", "register 0 65545 77 1 0 0 0 1234 aliencall 0".into(), "{context}"),
+        ("absent-sent", "release 4 65544 83".into(), "{context}"),
         (
             "absent",
-            let_go(9, 81),
+            format!(
+                "unregister 1 65544 84;register 0 65545 85 1 0 0 0 1234 aliencall 0;{}",
+                both_given_back(9, 89)
+            ),
             "with no manager there, the set was not let go of at once",
         ),
         (
@@ -882,7 +916,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "{context}",
         ),
         ("absent-over", String::new(), "{context}"),
-        ("silent-sent", "register 0 65546 85 1 0 0 0 1234 aliencall 0".into(), "{context}"),
+        ("silent-sent", "register 0 65546 94 1 0 0 0 1234 aliencall 0".into(), "{context}"),
         ("silent-in", String::new(), "{context}"),
         (
             "silent-state",
@@ -896,13 +930,17 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         (
             "silent-over",
-            "release 4 10 89".into(),
+            "release 4 10 98".into(),
             "what was not sent was sent after all, or the set not given back",
         ),
-        ("silent-rest", format!("unregister 1 10 90;{}", given_back(NAMING + 10, 91)), "{context}"),
+        (
+            "silent-rest",
+            "unregister 1 10 99;audio 7 65546 100 player 1234 media.name 0 *".into(),
+            "{context}",
+        ),
         (
             "late",
-            format!("{};{}", let_go(11, 97), asked(12, 101, false)),
+            format!("{};{}", both_given_back(11, 107), asked(12, 112, false)),
             "a late refusal for a call that is over gave back the next one's set",
         ),
         (
@@ -910,10 +948,10 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "12|ear|earpiece|held-back|shut|no-mic|still|switchable".into(),
             "{context}",
         ),
-        ("late-over", let_go(12, 105), "{context}"),
+        ("late-over", let_go(12, 116), "{context}"),
         (
             "ring",
-            rung(13, 109),
+            rung(13, 119),
             "a ringing call did not ask for the ring's set, or asked for more than sound",
         ),
         (
@@ -924,14 +962,14 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ("ring-held", "13".into(), "{context}"),
         ("ring-over", String::new(), "the ring's set went before the call's state had settled"),
         ("ring-over-waits", "true".into(), "{context}"),
-        ("ring-gone", given_back(13, 111), "the ring's set was not given back once it stopped ringing"),
+        ("ring-gone", given_back(13, 121), "the ring's set was not given back once it stopped ringing"),
         ("ring-gone-held", "0".into(), "{context}"),
         (
             "answer-ring",
-            "register 0 14 113 1 0 0 0 1234 ringtone 0".into(),
+            "register 0 14 123 1 0 0 0 1234 ringtone 0".into(),
             "more than the ring's register went out before it was answered",
         ),
-        ("answer-ring-acquire", "acquire 3 14 114".into(), "{context}"),
+        ("answer-ring-acquire", "acquire 3 14 124".into(), "{context}"),
         ("answer-ring-had", String::new(), "{context}"),
         (
             "answered-between",
@@ -940,16 +978,16 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         (
             "answered",
-            "register 0 65551 115 1 0 0 0 1234 aliencall 0".into(),
+            "release 4 65548 125".into(),
             "an answered call did not ask for its own set, or the ring's went first",
         ),
         ("answered-turn", String::new(), "something went out with a message still unanswered"),
         (
             "answered-rest",
             format!(
-                "audio 7 65551 116 call 1234 media.name 0 *;\
-                 register 0 15 117 1 0 0 0 1234 aliencall 0;acquire 3 15 118;{}",
-                given_back(14, 119)
+                "unregister 1 65548 126;{};{}",
+                asked(15, 127, false),
+                given_back(14, 131)
             ),
             "the ring's set went before the call's own was had: the music would come back",
         ),
@@ -960,21 +998,21 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         ("answered-held", "0".into(), "{context}"),
         ("answered-in", String::new(), "{context}"),
-        ("answered-over", let_go(15, 121), "{context}"),
-        ("again-ring", rung(16, 125), "{context}"),
-        ("again-answered", asked(17, 127, false), "{context}"),
+        ("answered-over", let_go(15, 133), "{context}"),
+        ("again-ring", rung(16, 136), "{context}"),
+        ("again-answered", asked_after(15, 17, 138, false), "{context}"),
         ("again-unrung", String::new(), "{context}"),
-        ("again-ring-gone", given_back(16, 131), "{context}"),
+        ("again-ring-gone", given_back(16, 144), "{context}"),
         ("again-settling", "true".into(), "{context}"),
-        ("again-over", let_go(17, 133), "{context}"),
+        ("again-over", let_go(17, 146), "{context}"),
         (
             "ring-refused-sent",
-            "register 0 18 137 1 0 0 0 1234 ringtone 0".into(),
+            "register 0 18 149 1 0 0 0 1234 ringtone 0".into(),
             "{context}",
         ),
         (
             "ring-refused",
-            given_back(18, 139),
+            given_back(18, 151),
             "a ring's set the manager refused was not given back, or acquired anyway",
         ),
         ("ring-refused-held", "0".into(), "{context}"),
@@ -984,8 +1022,8 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
             "a ring's set refused was asked for again while the call rang",
         ),
         ("ring-refused-over", String::new(), "a ring's set already given back was given back again"),
-        ("next-ring", rung(19, 141), "a refusal outlived the ring it was for"),
-        ("next-ring-over", given_back(19, 143), "{context}"),
+        ("next-ring", rung(19, 153), "a refusal outlived the ring it was for"),
+        ("next-ring-over", given_back(19, 155), "{context}"),
         (
             "left-open",
             String::new(),
@@ -993,7 +1031,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         ),
         (
             "left",
-            let_go(1, 5),
+            both_given_back(1, 5),
             "a set held on the way out, the page not yet up, was not given back",
         ),
         (
