@@ -225,6 +225,7 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
         record!("missed-nothing", get!("noResultsPlaceholder", "enabled"));
         std::fs::write(&fail, "search_messages").expect("drop fail-once file");
         type_in("zzzz");
+        record!("typed-nothing", get!("noResultsPlaceholder", "enabled"));
     });
     plan.after(1, move || unsafe {
         record!("miss-failed", get!("noResultsPlaceholder", "enabled"));
@@ -322,6 +323,11 @@ fn a_search_finds_chats_contacts_and_messages_separately() {
     );
 
     assert_eq!(value("chats"), "3", "wrong chat count. {context}");
+    assert_eq!(
+        value("typed-nothing"),
+        "false",
+        "the miss before is shown for words not asked yet. {context}"
+    );
     assert_eq!(value("contacts"), "2", "wrong contact count. {context}");
     assert_eq!(value("messages"), "4", "wrong message count. {context}");
     assert_eq!(
