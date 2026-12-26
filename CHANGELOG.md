@@ -8,7 +8,7 @@ docs/BUILDING.md, "Cutting a release"). Changes not yet released wait in
 `changelog.d/`, one file per pull request; `scripts/changelog-draft.sh`
 prints them.
 
-## 2.7.0 — 2026-12-25
+## 2.7.0 — 2026-12-26
 
 **What's new**
 
