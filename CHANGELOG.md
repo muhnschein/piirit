@@ -8,6 +8,17 @@ docs/BUILDING.md, "Cutting a release"). Changes not yet released wait in
 `changelog.d/`, one file per pull request; `scripts/changelog-draft.sh`
 prints them.
 
+## 2.7.0 — 2026-12-26
+
+**What's new**
+
+- **Voice messages** show their loudness as bars, their length, and a dot until you have played them. Tap the bars to play from there. While one plays, the words already said light up in its transcript ([#607](https://github.com/muhnschein/piirit/pull/607), [#610](https://github.com/muhnschein/piirit/pull/610)).
+- **A file you are about to send** shows as a card with a preview above the message field ([#514](https://github.com/muhnschein/piirit/pull/514)).
+- **Invite links** in a message ask whether to join in Piirit, instead of opening a web page ([#606](https://github.com/muhnschein/piirit/pull/606)).
+- **Jolla Phone (2026):** webxdc apps, the map and the app store are no longer too small ([#508](https://github.com/muhnschein/piirit/pull/508)).
+
+Plus more than 100 bug fixes.
+
 ## 2.6.0 — 2026-12-22
 
 **What's new**
