@@ -135,14 +135,15 @@ merged pass "the PR's page with its entry" "echo b >qml/Page.qml; $entry"
 merged fail "a page with a name git would quote" "echo b >qml/Päge.qml"
 merged fail "a page renamed out of the app" "mkdir notes && git mv qml/Page.qml notes/page.md"
 
+notes="docs: notes"
 # addressed <pass|fail> <why> <author address> <committer address> [<address merging base into
 # PR>]: PR's first commit has these. Not the PR's, made up: base's commits, the test merge.
 addressed() {
-    local want=$1 why=$2 inner=${5:-noreply@anthropic.com} got code=pass repo="$work/repo"
+    local want=$1 why=$2 author=$3 committer=$4 inner=${5:-noreply@anthropic.com} got code=pass repo="$work/repo"
     cases=$((cases + 1))
     rm -rf "$repo" && mkdir -p "$repo"
     if ! { git_ init -q && git_ checkout -q -b base && mail=desk@host.lan git_ commit -q --allow-empty -m base &&
-        git_ checkout -q -b pr && mail=$4 git_ commit -q --allow-empty --author="t <$3>" -m first &&
+        git_ checkout -q -b pr && mail=$committer git_ commit -q --allow-empty --author="t <$author>" -m first &&
         git_ commit -q --allow-empty -m second &&
         git_ checkout -q base && mail=desk@host.lan git_ commit -q --allow-empty -m other &&
         git_ checkout -q pr && mail=$inner git_ merge -q --no-ff -m main base && git_ commit -q --allow-empty -m last &&
@@ -152,11 +153,11 @@ addressed() {
         status=1
         return 0
     fi
-    got=$(cd "$repo" && TITLE="docs: notes" NUMBER=7 "$script" 2>&1) || code=fail
+    got=$(cd "$repo" && TITLE=$notes NUMBER=7 "$script" 2>&1) || code=fail
     if [[ "$code" != "$want" ]]; then
         echo "selftest: FAIL $why -- $code, wanted $want: $got" >&2
         status=1
-    elif [[ "$code" = fail && ("$got" != *"address is not a noreply one"* || "$got" == *"$3"* || "$got" == *"$4"*) ]]; then
+    elif [[ "$code" = fail && ("$got" != *"address is not a noreply one"* || "$got" == *"$author"* || "$got" == *"$committer"*) ]]; then
         echo "selftest: FAIL $why -- wrong message, or it repeats the address: $got" >&2
         status=1
     else
@@ -179,7 +180,7 @@ addressed fail "an address that only starts like GitHub's" "t@users.noreply.gith
 addressed fail "the PR the shallow case is cut from" desk@host.lan desk@host.lan
 cases=$((cases + 1))
 git_ clone -q --depth 2 "file://$work/repo" "$work/shallow"
-if got=$(cd "$work/shallow" && TITLE="docs: notes" NUMBER=7 "$script" 2>&1) || [[ "$got" != *"shallow checkout"* ]]; then
+if got=$(cd "$work/shallow" && TITLE=$notes NUMBER=7 "$script" 2>&1) || [[ "$got" != *"shallow checkout"* ]]; then
     echo "selftest: FAIL a shallow checkout -- $got" >&2
     status=1
 else
