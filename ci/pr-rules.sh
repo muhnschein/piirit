@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rules on PR itself (`rules` job, pr.yml): title, changelog entry, CHANGELOG.md
-# left alone, noreply addresses. TITLE, NUMBER = the PR's. Exit 1 if a rule is broken.
+# left alone, noreply addresses. TITLE, NUMBER = the PR's; FORK = true: from a fork.
+# Exit 1 if a rule is broken.
 # Usage: ci/pr-rules.sh (PR: merge commit vs base) | --check TREE (names on stdin)
 set -euo pipefail
 
@@ -79,5 +80,6 @@ files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
 root=$(git rev-parse --show-toplevel)
 status=0
 check "$root" <<<"$files" || status=1
-authors || status=1
+# A contributor's address is their own choice.
+[[ "${FORK:-}" = true ]] || authors || status=1
 exit "$status"

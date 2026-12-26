@@ -94,7 +94,7 @@ TITLE="docs: notes" NUMBER=7 unset_ "no number given" NUMBER
 # Whole script on real merge commits: the PR's side alone is judged. Own git
 # config only: a signing or hook setting of the machine's fails the commits.
 # These variables beat `-c user.email`.
-unset GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL mail
+unset GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL mail FORK
 git_() {
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
         git -C "$work/repo" -c user.name=t -c user.email="${mail:-noreply@anthropic.com}" "$@" >/dev/null
@@ -175,6 +175,11 @@ addressed fail "only the committer's address made up" "$ours" desk@host.lan
 addressed fail "only the merge of main into the PR made up" "$ours" "$ours" desk@host.lan
 addressed fail "an address that only ends like ours" "desk.noreply@anthropic.com" "$ours"
 addressed fail "an address that only starts like GitHub's" "t@users.noreply.github.com.host.lan" "$ours"
+
+export FORK=true
+addressed pass "a contributor's own address, from a fork" t@example.org t@example.org
+merged fail "the other rules hold for a fork" "echo b >qml/Page.qml"
+export FORK=false
 
 # Shallow checkout (as fetch-depth: 2 makes): first commit out of sight, no silent pass.
 addressed fail "the PR the shallow case is cut from" desk@host.lan desk@host.lan
