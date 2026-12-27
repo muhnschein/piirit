@@ -420,15 +420,15 @@ fn glue_flags(src: &Path, level: &[&str]) -> Vec<String> {
     flags
 }
 
-/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`; spec
+/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`
+/// (SDK's cargo 1.75) or four (1.100: `build/<package>/<hash>/out`); spec
 /// installs binary and libs from there.
 fn profile_dir(out: &Path) -> Option<&Path> {
-    let build = out.parent()?.parent()?;
-    if build.file_name()? == "build" {
-        build.parent()
-    } else {
-        None
-    }
+    out.ancestors()
+        .skip(2)
+        .take(2)
+        .find(|dir| dir.ends_with("build"))?
+        .parent()
 }
 
 /// Copies libs via temp name: a build running alongside never sees half a library.

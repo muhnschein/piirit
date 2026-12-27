@@ -181,7 +181,8 @@ SONAR_COV_ARGS = --workspace \
 ## a time). Profile `ci` via env: llvm-cov's `--profile` is cargo's. No `--doc`:
 ## cargo-llvm-cov skips doctests. `test` runs them.
 ##
-## Also joins compile DBs (piirit-video, piirit-speech build.rs) for scanner's C analysis.
+## Also joins compile DBs (piirit-video, piirit-speech build.rs) for scanner's C analysis;
+## cargo 1.100 keeps them in `build/<package>/<hash>/`, older in `build/<package>-<hash>/`.
 ##
 ## Clippy not handed over: `make lint` already denies warnings, and gathering
 ## costs `cargo clean` + full rebuild. Sonar's own clippy off for another
@@ -209,8 +210,8 @@ sonar-reports:
 		cd rust && $(CARGO) llvm-cov $(SONAR_COV_ARGS); \
 	fi
 	@echo "== wrote rust/target/sonar/lcov.info =="
-	@video=$$(find rust/target -path '*/build/piirit-video-*/out/compile_commands.json' | head -n 1); \
-	speech=$$(find rust/target -path '*/build/piirit-speech-*/out/compile_commands.json' | head -n 1); \
+	@video=$$(find rust/target -path '*/build/piirit-video[-/]*/out/compile_commands.json' | head -n 1); \
+	speech=$$(find rust/target -path '*/build/piirit-speech[-/]*/out/compile_commands.json' | head -n 1); \
 	if [ -z "$$video" ] || [ -z "$$speech" ]; then \
 		echo "sonar-reports: piirit-video or piirit-speech wrote no compile_commands.json" >&2; exit 1; \
 	fi; \

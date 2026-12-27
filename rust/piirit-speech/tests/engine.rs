@@ -360,6 +360,22 @@ fn too_little_sound_is_no_speech() {
     }
 }
 
+/// App run from the source tree loads them there; `OUT_DIR`'s depth differs by cargo version.
+#[test]
+fn the_libraries_are_also_beside_the_app_binary() {
+    let build = libs().ancestors().find(|dir| dir.ends_with("build"));
+    let beside = build.unwrap().with_file_name("speech");
+    for lib in std::fs::read_dir(libs()).unwrap() {
+        let lib = lib.unwrap();
+        let copy = beside.join(lib.file_name());
+        assert!(
+            std::fs::read(&copy).ok() == std::fs::read(lib.path()).ok(),
+            "{} is missing or old",
+            copy.display()
+        );
+    }
+}
+
 #[test]
 fn a_bad_model_is_a_model_error() {
     let missing = Engine::load(libs(), Path::new("/nonexistent/ggml-small-q5_1.bin"));

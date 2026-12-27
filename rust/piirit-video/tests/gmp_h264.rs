@@ -28,6 +28,24 @@ fn run(scenario: &str, log: Option<&Path>) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
+/// App run from the source tree loads it there; `OUT_DIR`'s depth differs by cargo version.
+#[test]
+fn the_plugin_is_also_beside_the_app_binary() {
+    let dir = plugin_dir();
+    let build = dir.ancestors().find(|dir| dir.ends_with("build"));
+    let version = dir.file_name().unwrap();
+    let beside = build.unwrap().with_file_name("gmp-piirit").join(version);
+    for file in std::fs::read_dir(&dir).unwrap() {
+        let file = file.unwrap();
+        let copy = beside.join(file.file_name());
+        assert!(
+            std::fs::read(&copy).ok() == std::fs::read(file.path()).ok(),
+            "{} is missing or old",
+            copy.display()
+        );
+    }
+}
+
 /// One encoded picture, from `frame` line.
 #[derive(Debug)]
 struct Frame {
