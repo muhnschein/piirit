@@ -942,8 +942,33 @@ test("a microphone that will not open leaves nothing looking for the camera swit
     await assert.rejects(media.getUserMedia({ video: true, audio: true }));
     await assert.rejects(media.getUserMedia({ audio: true }));
     await command(world, "camera-on");
+    assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [false, true],
+        "the app still shows the camera on");
+    assert.match(lastVideo(world).error, /audiosource/);
     runTimers(world);
     assert.equal(world.timers.length, 0, "the switch is looked for all call long");
+});
+
+test("a video call whose microphone will not open says its camera is off", async () => {
+    const world = makeWorld(VIDEO);
+    world.micFails = () => true;
+    const media = world.window.navigator.mediaDevices;
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    await assert.rejects(media.getUserMedia({ audio: true }));
+    await settleAll();
+    assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [false, true]);
+});
+
+test("a camera switched on over their picture goes to the corner", async () => {
+    const world = makeWorld(VOICE);
+    const { connection, box } = await page(world);
+    const theirs = new Track("video", "theirs");
+    connection.fire("track", { track: theirs, streams: [new Stream([theirs])] });
+    connection.channels.mutedState.say(JSON.stringify({ audioEnabled: true, videoEnabled: true }));
+    await command(world, "camera-on");
+    await settleAll();
+    assert.deepEqual([box.style.position, box.style.margin, box.style.width],
+        ["fixed", "0", "27vw"]);
 });
 
 test("without a canvas to stand in, a voice call goes ahead without video", async () => {

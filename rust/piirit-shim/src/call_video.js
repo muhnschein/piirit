@@ -15,7 +15,7 @@
  *
  * Capture: VGA 24 fps, max 700 kbit/s; software encode, so less = battery kept.
  *
- * Page controls hidden (app draws own); own picture (page: square, mirrored either facing)
+ * Page controls hidden (app draws own); own picture (page: small, mirrored either facing)
  * where call screen leaves room, full screen while no remote picture.
  */
 var piiritVideo = (function () {
@@ -107,8 +107,8 @@ var piiritVideo = (function () {
     var micShut = false;
     var micWaits = [];
     var micStopped = [];
-    /* No mic: page goes on with empty stream, draws no camera switch. */
-    var micRefused = false;
+    /* Why mic would not open: page goes on with empty stream, draws no camera switch. */
+    var micRefused = null;
     /* Mic reopen retries: count, 1 s apart. */
     var MIC_TRIES = 3;
     /* Other end's stream and last camera report. */
@@ -842,6 +842,10 @@ var piiritVideo = (function () {
             failed = false;
             report();
         }
+        if (micRefused) {
+            giveUp(micRefused);
+            return;
+        }
         syncSwitch();
         if (camera || opening || !stream) {
             return;
@@ -1161,7 +1165,10 @@ var piiritVideo = (function () {
                 }
                 return given;
             }, function (err) {
-                micRefused = true;
+                micRefused = err;
+                if (wanted) {
+                    giveUp(err);
+                }
                 throw err;
             });
         }
