@@ -93,9 +93,11 @@ TITLE="docs: notes" NUMBER=7 unset_ "no number given" NUMBER
 
 # Whole script on real merge commits: the PR's side alone is judged. Own git
 # config only: a signing or hook setting of the machine's fails the commits.
+# These variables beat `-c user.email`.
+unset GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL mail FORK
 git_() {
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
-        git -C "$work/repo" -c user.name=t -c user.email=t@t "$@" >/dev/null
+        git -C "$work/repo" -c user.name=t -c user.email="${mail:-noreply@anthropic.com}" "$@" >/dev/null
     return $?
 }
 
@@ -132,6 +134,63 @@ merged fail "the PR's page, no entry" "echo b >qml/Page.qml"
 merged pass "the PR's page with its entry" "echo b >qml/Page.qml; $entry"
 merged fail "a page with a name git would quote" "echo b >qml/Päge.qml"
 merged fail "a page renamed out of the app" "mkdir notes && git mv qml/Page.qml notes/page.md"
+
+notes="docs: notes"
+# addressed <pass|fail> <why> <author address> <committer address> [<address merging base into
+# PR>]: PR's first commit has these. Not the PR's, made up: base's commits, the test merge.
+addressed() {
+    local want=$1 why=$2 author=$3 committer=$4 inner=${5:-noreply@anthropic.com} got code=pass repo="$work/repo"
+    cases=$((cases + 1))
+    rm -rf "$repo" && mkdir -p "$repo"
+    if ! { git_ init -q && git_ checkout -q -b base && mail=desk@host.lan git_ commit -q --allow-empty -m base &&
+        git_ checkout -q -b pr && mail=$committer git_ commit -q --allow-empty --author="t <$author>" -m first &&
+        git_ commit -q --allow-empty -m second &&
+        git_ checkout -q base && mail=desk@host.lan git_ commit -q --allow-empty -m other &&
+        git_ checkout -q pr && mail=$inner git_ merge -q --no-ff -m main base && git_ commit -q --allow-empty -m last &&
+        git_ checkout -q base && mail=desk@host.lan git_ commit -q --allow-empty -m newer &&
+        mail=desk@host.lan git_ merge -q --no-ff -m merge pr; }; then
+        echo "selftest: FAIL $why -- could not build the merge commit" >&2
+        status=1
+        return 0
+    fi
+    got=$(cd "$repo" && TITLE=$notes NUMBER=7 "$script" 2>&1) || code=fail
+    if [[ "$code" != "$want" ]]; then
+        echo "selftest: FAIL $why -- $code, wanted $want: $got" >&2
+        status=1
+    elif [[ "$code" = fail && ("$got" != *"address is not a noreply one"* || "$got" == *"$author"* || "$got" == *"$committer"*) ]]; then
+        echo "selftest: FAIL $why -- wrong message, or it repeats the address: $got" >&2
+        status=1
+    else
+        echo "selftest: ok   $why"
+    fi
+    return 0
+}
+
+ours=noreply@anthropic.com
+addressed pass "noreply addresses; the base's own commits are not judged" "$ours" "$ours"
+addressed pass "a person's GitHub noreply address, committed on GitHub" "1+t@users.noreply.github.com" noreply@github.com
+addressed fail "an address git made of login and host name" desk@host.lan desk@host.lan
+addressed fail "only the author's address made up" desk@host.lan "$ours"
+addressed fail "only the committer's address made up" "$ours" desk@host.lan
+addressed fail "only the merge of main into the PR made up" "$ours" "$ours" desk@host.lan
+addressed fail "an address that only ends like ours" "desk.noreply@anthropic.com" "$ours"
+addressed fail "an address that only starts like GitHub's" "t@users.noreply.github.com.host.lan" "$ours"
+
+export FORK=true
+addressed pass "a contributor's own address, from a fork" t@example.org t@example.org
+merged fail "the other rules hold for a fork" "echo b >qml/Page.qml"
+export FORK=false
+
+# Shallow checkout (as fetch-depth: 2 makes): first commit out of sight, no silent pass.
+addressed fail "the PR the shallow case is cut from" desk@host.lan desk@host.lan
+cases=$((cases + 1))
+git_ clone -q --depth 2 "file://$work/repo" "$work/shallow"
+if got=$(cd "$work/shallow" && TITLE=$notes NUMBER=7 "$script" 2>&1) || [[ "$got" != *"shallow checkout"* ]]; then
+    echo "selftest: FAIL a shallow checkout -- $got" >&2
+    status=1
+else
+    echo "selftest: ok   a shallow checkout fails, says why"
+fi
 
 if [[ "$status" -eq 0 ]]; then
     echo "selftest: $cases cases passed"

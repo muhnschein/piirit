@@ -1,4 +1,5 @@
-# AGENTS.md rules on PR itself: title, changelog entry (ci/pr-rules.sh).
+# AGENTS.md rules on PR itself: title, changelog entry, commit addresses
+# (ci/pr-rules.sh).
 #
 # Own workflow: needs `edited` (retitled PR judged again); on ci.yml that
 # reruns every job for a changed description.
@@ -25,10 +26,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Merge commit and its base parent.
-          fetch-depth: 2
+          # Every commit of the PR; files of the merge commit only.
+          fetch-depth: 0
+          filter: blob:none
       # Title via env, never `${{ }}` in script: author's text.
       - run: ./ci/pr-rules.sh
         env:
           TITLE: ${{ github.event.pull_request.title }}
           NUMBER: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
