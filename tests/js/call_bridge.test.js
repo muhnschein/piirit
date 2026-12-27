@@ -96,13 +96,7 @@ class Element {
         this.children = [];
         this.parentElement = null;
         this.attributes = {};
-        const props = {};
-        this.style = {
-            setProperty(name, value, priority) {
-                props[name] = value + (priority ? " !" + priority : "");
-            },
-            props
-        };
+        this.style = {};
         this.textContent = "";
         this.listeners = {};
     }
@@ -472,8 +466,7 @@ async function page(world) {
     });
     stream.getTracks().forEach((track) => connection.addTrack(track, stream));
 
-    const frame = new Element("div");
-    const box = frame.appendChild(new Element("div"));
+    const box = new Element("div");
     const picture = box.appendChild(new Element("video"));
     picture.srcObject = stream;
     world.videos.push(picture);
@@ -502,7 +495,7 @@ async function page(world) {
     // Moment later: bridge looks again for what it missed before page drew it.
     runTimers(world);
     await settleAll();
-    return { connection, stream, picture, box, frame, pageSwitch };
+    return { connection, stream, picture, box, pageSwitch };
 }
 
 function videoSender(connection) {
@@ -866,18 +859,21 @@ test("negotiated, every video sender is held to the bitrate and frame caps", asy
 
 test("this end's picture fills the screen until theirs comes, then a corner", async () => {
     const world = makeWorld(VIDEO);
-    const { connection, box, frame } = await page(world);
+    const { connection, box, picture } = await page(world);
+    // Page floats the box, margin around it, in a row of no height, and gives picture no height.
+    const placed = () => [box.style.position, box.style.margin,
+        picture.style.height, picture.style.objectFit];
     assert.equal(box.style.width, "100%");
     assert.equal(box.style.top, "0");
     assert.equal(box.style.display, "block");
-    assert.equal(frame.style.props.display, "block !important",
-        "the picture is not shown before the call is up");
+    assert.deepEqual(placed(), ["fixed", "0", "100%", "cover"]);
 
     const theirs = new Track("video", "theirs");
     connection.fire("track", { track: theirs, streams: [new Stream([theirs])] });
     assert.equal(box.style.width, "27vw");
     assert.deepEqual([box.style.left, box.style.top, box.style.right], ["auto", "10vh", "4vw"],
         "the picture is not 4% in from the right and 10% down");
+    assert.deepEqual(placed(), ["fixed", "0", "100%", "cover"]);
 
     // Theirs gone: full screen. Back: same corner.
     theirs.muted = true;
@@ -936,6 +932,18 @@ test("a page drawn late still gets its switch pressed and its picture placed", a
 
     assert.ok(world.log.includes("press:late"), "the late switch was never pressed");
     assert.equal(box.style.display, "block", "the late picture was never placed");
+});
+
+test("a microphone that will not open leaves nothing looking for the camera switch", async () => {
+    const world = makeWorld(VOICE);
+    world.micFails = () => true;
+    const media = world.window.navigator.mediaDevices;
+    // As page: again without camera, then on with an empty stream, no switch drawn.
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    await assert.rejects(media.getUserMedia({ audio: true }));
+    await command(world, "camera-on");
+    runTimers(world);
+    assert.equal(world.timers.length, 0, "the switch is looked for all call long");
 });
 
 test("without a canvas to stand in, a voice call goes ahead without video", async () => {

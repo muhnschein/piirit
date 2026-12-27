@@ -4,8 +4,8 @@
 
 - **Project:** deltachat/calls-webapp, WebRTC page Delta Chat clients run calls in.
 - **Source:** https://github.com/deltachat/calls-webapp
-- **Version / tag:** `v0.12.1`, commit `b6c989216fc6dc2ba67599872dcfe77ba3b6ca9f`
-- **File:** release's one asset, `index.html`. 44,751 bytes, sha256 `e4a94065a848be0b52f75c9ad53fd5a674e4e66cedc1d75c8a92baf74681e951`
+- **Version / tag:** `v1.0.0`, commit `d3fd1cd48eb875a4cbf9b8d9243316a1af672e22`
+- **File:** release's one asset, `index.html`. 44,661 bytes, sha256 `1153419f1f555d62ff3a851a47fb9afe2bb5385dfb452e30613d03ce8fdf18f2`
 - **Build:** upstream CI build of tag (`pnpm build` = `tsc && vite build`, one self-contained file). Reproducible: `pnpm install --frozen-lockfile && pnpm build` at tag gives same bytes; checksum = what source rebuilds to.
 - **Fetched by:** `scripts/fetch-calls-webapp.sh`, pins version + checksum. `--check` fetches again, requires byte-for-byte match. CI runs it (`ci/vendor-check.sh`).
 
@@ -19,7 +19,7 @@
 
 ## What Piirit adds around it
 
-Nothing inside file. Page asks host for `calls.js` before own code runs (upstream leaves name to embedder). Piirit host answers with own bridge (`rust/piirit-shim/src/calls.js`): five functions page calls, backed by core. Page also asks for `webxdc.js` (only upstream dev setup uses it); host answers with empty script.
+Nothing inside file. Page asks host for `calls.js` before own code runs (upstream leaves name to embedder). Piirit host answers with own bridge (`rust/piirit-shim/src/calls.js`): five functions page calls, backed by core. Not given: `isScreenShareSupported` (page then offers no screen sharing). Page also asks for `webxdc.js` (only upstream dev setup uses it); host answers with empty script.
 
 ## Updating
 

@@ -47,13 +47,15 @@ var piiritVideo = (function () {
     var FIRST_LOOK = 500;
     var PUT_BACK_MOST = 3;
     /* Own picture with remote drawn: top-right under call screen's top line, 4% from right,
-     * 10% from top (as reference clients). */
+     * 10% from top (as reference clients). `fixed`: page's own box floats in one of no height. */
     var CORNER = {
+        position: "fixed", margin: "0",
         top: "10vh", right: "4vw", bottom: "auto", left: "auto",
         width: "27vw", height: "36vw", borderRadius: "2vw"
     };
     /* Full screen while no remote picture. */
     var WHOLE = {
+        position: "fixed", margin: "0",
         top: "0", right: "0", bottom: "0", left: "0",
         width: "100%", height: "100%", borderRadius: "0"
     };
@@ -105,6 +107,8 @@ var piiritVideo = (function () {
     var micShut = false;
     var micWaits = [];
     var micStopped = [];
+    /* No mic: page goes on with empty stream, draws no camera switch. */
+    var micRefused = false;
     /* Mic reopen retries: count, 1 s apart. */
     var MIC_TRIES = 3;
     /* Other end's stream and last camera report. */
@@ -159,7 +163,7 @@ var piiritVideo = (function () {
         if (labelled(wanted ? STOP_LABEL : START_LABEL) || lookingAgain) {
             return;
         }
-        if (stream?.getVideoTracks().length === 0) {
+        if (micRefused || stream?.getVideoTracks().length === 0) {
             return;
         }
         lookingAgain = true;
@@ -511,10 +515,7 @@ var piiritVideo = (function () {
             return;
         }
         box.style.display = "block";
-        /* Own picture from start (page waits for call up). */
-        if (box.parentElement) {
-            box.parentElement.style.setProperty("display", "block", "important");
-        }
+        place(picture, { height: "100%", objectFit: "cover" });
         var whole = !remoteShown();
         place(box, whole ? WHOLE : CORNER);
         box.style.boxShadow = whole ? "none" : "";
@@ -1159,6 +1160,9 @@ var piiritVideo = (function () {
                     voiceAsked = asked.audio;
                 }
                 return given;
+            }, function (err) {
+                micRefused = true;
+                throw err;
             });
         }
         voiceAsked = asked.audio === undefined ? true : asked.audio;
