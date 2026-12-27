@@ -29,6 +29,7 @@ fn run(scenario: &str, log: Option<&Path>) -> Vec<String> {
 }
 
 /// Spec installs it from there; `OUT_DIR`'s depth differs by cargo version.
+/// Bytes not compared: another toolchain's build (`make msrv`) may have copied last.
 #[test]
 fn the_plugin_is_also_beside_the_app_binary() {
     let dir = plugin_dir();
@@ -36,13 +37,8 @@ fn the_plugin_is_also_beside_the_app_binary() {
     let version = dir.file_name().unwrap();
     let beside = build.unwrap().with_file_name("gmp-piirit").join(version);
     for file in std::fs::read_dir(&dir).unwrap() {
-        let file = file.unwrap();
-        let copy = beside.join(file.file_name());
-        assert!(
-            std::fs::read(&copy).ok() == std::fs::read(file.path()).ok(),
-            "{} is missing or old",
-            copy.display()
-        );
+        let copy = beside.join(file.unwrap().file_name());
+        assert!(copy.is_file(), "{} is missing", copy.display());
     }
 }
 
