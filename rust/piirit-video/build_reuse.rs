@@ -1,4 +1,5 @@
-//! Whether FFmpeg or x264 installed in `OUT_DIR` by an earlier run can stay.
+//! Whether FFmpeg or x264 installed in `OUT_DIR` by an earlier run can stay;
+//! where finished libs go (`profile_dir`).
 //!
 //! Cargo reruns build script when any file under `third_party/ffmpeg` is newer
 //! than last run, by mtime. Fresh checkout (every CI run) = every file new, so
@@ -93,4 +94,15 @@ pub fn forget(prefix: &Path) {
 pub fn record(prefix: &Path, inputs: &str) {
     let stamp = prefix.join(STAMP);
     std::fs::write(&stamp, inputs).unwrap_or_else(|err| panic!("write {}: {err}", stamp.display()));
+}
+
+/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`
+/// (SDK's cargo 1.75) or four (1.100: `build/<package>/<hash>/out`); spec
+/// installs binary, plugin and speech libs from there.
+pub fn profile_dir(out: &Path) -> Option<&Path> {
+    out.ancestors()
+        .skip(2)
+        .take(2)
+        .find(|dir| dir.ends_with("build"))?
+        .parent()
 }

@@ -28,7 +28,7 @@ fn run(scenario: &str, log: Option<&Path>) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
-/// App run from the source tree loads it there; `OUT_DIR`'s depth differs by cargo version.
+/// Spec installs it from there; `OUT_DIR`'s depth differs by cargo version.
 #[test]
 fn the_plugin_is_also_beside_the_app_binary() {
     let dir = plugin_dir();
