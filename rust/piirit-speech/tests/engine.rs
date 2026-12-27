@@ -370,7 +370,7 @@ fn a_bad_model_is_a_model_error() {
     let result = Engine::load(libs(), &junk);
     std::fs::remove_file(&junk).unwrap();
     match result {
-        Err(Error::Model(why)) => assert!(!why.is_empty()),
+        Err(Error::Model(why)) => assert_ne!(why, ""),
         other => panic!("junk model: {other:?}"),
     }
 }

@@ -246,7 +246,7 @@ fn decoding_stops_at_the_cap() {
     let samples = decode(&sample("jfk.wav"), 3).expect("decode the WAV");
     assert_eq!(samples.len(), 3 * SAMPLE_RATE as usize);
     let none = decode(&sample("jfk.mp3"), 0).expect("decode nothing");
-    assert!(none.is_empty());
+    assert_eq!(none.len(), 0);
 }
 
 #[test]
