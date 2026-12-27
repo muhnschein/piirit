@@ -12,7 +12,7 @@ git submodule update --init --depth 1
 ```
 
 - Phone only: Android's graphics libraries keep thread-locals where glibc starts binary's. Zeroed filler lies there (`rust/piirit-app/src/thread_slots.rs`); `scripts/check-thread-slots.sh` fails test and RPM build if link order moves it.
-- `rust/Cargo.lock` stays **v3** (v4 since cargo 1.78; SDK cargo 1.75 can't read). Modern `cargo update` rewrites silently; `ci/check-lockfile.sh` catches.
+- `rust/Cargo.lock` stays **v3** (v4 since cargo 1.78; SDK cargo 1.75 can't read). Modern `cargo update` rewrites silently; `ci/check-lockfile.sh` catches. Refreshing: hold `getrandom` 0.3.3, `wasi` 0.14.2, `ahash` 0.8.12 (`cargo update --precise`); later ones pull crates that need newer Rust.
 
 ## Lints
 
