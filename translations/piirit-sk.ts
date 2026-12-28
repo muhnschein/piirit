@@ -506,6 +506,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
         <translation>Fotoaparát nie je k dispozícii.</translation>
     </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofón nie je k dispozícii. Zavolajte prosím znova.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

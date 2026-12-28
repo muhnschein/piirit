@@ -505,6 +505,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
         <translation>Kaamera pole saadaval.</translation>
     </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofon pole saadaval. Palun helista uuesti.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

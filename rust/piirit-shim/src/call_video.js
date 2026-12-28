@@ -34,6 +34,7 @@ var piiritVideo = (function () {
     /* Page camera switch label. */
     var START_LABEL = "Start camera";
     var STOP_LABEL = "Stop camera";
+    var MUTE_LABEL = "Mute microphone";
     /* Ms between unpainted-picture looks; looks before giving up. */
     var AGAIN = 250;
     var LOOKS = 40;
@@ -772,6 +773,9 @@ var piiritVideo = (function () {
         if (failed) {
             state.error = failure;
         }
+        if (micRefused) {
+            state.microphoneFailed = true;
+        }
         var now = JSON.stringify(state);
         if (now === lastReport) {
             return;
@@ -1166,8 +1170,14 @@ var piiritVideo = (function () {
                 return given;
             }, function (err) {
                 micRefused = err;
+                note("microphone would not open: " + (describe(err) || "no reason given"));
+                /* Before page has its empty stream: later the switch is dead, and other end is
+                 * told mic is on. */
+                labelled(MUTE_LABEL)?.click();
                 if (wanted) {
                     giveUp(err);
+                } else {
+                    report();
                 }
                 throw err;
             });

@@ -949,6 +949,27 @@ test("a microphone that will not open leaves nothing looking for the camera swit
     assert.equal(world.timers.length, 0, "the switch is looked for all call long");
 });
 
+test("a voice call whose microphone will not open says so, and its page is muted", async () => {
+    const world = makeWorld(VOICE);
+    world.micFails = () => true;
+    // Page told off before it goes on: its switch is dead after.
+    let pressed = 0;
+    world.buttons["Mute microphone"] = { click: () => (pressed += 1) };
+    const media = world.window.navigator.mediaDevices;
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    assert.equal(pressed, 0, "muted while the page still asks again");
+    const pressedThen = await media.getUserMedia({ audio: true }).then(() => null, () => pressed);
+    assert.equal(pressedThen, 1, "the other end is told the microphone is on");
+    await settleAll();
+    assert.deepEqual([lastVideo(world).microphoneFailed, lastVideo(world).failed], [true, false]);
+});
+
+test("a microphone that opens is not reported missing", async () => {
+    const world = makeWorld(VOICE);
+    await page(world);
+    assert.equal(lastVideo(world).microphoneFailed, undefined);
+});
+
 test("a video call whose microphone will not open says its camera is off", async () => {
     const world = makeWorld(VIDEO);
     world.micFails = () => true;
@@ -957,6 +978,7 @@ test("a video call whose microphone will not open says its camera is off", async
     await assert.rejects(media.getUserMedia({ audio: true }));
     await settleAll();
     assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [false, true]);
+    assert.equal(lastVideo(world).microphoneFailed, true);
 });
 
 test("a camera switched on over their picture goes to the corner", async () => {

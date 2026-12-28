@@ -153,6 +153,13 @@ Page {
             page.touched()
         }
     }
+    /// Mic would not open. No camera either then (call_video.js).
+    readonly property bool microphoneFailed: page.call !== null && page.call.microphone_unavailable
+    onMicrophoneFailedChanged: {
+        if (page.microphoneFailed) {
+            page.touched()
+        }
+    }
 
     /// Touch: lines stay longer.
     function touched() {
@@ -443,7 +450,7 @@ Page {
             right: parent.right
         }
         height: parent.height + Theme.paddingLarge
-                - (cameraFailure.visible ? cameraFailure.y : switches.y)
+                - (deviceFailure.visible ? deviceFailure.y : switches.y)
         visible: page.video && page.overlay
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
@@ -551,6 +558,7 @@ Page {
             visible: page.inCall
             icon.source: "image://theme/icon-m-mic-mute"
             automaticCheck: false
+            enabled: page.call !== null && !page.microphoneFailed
             checked: page.call !== null && page.call.muted
             onClicked: {
                 page.touched()
@@ -578,7 +586,7 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
-            enabled: page.call !== null && !page.cameraFailed
+            enabled: page.call !== null && !page.cameraFailed && !page.microphoneFailed
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()
@@ -589,9 +597,9 @@ Page {
 
     // Under switches; over pictures, above them.
     Label {
-        id: cameraFailure
-        objectName: "cameraFailure"
-        visible: switches.visible && page.cameraFailed
+        id: deviceFailure
+        objectName: "deviceFailure"
+        visible: switches.visible && (page.microphoneFailed || page.cameraFailed)
         x: Theme.horizontalPageMargin
         width: parent.width - 2 * Theme.horizontalPageMargin
         y: page.video ? switches.y - height - Theme.paddingLarge
@@ -599,8 +607,12 @@ Page {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: page.palette.highlightColor
-        //: Delta Chat's "chat_camera_unavailable". On the call screen, when the camera does not start.
-        text: qsTr("Camera unavailable.")
+        text: page.microphoneFailed
+              //: On the call screen, when the microphone does not start: the other end hears
+              //: nothing for the rest of the call.
+              ? qsTr("Microphone unavailable. Please call again.")
+              //: Delta Chat's "chat_camera_unavailable". On the call screen, when the camera does not start.
+              : qsTr("Camera unavailable.")
     }
 
     // Decline left, answer right while ringing, as phone.
