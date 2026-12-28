@@ -194,6 +194,7 @@ impl Engine {
                         samples,
                         speech: Vec::new(),
                         windows: Vec::new(),
+                        said: String::new(),
                         events,
                         cancel,
                         asked,
@@ -278,6 +279,7 @@ impl Engine {
             progress: on_progress,
             segment: on_segment,
             more: on_more,
+            hold: on_hold,
             cancelled: on_cancelled,
         };
         let mut spoken = [0; LANGUAGE_LEN];
@@ -479,6 +481,8 @@ struct Hooks<'a> {
     speech: Vec<f32>,
     /// Handed to C by pointer: set once.
     windows: Vec<ffi::Window>,
+    /// Text so far.
+    said: String,
     events: mpsc::Sender<Event>,
     cancel: &'a AtomicBool,
     /// Caller's stop flag.
@@ -605,9 +609,16 @@ extern "C" fn on_progress(context: *mut c_void, permille: i32) {
         .unwrap_or_default();
 }
 
-extern "C" fn on_segment(context: *mut c_void, text: *const c_char, start: i32, end: i32) {
+extern "C" fn on_segment(
+    context: *mut c_void,
+    text: *const c_char,
+    start: i32,
+    end: i32,
+    held: i32,
+    sure: f32,
+) -> i32 {
     if text.is_null() {
-        return;
+        return 1;
     }
     // SAFETY: C passes NUL-terminated text, valid during call.
     #[allow(unsafe_code)]
@@ -615,6 +626,10 @@ extern "C" fn on_segment(context: *mut c_void, text: *const c_char, start: i32, 
         .to_string_lossy()
         .into_owned();
     let hooks = hooks(context);
+    if held != 0 && !words::believable(&text, sure, &hooks.said) {
+        return 0;
+    }
+    hooks.said.push_str(&text);
     let sample = |at: i32| usize::try_from(at).unwrap_or(0).min(hooks.samples.len());
     let sound = hooks.samples.get(sample(start)..sample(end));
     let words = words::spread(&text, sample(start), sound.unwrap_or_default());
@@ -622,6 +637,7 @@ extern "C" fn on_segment(context: *mut c_void, text: *const c_char, start: i32, 
         .events
         .send(Event::Segment(text, words))
         .unwrap_or_default();
+    1
 }
 
 extern "C" fn on_more(context: *mut c_void, start: i32, end: i32) -> i32 {
@@ -630,6 +646,39 @@ extern "C" fn on_more(context: *mut c_void, start: i32, end: i32) -> i32 {
         &hooks(context).speech,
         frame(start)..frame(end),
     ))
+}
+
+extern "C" fn on_hold(
+    context: *mut c_void,
+    text: *const c_char,
+    start: i32,
+    end: i32,
+    over: *mut f32,
+    times: *mut f32,
+    n_times: i32,
+) {
+    let count = usize::try_from(n_times).unwrap_or(0);
+    if text.is_null() || over.is_null() || times.is_null() {
+        return;
+    }
+    // SAFETY: C passes NUL-terminated text, one float and `n_times` more, apart from each
+    // other, valid and unshared during call.
+    #[allow(unsafe_code)]
+    let (text, over, times) = unsafe {
+        (
+            CStr::from_ptr(text).to_string_lossy(),
+            &mut *over,
+            std::slice::from_raw_parts_mut(times, count),
+        )
+    };
+    let sample = |at: i32| usize::try_from(at).unwrap_or(0);
+    windows::hold(
+        &hooks(context).speech,
+        &text,
+        sample(start)..sample(end),
+        over,
+        times,
+    );
 }
 
 extern "C" fn on_cancelled(context: *mut c_void) -> i32 {
@@ -693,7 +742,7 @@ impl Library {
             Ok::<_, Error>((
                 symbol(b"piirit_speech_load\0")?,
                 symbol(b"piirit_speech_free\0")?,
-                symbol(b"piirit_speech_run_timed\0")?,
+                symbol(b"piirit_speech_run_held\0")?,
             ))
         })();
         let (load, free, run) = match symbols {
@@ -800,8 +849,9 @@ mod ffi {
         pub plan: extern "C" fn(*mut c_void, *const f32, i32, *const Ear) -> Plan,
         pub choose: extern "C" fn(*mut c_void, *const *const c_char, *const f32, i32) -> i32,
         pub progress: extern "C" fn(*mut c_void, i32),
-        pub segment: extern "C" fn(*mut c_void, *const c_char, i32, i32),
+        pub segment: extern "C" fn(*mut c_void, *const c_char, i32, i32, i32, f32) -> i32,
         pub more: extern "C" fn(*mut c_void, i32, i32) -> i32,
+        pub hold: extern "C" fn(*mut c_void, *const c_char, i32, i32, *mut f32, *mut f32, i32),
         pub cancelled: extern "C" fn(*mut c_void) -> i32,
     }
 

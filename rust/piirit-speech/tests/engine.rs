@@ -696,3 +696,204 @@ fn real_speech_with_silence_between_and_after_is_whole_and_nothing_more() {
     // Whisper's words for silence.
     assert!(!text.contains("thank"), "{text}");
 }
+
+/// Whisper's own tokens (51865-word vocabulary), times 20 ms apart from 0 s.
+const GOOD: usize = 2205;
+/// " word"; test model finds another word as likely.
+const UNSURE: usize = 1349;
+const OVER: usize = 50257;
+const TIME: usize = 50364;
+const SECOND: usize = TIME + 50;
+const THIRD: usize = TIME + 140;
+const END: usize = TIME + 550;
+
+/// Width of scripted model.
+const STATE: usize = 16;
+
+/// Weights of a model of one block each side, all zero: sound and text said add nothing.
+fn no_weights() -> Vec<(String, Vec<usize>)> {
+    let mut weights: Vec<(String, Vec<usize>)> = [
+        ("encoder.positional_embedding", vec![STATE, 1500]),
+        ("encoder.conv1.weight", vec![3, 80, STATE]),
+        ("encoder.conv1.bias", vec![1, STATE]),
+        ("encoder.conv2.weight", vec![3, STATE, STATE]),
+        ("encoder.conv2.bias", vec![1, STATE]),
+        ("encoder.ln_post.weight", vec![STATE]),
+        ("encoder.ln_post.bias", vec![STATE]),
+        ("decoder.ln.bias", vec![STATE]),
+    ]
+    .map(|(name, shape)| (name.to_owned(), shape))
+    .into();
+    for (block, attention) in [
+        ("encoder", "attn"),
+        ("decoder", "attn"),
+        ("decoder", "cross_attn"),
+    ] {
+        let mut add = |part: &str, shape: &[usize]| {
+            weights.push((format!("{block}.blocks.0.{part}"), shape.to_vec()));
+        };
+        for part in ["query", "key", "value", "out"] {
+            add(&format!("{attention}.{part}.weight"), &[STATE, STATE]);
+            if part != "key" {
+                add(&format!("{attention}.{part}.bias"), &[STATE]);
+            }
+        }
+        add(&format!("{attention}_ln.weight"), &[STATE]);
+        add(&format!("{attention}_ln.bias"), &[STATE]);
+        if attention == "attn" {
+            add("mlp_ln.weight", &[STATE]);
+            add("mlp_ln.bias", &[STATE]);
+            add("mlp.0.weight", &[STATE, 4 * STATE]);
+            add("mlp.0.bias", &[4 * STATE]);
+            add("mlp.2.weight", &[4 * STATE, STATE]);
+            add("mlp.2.bias", &[STATE]);
+        }
+    }
+    weights
+}
+
+/// Test model that says what `script` tells whatever it hears: likeliest tokens, best first,
+/// for each token in turn; last entry for all after it.
+fn scripted_model(name: &str, script: &[&[usize]]) -> PathBuf {
+    let tokens = [GOOD, OVER, TIME, SECOND, THIRD, END, UNSURE];
+    let mut words = vec![0.0; 51865 * STATE];
+    for (dim, token) in tokens.iter().enumerate() {
+        words[token * STATE + dim] = 0.01;
+        if *token == UNSURE {
+            words[(token + 2) * STATE + dim] = 0.01;
+        }
+    }
+    // After "start", language, "transcribe".
+    let mut places = vec![0.0; 448 * STATE];
+    for (place, row) in places.chunks_exact_mut(STATE).enumerate().skip(2) {
+        let likely = script[(place - 2).min(script.len() - 1)];
+        for (rank, token) in likely.iter().enumerate() {
+            let dim = tokens.iter().position(|t| t == token).expect("in list");
+            row[dim] = [3.0, 2.5, 2.0][rank];
+        }
+    }
+    let weights = no_weights().into_iter().map(|(name, shape)| {
+        let count = shape.iter().product();
+        (name, shape, vec![0.0_f32; count])
+    });
+    let scripted = [
+        ("positional_embedding", vec![STATE, 448], places),
+        ("token_embedding.weight", vec![STATE, 51865], words),
+        ("ln.weight", vec![STATE], vec![6000.0; STATE]),
+    ]
+    .map(|(name, shape, values)| (format!("decoder.{name}"), shape, values));
+
+    let int = |n: usize| i32::try_from(n).expect("small").to_le_bytes();
+    // Sizes; filters, vocabulary follow as they are.
+    let mut file = std::fs::read(test_model()).expect("test model");
+    for (at, n) in [
+        (3, STATE),
+        (4, 1),
+        (5, 1),
+        (7, STATE),
+        (8, 1),
+        (9, 1),
+        (11, 0),
+    ] {
+        file[at * 4..][..4].copy_from_slice(&int(n));
+    }
+    for (name, shape, values) in weights.chain(scripted) {
+        for n in [shape.len(), name.len(), 0].into_iter().chain(shape) {
+            file.extend(int(n));
+        }
+        file.extend(name.bytes());
+        file.extend(values.iter().flat_map(|value| value.to_le_bytes()));
+    }
+    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::write(&path, file).expect("write model");
+    path
+}
+
+/// What engine makes of `speech` with a [`scripted_model`].
+fn said(name: &str, script: &[&[usize]], speech: &[f32]) -> String {
+    let mut engine = Engine::load(libs(), &scripted_model(name, script)).expect("load");
+    let options = Options {
+        languages: vec!["en".into()],
+        certain: true,
+        ..Options::default()
+    };
+    match engine.transcribe(speech, &options, &NO_STOP, &mut keep_going) {
+        Ok(Outcome::Text { text, .. }) => text,
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+/// #622: message transcribed up to its first sentence only.
+#[test]
+fn whisper_goes_on_while_speech_is_left() {
+    let scripts: [(&str, &[&[usize]]); 2] = [
+        // Ends message after a first second of it.
+        (
+            "over.bin",
+            &[
+                &[TIME],
+                &[GOOD],
+                &[SECOND],
+                &[OVER, SECOND],
+                &[END, OVER, GOOD],
+            ],
+        ),
+        // Ends its first phrase where sound ends.
+        ("long.bin", &[&[TIME], &[GOOD], &[END, OVER, GOOD]]),
+    ];
+    for (name, script) in scripts {
+        // 11 s of speech: too much for less text.
+        assert_eq!(
+            said(name, script, &jfk()),
+            "Good Good Good Good Good",
+            "{name}"
+        );
+        // Quiet after its first second: whisper is right.
+        let quiet = [one_second(), longer(&[0.0], 10)].concat();
+        assert_eq!(said(name, script, &quiet), "Good", "{name}");
+    }
+    // A word more after 11 s, read on its own: measured from there.
+    let more = [&jfk()[..], &jfk()[..14_000]].concat();
+    let (name, script) = scripts[1];
+    assert_eq!(said(name, script, &more), "Good Good Good Good Good Good");
+}
+
+/// Music, voices in background: whisper is right to end message, has nothing to say.
+#[test]
+fn text_whisper_makes_up_when_held_is_left_out() {
+    let start: &[&[usize]] = &[&[TIME], &[GOOD], &[SECOND], &[OVER, SECOND]];
+    let unsure = [start, &[&[END, OVER, UNSURE]]].concat();
+    assert_eq!(said("unsure.bin", &unsure, &jfk()), "Good");
+    // Same phrase again, for 1.8 s of speech.
+    let again = [start, &[&[GOOD], &[THIRD], &[OVER]]].concat();
+    assert_eq!(said("again.bin", &again, &jfk()[..3 * 16_000]), "Good");
+    // What follows is no better; next window is heard anew.
+    let both = [start, &[&[UNSURE], &[THIRD], &[THIRD], &[END, OVER, GOOD]]].concat();
+    assert_eq!(said("both.bin", &both, &jfk()), "Good");
+    let short = &jfk()[..3 * 16_000];
+    let two = [short, &longer(&[0.0], 30), short].concat();
+    assert_eq!(said("both.bin", &both, &two), "Good Good");
+}
+
+#[test]
+fn text_whisper_goes_on_with_unasked_is_kept() {
+    // Unsure or not, with speech left.
+    let on: &[&[usize]] = &[
+        &[TIME],
+        &[UNSURE],
+        &[SECOND],
+        &[SECOND],
+        &[END, OVER, UNSURE],
+    ];
+    assert_eq!(said("on.bin", on, &jfk()), "word word word word word");
+    // Whisper ends message where speech ends.
+    let whole: &[&[usize]] = &[
+        &[TIME],
+        &[GOOD],
+        &[THIRD],
+        &[OVER, THIRD],
+        &[END, OVER, GOOD],
+    ];
+    let sound = [&jfk()[..45_000], &longer(&[0.0], 8)].concat();
+    assert_eq!(said("whole.bin", whole, &sound), "Good");
+}

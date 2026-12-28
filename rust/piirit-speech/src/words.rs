@@ -77,7 +77,7 @@ fn split(phrase: &str) -> Vec<Unit> {
     let mut at = 0_u32;
     let mut inside = false;
     for c in phrase.chars() {
-        let alone = matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{3ffff}');
+        let alone = alone(c);
         if !c.is_whitespace() && (alone || !inside) {
             words.push(Unit { at, letters: 1 });
         }
@@ -88,6 +88,27 @@ fn split(phrase: &str) -> Vec<Unit> {
         at = at.saturating_add(units(c));
     }
     words
+}
+
+/// Mean log probability of made-up text: -0.48 and less, of words really said there -0.24 and
+/// more (BUILDING.md).
+const SURE: f32 = -0.4;
+
+/// Whether a phrase whisper had to be held for is words. After music, voices in background it
+/// makes some up, or says again what it `said`.
+pub(crate) fn believable(text: &str, sure: f32, said: &str) -> bool {
+    let plain = |text: &str| -> String {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    sure >= SURE && !plain(said).contains(&plain(text))
+}
+
+/// Chinese or Japanese character.
+pub(crate) fn alone(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{3ffff}')
 }
 
 fn units(c: char) -> u32 {
@@ -119,7 +140,7 @@ pub(crate) fn trimmed(mut words: Vec<Word>, text: &str) -> Vec<Word> {
 
 #[cfg(test)]
 mod tests {
-    use super::{append, spread, trimmed, Word, STEP};
+    use super::{append, believable, spread, trimmed, Word, STEP};
 
     /// `(seconds, loud)` in a row.
     fn sound(parts: &[(f32, bool)]) -> Vec<f32> {
@@ -203,5 +224,16 @@ mod tests {
             trimmed(words, " \u{1f600} so on "),
             [word(0, 0), word(4, 300), word(6, 900)]
         );
+    }
+
+    #[test]
+    fn made_up_and_repeated_text_is_not_believed() {
+        let said = " Good morning. How are you?";
+        assert!(believable(" I am fine.", -0.13, said));
+        assert!(!believable(" The end.", -0.48, said));
+        assert!(!believable(" The end.", f32::NAN, said));
+        assert!(!believable(" Good morning, how are you", -0.13, said));
+        assert!(!believable(" ...", 0.0, said), "no word in it");
+        assert!(believable("你好", 0.0, "你在哪儿"));
     }
 }
