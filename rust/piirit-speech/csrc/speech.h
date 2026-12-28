@@ -60,14 +60,15 @@ struct piirit_speech_hooks {
     void (*progress)(void *context, int32_t permille);
     /* Next phrase, valid during call only, and which of clip's samples it is said in.
      * `held`: whisper wanted to end message before it; `sure`: mean log probability of its
-     * tokens. 0: not said, window is done. */
+     * words. 0: not said, window is done. */
     int32_t (*segment)(void *context, const char *text, int32_t start, int32_t end,
                        int32_t held, float sure);
-    /* Nonzero: speech among these samples, past last phrase; else window is done. */
-    int32_t (*more)(void *context, int32_t start, int32_t end);
-    /* Before each token. `text` so far of phrase begun at sample `start` ("": between
-     * phrases), window's `end`; likelihood of message being over, and of phrase ending at
-     * each time, 20 ms apart from `start`: -INFINITY forbids. */
+    /* Nonzero: speech among these samples, past last phrase; else window is done.
+     * `ending`: whisper wants to end message at `start`. */
+    int32_t (*more)(void *context, int32_t start, int32_t end, int32_t ending);
+    /* Before each token of a phrase: its `text` so far, sample it `start`s at, window's `end`;
+     * likelihood of message being over, and of phrase ending at each time, 20 ms apart from
+     * `start`: -INFINITY forbids. */
     void (*hold)(void *context, const char *text, int32_t start, int32_t end,
                  float *over, float *times, int32_t n_times);
     /* Nonzero stops; polled before each compute step. */

@@ -1,6 +1,7 @@
 //! Engine plumbing against whisper.cpp's weightless test model (`models/for-tests-*`:
 //! real shapes and vocabulary, no weights, so never any text): loads, runs, reports,
-//! stops, fails as documented, on a thread of its own.
+//! stops, fails as documented, on a thread of its own. `scripted_model`: small weights that
+//! make it say a script.
 //!
 //! Real model: `PIIRIT_SPEECH_MODEL=<ggml model>` runs `real_*` (skipped
 //! unset; CI has no model).
@@ -697,15 +698,26 @@ fn real_speech_with_silence_between_and_after_is_whole_and_nothing_more() {
     assert!(!text.contains("thank"), "{text}");
 }
 
-/// Whisper's own tokens (51865-word vocabulary), times 20 ms apart from 0 s.
-const GOOD: usize = 2205;
-/// " word"; test model finds another word as likely.
-const UNSURE: usize = 1349;
-const OVER: usize = 50257;
-const TIME: usize = 50364;
-const SECOND: usize = TIME + 50;
-const THIRD: usize = TIME + 140;
-const END: usize = TIME + 550;
+/// What scripted model finds likeliest: tokens (51865-word vocabulary), one as likely as other.
+type Tokens = &'static [usize];
+const GOOD: Tokens = &[2205];
+const POWER: Tokens = &[1347];
+/// " word", or another.
+const UNSURE: Tokens = &[1349, 1351];
+const A: Tokens = &[64];
+const OVER: Tokens = &[50257];
+/// 0 s; times are 20 ms apart.
+const START: Tokens = &[50364];
+const SECOND: Tokens = &[50364 + 50];
+const THIRD: Tokens = &[50364 + 140];
+const END: Tokens = &[50364 + 550];
+const LATE: Tokens = &[50364 + 1400];
+/// Next to OVER: each time a little less likely, together more.
+const UNDECIDED: Tokens = &[50364 + 51, 50364 + 52];
+/// First one is a guess, but likely by far for a less strict whisper.cpp (temperature 0.2).
+const MUMBLED: Tokens = &[
+    2300, 2301, 2302, 2303, 2304, 2305, 2306, 2307, 2308, 2309, 2310, 2311, 2312, 2313, 2314, 2315,
+];
 
 /// Width of scripted model.
 const STATE: usize = 16;
@@ -752,24 +764,32 @@ fn no_weights() -> Vec<(String, Vec<usize>)> {
     weights
 }
 
-/// Test model that says what `script` tells whatever it hears: likeliest tokens, best first,
-/// for each token in turn; last entry for all after it.
-fn scripted_model(name: &str, script: &[&[usize]]) -> PathBuf {
-    let tokens = [GOOD, OVER, TIME, SECOND, THIRD, END, UNSURE];
+/// Test model that says what `script` tells whatever it hears: likeliest first, for each token
+/// in turn; last entry for all after it. Another pass at a window goes on in script.
+fn scripted_model(name: &str, script: &[&[Tokens]]) -> PathBuf {
+    let all = [
+        GOOD, POWER, UNSURE, A, OVER, START, SECOND, THIRD, END, LATE, UNDECIDED, MUMBLED,
+    ];
     let mut words = vec![0.0; 51865 * STATE];
-    for (dim, token) in tokens.iter().enumerate() {
-        words[token * STATE + dim] = 0.01;
-        if *token == UNSURE {
-            words[(token + 2) * STATE + dim] = 0.01;
+    for (dim, tokens) in all.iter().enumerate() {
+        for token in *tokens {
+            words[token * STATE + dim] = 0.01;
+        }
+        if *tokens == MUMBLED {
+            words[tokens[0] * STATE + dim] = 0.010_052;
         }
     }
     // After "start", language, "transcribe".
     let mut places = vec![0.0; 448 * STATE];
     for (place, row) in places.chunks_exact_mut(STATE).enumerate().skip(2) {
         let likely = script[(place - 2).min(script.len() - 1)];
-        for (rank, token) in likely.iter().enumerate() {
-            let dim = tokens.iter().position(|t| t == token).expect("in list");
-            row[dim] = [3.0, 2.5, 2.0][rank];
+        for (rank, tokens) in likely.iter().enumerate() {
+            let dim = all.iter().position(|t| t == tokens).expect("in list");
+            row[dim] = if *tokens == UNDECIDED {
+                2.995
+            } else {
+                [3.0, 2.5, 2.0][rank]
+            };
         }
     }
     let weights = no_weights().into_iter().map(|(name, shape)| {
@@ -810,11 +830,13 @@ fn scripted_model(name: &str, script: &[&[usize]]) -> PathBuf {
 }
 
 /// What engine makes of `speech` with a [`scripted_model`].
-fn said(name: &str, script: &[&[usize]], speech: &[f32]) -> String {
+fn said(name: &str, script: &[&[Tokens]], speech: &[f32]) -> String {
     let mut engine = Engine::load(libs(), &scripted_model(name, script)).expect("load");
     let options = Options {
         languages: vec!["en".into()],
         certain: true,
+        // One thread: ggml's spin on a busy machine.
+        cpus: vec![0],
         ..Options::default()
     };
     match engine.transcribe(speech, &options, &NO_STOP, &mut keep_going) {
@@ -823,77 +845,137 @@ fn said(name: &str, script: &[&[usize]], speech: &[f32]) -> String {
     }
 }
 
+/// Pass that wants to end message after its first second, five tokens long: last one is only
+/// asked for if whisper is let go on.
+const STOP: [&[Tokens]; 5] = [&[START], &[GOOD], &[SECOND], &[OVER, THIRD], &[POWER]];
+
 /// #622: message transcribed up to its first sentence only.
 #[test]
 fn whisper_goes_on_while_speech_is_left() {
-    let scripts: [(&str, &[&[usize]]); 2] = [
-        // Ends message after a first second of it.
-        (
-            "over.bin",
-            &[
-                &[TIME],
-                &[GOOD],
-                &[SECOND],
-                &[OVER, SECOND],
-                &[END, OVER, GOOD],
-            ],
-        ),
-        // Ends its first phrase where sound ends.
-        ("long.bin", &[&[TIME], &[GOOD], &[END, OVER, GOOD]]),
-    ];
-    for (name, script) in scripts {
-        // 11 s of speech: too much for less text.
-        assert_eq!(
-            said(name, script, &jfk()),
-            "Good Good Good Good Good",
-            "{name}"
-        );
-        // Quiet after its first second: whisper is right.
-        let quiet = [one_second(), longer(&[0.0], 10)].concat();
-        assert_eq!(said(name, script, &quiet), "Good", "{name}");
-    }
+    let quiet = [one_second(), longer(&[0.0], 10)].concat();
+    let stop = [&STOP[..], &[&[START], &[POWER], &[END, OVER, POWER]]].concat();
+    assert_eq!(
+        said("stop.bin", &stop, &jfk()),
+        "Good power power power power"
+    );
+    assert_eq!(said("stop.bin", &stop, &quiet), "Good");
+    // Half a second of speech left: phrase's end is told that much too early.
+    let little = [&jfk()[..26_000], &longer(&[0.0], 10)].concat();
+    assert_eq!(said("stop.bin", &stop, &little), "Good");
+    // Ends its first phrase where sound ends: more text, enough for 11 s of speech.
+    let long: &[&[Tokens]] = &[&[START], &[GOOD], &[END, OVER, GOOD]];
+    assert_eq!(said("long.bin", long, &jfk()), "Good Good Good Good Good");
+    assert_eq!(said("long.bin", long, &quiet), "Good");
+    let two = [jfk(), longer(&[0.0], 25), jfk()].concat();
+    assert_eq!(said("long.bin", long, &two), ["Good"; 10].join(" "));
     // A word more after 11 s, read on its own: measured from there.
     let more = [&jfk()[..], &jfk()[..14_000]].concat();
-    let (name, script) = scripts[1];
-    assert_eq!(said(name, script, &more), "Good Good Good Good Good Good");
+    assert_eq!(
+        said("long.bin", long, &more),
+        "Good Good Good Good Good Good"
+    );
 }
 
 /// Music, voices in background: whisper is right to end message, has nothing to say.
 #[test]
 fn text_whisper_makes_up_when_held_is_left_out() {
-    let start: &[&[usize]] = &[&[TIME], &[GOOD], &[SECOND], &[OVER, SECOND]];
-    let unsure = [start, &[&[END, OVER, UNSURE]]].concat();
+    // Unsure, and what follows; next window is heard anew.
+    let unsure = [
+        &STOP[..],
+        &[
+            &[START],
+            &[UNSURE],
+            &[THIRD],
+            &[THIRD],
+            &[POWER],
+            &[END, OVER, POWER],
+        ],
+    ]
+    .concat();
     assert_eq!(said("unsure.bin", &unsure, &jfk()), "Good");
-    // Same phrase again, for 1.8 s of speech.
-    let again = [start, &[&[GOOD], &[THIRD], &[OVER]]].concat();
-    assert_eq!(said("again.bin", &again, &jfk()[..3 * 16_000]), "Good");
-    // What follows is no better; next window is heard anew.
-    let both = [start, &[&[UNSURE], &[THIRD], &[THIRD], &[END, OVER, GOOD]]].concat();
-    assert_eq!(said("both.bin", &both, &jfk()), "Good");
-    let short = &jfk()[..3 * 16_000];
-    let two = [short, &longer(&[0.0], 30), short].concat();
-    assert_eq!(said("both.bin", &both, &two), "Good Good");
+    let two = [jfk(), longer(&[0.0], 25), jfk()].concat();
+    assert_eq!(said("unsure.bin", &unsure, &two), "Good Good");
+    // Same phrase again.
+    let again = [
+        &STOP[..],
+        &[
+            &[START],
+            &[GOOD],
+            &[THIRD],
+            &[THIRD],
+            &[POWER],
+            &[END, OVER, POWER],
+        ],
+    ]
+    .concat();
+    assert_eq!(said("again.bin", &again, &jfk()), "Good power power power");
+    // So is a pass after that: its first token takes entry its end had in one before.
+    let third = [
+        &STOP[..],
+        &[
+            &[START],
+            &[POWER],
+            &[THIRD],
+            &[THIRD],
+            &[OVER, START],
+            &[UNSURE],
+            &[END, OVER, UNSURE],
+        ],
+    ]
+    .concat();
+    assert_eq!(said("third.bin", &third, &jfk()), "Good power");
+    // Poor text: whisper.cpp tries again, less strictly, and then is sure of it.
+    let mumbled = [
+        &STOP[..],
+        &[&[START]],
+        &[&[MUMBLED][..]; 8],
+        &[&[END], &[END], &[OVER]],
+    ]
+    .concat();
+    assert_eq!(said("mumbled.bin", &mumbled, &jfk()), "Good");
 }
 
 #[test]
 fn text_whisper_goes_on_with_unasked_is_kept() {
-    // Unsure or not, with speech left.
-    let on: &[&[usize]] = &[
-        &[TIME],
+    // Next pass, unsure or not: phrase ended twice, by whisper itself.
+    let next: &[&[Tokens]] = &[
+        &[START],
+        &[GOOD],
+        &[SECOND],
+        &[SECOND],
+        &[OVER],
+        &[START],
         &[UNSURE],
-        &[SECOND],
-        &[SECOND],
         &[END, OVER, UNSURE],
     ];
-    assert_eq!(said("on.bin", on, &jfk()), "word word word word word");
-    // Whisper ends message where speech ends.
-    let whole: &[&[usize]] = &[
-        &[TIME],
+    assert_eq!(said("next.bin", next, &jfk()), "Good word word word word");
+    let undecided: &[&[Tokens]] = &[
+        &[START],
+        &[GOOD],
+        &[SECOND],
+        &[OVER, UNDECIDED],
+        &[UNSURE],
+        &[END, OVER, UNSURE],
+    ];
+    assert_eq!(
+        said("undecided.bin", undecided, &jfk()),
+        "Good word word word word"
+    );
+    // Ends message where speech ends.
+    let whole: &[&[Tokens]] = &[
+        &[START],
         &[GOOD],
         &[THIRD],
         &[OVER, THIRD],
-        &[END, OVER, GOOD],
+        &[OVER],
+        &[START],
+        &[POWER],
+        &[SECOND],
     ];
     let sound = [&jfk()[..45_000], &longer(&[0.0], 8)].concat();
     assert_eq!(said("whole.bin", whole, &sound), "Good");
+    // More text for a phrase only makes it worse: as whisper likes.
+    let endless: &[&[Tokens]] = &[&[START], &[A], &[LATE, OVER, A]];
+    let text = said("a.bin", endless, &longer(&jfk(), 29));
+    assert!(text.len() < 10, "{text}");
 }

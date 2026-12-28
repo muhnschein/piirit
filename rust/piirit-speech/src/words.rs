@@ -90,20 +90,25 @@ fn split(phrase: &str) -> Vec<Unit> {
     words
 }
 
-/// Mean log probability of made-up text: -0.48 and less, of words really said there -0.24 and
-/// more (BUILDING.md).
+/// Mean log probability of text made up from music, a crowd: -0.5 and less; of words really
+/// said: -0.3 and more, unless mumbled or in loud noise (BUILDING.md).
 const SURE: f32 = -0.4;
 
-/// Whether a phrase whisper had to be held for is words. After music, voices in background it
-/// makes some up, or says again what it `said`.
-pub(crate) fn believable(text: &str, sure: f32, said: &str) -> bool {
+/// Whether whisper believes in words it writes after it wanted to end message. After music,
+/// voices in background it makes some up.
+pub(crate) fn sure(probability: f32) -> bool {
+    probability >= SURE
+}
+
+/// Whether `text` is end of what was `said`, or no words: whisper repeats itself too.
+pub(crate) fn again(text: &str, said: &str) -> bool {
     let plain = |text: &str| -> String {
         text.chars()
             .filter(|c| c.is_alphanumeric())
             .flat_map(char::to_lowercase)
             .collect()
     };
-    sure >= SURE && !plain(said).contains(&plain(text))
+    plain(said).ends_with(&plain(text))
 }
 
 /// Chinese or Japanese character.
@@ -140,7 +145,7 @@ pub(crate) fn trimmed(mut words: Vec<Word>, text: &str) -> Vec<Word> {
 
 #[cfg(test)]
 mod tests {
-    use super::{append, believable, spread, trimmed, Word, STEP};
+    use super::{again, append, spread, sure, trimmed, Word, STEP};
 
     /// `(seconds, loud)` in a row.
     fn sound(parts: &[(f32, bool)]) -> Vec<f32> {
@@ -227,13 +232,13 @@ mod tests {
     }
 
     #[test]
-    fn made_up_and_repeated_text_is_not_believed() {
-        let said = " Good morning. How are you?";
-        assert!(believable(" I am fine.", -0.13, said));
-        assert!(!believable(" The end.", -0.48, said));
-        assert!(!believable(" The end.", f32::NAN, said));
-        assert!(!believable(" Good morning, how are you", -0.13, said));
-        assert!(!believable(" ...", 0.0, said), "no word in it");
-        assert!(believable("你好", 0.0, "你在哪儿"));
+    fn made_up_and_repeated_text_is_told() {
+        assert!(sure(-0.24) && !sure(-0.48) && !sure(f32::NAN));
+        let said = " Good morning. How are you? Es ist Januar.";
+        assert!(again(" how are you? Es ist Januar!", said));
+        assert!(again(" ...", said), "no word in it");
+        assert!(!again(" Ja.", said), "in another word");
+        assert!(!again(" Good morning.", said));
+        assert!(!again(" I am fine.", said));
     }
 }

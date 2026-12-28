@@ -32,8 +32,8 @@ const SEARCH: usize = 156;
 
 /// Whisper's times are this many samples apart: 20 ms.
 const TIME_STEP: usize = 320;
-/// Speech, in frames, that may be left when whisper ends message: 1 s.
-const LEFT: usize = 31;
+/// Speech left when whisper ends message that is worth another pass: 1 s.
+const LEFT: usize = 32;
 /// Speech a phrase may hold whatever its text ("Hmm"): 2 s; and more per character: 0.25 s,
 /// written without spaces 0.5 s, digit 1 s ("70": "seventy").
 const PHRASE: usize = 62;
@@ -102,14 +102,15 @@ pub(crate) fn plan(
     }
 }
 
-/// A word's worth of speech in `frames`: what whisper left of a window, worth decoding.
-pub(crate) fn says_something(speech: &[f32], frames: Range<usize>) -> bool {
+/// Speech in `frames`, what whisper left of a window, is worth decoding: a word's worth, more
+/// where whisper wants to end message (`ending`).
+pub(crate) fn says_something(speech: &[f32], frames: Range<usize>, ending: bool) -> bool {
     let left = speech.iter().take(frames.end).skip(frames.start);
-    left.filter(|&&p| p > SPEECH_ABOVE).count() >= WORD
+    left.filter(|&&p| p > SPEECH_ABOVE).count() >= if ending { LEFT } else { WORD }
 }
 
-/// Whisper may end message after a short first sentence, or that sentence at window's end:
-/// rest of window is lost either way (#622). Forbids both while detector heard more speech.
+/// Whisper may end a short phrase where window ends, or message within it: rest of window is
+/// lost (#622). Forbids both while detector heard more speech than `text` can be.
 /// Arguments: `hold` in `csrc/speech.h`; `phrase`: from its start to window's end.
 pub(crate) fn hold(
     speech: &[f32],
@@ -118,15 +119,11 @@ pub(crate) fn hold(
     over: &mut f32,
     times: &mut [f32],
 ) {
-    let text = text.trim();
     let start = phrase.start;
-    let Some(reach) = reach(speech, text, phrase) else {
+    let Some(reach) = reach(speech, text.trim(), phrase) else {
         return;
     };
     *over = f32::NEG_INFINITY;
-    if text.is_empty() {
-        return;
-    }
     let late = (reach.saturating_sub(start) / TIME_STEP)
         .saturating_add(1)
         .min(times.len());
@@ -139,20 +136,16 @@ pub(crate) fn hold(
     late.fill(f32::NEG_INFINITY);
 }
 
-/// Sample in `phrase` past which it holds more speech than `text` can be, or, `text` empty,
-/// than may be left out; none if all fits.
+/// Sample in `phrase` past which it holds more speech than `text` can be; none if all fits.
 fn reach(speech: &[f32], text: &str, phrase: Range<usize>) -> Option<usize> {
-    let most = if text.is_empty() {
-        LEFT
-    } else {
-        text.chars()
-            .map(|c| match c {
-                _ if c.is_numeric() => DIGIT,
-                _ if words::alone(c) => SIGN,
-                _ => LETTER,
-            })
-            .fold(PHRASE, usize::saturating_add)
-    };
+    let most = text
+        .chars()
+        .map(|c| match c {
+            _ if c.is_numeric() => DIGIT,
+            _ if words::alone(c) => SIGN,
+            _ => LETTER,
+        })
+        .fold(PHRASE, usize::saturating_add);
     speech
         .iter()
         .enumerate()
@@ -409,14 +402,16 @@ mod tests {
         let plan = super::plan(speech, samples, |gap| vec![0.8; gap.len()]);
         assert!(super::says_something(
             &plan.speech,
-            frames(6.0)..frames(9.0)
+            frames(6.0)..frames(9.0),
+            false
         ));
     }
 
     #[test]
     fn what_whisper_left_is_worth_decoding_only_with_a_word_in_it() {
         let speech = clip(&[(10.0, 0.9), (4.0, 0.19), (0.2, 0.9), (0.8, 0.0)]);
-        let left = |from: f32, to: f32| super::says_something(&speech, frames(from)..frames(to));
+        let left =
+            |from: f32, to: f32| super::says_something(&speech, frames(from)..frames(to), false);
         assert!(left(9.0, 14.0));
         assert!(left(11.0, 15.0), "a short word after a pause");
         assert!(!left(10.0, 14.0), "noise");
@@ -424,6 +419,19 @@ mod tests {
         assert!(!left(9.9, 14.0));
         assert!(!left(14.1, 15.0));
         assert!(!left(15.0, 16.0) && !left(12.0, 11.0), "past the end");
+    }
+
+    #[test]
+    fn a_message_is_not_over_while_a_second_of_speech_is_left() {
+        // #622: "Good morning.", pause, rest of message.
+        let left = |seconds, p| {
+            let speech = clip(&[(1.0, 0.9), (2.0, 0.0), (seconds, p), (1.0, 0.0)]);
+            super::says_something(&speech, frames(1.0)..speech.len(), true)
+        };
+        assert!(left(1.1, 0.9));
+        // Whisper's phrase may end that much too early.
+        assert!(!left(0.9, 0.9));
+        assert!(!left(20.0, 0.3), "quiet");
     }
 
     #[test]
@@ -519,20 +527,6 @@ mod tests {
         super::hold(speech, text, phrase, &mut over, &mut times);
         let gone = |p: f32| p == f32::NEG_INFINITY;
         (times.into_iter().map(gone).collect(), gone(over))
-    }
-
-    #[test]
-    fn a_message_is_not_over_while_a_second_of_speech_is_left() {
-        // #622: "Good morning.", pause, rest of message.
-        let left = |seconds| clip(&[(1.0, 0.9), (2.0, 0.0), (seconds, 0.9), (1.0, 0.0)]);
-        let (times, over) = held(&left(1.1), "", 1.0, 1.0);
-        assert!(over);
-        assert!(!times.contains(&true), "next phrase may start anywhere");
-        // Up to 1 s: end of phrase is told that much too early. Quiet: no speech.
-        assert!(!held(&left(0.9), "", 1.0, 1.0).1);
-        assert!(!held(&clip(&[(1.0, 0.9), (20.0, 0.3)]), "", 1.0, 1.0).1);
-        // What was said before does not count.
-        assert!(!held(&clip(&[(20.0, 0.9), (5.0, 0.0)]), " ", 19.5, 20.0).1);
     }
 
     #[test]

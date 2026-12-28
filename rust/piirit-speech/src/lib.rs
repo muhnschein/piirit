@@ -626,8 +626,13 @@ extern "C" fn on_segment(
         .to_string_lossy()
         .into_owned();
     let hooks = hooks(context);
-    if held != 0 && !words::believable(&text, sure, &hooks.said) {
-        return 0;
+    if held != 0 {
+        if !words::sure(sure) {
+            return 0;
+        }
+        if words::again(&text, &hooks.said) {
+            return 1;
+        }
     }
     hooks.said.push_str(&text);
     let sample = |at: i32| usize::try_from(at).unwrap_or(0).min(hooks.samples.len());
@@ -640,11 +645,12 @@ extern "C" fn on_segment(
     1
 }
 
-extern "C" fn on_more(context: *mut c_void, start: i32, end: i32) -> i32 {
+extern "C" fn on_more(context: *mut c_void, start: i32, end: i32, ending: i32) -> i32 {
     let frame = |at: i32| usize::try_from(at).unwrap_or(0) / windows::FRAME;
     i32::from(windows::says_something(
         &hooks(context).speech,
         frame(start)..frame(end),
+        ending != 0,
     ))
 }
 
@@ -850,7 +856,7 @@ mod ffi {
         pub choose: extern "C" fn(*mut c_void, *const *const c_char, *const f32, i32) -> i32,
         pub progress: extern "C" fn(*mut c_void, i32),
         pub segment: extern "C" fn(*mut c_void, *const c_char, i32, i32, i32, f32) -> i32,
-        pub more: extern "C" fn(*mut c_void, i32, i32) -> i32,
+        pub more: extern "C" fn(*mut c_void, i32, i32, i32) -> i32,
         pub hold: extern "C" fn(*mut c_void, *const c_char, i32, i32, *mut f32, *mut f32, i32),
         pub cancelled: extern "C" fn(*mut c_void) -> i32,
     }
