@@ -153,7 +153,7 @@ Page {
             page.touched()
         }
     }
-    /// Mic would not open. No camera either then (call_video.js).
+    /// Mic would not open: rest of call silent. Camera already on can go off, not back on.
     readonly property bool microphoneFailed: page.call !== null && page.call.microphone_unavailable
     onMicrophoneFailedChanged: {
         if (page.microphoneFailed) {
@@ -586,7 +586,8 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
-            enabled: page.call !== null && !page.cameraFailed && !page.microphoneFailed
+            enabled: page.call !== null && !page.cameraFailed
+                     && (page.call.camera || !page.microphoneFailed)
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()

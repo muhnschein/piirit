@@ -61,6 +61,11 @@ const PROBE_QML: &str = r"
             phoneCall.camera = !yes
             return 'ok'
         }
+        // Off, not failed.
+        function cameraGoes() {
+            phoneCall.camera_unavailable = phoneCall.camera = false
+            return 'ok'
+        }
         function micFails(yes) {
             phoneCall.microphone_unavailable = phoneCall.muted = yes
             return 'ok'
@@ -137,16 +142,19 @@ fn a_video_call_says_what_went_wrong_over_its_pictures() {
     ask("idle", &[]);
     assert_eq!(ask("failure", &[]), "Camera unavailable.");
 
-    // Mic won't open: said whatever camera does, both switches dead.
+    // Mic won't open: said whatever camera does; camera on can still go off.
     ask("cameraFails", &[false.into()]);
     assert_eq!(ask("deviceSwitches", &[]), "false|true true|true");
     ask("micFails", &[true.into()]);
     ask("idle", &[]);
     let no_mic = "Microphone unavailable. Please call again.";
     assert_eq!(ask("failure", &[]), no_mic);
-    assert_eq!(ask("deviceSwitches", &[]), "true|false true|false");
+    assert_eq!(ask("deviceSwitches", &[]), "true|false true|true");
     ask("cameraFails", &[true.into()]);
     assert_eq!(ask("failure", &[]), no_mic);
+    // Camera off: not on again.
+    ask("cameraGoes", &[]);
+    assert_eq!(ask("deviceSwitches", &[]), "true|false false|false");
 
     // Video call, lines away: brings them back.
     ask("cameraFails", &[false.into()]);

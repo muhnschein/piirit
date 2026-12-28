@@ -103,6 +103,8 @@ var piiritVideo = (function () {
     /* Page's mic stream (`stream` if camera asked too), and mic request. */
     var voice = null;
     var voiceAsked = true;
+    /* Page asked camera too: once refused it asks again for mic alone. */
+    var videoAsked = false;
     /* Mic shut while call sound moves: open mic crashes sound server (CallAudio.qml). Page
      * asks wait; stopped tracks kept until reopen. */
     var micShut = false;
@@ -110,6 +112,8 @@ var piiritVideo = (function () {
     var micStopped = [];
     /* Why mic would not open: page goes on with empty stream, draws no camera switch. */
     var micRefused = null;
+    /* Mic shut for sound to move, would not open again: rest of call silent. */
+    var micLost = false;
     /* Mic reopen retries: count, 1 s apart. */
     var MIC_TRIES = 3;
     /* Other end's stream and last camera report. */
@@ -359,6 +363,14 @@ var piiritVideo = (function () {
         });
     }
 
+    function sendersOf(track) {
+        return connections.flatMap(function (connection) {
+            return connection.getSenders().filter(function (sender) {
+                return sender.track === track;
+            });
+        });
+    }
+
     /* Shut mic: stop tracks, off senders (device released); kept on stream for switch. */
     function micOff() {
         micShut = true;
@@ -369,17 +381,12 @@ var piiritVideo = (function () {
             if (track.readyState === "ended") {
                 return;
             }
-            var senders = [];
-            connections.forEach(function (connection) {
-                connection.getSenders().forEach(function (sender) {
-                    if (sender.track === track) {
-                        senders.push(sender);
-                        var done = sender.replaceTrack(null);
-                        if (done?.catch) {
-                            done.catch(noop);
-                        }
-                    }
-                });
+            var senders = sendersOf(track);
+            senders.forEach(function (sender) {
+                var done = sender.replaceTrack(null);
+                if (done?.catch) {
+                    done.catch(noop);
+                }
             });
             track.stop();
             micStopped.push({ track: track, senders: senders });
@@ -421,7 +428,8 @@ var piiritVideo = (function () {
             });
             voice.addTrack(track);
             stopped.forEach(function (one) {
-                one.senders.forEach(function (sender) {
+                /* Page may have sent stopped track since. */
+                one.senders.concat(sendersOf(one.track)).forEach(function (sender) {
                     var done = sender.replaceTrack(track);
                     if (done?.catch) {
                         done.catch(noop);
@@ -441,6 +449,11 @@ var piiritVideo = (function () {
                         reopen(stopped, tries - 1);
                     }
                 }, 1000);
+            } else {
+                micLost = true;
+                /* Other end told. */
+                labelled(MUTE_LABEL)?.click();
+                report();
             }
         });
     }
@@ -773,7 +786,7 @@ var piiritVideo = (function () {
         if (failed) {
             state.error = failure;
         }
-        if (micRefused) {
+        if (micRefused || micLost) {
             state.microphoneFailed = true;
         }
         var now = JSON.stringify(state);
@@ -1158,34 +1171,37 @@ var piiritVideo = (function () {
         }
     }
 
-    /* Page asks camera+mic once. Camera only if wanted, else blank track (switch drawn, call
-     * can become video); failed camera doesn't stop call. Mic shut: waits for reopen. */
-    function askFor(asked) {
-        if (!asked?.video) {
-            return ask(asked).then(function (given) {
-                if (asked?.audio) {
-                    voice = given;
-                    voiceAsked = asked.audio;
-                }
-                return given;
-            }, function (err) {
-                micRefused = err;
-                note("microphone would not open: " + (describe(err) || "no reason given"));
-                /* Before page has its empty stream: later the switch is dead, and other end is
-                 * told mic is on. */
-                labelled(MUTE_LABEL)?.click();
-                if (wanted) {
-                    giveUp(err);
-                } else {
-                    report();
-                }
-                throw err;
-            });
+    /* Mic refused for good: page goes on with empty stream. */
+    function micGone(err) {
+        micRefused = err;
+        note("microphone would not open: " + (describe(err) || "no reason given"));
+        /* Before page has its empty stream: later the switch is dead, and other end is
+         * told mic is on. */
+        labelled(MUTE_LABEL)?.click();
+        if (wanted) {
+            giveUp(err);
+        } else {
+            report();
         }
-        voiceAsked = asked.audio === undefined ? true : asked.audio;
-        return ask({ audio: voiceAsked }).then(function (given) {
-            stream = given;
+    }
+
+    /* Page asks camera+mic once; mic refused: again, mic alone, and gets the same. Camera only if
+     * wanted, else blank track (switch drawn, call can become video); failed camera doesn't stop
+     * call. Mic shut: waits for reopen. */
+    function askFor(asked) {
+        var last = !asked?.video;
+        videoAsked = videoAsked || !last;
+        voiceAsked = asked?.audio === undefined ? true : asked.audio;
+        return ask(videoAsked ? { audio: voiceAsked } : asked).then(function (given) {
             voice = given;
+            /* Shut while it opened. */
+            if (micShut) {
+                micOff();
+            }
+            if (!videoAsked) {
+                return given;
+            }
+            stream = given;
             if (!wanted) {
                 var stand = placeholder();
                 if (stand) {
@@ -1217,6 +1233,11 @@ var piiritVideo = (function () {
                 giveUp(err);
                 return given;
             });
+        }, function (err) {
+            if (last) {
+                micGone(err);
+            }
+            throw err;
         });
     }
 
