@@ -506,6 +506,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
         <translation>Cameră indisponibilă.</translation>
     </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Microfon indisponibil. Sună din nou.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

@@ -41,6 +41,7 @@ const PROBE_QML: &str = r"
             property string peer_color: '#3080c0'
             property real connected_at: 0
             property bool muted: false
+            property bool microphone_unavailable: false
             property bool camera: false
             property bool has_video: false
             property string mutes: ''
@@ -174,6 +175,10 @@ const PROBE_QML: &str = r"
         function tapMic() {
             findIn(loader.item, 'callActions').actions[0].triggered()
             return fakeCall.mutes + '|' + fakeCall.muted
+        }
+        function micFails(yes) {
+            fakeCall.microphone_unavailable = fakeCall.muted = yes
+            return notes() + ' ' + lists()
         }
         function look(status) { loader.item.status = status; return 'ok' }
         function ticking() { return '' + findIn(loader.item, 'callClock').running }
@@ -498,6 +503,10 @@ fn the_cover_shows_the_call_while_one_is_up() {
         record!("tap-on", call!("tapMic"));
         record!("unmuted-notes", call!("notes"));
         record!("unmuted-icon", call!("micIcon"));
+
+        // Mic never opened: said, nothing to tap.
+        record!("mic-failed", call!("micFails", true));
+        call!("micFails", false);
 
         // Light ambience: black ink.
         record!("light", call!("ink", QString::from("#000000")));
@@ -894,6 +903,11 @@ fn the_cover_shows_the_call_while_one_is_up() {
         value("unmuted-icon"),
         "image://theme/icon-cover-mute",
         "{context}"
+    );
+    assert_eq!(
+        value("mic-failed"),
+        "true|false callActions=false;twoActions=false;oneAction=false",
+        "the cover offers to switch on a microphone that never opened. {context}"
     );
     assert_eq!(
         value("light-icon"),

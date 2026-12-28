@@ -96,13 +96,7 @@ class Element {
         this.children = [];
         this.parentElement = null;
         this.attributes = {};
-        const props = {};
-        this.style = {
-            setProperty(name, value, priority) {
-                props[name] = value + (priority ? " !" + priority : "");
-            },
-            props
-        };
+        this.style = {};
         this.textContent = "";
         this.listeners = {};
     }
@@ -472,8 +466,7 @@ async function page(world) {
     });
     stream.getTracks().forEach((track) => connection.addTrack(track, stream));
 
-    const frame = new Element("div");
-    const box = frame.appendChild(new Element("div"));
+    const box = new Element("div");
     const picture = box.appendChild(new Element("video"));
     picture.srcObject = stream;
     world.videos.push(picture);
@@ -502,7 +495,7 @@ async function page(world) {
     // Moment later: bridge looks again for what it missed before page drew it.
     runTimers(world);
     await settleAll();
-    return { connection, stream, picture, box, frame, pageSwitch };
+    return { connection, stream, picture, box, pageSwitch };
 }
 
 function videoSender(connection) {
@@ -866,18 +859,21 @@ test("negotiated, every video sender is held to the bitrate and frame caps", asy
 
 test("this end's picture fills the screen until theirs comes, then a corner", async () => {
     const world = makeWorld(VIDEO);
-    const { connection, box, frame } = await page(world);
+    const { connection, box, picture } = await page(world);
+    // Page floats the box, margin around it, in a row of no height, and gives picture no height.
+    const placed = () => [box.style.position, box.style.margin,
+        picture.style.height, picture.style.objectFit];
     assert.equal(box.style.width, "100%");
     assert.equal(box.style.top, "0");
     assert.equal(box.style.display, "block");
-    assert.equal(frame.style.props.display, "block !important",
-        "the picture is not shown before the call is up");
+    assert.deepEqual(placed(), ["fixed", "0", "100%", "cover"]);
 
     const theirs = new Track("video", "theirs");
     connection.fire("track", { track: theirs, streams: [new Stream([theirs])] });
     assert.equal(box.style.width, "27vw");
     assert.deepEqual([box.style.left, box.style.top, box.style.right], ["auto", "10vh", "4vw"],
         "the picture is not 4% in from the right and 10% down");
+    assert.deepEqual(placed(), ["fixed", "0", "100%", "cover"]);
 
     // Theirs gone: full screen. Back: same corner.
     theirs.muted = true;
@@ -936,6 +932,99 @@ test("a page drawn late still gets its switch pressed and its picture placed", a
 
     assert.ok(world.log.includes("press:late"), "the late switch was never pressed");
     assert.equal(box.style.display, "block", "the late picture was never placed");
+});
+
+test("a microphone that will not open leaves nothing looking for the camera switch", async () => {
+    const world = makeWorld(VOICE);
+    world.micFails = () => true;
+    const media = world.window.navigator.mediaDevices;
+    // As page: again without camera, then on with an empty stream, no switch drawn.
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    await assert.rejects(media.getUserMedia({ audio: true }));
+    await command(world, "camera-on");
+    assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [false, true],
+        "the app still shows the camera on");
+    assert.match(lastVideo(world).error, /audiosource/);
+    runTimers(world);
+    assert.equal(world.timers.length, 0, "the switch is looked for all call long");
+});
+
+test("a voice call whose microphone will not open says so, and its page is muted", async () => {
+    const world = makeWorld(VOICE);
+    world.micFails = () => true;
+    // Page told off before it goes on: its switch is dead after.
+    let pressed = 0;
+    world.buttons["Mute microphone"] = { click: () => (pressed += 1) };
+    const media = world.window.navigator.mediaDevices;
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    assert.equal(pressed, 0, "muted while the page still asks again");
+    const pressedThen = await media.getUserMedia({ audio: true }).then(() => null, () => pressed);
+    assert.equal(pressedThen, 1, "the other end is told the microphone is on");
+    await settleAll();
+    assert.deepEqual([lastVideo(world).microphoneFailed, lastVideo(world).failed], [true, false]);
+});
+
+test("a microphone that opens when the page asks again still brings the camera", async () => {
+    for (const search of [VIDEO, VOICE]) {
+        const world = makeWorld(search);
+        let failures = 1;
+        world.micFails = () => failures-- > 0;
+        let pressed = 0;
+        world.buttons["Mute microphone"] = { click: () => (pressed += 1) };
+        const media = world.window.navigator.mediaDevices;
+        const connection = new world.window.RTCPeerConnection({});
+        await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+        const stream = await media.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => connection.addTrack(track, stream));
+        await settleAll();
+        if (search === VOICE) {
+            assert.equal(stream.getVideoTracks()[0].label, "blank", "no track for the camera to take");
+            await command(world, "camera-on");
+        }
+        assert.equal(stream.getVideoTracks()[0].label, "camera-user", "the camera never opened");
+        assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [true, false]);
+        assert.equal(lastVideo(world).microphoneFailed, undefined, "a working microphone is said not to");
+        assert.equal(pressed, 0, "a working microphone was muted");
+
+        // Sound moved: this stream's microphone is the one shut and put back.
+        await command(world, "microphone-off", "microphone-on");
+        assert.equal(audioSender(connection).track.label, "mic-2");
+    }
+});
+
+test("a page that never asked for video gets sound alone", async () => {
+    const world = makeWorld(VOICE);
+    const stream = await world.window.navigator.mediaDevices.getUserMedia({ audio: true });
+    assert.deepEqual(stream.getTracks().map((track) => track.kind), ["audio"]);
+});
+
+test("a microphone that opens is not reported missing", async () => {
+    const world = makeWorld(VOICE);
+    await page(world);
+    assert.equal(lastVideo(world).microphoneFailed, undefined);
+});
+
+test("a video call whose microphone will not open says its camera is off", async () => {
+    const world = makeWorld(VIDEO);
+    world.micFails = () => true;
+    const media = world.window.navigator.mediaDevices;
+    await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+    await assert.rejects(media.getUserMedia({ audio: true }));
+    await settleAll();
+    assert.deepEqual([lastVideo(world).local, lastVideo(world).failed], [false, true]);
+    assert.equal(lastVideo(world).microphoneFailed, true);
+});
+
+test("a camera switched on over their picture goes to the corner", async () => {
+    const world = makeWorld(VOICE);
+    const { connection, box } = await page(world);
+    const theirs = new Track("video", "theirs");
+    connection.fire("track", { track: theirs, streams: [new Stream([theirs])] });
+    connection.channels.mutedState.say(JSON.stringify({ audioEnabled: true, videoEnabled: true }));
+    await command(world, "camera-on");
+    await settleAll();
+    assert.deepEqual([box.style.position, box.style.margin, box.style.width],
+        ["fixed", "0", "27vw"]);
 });
 
 test("without a canvas to stand in, a voice call goes ahead without video", async () => {
@@ -2015,7 +2104,13 @@ test("a microphone that will not open again is asked for again, a second apart, 
         "asked again, the microphone was not put back");
 
     world.micFails = () => true;
+    let pressed = 0;
+    world.buttons["Mute microphone"] = { click: () => (pressed += 1) };
     await command(world, "microphone-off", "microphone-on");
+    runTimers(world);
+    await settleAll();
+    assert.deepEqual([lastVideo(world).microphoneFailed, pressed], [undefined, 0],
+        "given up while it is still asked for");
     for (let i = 0; i < 5; i++) {
         runTimers(world);
         await settleAll();
@@ -2024,6 +2119,55 @@ test("a microphone that will not open again is asked for again, a second apart, 
         && r.body.startsWith("microphone: would not open again")).length;
     assert.equal(failed, 2 + 3, "a microphone that will not open is asked for more or fewer than three times");
     assert.equal(world.timers.length, 0, "it is asked for again without end");
+    assert.equal(lastVideo(world).microphoneFailed, true, "nobody hears the caller, and nothing says so");
+    assert.equal(pressed, 1, "the other end is told the microphone is on");
+});
+
+test("lost while the reader is muted, the microphone's switch is left alone", async () => {
+    const world = makeWorld(VOICE);
+    await page(world);
+    let pressed = 0;
+    world.buttons["Unmute microphone"] = { click: () => (pressed += 1) };
+    world.micFails = () => true;
+    await command(world, "microphone-off", "microphone-on");
+    for (let i = 0; i < 3; i++) {
+        runTimers(world);
+        await settleAll();
+    }
+    assert.equal(lastVideo(world).microphoneFailed, true);
+    assert.equal(pressed, 0, "the other end is told the microphone is on");
+});
+
+test("moved while the camera opens, the sound goes out once the call is made", async () => {
+    const world = makeWorld(VIDEO);
+    world.cameraDelay = () => {};
+    const connection = new world.window.RTCPeerConnection({});
+    const asked = world.window.navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    await settleAll();
+    await command(world, "microphone-off");
+    world.cameraDelay();
+    // Page sends what it got: microphone stopped.
+    const stream = await asked;
+    stream.getTracks().forEach((track) => connection.addTrack(track, stream));
+    await command(world, "microphone-on");
+    assert.equal(audioSender(connection).track.label, "mic-2", "nobody hears the caller");
+});
+
+test("shut while the page's ask opens it, the microphone goes at once and comes back", async () => {
+    const world = makeWorld(VOICE);
+    const connection = new world.window.RTCPeerConnection({});
+    const asked = world.window.navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    // Asked for, not here yet.
+    while (asks(world) === 0) {
+        await Promise.resolve();
+    }
+    const shut = command(world, "microphone-off");
+    const stream = await asked;
+    assert.equal(stream.getAudioTracks()[0].readyState, "ended", "open while the sound moves");
+    await shut;
+    stream.getTracks().forEach((track) => connection.addTrack(track, stream));
+    await command(world, "microphone-on");
+    assert.equal(audioSender(connection).track.label, "mic-2");
 });
 
 test("shut again while an opening fails, it is not tried again until opened, and then at once", async () => {

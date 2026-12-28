@@ -145,7 +145,7 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
         record!("page-status", status_of(&page).to_string());
         record!(
             "page-is-upstream",
-            body_of(&page).contains("version: v0.12.1").to_string()
+            body_of(&page).contains("version: v1.0.0").to_string()
         );
         record!(
             "page-policy",

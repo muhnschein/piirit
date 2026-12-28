@@ -159,6 +159,8 @@ pub struct Call {
 
     /// Mic off; reset each call.
     pub muted: qt_property!(bool; NOTIFY muted_changed),
+    /// Mic would not open: [`Self::muted`] for rest of call.
+    pub microphone_unavailable: qt_property!(bool; NOTIFY muted_changed),
     /// Emitted on mic change.
     pub muted_changed: qt_signal!(),
 
@@ -307,6 +309,7 @@ impl Call {
         self.local_painted = false;
         self.remote_painted = false;
         self.video_changed();
+        self.microphone_unavailable = false;
         if self.muted {
             self.muted = false;
             self.muted_changed();
@@ -387,7 +390,7 @@ impl Call {
 
     /// Page owns mic state and tells peer, so press its switch. Page not up: told in `serve`.
     pub fn mute(&mut self, on: bool) {
-        if !self.busy() || self.muted == on {
+        if !self.busy() || self.muted == on || self.microphone_unavailable {
             return;
         }
         self.muted = on;
@@ -480,6 +483,11 @@ impl Call {
         self.remote_painted = video.remote_painted;
         // Page's facing: it turns back if other camera won't open.
         self.rear_camera = !video.front;
+        if video.microphone_failed && !self.microphone_unavailable {
+            self.microphone_unavailable = true;
+            self.muted = true;
+            self.muted_changed();
+        }
         // Won't open: switch off visibly; not if let go for background.
         if video.failed && self.camera_live() {
             // Phone-only: written where log is read.
