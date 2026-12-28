@@ -218,10 +218,7 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
     // Last channel gone: three pills fit where five did not, word comes back.
     plan.until(1, 30, once!("narrow", COMPACT, call!("deleteChat", 2u32)));
     plan.until(1, 30, move |last| unsafe {
-        if get!("channelsFilterButton", "visible") != "false" && !last {
-            return false;
-        }
-        true
+        get!("channelsFilterButton", "visible") == "false" || last
     });
     plan.until(1, 30, once!("two-pills", WORDED, (*engine_ptr).quit()));
 

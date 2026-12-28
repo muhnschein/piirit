@@ -865,7 +865,7 @@ mod tests {
             [true, false, false, false, true, false, false, true, false]
         );
         assert_eq!(group_starts(&[0, 0, 4]), [false, false, true]);
-        assert!(group_starts(&[]).is_empty());
+        assert_eq!(group_starts(&[]), Vec::<bool>::new());
     }
 
     #[test]

@@ -164,9 +164,8 @@ impl RpcClient {
     /// # Errors
     ///
     /// Same as [`RpcClient::spawn`].
-    // Async with no await: `Command::spawn` needs active reactor. Clippy 1.99 also flags
-    // `unused_async_trait_impl`; `unknown_lints` for pinned 1.94.1, which lacks it.
-    #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
+    // Async with no await: `Command::spawn` needs active reactor.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn spawn_with_env<S, I, A, E, K, V>(
         program: S,
         args: I,

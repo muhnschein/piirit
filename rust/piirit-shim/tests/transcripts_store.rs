@@ -233,7 +233,7 @@ fn only_rows_of_that_state_and_language_are_taken() {
     taken.sort_unstable();
     assert_eq!(taken, vec![(1, 1), (2, 1), (2, 4)]);
     assert_eq!(store.messages(1).unwrap(), vec![2, 3]);
-    assert!(store.messages(2).unwrap().is_empty());
+    assert_eq!(store.messages(2).unwrap(), Vec::<u32>::new());
 }
 
 #[test]
@@ -317,8 +317,8 @@ fn search_finds_any_part_of_done_transcripts_in_any_case() {
     assert_eq!(found("  soit "), vec![9, 4]);
     assert_eq!(found("mbrell"), vec![6]);
     assert_eq!(found("äiti soittaa"), vec![4]);
-    assert!(found("soittaa äiti").is_empty());
-    assert!(found(" ").is_empty());
+    assert_eq!(found("soittaa äiti"), Vec::<u32>::new());
+    assert_eq!(found(" "), Vec::<u32>::new());
     assert_eq!(
         store.matching(1, DONE, "umbrella").unwrap(),
         vec![(6, 7, "bring the umbrella".to_owned())]

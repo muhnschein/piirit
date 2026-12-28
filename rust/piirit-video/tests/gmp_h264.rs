@@ -28,6 +28,20 @@ fn run(scenario: &str, log: Option<&Path>) -> Vec<String> {
     text.lines().map(str::to_owned).collect()
 }
 
+/// Spec installs it from there; `OUT_DIR`'s depth differs by cargo version.
+/// Bytes not compared: another toolchain's build (`make msrv`) may have copied last.
+#[test]
+fn the_plugin_is_also_beside_the_app_binary() {
+    let dir = plugin_dir();
+    let build = dir.ancestors().find(|dir| dir.ends_with("build"));
+    let version = dir.file_name().unwrap();
+    let beside = build.unwrap().with_file_name("gmp-piirit").join(version);
+    for file in std::fs::read_dir(&dir).unwrap() {
+        let copy = beside.join(file.unwrap().file_name());
+        assert!(copy.is_file(), "{} is missing", copy.display());
+    }
+}
+
 /// One encoded picture, from `frame` line.
 #[derive(Debug)]
 struct Frame {

@@ -155,7 +155,7 @@ fn a_five_line_comment_is_found_and_a_doc_comment_is_not() {
     let five = "// a\n// b\n// c\n// d\n// e\nfn f() {}\n";
     assert_eq!(long_comments(Path::new("x.rs"), five), ["x.rs:1"]);
     let four = "fn f() {\n    // a\n    // b\n    // c\n    // d\n}\n";
-    assert!(long_comments(Path::new("x.rs"), four).is_empty());
+    assert_eq!(long_comments(Path::new("x.rs"), four), Vec::<String>::new());
     let doc = "/// a\n/// b\n/// c\n/// d\n/// e\n//! f\nfn f() {}\n";
-    assert!(long_comments(Path::new("x.rs"), doc).is_empty());
+    assert_eq!(long_comments(Path::new("x.rs"), doc), Vec::<String>::new());
 }

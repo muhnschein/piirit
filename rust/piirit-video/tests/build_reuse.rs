@@ -189,6 +189,17 @@ fn an_install_is_kept_only_once_recorded_and_for_its_own_inputs() {
     reuse::forget(prefix);
 }
 
+#[test]
+fn the_profile_dir_is_found_in_old_and_new_cargo_layouts() {
+    for (out, profile) in [
+        ("/t/release/build/piirit-video-1a2b/out", Some("/t/release")),
+        ("/t/debug/build/piirit-video/1a2b/out", Some("/t/debug")),
+        ("/build/t/release/other/piirit-video/1a2b/out", None),
+    ] {
+        assert_eq!(reuse::profile_dir(Path::new(out)), profile.map(Path::new));
+    }
+}
+
 /// This build's own install: stamped with the submodule's commit when the
 /// checkout has one, unstamped (built every time) when it hasn't.
 #[test]

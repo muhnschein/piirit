@@ -186,7 +186,10 @@ mod tests {
         assert_eq!(starts("a b", 16_000, &[]), [(0, 1000), (2, 1000)]);
         let silent = vec![0.0; 16_000];
         assert_eq!(starts("a b", 16_000, &silent), [(0, 1000), (2, 1000)]);
-        assert!(starts("  ", 0, &sound(&[(1.0, true)])).is_empty());
+        assert_eq!(
+            starts("  ", 0, &sound(&[(1.0, true)])),
+            Vec::<(u32, u32)>::new()
+        );
     }
 
     #[test]

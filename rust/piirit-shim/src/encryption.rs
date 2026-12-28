@@ -333,14 +333,14 @@ mod tests {
     fn a_contact_without_relays_still_parses() {
         let parsed = parse_contact(&contact_text("")).expect("parsed");
         assert_eq!(parsed.keys.len(), 2);
-        assert!(parsed.relays.is_empty());
+        assert_eq!(parsed.relays, Vec::<String>::new());
     }
 
     #[test]
     fn no_encryption_is_status_alone() {
         let parsed = parse_contact("No encryption.").expect("parsed");
         assert_eq!(parsed.status, "No encryption.");
-        assert!(parsed.keys.is_empty());
+        assert_eq!(parsed.keys, Vec::<KeyEntry>::new());
     }
 
     #[test]
@@ -399,13 +399,13 @@ mod tests {
         ))
         .expect("parsed");
         assert_eq!(parsed.keys[0].name, "Bob (work)");
-        assert!(parsed.keys[0].relays.is_empty());
+        assert_eq!(parsed.keys[0].relays, Vec::<String>::new());
     }
 
     #[test]
     fn a_group_alone_or_unencrypted_is_status_alone_and_odd_shapes_are_refused() {
         let alone = parse_chat("Messages are end-to-end encrypted.").expect("parsed");
-        assert!(alone.keys.is_empty());
+        assert_eq!(alone.keys, Vec::<KeyEntry>::new());
         assert_eq!(
             parse_chat("No encryption.").expect("parsed").status,
             "No encryption."

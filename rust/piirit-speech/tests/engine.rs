@@ -361,6 +361,18 @@ fn too_little_sound_is_no_speech() {
     }
 }
 
+/// App run from the source tree loads them there; `OUT_DIR`'s depth differs by cargo version.
+/// Bytes not compared: another toolchain's build (`make msrv`) may have copied last.
+#[test]
+fn the_libraries_are_also_beside_the_app_binary() {
+    let build = libs().ancestors().find(|dir| dir.ends_with("build"));
+    let beside = build.unwrap().with_file_name("speech");
+    for lib in std::fs::read_dir(libs()).unwrap() {
+        let copy = beside.join(lib.unwrap().file_name());
+        assert!(copy.is_file(), "{} is missing", copy.display());
+    }
+}
+
 #[test]
 fn a_bad_model_is_a_model_error() {
     let missing = Engine::load(libs(), Path::new("/nonexistent/ggml-small-q5_1.bin"));
@@ -371,7 +383,7 @@ fn a_bad_model_is_a_model_error() {
     let result = Engine::load(libs(), &junk);
     std::fs::remove_file(&junk).unwrap();
     match result {
-        Err(Error::Model(why)) => assert!(!why.is_empty()),
+        Err(Error::Model(why)) => assert_ne!(why, ""),
         other => panic!("junk model: {other:?}"),
     }
 }

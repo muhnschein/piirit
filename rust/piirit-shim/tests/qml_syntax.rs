@@ -1155,7 +1155,7 @@ fn every_pending_removal_is_emptied_on_the_way_out() {
         let leaving = if file.parent() == Some(pages.as_path()) {
             block_of(&text, "PageStatus.Deactivating")
         } else {
-            text.clone()
+            text
         };
         if !leaving.contains(".flush()") {
             offenders.push(file.display().to_string());
@@ -2563,13 +2563,18 @@ fn the_tick_rule_reads_an_element_and_not_its_children() {
     );
 
     let others = "Timer { norepeat: true; x.repeat: true; repeat: trueish }";
-    assert!(bound_to(others, "repeat", |value| value == "true").is_empty());
-    assert!(bound_to(
-        "Timer { interval: 5; repeat: later }",
-        "repeat",
-        |value| value == "true"
-    )
-    .is_empty());
+    assert_eq!(
+        bound_to(others, "repeat", |value| value == "true"),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        bound_to(
+            "Timer { interval: 5; repeat: later }",
+            "repeat",
+            |value| value == "true"
+        ),
+        Vec::<usize>::new()
+    );
     assert_eq!(
         own_binding("interval: 5; repeat: true; running: page.active", "running"),
         Some("page.active")
@@ -3192,10 +3197,10 @@ fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
         own_binding("running:\n    page.active ? a : b", "running"),
         Some("page.active ? a : b")
     );
-    assert!(
+    assert_eq!(
         bound_to("x: on ? repeat\n    : true", "repeat", |value| value
-            == "true")
-        .is_empty()
+            == "true"),
+        Vec::<usize>::new()
     );
     assert_eq!(own_binding("repeat: true\nrunning:\n", "running"), Some(""));
 }

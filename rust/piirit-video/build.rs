@@ -194,7 +194,7 @@ impl Plugin {
         std::fs::write(&info, GMP_INFO)
             .unwrap_or_else(|err| panic!("write {}: {err}", info.display()));
         println!("cargo:rustc-env=PIIRIT_GMP_PLUGIN={}", dir.display());
-        if let Some(profile) = profile_dir(out) {
+        if let Some(profile) = reuse::profile_dir(out) {
             install(
                 &dir,
                 &profile.join(format!("gmp-{GMP_NAME}")).join(GMP_VERSION),
@@ -228,17 +228,6 @@ impl Plugin {
         let mut command = self.compiler.to_command();
         command.args(&self.flags);
         command
-    }
-}
-
-/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`; spec
-/// installs binary and plugin from there.
-fn profile_dir(out: &Path) -> Option<&Path> {
-    let build = out.parent()?.parent()?;
-    if build.file_name()? == "build" {
-        build.parent()
-    } else {
-        None
     }
 }
 
