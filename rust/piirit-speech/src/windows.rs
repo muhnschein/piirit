@@ -225,7 +225,7 @@ mod tests {
             assert!(plan(&clip(&[(5.0, p)])).is_empty(), "{p}");
             assert!(plan(&clip(&[(50.0, p)])).is_empty(), "{p}");
         }
-        assert!(windows(&[], 0).is_empty());
+        assert_eq!(windows(&[], 0), Vec::<Window>::new());
         // One frame of quietest speech measured is enough.
         let mut speech = clip(&[(5.0, 0.0)]);
         speech[70] = 0.38;

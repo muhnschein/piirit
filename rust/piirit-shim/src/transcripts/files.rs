@@ -124,7 +124,7 @@ pub(crate) fn store_path() -> Option<PathBuf> {
 }
 
 /// Engine libraries: `PIIRIT_SPEECH_LIBS`, package's, else
-/// `speech/` beside binary or its parent (test binaries sit in `deps/`).
+/// `speech/` beside binary or its parent (`deps/`: test binaries before cargo 1.100).
 pub(crate) fn libs_dir() -> PathBuf {
     let exe = std::env::current_exe().ok();
     libs_dir_from(

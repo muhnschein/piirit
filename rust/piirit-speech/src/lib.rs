@@ -1048,8 +1048,8 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
 
         let root = fake_sysfs("unknown", &[("cpu0", None), ("cpu1", None)]);
-        assert!(big_cores_in(&root).is_empty());
+        assert_eq!(big_cores_in(&root), Vec::<u32>::new());
         std::fs::remove_dir_all(&root).unwrap();
-        assert!(big_cores_in(&root).is_empty());
+        assert_eq!(big_cores_in(&root), Vec::<u32>::new());
     }
 }

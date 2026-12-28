@@ -194,10 +194,10 @@ impl PinnedMessages {
             // Dropped events: list may be wrong.
             "PinnedMessagesChanged" | "EventChannelOverflow" => self.reload(),
             // Shown message edited.
-            "MsgsChanged" => {
-                if self.shown != 0 && json::u32_opt(&payload, "msgId") == Some(self.shown) {
-                    self.load_text();
-                }
+            "MsgsChanged"
+                if self.shown != 0 && json::u32_opt(&payload, "msgId") == Some(self.shown) =>
+            {
+                self.load_text();
             }
             _ => {}
         }

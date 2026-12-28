@@ -132,7 +132,7 @@ fn main() {
     }
     write_compile_commands(&database, &manifest, &out);
     println!("cargo:rustc-env=PIIRIT_SPEECH_LIBS={}", libs.display());
-    if let Some(profile) = profile_dir(&out) {
+    if let Some(profile) = reuse::profile_dir(&out) {
         install(&libs, &profile.join("speech"));
     }
 }
@@ -418,17 +418,6 @@ fn glue_flags(src: &Path, level: &[&str]) -> Vec<String> {
     flags.push(format!("-I{}", src.join("include").display()));
     flags.push(format!("-I{}", src.join("ggml/include").display()));
     flags
-}
-
-/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`; spec
-/// installs binary and libs from there.
-fn profile_dir(out: &Path) -> Option<&Path> {
-    let build = out.parent()?.parent()?;
-    if build.file_name()? == "build" {
-        build.parent()
-    } else {
-        None
-    }
 }
 
 /// Copies libs via temp name: a build running alongside never sees half a library.

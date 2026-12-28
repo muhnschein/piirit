@@ -4,7 +4,7 @@ Standard: [clove](https://github.com/muhnschein/clove) §9: pinned toolchain, pe
 
 ## Toolchains
 
-- `rust-toolchain.toml` pins 1.94.1 (reproducible lints). Device floor **1.75.0** (CI `msrv`, warnings denied). rustup only; SDK cargo ignores pin.
+- `rust-toolchain.toml` pins 1.101.0 (reproducible lints). Device floor **1.75.0** (CI `msrv`, warnings denied). rustup only; SDK cargo ignores pin.
 - FFmpeg, x264, whisper.cpp = submodules in `third_party/`, built by `rust/piirit-video` and `rust/piirit-speech` build.rs; fresh clone needs them first:
 
 ```sh
