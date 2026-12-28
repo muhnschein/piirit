@@ -377,9 +377,8 @@ fn thread_count(cpus: &[u32], big: impl FnOnce() -> Vec<u32>) -> i32 {
 const SAMPLES_PER_POSITION: usize = 320;
 const WINDOW_POSITIONS: usize = 1500;
 
-/// Encoder positions for a window: its length plus ~2.5 s, in 256s. 256s: whisper.cpp's flash
-/// attention pads to 256 unmasked, so padding would read leftovers of an earlier encode (same
-/// clip, other text).
+/// Encoder positions for a window: its length plus ~2.5 s, in 256s: steps word error rates
+/// were measured with (BUILDING.md).
 fn audio_context(samples: usize) -> i32 {
     let generous = samples
         .div_ceil(SAMPLES_PER_POSITION)
@@ -968,7 +967,7 @@ mod tests {
 
     #[test]
     fn a_short_window_is_encoded_short_and_a_long_one_whole() {
-        // 5 s: 250 positions, plus margin, in 256s (flash attention's padding, never read).
+        // 5 s: 250 positions, plus margin, in 256s.
         assert_eq!(audio_context(5 * 16_000), 512);
         assert_eq!(audio_context(10 * 16_000), 768);
         assert_eq!(audio_context(25 * 16_000), 1500);

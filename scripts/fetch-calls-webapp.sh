@@ -17,8 +17,8 @@
 
 set -eu
 
-VERSION="v0.12.1"
-SHA256="e4a94065a848be0b52f75c9ad53fd5a674e4e66cedc1d75c8a92baf74681e951"
+VERSION="v1.0.0"
+SHA256="1153419f1f555d62ff3a851a47fb9afe2bb5385dfb452e30613d03ce8fdf18f2"
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 target="$repo_root/vendor/calls-webapp/index.html"

@@ -505,6 +505,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
         <translation>ಕ್ಯಾಮೆರಾ ಲಭ್ಯವಿಲ್ಲ.</translation>
     </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>ಮೈಕ್ರೊಫೋನ್ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಕರೆ ಮಾಡಿ.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

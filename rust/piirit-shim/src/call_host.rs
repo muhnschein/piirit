@@ -116,6 +116,8 @@ pub(crate) struct Video {
     pub(crate) failed: bool,
     /// Engine error name and message; empty if none.
     pub(crate) error: String,
+    /// Mic would not open: page sends nothing, for good.
+    pub(crate) microphone_failed: bool,
 }
 
 impl Video {
@@ -130,6 +132,7 @@ impl Video {
             front: json::flag(&value, "front"),
             failed: json::flag(&value, "failed"),
             error: json::str_at(&value, "error").to_owned(),
+            microphone_failed: json::flag(&value, "microphoneFailed"),
         })
     }
 }
@@ -1012,6 +1015,13 @@ mod tests {
                 local: true,
                 remote: true,
                 local_painted: true,
+                ..Video::default()
+            })
+        );
+        assert_eq!(
+            Video::from_json(r#"{"microphoneFailed":true}"#),
+            Some(Video {
+                microphone_failed: true,
                 ..Video::default()
             })
         );

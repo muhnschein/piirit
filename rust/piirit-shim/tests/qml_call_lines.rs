@@ -1,5 +1,5 @@
 //! Video call's lines come back when there is something to say: connection lost (#578), neither
-//! camera opens (#328).
+//! camera opens (#328), mic doesn't.
 
 // Qt harness: see qml_call_video.rs.
 #![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
@@ -22,6 +22,7 @@ const PROBE_QML: &str = r"
             property real connected_at: Date.now() / 1000 - 60
             property bool has_video: true
             property bool muted: false
+            property bool microphone_unavailable: false
             property bool camera: true
             property bool camera_unavailable: false
             property bool rear_camera: false
@@ -60,9 +61,25 @@ const PROBE_QML: &str = r"
             phoneCall.camera = !yes
             return 'ok'
         }
+        // Off, not failed.
+        function cameraGoes() {
+            phoneCall.camera_unavailable = phoneCall.camera = false
+            return 'ok'
+        }
+        function micFails(yes) {
+            phoneCall.microphone_unavailable = phoneCall.muted = yes
+            return 'ok'
+        }
+        // Mute, camera switches: `checked|enabled`.
+        function deviceSwitches() {
+            return ['muteSwitch', 'cameraSwitch'].map(function (name) {
+                var one = named(holder.item, name)
+                return one.checked + '|' + one.enabled
+            }).join(' ')
+        }
         // Said, and clear of status, switches.
         function failure() {
-            var line = named(holder.item, 'cameraFailure')
+            var line = named(holder.item, 'deviceFailure')
             var row = named(holder.item, 'callSwitches')
             var clear = line.y + line.height <= row.y || line.y >= row.y + row.height
             return line.visible && clear ? line.text : 'nothing'
@@ -120,8 +137,31 @@ fn a_video_call_says_what_went_wrong_over_its_pictures() {
 
     // Voice call: stays.
     ask("cameraFails", &[false.into()]);
-    assert_eq!(ask("load", &[page, false.into()]), "ok");
+    assert_eq!(ask("load", &[page.clone(), false.into()]), "ok");
     ask("cameraFails", &[true.into()]);
     ask("idle", &[]);
     assert_eq!(ask("failure", &[]), "Camera unavailable.");
+
+    // Mic won't open: said whatever camera does; camera on can still go off.
+    ask("cameraFails", &[false.into()]);
+    assert_eq!(ask("deviceSwitches", &[]), "false|true true|true");
+    ask("micFails", &[true.into()]);
+    ask("idle", &[]);
+    let no_mic = "Microphone unavailable. Please call again.";
+    assert_eq!(ask("failure", &[]), no_mic);
+    assert_eq!(ask("deviceSwitches", &[]), "true|false true|true");
+    ask("cameraFails", &[true.into()]);
+    assert_eq!(ask("failure", &[]), no_mic);
+    // Camera off: not on again.
+    ask("cameraGoes", &[]);
+    assert_eq!(ask("deviceSwitches", &[]), "true|false false|false");
+
+    // Video call, lines away: brings them back.
+    ask("cameraFails", &[false.into()]);
+    ask("micFails", &[false.into()]);
+    assert_eq!(ask("load", &[page, true.into()]), "ok");
+    ask("idle", &[]);
+    assert_eq!(ask("failure", &[]), "nothing");
+    ask("micFails", &[true.into()]);
+    assert_eq!(ask("failure", &[]), no_mic);
 }

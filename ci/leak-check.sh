@@ -43,7 +43,7 @@ for pair in cc:gcc c++:g++; do
     # nodelete: unloaded, ggml's own statics would count as lost.
     cat >"$wrappers/$name" <<EOF
 #!/bin/sh
-[ "\$CARGO_PKG_NAME" = piirit-speech ] && exec $compiler -Wl,-z,nodelete "\$@"
+[ "\$CARGO_PKG_NAME" = piirit-speech ] && exec $compiler -Wl,-z,nodelete "\$@" -fno-sanitize=address
 exec $compiler -fsanitize=address -fno-omit-frame-pointer "\$@"
 EOF
     chmod +x "$wrappers/$name"
