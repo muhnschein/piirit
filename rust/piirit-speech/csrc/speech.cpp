@@ -112,10 +112,11 @@ bool encoder_may_begin(whisper_context *, whisper_state *, void *data)
     }
     auto *run = static_cast<run_state *>(data);
     run->tries = 0;
+    run->passes++;
     run->from = run->last_time;
     run->held = run->held || run->closing >= 0;
     /* Song: whisper.cpp may creep on by a second a pass. */
-    if (run->done || ++run->passes > MOST_PASSES) {
+    if (run->done || run->passes > MOST_PASSES) {
         return false;
     }
     return run->passes == 1 ||
