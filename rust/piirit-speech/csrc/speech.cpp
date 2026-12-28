@@ -155,9 +155,8 @@ struct state_guard {
     }
 };
 
-/* Window before left these positions: 1500 is no multiple of 256, whisper.cpp pads
- * it to 1536 unmasked, so it would read what a shorter window wrote there. State's
- * buffers start zeroed: new one. */
+/* Longer window after a shorter one: new state, so nothing the shorter one left in its
+ * buffers is read (whisper.cpp before 1.9.6 did, past 1500). */
 bool renew(whisper_context *context, state_guard *guard, int32_t *audio_ctx, int32_t wanted)
 {
     if (wanted > *audio_ctx) {
