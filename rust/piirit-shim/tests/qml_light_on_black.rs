@@ -29,6 +29,7 @@ const PROBE_QML: &str = r"
             property bool camera: false
             property bool camera_unavailable: false
             property bool muted: false
+            property bool microphone_unavailable: false
             property real connected_at: 0
         }
         function find(node, name) {
@@ -58,7 +59,7 @@ const PROBE_QML: &str = r"
             return [voice, said(loader.item), find(loader.item, 'callName').color,
                     find(loader.item, 'callClock').color,
                     find(loader.item, 'callStatus').color,
-                    find(loader.item, 'cameraFailure').color].join(',')
+                    find(loader.item, 'deviceFailure').color].join(',')
         }
         /// Items over camera picture in ambience's own highlight colour, and in its light one.
         function highlights(url) {

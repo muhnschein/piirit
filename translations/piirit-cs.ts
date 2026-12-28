@@ -506,6 +506,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
         <translation>Fotoaparát je nedostupný.</translation>
     </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofon je nedostupný. Zavolejte prosím znovu.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

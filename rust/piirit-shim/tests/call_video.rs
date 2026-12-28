@@ -19,9 +19,11 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         property int videoChanges: 0
+        property string micSaid: ''
         Call {
             id: call
             onVideo_changed: videoChanges += 1
+            onMuted_changed: micSaid = mic()
         }
         Connections {
             target: core
@@ -41,6 +43,9 @@ const PROBE_QML: &str = r"
         function answer() { call.answer(); return call.state }
         function changes() { return '' + videoChanges }
         function unavailable() { return '' + call.camera_unavailable }
+        function mic() { return 'muted=' + call.muted + ' unavailable=' + call.microphone_unavailable }
+        function micTold() { return micSaid }
+        function mute(on) { call.mute(on); return mic() }
         function ring(messageId, hasVideo) {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
                 kind: 'IncomingCall', msg_id: messageId, chat_id: 1,
@@ -184,11 +189,24 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         }),
         Box::new(move || unsafe {
             let url = call!("url");
-            record!("voice-url", url);
+            record!("voice-url", url.clone());
+            record!("mic-before", call!("mic"));
+            // Mic won't open, camera never asked for.
+            report(
+                &url,
+                r#"{"local":false,"remote":false,"front":true,"failed":false,"microphoneFailed":true}"#,
+            );
+        }),
+        Box::new(move || unsafe {
+            record!("mic-failed", call!("micTold"));
+            record!("mic-failed-camera", call!("unavailable"));
+            // Nothing to switch on.
+            record!("mic-unmute", call!("mute", false));
             call!("hangUp");
             call!("reset");
             // Video call rings, camera on until switched off; turned and sent away before answer.
             record!("ring", call!("ring", 9100, true));
+            record!("mic-next", call!("mic"));
             record!("ring-off", call!("camera", false));
             record!("ring-flip", call!("flip"));
             record!("ring-away", call!("away", true));
@@ -343,6 +361,19 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     assert!(
         voice_url.contains("/index.html?noOutgoingVideoInitially&key="),
         "a voice call's page was loaded with its camera on: {voice_url}. {context}"
+    );
+
+    assert_eq!(value("mic-before"), "muted=false unavailable=false");
+    assert_eq!(
+        [value("mic-failed"), value("mic-unmute")],
+        ["muted=true unavailable=true", "muted=true unavailable=true"],
+        "a voice call whose microphone would not open looks heard, or does not say so. {context}"
+    );
+    assert_eq!(value("mic-failed-camera"), "false", "{context}");
+    assert_eq!(
+        value("mic-next"),
+        "muted=false unavailable=false",
+        "one call's dead microphone is carried to the next. {context}"
     );
 
     assert_eq!(
