@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use deltachat_jsonrpc::log_to_stderr;
 use qmetaobject::*;
 
 use shape::Shape;
@@ -142,7 +143,7 @@ impl SoundFacts {
             });
         match started {
             Ok(_) => self.reading = Some(key),
-            Err(err) => eprintln!("piirit: could not read a sound: {err}"),
+            Err(err) => log_to_stderr(format_args!("piirit: could not read a sound: {err}")),
         }
     }
 
@@ -260,7 +261,9 @@ fn start_store() -> Option<mpsc::Sender<Task>> {
                     Store::open(&dir.join("sounds.sqlite"), now()).map_err(|err| err.to_string())
                 })
                 .or_else(|err| {
-                    eprintln!("piirit: sounds.sqlite unusable, kept in memory only: {err}");
+                    log_to_stderr(format_args!(
+                        "piirit: sounds.sqlite unusable, kept in memory only: {err}"
+                    ));
                     Store::open_in_memory(now())
                 });
             let Some(store) = logged(opened) else { return };
@@ -268,14 +271,18 @@ fn start_store() -> Option<mpsc::Sender<Task>> {
                 task(&store);
             }
         })
-        .map_err(|err| eprintln!("piirit: could not start the sound store: {err}"))
+        .map_err(|err| {
+            log_to_stderr(format_args!(
+                "piirit: could not start the sound store: {err}"
+            ));
+        })
         .ok()?;
     Some(tasks)
 }
 
 fn logged<T>(result: rusqlite::Result<T>) -> Option<T> {
     result
-        .map_err(|err| eprintln!("piirit: sound store: {err}"))
+        .map_err(|err| log_to_stderr(format_args!("piirit: sound store: {err}")))
         .ok()
 }
 

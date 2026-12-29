@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 
+use deltachat_jsonrpc::log_to_stderr;
 use qmetaobject::*;
 
 /// Module rows: `1` dark, `0` light, newline-joined.
@@ -167,7 +168,7 @@ pub(crate) fn write_pgm(size: usize, modules: &str, path: &std::path::Path) -> R
     }
     let mut bytes = format!("P5\n{edge} {edge}\n255\n").into_bytes();
     bytes.extend_from_slice(&pixels);
-    std::fs::write(path, bytes).map_err(|err| crate::reasons::not_saved(&err).to_string())
+    std::fs::write(path, bytes).map_err(|err| crate::reasons::not_saved(&err).to_owned())
 }
 
 /// Name per text: different texts, different files.
@@ -248,6 +249,7 @@ impl QrCode {
         if let Some(dir) = path.parent() {
             remove_codes_not_shown(dir, &list);
         }
+        drop(list);
         self.shown = Some(path);
         url.into()
     }
@@ -297,7 +299,10 @@ fn remove_codes_not_shown(dir: &std::path::Path, keep: &[std::path::PathBuf]) {
             .is_some_and(is_code_file);
         if is_code && !keep.contains(&path) {
             if let Err(err) = std::fs::remove_file(&path) {
-                eprintln!("piirit: removing old code {}: {err}", path.display());
+                log_to_stderr(format_args!(
+                    "piirit: removing old code {}: {err}",
+                    path.display()
+                ));
             }
         }
     }
@@ -384,7 +389,11 @@ impl QrScanner {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::arithmetic_side_effects
+    )]
 
     use super::*;
 
@@ -486,7 +495,7 @@ mod tests {
     #[test]
     fn old_codes_go_and_shown_ones_and_the_frame_stay() {
         let temp = std::env::temp_dir().join(format!("piirit-qr-old-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
         std::fs::create_dir_all(&temp).expect("create temp dir");
         let old = temp.join(format!("{}.pgm", file_stem("an offer from before")));
         let other_page = temp.join(format!("{}.pgm", file_stem("my invite")));
@@ -508,6 +517,6 @@ mod tests {
         assert!(!is_code_file("qr-frame.pgm"));
         assert!(!is_code_file("qr-0123456789abcdef.png"));
         assert!(!is_code_file("qr-0123456789abcde.pgm"));
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
     }
 }

@@ -133,7 +133,7 @@ impl SearchResults {
     pub fn reload(&mut self) {
         let account_id = self.account_id;
         // Spaces-only: core rejects; no query.
-        let query = self.query.to_string().trim().to_string();
+        let query = self.query.to_string().trim().to_owned();
         if account_id == 0 || query.is_empty() {
             // Late answer must not land after clear.
             self.generation = self.generation.wrapping_add(1);
@@ -246,7 +246,7 @@ async fn matching_chats(
             (
                 account_id,
                 Option::<u32>::None,
-                Some(query.to_string()),
+                Some(query.to_owned()),
                 Option::<u32>::None,
             ),
         )
@@ -281,7 +281,7 @@ async fn matching_contacts(
 ) -> Result<Vec<SearchItem>, String> {
     // listFlags 0: known, unblocked, as contact list.
     let contacts: Vec<serde_json::Value> = rpc
-        .call("get_contacts", (account_id, 0, Some(query.to_string())))
+        .call("get_contacts", (account_id, 0, Some(query.to_owned())))
         .await
         .map_err(|err| err.to_string())?;
     Ok(contacts
@@ -313,7 +313,7 @@ async fn matching_messages(
     let mut hits: Vec<u32> = rpc
         .call(
             "search_messages",
-            (account_id, query.to_string(), Option::<u32>::None),
+            (account_id, query.to_owned(), Option::<u32>::None),
         )
         .await
         .map_err(|err| err.to_string())?;

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_to_stderr, RpcClient};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -53,8 +53,9 @@ fn keep_unwritten(chat: (u32, u32), text: String, whole: bool) {
 }
 
 /// Last draft call asked per (account, chat): its turn id, and what ends when it is answered.
-static DRAFT_TURNS: Mutex<BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>> =
-    Mutex::new(BTreeMap::new());
+type DraftTurns = BTreeMap<(u32, u32), (u64, oneshot::Receiver<()>)>;
+
+static DRAFT_TURNS: Mutex<DraftTurns> = Mutex::new(BTreeMap::new());
 
 /// One draft call's place in its chat's line. Core answers calls concurrently and each call is
 /// its own task: page left writes, page reopened reads, read could win and find nothing.
@@ -773,7 +774,7 @@ impl ChatMessages {
         let as_is = match started {
             Ok(()) => false,
             Err(err) => {
-                eprintln!("piirit: sending the video as it is: {err}");
+                log_to_stderr(format_args!("piirit: sending the video as it is: {err}"));
                 true
             }
         };
@@ -804,14 +805,16 @@ impl ChatMessages {
             Prepared::Made(made)
                 if media::file_bytes(&made) >= media::file_bytes(&recode.source) =>
             {
-                eprintln!("piirit: sending the video as it is: it came out no smaller");
+                log_to_stderr(format_args!(
+                    "piirit: sending the video as it is: it came out no smaller"
+                ));
                 video::discard(&made);
                 recode.as_is = true;
             }
             Prepared::Made(made) => recode.made = Some(made),
             // Courtesy to relay: unreadable video goes as is.
             Prepared::Failed(reason) => {
-                eprintln!("piirit: sending the video as it is: {reason}");
+                log_to_stderr(format_args!("piirit: sending the video as it is: {reason}"));
                 recode.as_is = true;
             }
             // Reader stopped it: file kept as is; see `cancel_preparing`.
@@ -952,7 +955,7 @@ impl ChatMessages {
             done(
                 draft
                     .ok()
-                    .map(|draft| json::str_at(&draft, "text").to_string()),
+                    .map(|draft| json::str_at(&draft, "text").to_owned()),
             );
         });
     }
@@ -1521,7 +1524,7 @@ impl ChatMessages {
                 .call::<_, serde_json::Value>("get_basic_chat_info", (account_id, chat_id))
                 .await
                 .ok()
-                .map(|info| json::str_at(&info, "name").to_string());
+                .map(|info| json::str_at(&info, "name").to_owned());
             done(name);
         });
     }
@@ -1844,7 +1847,7 @@ impl ChatMessages {
                     .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
                     .await
                 {
-                    eprintln!("piirit: marknoticed_chat: {err:#}");
+                    log_to_stderr(format_args!("piirit: marknoticed_chat: {err:#}"));
                 }
             }
             mark_seen(&rpc, account_id, unseen).await;
@@ -2073,7 +2076,7 @@ impl ChatMessages {
     /// empty. Not `act`. Row re-read on answer (instant tap) and `ReactionsChanged` (others').
     pub fn react(&mut self, message_id: u32, emoji: QString) {
         let account_id = self.account_id;
-        let emoji = emoji.to_string().trim().to_string();
+        let emoji = emoji.to_string().trim().to_owned();
         if account_id == 0 || message_id == 0 || emoji.is_empty() {
             return;
         }
@@ -2151,7 +2154,7 @@ impl ChatMessages {
         if self.clean_links {
             links::clean_text(text)
         } else {
-            text.to_string()
+            text.to_owned()
         }
     }
 
@@ -2357,7 +2360,7 @@ impl ChatMessages {
         self.sending_changed();
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let sent_text = text.trim().to_string();
+        let sent_text = text.trim().to_owned();
         let typed = if location.is_none() {
             text.clone()
         } else {
@@ -2554,7 +2557,9 @@ pub(crate) fn connected() {
         // Page open: it reads core's draft first, and joins them.
         if whole || opened_again(chat).is_none() {
             write_draft(chat, |message| {
-                eprintln!("piirit: draft kept while core was away: {message}");
+                log_to_stderr(format_args!(
+                    "piirit: draft kept while core was away: {message}"
+                ));
             });
         }
     }
@@ -2616,7 +2621,7 @@ async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &
             .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
             .await
         {
-            eprintln!("piirit: remove_draft: {err:#}");
+            log_to_stderr(format_args!("piirit: remove_draft: {err:#}"));
         }
     }
 }
@@ -3032,7 +3037,7 @@ async fn mark_seen(rpc: &RpcClient, account_id: u32, unseen: Vec<u32>) {
         .call::<_, ()>("markseen_msgs", (account_id, unseen))
         .await
     {
-        eprintln!("piirit: markseen_msgs: {err:#}");
+        log_to_stderr(format_args!("piirit: markseen_msgs: {err:#}"));
     }
 }
 
@@ -3051,7 +3056,7 @@ async fn chat_elsewhere(
     let chat_id = other_chat(&message, here)?;
     let name = basic_chat_info(rpc, account_id, chat_id)
         .await
-        .map(|info| json::str_at(&info, "name").to_string())
+        .map(|info| json::str_at(&info, "name").to_owned())
         .unwrap_or_default();
     Some((chat_id, name))
 }
@@ -3213,10 +3218,10 @@ pub fn local_day_number(timestamp: i64) -> i64 {
     };
     // Whole days: zone behind UTC doesn't borrow a day as (ts + offset) / 86400 would.
     let date = when.to_zoned(TimeZone::system()).date();
-    date.since(Date::constant(1970, 1, 1))
-        .map_or(timestamp.div_euclid(86_400), |span| {
-            i64::from(span.get_days())
-        })
+    date.since(Date::constant(1970, 1, 1)).map_or_else(
+        |_| timestamp.div_euclid(86_400),
+        |span| i64::from(span.get_days()),
+    )
 }
 
 /// Placeholder for unfetched entry, one per id-list message: row 0 stays first.
@@ -3591,7 +3596,7 @@ fn own_reaction(message: &serde_json::Value) -> String {
         .into_iter()
         .flatten()
         .find(|reaction| json::flag(reaction, "isFromSelf"))
-        .map(|reaction| json::str_at(reaction, "emoji").to_string())
+        .map(|reaction| json::str_at(reaction, "emoji").to_owned())
         .unwrap_or_default()
 }
 
@@ -3599,10 +3604,10 @@ fn own_reaction(message: &serde_json::Value) -> String {
 /// give percent-encoded `file://` URLs. Core takes a path.
 pub(crate) fn local_path(raw: &str) -> String {
     let Some(path) = raw.strip_prefix("file://") else {
-        return raw.to_string();
+        return raw.to_owned();
     };
     if !path.contains('%') {
-        return path.to_string();
+        return path.to_owned();
     }
     let mut out = Vec::with_capacity(path.len());
     let mut rest = path.as_bytes();
@@ -3629,7 +3634,7 @@ pub(crate) fn local_path(raw: &str) -> String {
         }
     }
     // Not UTF-8: keep undecoded string.
-    String::from_utf8(out).unwrap_or_else(|_| path.to_string())
+    String::from_utf8(out).unwrap_or_else(|_| path.to_owned())
 }
 
 /// Name recipient sees; core would use path (gallery: camera serial). Pictures get core's
@@ -3643,6 +3648,8 @@ fn file_name_of(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::{
         file_name_of, fill_order, gif_dimensions, local_path, opening_page, other_chat,
         own_reaction, place_arrivals, reactions_json, renamed, row_from, video_dimensions, Entry,
@@ -3762,7 +3769,7 @@ mod tests {
             None
         );
         assert_eq!(video_dimensions(""), None);
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -3779,7 +3786,7 @@ mod tests {
         let path = dir.join("wraps.mp4");
         std::fs::write(&path, [ftyp, wraps].concat()).expect("write");
         assert_eq!(video_dimensions(&path.to_string_lossy()), None);
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -3802,7 +3809,7 @@ mod tests {
             gif_dimensions(&dir.join("missing.gif").to_string_lossy()),
             None
         );
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -3833,8 +3840,8 @@ mod tests {
         assert_eq!(
             changed,
             [
-                (0, "Anna Work".to_string(), "Anna".to_string()),
-                (1, "Anna".to_string(), "Anna Work".to_string()),
+                (0, "Anna Work".to_owned(), "Anna".to_owned()),
+                (1, "Anna".to_owned(), "Anna Work".to_owned()),
             ]
         );
     }

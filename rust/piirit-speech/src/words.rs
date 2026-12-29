@@ -145,6 +145,8 @@ pub(crate) fn trimmed(mut words: Vec<Word>, text: &str) -> Vec<Word> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::{again, append, spread, sure, trimmed, Word, STEP};
 
     /// `(seconds, loud)` in a row.

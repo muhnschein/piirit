@@ -1,5 +1,7 @@
 //! Account's own profile: name, status, picture, via core `get_config`/`set_config`.
 
+use std::sync::Arc;
+
 use qmetaobject::*;
 
 use crate::chat::DraftTurn;
@@ -246,7 +248,7 @@ impl Profile {
             drop(turn);
             let result = async {
                 let get = |key: &'static str| {
-                    let rpc = rpc.clone();
+                    let rpc = Arc::clone(&rpc);
                     async move {
                         rpc.call::<_, Option<String>>("get_config", (account_id, key))
                             .await
@@ -269,9 +271,9 @@ impl Profile {
                     display_name,
                     status,
                     avatar,
-                    json::str_at(&own, "address").to_string(),
+                    json::str_at(&own, "address").to_owned(),
                     read_receipts,
-                    json::str_at(&own, "color").to_string(),
+                    json::str_at(&own, "color").to_owned(),
                     // Recommended attachment ceiling. Optional.
                     media::attachment_limit(&rpc, account_id).await,
                 ))
@@ -329,7 +331,7 @@ impl Profile {
         }
         // Picker gives a URL; core wants a path.
         let path = path.to_string();
-        let path = path.strip_prefix("file://").unwrap_or(&path).to_string();
+        let path = path.strip_prefix("file://").unwrap_or(&path).to_owned();
         if path.is_empty() {
             return;
         }

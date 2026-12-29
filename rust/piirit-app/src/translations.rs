@@ -145,6 +145,7 @@ mod tests {
         let engine_ptr = std::ptr::addr_of_mut!(engine);
         let mut seen: Vec<(&str, String)> = Vec::new();
         let seen_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(seen);
+        // SAFETY: fires once, inside `exec` below; both pointees outlive it.
         single_shot(Duration::from_millis(200), move || unsafe {
             for name in ["plain", "one", "many", "untranslated", "stock"] {
                 let value = (*engine_ptr).invoke_method(name.into(), &[]);
@@ -177,6 +178,6 @@ mod tests {
             "not in any catalog",
             "a string with no translation does not fall back to itself. seen: {seen:?}"
         );
-        let _ = std::fs::remove_dir_all(&out);
+        std::fs::remove_dir_all(&out).ok();
     }
 }

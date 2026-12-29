@@ -3,26 +3,10 @@
 //!
 //! Needs Qt5 dev headers to build.
 
-// Phone code: panic silently ends Qt callback or tokio task; release overflow wraps. Not
-// Cargo.toml lints: can't exempt tests (other crates or `cfg(test)`, as build scripts, src/bin).
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
 // Forced by qmetaobject macros: wildcard imports, generated QObject impl, by-value QString.
 #![allow(
     clippy::wildcard_imports,
     clippy::useless_transmute,
-    clippy::type_complexity,
     clippy::needless_pass_by_value
 )]
 // cpp! macro recursion: default 128 too low for pictures.rs; mic_watch.rs needs >1024.
@@ -83,6 +67,60 @@ mod web_profile;
 mod webp;
 mod webxdc;
 mod webxdc_host;
+
+/// `Debug` by name only: fields hold what people wrote, and Qt's base has none.
+macro_rules! debug_by_name {
+    ($($name:ident),* $(,)?) => {
+        $(impl std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_struct(stringify!($name)).finish_non_exhaustive()
+            }
+        })*
+    };
+}
+debug_by_name!(
+    AccountItem,
+    AttachedFile,
+    Backup,
+    Call,
+    Captures,
+    ChatInfo,
+    ChatList,
+    ChatListItem,
+    ChatMedia,
+    ChatMessages,
+    ChatPrefetch,
+    ContactCard,
+    ContactItem,
+    ContactList,
+    DeltaChatCore,
+    EncryptionInfo,
+    FileSaver,
+    FullText,
+    LiveLocation,
+    LocationMap,
+    MessageListItem,
+    MicWatch,
+    MicWatcher,
+    MuteState,
+    NotificationHints,
+    PinnedMessages,
+    Profile,
+    QrCode,
+    QrScanner,
+    SearchItem,
+    SearchResults,
+    SecondDevice,
+    SoundFacts,
+    Transcriber,
+    Transcript,
+    TransportItem,
+    Transports,
+    VideoTurn,
+    VoiceRecorder,
+    WebxdcApp,
+    WebxdcStore,
+);
 
 pub use crate::attached_file::AttachedFile;
 pub use crate::backup::Backup;
@@ -234,6 +272,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
     qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
 }
+pub use deltachat_jsonrpc::log_to_stderr;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
     MessageListModel, SearchItem, SearchListModel, TransportItem, TransportListModel,

@@ -18,7 +18,7 @@ pub(crate) fn mute_key(chat_id: u32) -> String {
 pub(crate) fn kept_value(seconds: i32, now: u64) -> Option<String> {
     match seconds {
         0 => None,
-        forever if forever < 0 => Some("-1:0".to_string()),
+        forever if forever < 0 => Some("-1:0".to_owned()),
         _ => Some(format!(
             "{seconds}:{}",
             now.saturating_add(u64::from(seconds.unsigned_abs()))

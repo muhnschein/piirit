@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_to_stderr, RpcClient};
 use qmetaobject::*;
 
 use crate::contacts::{contact_row, row_map};
@@ -328,7 +328,7 @@ impl ChatInfo {
 
     /// Rename group.
     pub fn rename(&mut self, name: QString) {
-        let name = name.to_string().trim().to_string();
+        let name = name.to_string().trim().to_owned();
         // Core's "Invalid name" gives no hint: check here.
         if name.is_empty() {
             self.error(QString::from("A group needs a name"));
@@ -356,7 +356,7 @@ impl ChatInfo {
     /// Set description, or clear.
     pub fn set_description(&mut self, text: QString) {
         // Core trims too; trim so stray newline is no change.
-        let text = text.to_string().trim().to_string();
+        let text = text.to_string().trim().to_owned();
         if text == self.description.to_string() {
             return;
         }
@@ -456,7 +456,9 @@ impl ChatInfo {
                     .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                     .await
                 {
-                    eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
+                    log_to_stderr(format_args!(
+                        "piirit: add_contact_to_chat {member}: {err:#}"
+                    ));
                     refused = true;
                 }
             }
@@ -519,7 +521,7 @@ impl ChatInfo {
 
     /// Local name, or clear.
     pub fn rename_contact(&mut self, contact_id: u32, name: QString) {
-        let name = name.to_string().trim().to_string();
+        let name = name.to_string().trim().to_owned();
         let account_id = self.account_id;
         if account_id == 0 || contact_id == 0 {
             return;
@@ -722,9 +724,9 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         _ => false,
     };
     Ok(Loaded {
-        name: json::str_at(&chat, "name").to_string(),
-        avatar_path: json::str_at(&chat, "profileImage").to_string(),
-        color: json::str_at(&chat, "color").to_string(),
+        name: json::str_at(&chat, "name").to_owned(),
+        avatar_path: json::str_at(&chat, "profileImage").to_owned(),
+        color: json::str_at(&chat, "color").to_owned(),
         is_group,
         // Not `selfInGroup`: core has it false for own channel, true for followed one and request.
         can_edit: is_group && can_send,

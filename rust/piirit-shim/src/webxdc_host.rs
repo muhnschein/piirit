@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_to_stderr, RpcClient};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
@@ -221,7 +221,9 @@ const EAFNOSUPPORT: i32 = 97;
 fn listen(account_id: u32, message_id: u32) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
     let mut result = listen_on(fixed_port(account_id, message_id));
     if let Err(err) = &result {
-        eprintln!("piirit: webxdc: own port taken ({err}), storage for this run only");
+        log_to_stderr(format_args!(
+            "piirit: webxdc: own port taken ({err}), storage for this run only"
+        ));
     }
     for _ in 0..8 {
         if result.is_ok() {
@@ -371,7 +373,7 @@ impl Response {
     fn new(content_type: &str, body: Vec<u8>) -> Self {
         Self {
             status: "200 OK",
-            content_type: content_type.to_string(),
+            content_type: content_type.to_owned(),
             headers: Vec::new(),
             body,
             after: None,
@@ -382,7 +384,7 @@ impl Response {
     fn empty(status: &'static str) -> Self {
         Self {
             status,
-            content_type: "text/plain; charset=utf-8".to_string(),
+            content_type: "text/plain; charset=utf-8".to_owned(),
             headers: Vec::new(),
             body: status.as_bytes().to_vec(),
             after: None,
@@ -401,7 +403,7 @@ impl Response {
         );
         Self {
             status,
-            content_type: "text/html; charset=utf-8".to_string(),
+            content_type: "text/html; charset=utf-8".to_owned(),
             headers: Vec::new(),
             body: body.into_bytes(),
             after: None,
@@ -469,7 +471,7 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
         };
         let value = value.trim();
         if name.eq_ignore_ascii_case("host") {
-            host = value.to_string();
+            value.clone_into(&mut host);
         } else if name.eq_ignore_ascii_case("cookie") {
             if !cookie.is_empty() {
                 cookie.push_str("; ");
@@ -481,8 +483,8 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
     }
 
     Ok(Some(Head {
-        method: method.to_string(),
-        target: target.to_string(),
+        method: method.to_owned(),
+        target: target.to_owned(),
         host,
         cookie,
         length,
@@ -729,7 +731,7 @@ fn named_points(updates: &str) -> Option<String> {
             .and_then(serde_json::Value::as_str)
             .is_some_and(only_link);
         if let (true, true, Some(name)) = (independent, link, point.get("name").cloned()) {
-            point.insert("label".to_string(), name);
+            point.insert("label".to_owned(), name);
         }
     }
     serde_json::to_string(&list).ok()
@@ -938,7 +940,7 @@ fn outbox_dir(message_id: u32) -> Result<std::path::PathBuf, String> {
     inside
         .parent()
         .map(std::path::Path::to_path_buf)
-        .ok_or_else(|| "the outbox has no directory of its own".to_string())
+        .ok_or_else(|| "the outbox has no directory of its own".to_owned())
 }
 
 /// Delete cached handover once saved. Path from page: must be directly in own outbox.
@@ -989,7 +991,7 @@ fn bridge(shared: &Shared) -> String {
 
 /// Placeholders as JSON literals: quotes in names stay strings.
 fn fill(script: &str, shared: &Shared) -> String {
-    let text = |value: &str| serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_string());
+    let text = |value: &str| serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_owned());
     script
         .replace("__API__", &text(&shared.api))
         .replace("__SELF_ADDR__", &text(&shared.instance.self_addr))
@@ -1064,7 +1066,7 @@ fn percent_decode(text: &str) -> String {
             rest = tail;
         }
     }
-    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+    String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
 /// Content type by extension; rest downloads as bytes.

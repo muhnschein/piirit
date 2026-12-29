@@ -432,7 +432,7 @@ impl Recipe {
                 .map(|(_, value)| value.as_str())
         };
         let number = |name: &str| get(name).and_then(|value| value.parse::<f64>().ok());
-        let file = get("file").filter(|file| !file.is_empty())?.to_string();
+        let file = get("file").filter(|file| !file.is_empty())?.to_owned();
         let tint = get("tint")
             .and_then(Colour::parse)
             .map(|colour| (colour, number("strength").unwrap_or(1.0).clamp(0.0, 1.0)));
@@ -694,6 +694,8 @@ pub(crate) fn percent_decode(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::*;
 
     fn grey_square(side: usize, level: u8) -> Vec<u32> {

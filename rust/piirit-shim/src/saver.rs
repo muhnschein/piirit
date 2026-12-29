@@ -137,7 +137,7 @@ pub(crate) fn copy_into(
     reuse: bool,
 ) -> Result<String, String> {
     if source.is_empty() || folder.is_empty() {
-        return Err(reasons::NOT_SAVED.to_string());
+        return Err(reasons::NOT_SAVED.to_owned());
     }
     let source = std::path::Path::new(source);
     let name = match plain_name(name) {
@@ -159,7 +159,7 @@ pub(crate) fn copy_into(
     if let Err(err) = std::fs::copy(source, &target) {
         // Cut-off copy looks saved. Name was free just now, under lock: file is this copy's.
         std::fs::remove_file(&target).ok();
-        return Err(reasons::not_saved(&err).to_string());
+        return Err(reasons::not_saved(&err).to_owned());
     }
     Ok(target.to_string_lossy().into_owned())
 }
@@ -174,7 +174,7 @@ fn plain_name(name: &str) -> Option<String> {
         .trim();
     match last {
         "" | "." | ".." => None,
-        last => Some(last.to_string()),
+        last => Some(last.to_owned()),
     }
 }
 
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn a_saved_file_keeps_its_name_and_a_second_copy_gets_a_number() {
         let temp = std::env::temp_dir().join(format!("piirit-saver-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
         std::fs::create_dir_all(&temp).expect("temp dir");
         let source = temp.join("holiday photo.jpg");
         std::fs::write(&source, b"jpeg").expect("write source");
@@ -285,7 +285,7 @@ mod tests {
             false,
         )
         .unwrap_err();
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
     }
 
     /// #414: copy failing after target is made (storage full on phone) leaves no file.
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn a_failed_copy_leaves_no_partial_file() {
         let temp = std::env::temp_dir().join(format!("piirit-saver-cut-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
         std::fs::create_dir_all(&temp).expect("temp dir");
         let source = "/proc/self/mem";
         // Premise: plain copy fails and leaves target. Else this test proves nothing.
@@ -310,14 +310,14 @@ mod tests {
             .map(|entry| entry.expect("entry").file_name())
             .collect();
         assert!(left.is_empty(), "partial copy left: {left:?}");
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
     }
 
     /// Sender's name used; path-y name keeps last part.
     #[test]
     fn a_saved_file_takes_the_name_the_sender_gave_it() {
         let temp = std::env::temp_dir().join(format!("piirit-saver-named-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
         std::fs::create_dir_all(&temp).expect("temp dir");
         let blob = temp.join("5d41402abc4b2a76b9719d911017c592.pdf");
         std::fs::write(&blob, b"%PDF").expect("write blob");
@@ -392,6 +392,6 @@ mod tests {
         assert_eq!(plain_name(".."), None);
         assert_eq!(plain_name("dir/"), None);
         assert_eq!(plain_name(""), None);
-        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::remove_dir_all(&temp).ok();
     }
 }

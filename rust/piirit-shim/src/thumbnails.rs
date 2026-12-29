@@ -7,6 +7,8 @@
 use std::path::Path;
 use std::time::Duration;
 
+use deltachat_jsonrpc::log_to_stderr;
+
 /// Remove every thumbnail of `file`, gone or about to be.
 pub(crate) fn forget(file: &str) {
     if let Ok(cache) = crate::qr::cache_home() {
@@ -36,7 +38,7 @@ fn forget_in(thumbnails: &Path, file: &str) {
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&name) {
             if let Err(err) = std::fs::remove_file(entry.path()) {
-                eprintln!("piirit: removing a thumbnail: {err}");
+                log_to_stderr(format_args!("piirit: removing a thumbnail: {err}"));
             }
         }
     }
@@ -51,12 +53,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("piirit-thumbs-{}", std::process::id()));
         // `printf %s /blobs/ä.mp4 | sha1sum`
         let sum = "1bf11999025338b81910144d3a2305b350538bd8";
-        let folder = dir.join(&sum[..2]);
+        let folder = dir.join("1b");
         std::fs::create_dir_all(&folder).expect("folder");
         let other = format!(
             "{}{}",
-            &sum[..39],
-            if sum.ends_with('0') { '1' } else { '0' }
+            sum.strip_suffix('8').expect("the sum's last digit"),
+            '0'
         );
         for name in [
             format!("{sum}-256"),

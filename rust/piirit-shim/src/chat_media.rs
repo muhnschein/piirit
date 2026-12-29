@@ -750,9 +750,11 @@ fn placeholder(message_id: u32) -> MessageListItem {
     }
 }
 
-/// Row edits taking `old` ids to `new` in place: removals (indexes, back to front), then
-/// insertions (index, id; front to back). `None` when kept ids changed order: no such path.
-fn edits(old: &[u32], new: &[u32]) -> Option<(Vec<usize>, Vec<(usize, u32)>)> {
+/// Removals (indexes, back to front), then insertions (index, id; front to back).
+type RowEdits = (Vec<usize>, Vec<(usize, u32)>);
+
+/// Row edits taking `old` ids to `new` in place. `None` when kept ids changed order: no such path.
+fn edits(old: &[u32], new: &[u32]) -> Option<RowEdits> {
     let wanted: BTreeSet<u32> = new.iter().copied().collect();
     let removals: Vec<usize> = old
         .iter()

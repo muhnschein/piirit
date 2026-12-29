@@ -4,8 +4,9 @@
 
 use std::time::Duration;
 
+use piirit_shim::log_to_stderr;
+
 /// Start if env is whole seconds. Daemon thread: dies with process.
-#[allow(clippy::disallowed_methods)] // `sleep` = the log's period.
 pub fn start_from_env() {
     let Some(every) = std::env::var("PIIRIT_MEMORY_LOG")
         .ok()
@@ -16,21 +17,27 @@ pub fn start_from_env() {
     };
     let result = std::thread::Builder::new()
         .name("memory-log".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(every));
-            eprintln!("{}", report());
-        });
+        .spawn(move || log_forever(every));
     if result.is_err() {
-        eprintln!("memory: could not start the log thread");
+        log_to_stderr(format_args!("memory: could not start the log thread"));
+    }
+}
+
+/// Line every `every` seconds.
+#[allow(clippy::disallowed_methods)] // `sleep` = the log's period.
+fn log_forever(every: u64) -> ! {
+    loop {
+        std::thread::sleep(Duration::from_secs(every));
+        log_to_stderr(format_args!("{}", report()));
     }
 }
 
 /// One line: app and core resident size.
 fn report() -> String {
-    let app = resident_mib("self").map_or_else(|| "?".to_string(), |mib| format!("{mib} MiB"));
+    let app = resident_mib("self").map_or_else(|| "?".to_owned(), |mib| format!("{mib} MiB"));
     let core = piirit_shim::server_pid()
         .and_then(|pid| resident_mib(&pid.to_string()))
-        .map_or_else(|| "not running".to_string(), |mib| format!("{mib} MiB"));
+        .map_or_else(|| "not running".to_owned(), |mib| format!("{mib} MiB"));
     format!("memory: app {app} resident, core {core}")
 }
 

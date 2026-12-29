@@ -4,20 +4,6 @@
 //! Engine = shared lib loaded at run time (`build.rs`): one per CPU level, picked by what
 //! this CPU does. Runs on a thread of its own: pinned and lowered there, never caller's.
 
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
-
 mod windows;
 mod words;
 
@@ -1046,7 +1032,7 @@ mod tests {
     fn fake_sysfs(name: &str, cores: &[(&str, Option<&str>)]) -> std::path::PathBuf {
         let root =
             std::env::temp_dir().join(format!("piirit-speech-sysfs-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        std::fs::remove_dir_all(&root).ok();
         for (core, freq) in cores {
             let dir = root.join(core);
             std::fs::create_dir_all(&dir).unwrap();

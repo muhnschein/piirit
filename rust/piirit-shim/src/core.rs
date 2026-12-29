@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use deltachat_jsonrpc::{spawn_event_loop, CoreEvent, RpcClient};
+use deltachat_jsonrpc::{log_to_stderr, spawn_event_loop, CoreEvent, RpcClient};
 use qmetaobject::*;
 
 use crate::json;
@@ -150,7 +150,7 @@ fn forget_thumbnails(events: &[CoreEvent], lost: &tokio::sync::mpsc::UnboundedSe
     let mut gone: Vec<String> = Vec::new();
     for event in events {
         match json::str_at(&event.event, "kind") {
-            "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_string()),
+            "DeletedBlobFile" => gone.push(json::str_at(&event.event, "file").to_owned()),
             "MsgDeleted" | "ChatDeleted" => {
                 lost.send(event.context_id).ok();
             }
@@ -253,11 +253,11 @@ where
                 return path;
             }
         } else if let Some(path) = arg.strip_prefix("--rpc-server=") {
-            return path.to_string();
+            return path.to_owned();
         }
     }
     env.filter(|path| !path.is_empty())
-        .unwrap_or_else(|| BUNDLED_SERVER.to_string())
+        .unwrap_or_else(|| BUNDLED_SERVER.to_owned())
 }
 
 /// Server pid, `None` before start or after exit. For `PIIRIT_MEMORY_LOG`.
@@ -329,7 +329,9 @@ async fn sends_done(rpc: &RpcClient) {
         .await
         .is_err()
     {
-        eprintln!("piirit: a message was not stored in time; stopping the core anyway");
+        log_to_stderr(format_args!(
+            "piirit: a message was not stored in time; stopping the core anyway"
+        ));
         return;
     }
     let gone = async {
@@ -374,11 +376,13 @@ pub fn shutdown() -> bool {
             .await
             .is_ok();
         if !ended {
-            eprintln!("piirit: a call did not end in time; stopping the core anyway");
+            log_to_stderr(format_args!(
+                "piirit: a call did not end in time; stopping the core anyway"
+            ));
         }
         sends_done(&rpc).await;
         if let Err(err) = rpc.shutdown().await {
-            eprintln!("piirit: stopping the core: {err}");
+            log_to_stderr(format_args!("piirit: stopping the core: {err}"));
         }
         // Receiver gone only if wait gave up.
         done_tx.send(ended).ok();
@@ -686,7 +690,7 @@ impl DeltaChatCore {
         self.status = QString::from("starting");
         self.status_changed();
 
-        let stock = self.stock_strings.clone();
+        let stock = Arc::clone(&self.stock_strings);
         Self::spawn_server(QPointer::from(&*self), path, runtime, stock);
     }
 
@@ -706,11 +710,11 @@ impl DeltaChatCore {
                 Ok(rpc) => {
                     let (runtime, accounts, all) = {
                         let mut this_mut = this.borrow_mut();
-                        this_mut.rpc = Some(rpc.clone());
+                        this_mut.rpc = Some(Arc::clone(&rpc));
                         this_mut.status = QString::from("ready");
                         this_mut.server_started_at = Some(Instant::now());
                         this_mut.supervising = true;
-                        set_connection(this_mut.runtime.clone().map(|rt| (rpc.clone(), rt)));
+                        set_connection(this_mut.runtime.clone().map(|rt| (Arc::clone(&rpc), rt)));
                         (
                             this_mut.runtime.clone(),
                             this_mut.io_accounts.clone(),
@@ -812,7 +816,7 @@ impl DeltaChatCore {
                 let delay = restart_delay(this_mut.restart_attempt);
                 this_mut.restart_attempt = this_mut.restart_attempt.saturating_add(1);
                 this_mut.status = QString::from("reconnecting");
-                Some((delay, runtime, this_mut.stock_strings.clone()))
+                Some((delay, runtime, Arc::clone(&this_mut.stock_strings)))
             }
         };
         this.borrow().status_changed();
@@ -829,7 +833,7 @@ impl DeltaChatCore {
                 ptr.clone(),
                 path.clone(),
                 spawn_runtime.clone(),
-                stock.clone(),
+                Arc::clone(&stock),
             );
         });
         runtime.spawn_untracked(async move {
@@ -910,11 +914,11 @@ impl DeltaChatCore {
         if std::fs::create_dir_all(parent).is_ok() {
             // Failure leaves old dir intact.
             if let Err(err) = std::fs::rename(legacy, wanted) {
-                eprintln!(
+                log_to_stderr(format_args!(
                     "piirit: could not move the old profiles from {} to {}: {err}",
                     legacy.display(),
                     wanted.display()
-                );
+                ));
             }
         }
     }
@@ -941,11 +945,11 @@ impl DeltaChatCore {
             }
         });
         runtime.spawn_untracked(async move {
-            let (mut events, _handle) = spawn_event_loop(rpc.clone());
+            let (mut events, _handle) = spawn_event_loop(Arc::clone(&rpc));
             let (lost, losing) = tokio::sync::mpsc::unbounded_channel();
-            let cleaner = rpc.clone();
+            let cleaner = Arc::clone(&rpc);
             tokio::spawn(in_rounds(losing, move |accounts| {
-                forget_recent(cleaner.clone(), accounts)
+                forget_recent(Arc::clone(&cleaner), accounts)
             }));
             let mut arrived = Vec::new();
             while events.recv_many(&mut arrived, EVENT_BATCH_LIMIT).await > 0 {
@@ -972,12 +976,15 @@ impl DeltaChatCore {
     /// One event as signals: `core_event` for read kinds, typed signals for some.
     fn relay(&self, event: &CoreEvent) {
         let kind = match json::str_at(&event.event, "kind") {
-            "" => "Unknown".to_string(),
-            kind => kind.to_string(),
+            "" => "Unknown".to_owned(),
+            kind => kind.to_owned(),
         };
         if kind == "Error" {
             // Core's log line, no answer to anything asked: not for the reader.
-            eprintln!("piirit: core: {}", json::str_at(&event.event, "msg"));
+            log_to_stderr(format_args!(
+                "piirit: core: {}",
+                json::str_at(&event.event, "msg")
+            ));
         }
         if kind == "ConfigureProgress" {
             if let Some(permille) = json::u32_opt(&event.event, "progress") {
@@ -1180,7 +1187,7 @@ impl DeltaChatCore {
             let (sender, mut jobs) = tokio::sync::mpsc::unbounded_channel::<(ConfigJob, Working)>();
             runtime.spawn_untracked(async move {
                 while let Some((job, _working)) = jobs.recv().await {
-                    job(rpc.clone()).await;
+                    job(Arc::clone(&rpc)).await;
                 }
             });
             *lane = Some(sender);
@@ -1257,7 +1264,7 @@ impl DeltaChatCore {
                         .call::<_, ()>("set_config", (account_id, key, Some(value.clone())))
                         .await
                     {
-                        eprintln!("piirit: set_config {key}: {err:#}");
+                        log_to_stderr(format_args!("piirit: set_config {key}: {err:#}"));
                         failed((account_id, err.to_string()));
                     }
                 }
@@ -1398,7 +1405,7 @@ impl DeltaChatCore {
         });
         runtime.spawn(async move {
             if let Err(err) = rpc.call::<_, ()>("select_account", (account_id,)).await {
-                eprintln!("piirit: select_account: {err:#}");
+                log_to_stderr(format_args!("piirit: select_account: {err:#}"));
                 failed(err.to_string());
             }
         });
@@ -1674,8 +1681,8 @@ impl DeltaChatCore {
             match result {
                 Ok(qr) => {
                     let kind = match json::str_at(&qr, "kind") {
-                        "" => "unknown".to_string(),
-                        kind => kind.to_string(),
+                        "" => "unknown".to_owned(),
+                        kind => kind.to_owned(),
                     };
                     let payload = serde_json::to_string(&qr).unwrap_or_default();
                     this.borrow()
@@ -1739,7 +1746,9 @@ impl DeltaChatCore {
                     if let Some((rpc, runtime)) = this.borrow().connection() {
                         runtime.spawn(async move {
                             if let Err(err) = start_io(&rpc, Some(account_id)).await {
-                                eprintln!("piirit: starting IO for a restored profile: {err}");
+                                log_to_stderr(format_args!(
+                                    "piirit: starting IO for a restored profile: {err}"
+                                ));
                             }
                         });
                     }
@@ -1781,7 +1790,7 @@ impl DeltaChatCore {
         let Some((rpc, runtime)) = self.connection() else {
             return;
         };
-        let stock = self.stock_strings.clone();
+        let stock = Arc::clone(&self.stock_strings);
         runtime.spawn(async move {
             send_stock_strings(&rpc, &stock).await;
         });
@@ -1812,7 +1821,7 @@ fn core_version_of(info: &str) -> String {
     serde_json::from_str::<BTreeMap<String, String>>(info)
         .ok()
         .and_then(|map| map.get("deltachat_core_version").cloned())
-        .map(|version| version.trim_start_matches('v').to_string())
+        .map(|version| version.trim_start_matches('v').to_owned())
         .unwrap_or_default()
 }
 
@@ -1839,7 +1848,9 @@ async fn send_stock_strings(rpc: &RpcClient, stock: &StockStrings) {
         return;
     }
     if let Err(err) = rpc.call::<_, ()>("set_stock_strings", (strings,)).await {
-        eprintln!("piirit: the core refused the stock strings: {err:#}");
+        log_to_stderr(format_args!(
+            "piirit: the core refused the stock strings: {err:#}"
+        ));
     }
 }
 
@@ -1871,7 +1882,7 @@ pub(crate) async fn own_address(rpc: &RpcClient, account_id: u32) -> Option<Stri
     rpc.call::<_, serde_json::Value>("get_contact", (account_id, 1_u32))
         .await
         .ok()
-        .map(|contact| json::str_at(&contact, "address").to_string())
+        .map(|contact| json::str_at(&contact, "address").to_owned())
         .filter(|addr| !addr.is_empty())
 }
 

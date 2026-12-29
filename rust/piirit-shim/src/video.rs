@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use deltachat_jsonrpc::log_to_stderr;
 use piirit_video::{Outcome, Target};
 use qmetaobject::*;
 
@@ -64,7 +65,7 @@ fn recoded_path() -> Result<PathBuf, String> {
     let dir = cache_file(&format!("{RECODED_DIR}/.keep"))?
         .parent()
         .map(Path::to_path_buf)
-        .ok_or_else(|| "no cache directory".to_string())?;
+        .ok_or_else(|| "no cache directory".to_owned())?;
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
     Ok(dir.join(format!("video-{}-{number}.mp4", std::process::id())))
 }
@@ -77,7 +78,10 @@ pub(crate) fn discard(path: &str) {
     let path = Path::new(path);
     if path.parent() == dir.parent() && path.file_name().is_some() {
         if let Err(err) = std::fs::remove_file(path) {
-            eprintln!("piirit: removing recoded video {}: {err}", path.display());
+            log_to_stderr(format_args!(
+                "piirit: removing recoded video {}: {err}",
+                path.display()
+            ));
         }
     }
 }
@@ -270,7 +274,7 @@ mod tests {
         std::fs::write(&picked, b"the reader's own video").expect("write");
         discard(&picked.to_string_lossy());
         assert!(picked.exists(), "a picked file is the reader's, not ours");
-        let _ = std::fs::remove_file(&picked);
+        std::fs::remove_file(&picked).ok();
     }
 
     #[test]
@@ -292,6 +296,6 @@ mod tests {
         assert_eq!(display_turn(&text.to_string_lossy()), 0);
         assert_eq!(display_turn(&dir.join("missing.mp4").to_string_lossy()), 0);
         assert_eq!(display_turn(""), 0);
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

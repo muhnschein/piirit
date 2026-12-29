@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpp::cpp;
+use deltachat_jsonrpc::log_to_stderr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pref {
@@ -96,17 +97,25 @@ fn initialize() {
         return;
     }
     let Some(dir) = profile_dir() else {
-        eprintln!("piirit: web profile: no HOME, engine keeps its default");
+        log_to_stderr(format_args!(
+            "piirit: web profile: no HOME, engine keeps its default"
+        ));
         return;
     };
     let Some(text) = dir.to_str() else {
-        eprintln!("piirit: web profile: {}: not UTF-8", dir.display());
+        log_to_stderr(format_args!(
+            "piirit: web profile: {}: not UTF-8",
+            dir.display()
+        ));
         return;
     };
     let path = qmetaobject::QString::from(text);
     let fresh = !dir.exists();
     if let Err(err) = std::fs::create_dir_all(&dir) {
-        eprintln!("piirit: web profile: {}: {err}", dir.display());
+        log_to_stderr(format_args!(
+            "piirit: web profile: {}: {err}",
+            dir.display()
+        ));
         return;
     }
     // SAFETY: `init` is symbol above, of that signature; `path` lives across call, engine
@@ -180,7 +189,10 @@ async fn read_apps(file: &std::path::Path) -> Option<Vec<(u32, u32)>> {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(err) => {
-            eprintln!("piirit: web profile: {}: {err}", file.display());
+            log_to_stderr(format_args!(
+                "piirit: web profile: {}: {err}",
+                file.display()
+            ));
             return None;
         }
     };
@@ -211,7 +223,10 @@ async fn write_apps(file: &std::path::Path, apps: &[(u32, u32)]) {
         tokio::fs::rename(&aside, file).await
     };
     if let Err(err) = written.await {
-        eprintln!("piirit: web profile: {}: {err}", file.display());
+        log_to_stderr(format_args!(
+            "piirit: web profile: {}: {err}",
+            file.display()
+        ));
     }
 }
 
