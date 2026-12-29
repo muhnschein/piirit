@@ -1,8 +1,7 @@
 //! What reader is told when something fails: core's own message, or words for shim's reason.
 //! No program names, numbers, paths.
 
-// Qt harness: see qml_voice.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -81,15 +80,12 @@ const PROBE_QML: &str = r"
 fn the_reader_is_told_in_plain_words() {
     let temp = common::temp_tree("error-words");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -102,41 +98,43 @@ fn the_reader_is_told_in_plain_words() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        let result = (*engine_ptr).invoke_method(name.into(), args);
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        let result = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(result)
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let mut told = (String::new(), String::new());
-    let told_ptr: *mut (String, String) = std::ptr::addr_of_mut!(told);
-    let mut on_pages = Vec::new();
-    let on_pages_ptr: *mut Vec<String> = std::ptr::addr_of_mut!(on_pages);
+    let told = common::Shared::cell((String::new(), String::new()));
+    let told_handle = told.handle();
+    let on_pages = common::Shared::cell(Vec::new());
+    let on_pages_handle = on_pages.handle();
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         let page = QString::from(common::page_url("ProfileSetupPage.qml"));
         let banner = QString::from(common::component_url("Banner.qml"));
         call("fail", &[page.into(), banner.into()]);
     });
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         let now = (call("profileSaid", &[]), call("said", &[]));
         let done = (!now.0.is_empty() && now.1.matches('|').count() == 12) || last;
         if done {
-            *told_ptr = now;
+            told_handle.set(now);
             for (page, label) in [
                 ("RestoreProfilePage.qml", "errorLabel"),
                 ("WebxdcPage.qml", "webxdcWaiting"),
             ] {
                 let page = QString::from(common::page_url(page));
-                (*on_pages_ptr).push(call("onPage", &[page.into(), QString::from(label).into()]));
+                on_pages_handle.push(call("onPage", &[page.into(), QString::from(label).into()]));
             }
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });
     plan.run();
     engine.exec();
+    let on_pages = on_pages.take();
+    let told = told.take();
 
     assert_eq!(
         on_pages,

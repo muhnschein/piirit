@@ -5,8 +5,9 @@
 //! `ConversationList.qml` vs stub Silica, with stand-ins for app's `Transcriber` and each
 //! message's `Transcript` (shim's are stubs until store lands): drives every state.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -165,23 +166,20 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_voice_message_draws_and_offers_its_own_transcript() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -196,14 +194,14 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
 
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = QString::from(common::component_url("ConversationList.qml"));
         common::record(&s, "load", call!("load", url));
     });
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "voice-for", call!("transcriptOf", 0));
         common::record(&s, "music-for", call!("transcriptOf", 1));
         common::record(&s, "voice-bubble", call!("bubble", 0));
@@ -328,14 +326,14 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         // On again: made afresh.
         call!("setEnabled", true);
         common::record(&s, "on-for", call!("transcriptOf", 0));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
@@ -351,18 +349,18 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     );
     assert_eq!(
         (value("voice-bubble"), value("music-bubble")),
-        ("-|Transcribe".to_string(), "-|song.mp3".to_string()),
+        ("-|Transcribe".to_owned(), "-|song.mp3".to_owned()),
         "the voice bubble does not offer Transcribe, or music does. {context}"
     );
     assert_eq!(
         (value("none-copy"), value("none-transcribe")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "before any transcript, the menu should offer Transcribe and not Copy transcript. \
          {context}"
     );
     assert_eq!(
         (value("music-copy"), value("music-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a music file's menu offers transcription. {context}"
     );
     assert_eq!(
@@ -377,26 +375,23 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     );
     assert_eq!(
         (value("manual-copy"), value("manual-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a voice message already queued by a tap still offers Transcribe. {context}"
     );
     assert_eq!(
         (value("running-copy"), value("running-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a voice message being transcribed offers to copy or start again. {context}"
     );
     assert_eq!(
         (value("manual-bubble"), value("manual-asked")),
-        ("-|Waiting…".to_string(), "cancel:21;".to_string()),
+        ("-|Waiting…".to_owned(), "cancel:21;".to_owned()),
         "a voice message queued by a tap does not say it waits, or a tap does not take it \
          back. {context}"
     );
     assert_eq!(
         (value("queued-bubble"), value("queued-asked")),
-        (
-            "-|Transcribe".to_string(),
-            "transcribe:21:false;".to_string()
-        ),
+        ("-|Transcribe".to_owned(), "transcribe:21:false;".to_owned()),
         "a voice message queued on its own does not offer to run now. {context}"
     );
     assert_eq!(
@@ -407,8 +402,8 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     assert_eq!(
         (value("nomodel-bubble"), value("nomodel-asked")),
         (
-            "The speech model could not be downloaded.|Try again".to_string(),
-            "model;".to_string()
+            "The speech model could not be downloaded.|Try again".to_owned(),
+            "model;".to_owned()
         ),
         "Try again does not fetch the model, or asks for the message once more. {context}"
     );
@@ -430,8 +425,8 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     assert_eq!(
         (value("other-selected"), value("other-selected-asked")),
         (
-            "Transcribe in English, Deutsch".to_string(),
-            "selected:21;".to_string()
+            "Transcribe in English, Deutsch".to_owned(),
+            "selected:21;".to_owned()
         ),
         "a refused voice message's bubble does not offer the selected languages. {context}"
     );
@@ -442,9 +437,9 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             value("other-item-asked")
         ),
         (
-            "true".to_string(),
-            "Transcribe in English, Deutsch".to_string(),
-            "selected:21;".to_string()
+            "true".to_owned(),
+            "Transcribe in English, Deutsch".to_owned(),
+            "selected:21;".to_owned()
         ),
         "a refused voice message's menu does not offer the selected languages. {context}"
     );
@@ -455,22 +450,22 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             value("misread-asked")
         ),
         (
-            "true".to_string(),
-            "true".to_string(),
-            "selected:21;".to_string()
+            "true".to_owned(),
+            "true".to_owned(),
+            "selected:21;".to_owned()
         ),
         "a voice message read in a language not selected cannot be read again in a selected \
          one. {context}"
     );
     assert_eq!(
         (value("failed-copy"), value("failed-transcribe")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "a failed voice message does not offer Transcribe again, or offers Copy \
          transcript. {context}"
     );
     assert_eq!(
         (value("done-copy"), value("done-transcribe")),
-        ("true".to_string(), "false".to_string()),
+        ("true".to_owned(), "false".to_owned()),
         "a transcribed voice message does not offer Copy transcript, or still offers \
          Transcribe. {context}"
     );
@@ -487,10 +482,10 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             value("off-transcribe")
         ),
         (
-            "none".to_string(),
-            "-|-".to_string(),
-            "false".to_string(),
-            "false".to_string()
+            "none".to_owned(),
+            "-|-".to_owned(),
+            "false".to_owned(),
+            "false".to_owned()
         ),
         "with transcription off a voice message still shows or offers a transcript. {context}"
     );

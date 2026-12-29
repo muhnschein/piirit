@@ -1,8 +1,9 @@
 //! Message that arrived late stands above ones already read: line and `late_from` name it, and its
 //! read receipt waits till it was on screen.
 
-// Qt harness: see unread_mark.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -54,54 +55,50 @@ fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> 
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let arrival = temp.join("arrival");
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Messages 1 to 30: 2 is fresh, 3 to 30 are read.
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
-        std::env::set_var("PIIRIT_FAKE_LATE_ARRIVAL", &arrival);
-        for (key, value) in env {
-            std::env::set_var(key, value);
-        }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Messages 1 to 30: 2 is fresh, 3 to 30 are read.
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
+    std::env::set_var("PIIRIT_FAKE_LATE_ARRIVAL", &arrival);
+    for (key, value) in env {
+        std::env::set_var(key, value);
     }
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let reports: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let reports: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     let mut plan = common::Plan::default();
-    let before = std::rc::Rc::new(std::cell::Cell::new(0));
+    let before = Rc::new(std::cell::Cell::new(0));
     for step in steps.iter().copied() {
         let arrival = arrival.clone();
-        // SAFETY for both blocks: fire only inside `exec()` on this thread; engine outlives it.
-        plan.after(1, move || unsafe {
+        plan.after(1, move || {
             if let Some(below) = step.strip_prefix("arrive ") {
                 // Whole at once: core watches for it.
                 let part = arrival.with_extension("part");
                 std::fs::write(&part, below).expect("write the arrival file");
                 std::fs::rename(&part, &arrival).expect("drop the arrival file");
             } else {
-                (*engine_ptr).invoke_method(step.into(), &[]);
+                engine_handle.invoke_method(step.into(), &[]);
             }
         });
         if step.starts_with("arrive") {
             // Core looks for the file on its own clock.
-            plan.until(1, 30, move |last| unsafe {
-                let there = (*engine_ptr).invoke_method("arrived".into(), &[]);
+            plan.until(1, 30, move |last| {
+                let there = engine_handle.invoke_method("arrived".into(), &[]);
                 last || bool::from_qvariant(there).unwrap_or_default()
             });
         }
-        let (journal, reports, before) = (journal.clone(), reports.clone(), before.clone());
-        plan.after(1, move || unsafe {
-            let report = (*engine_ptr).invoke_method("report".into(), &[]);
+        let (journal, reports, before) = (journal.clone(), Rc::clone(&reports), Rc::clone(&before));
+        plan.after(1, move || {
+            let report = engine_handle.invoke_method("report".into(), &[]);
             let report = QString::from_qvariant(report).unwrap_or_default();
             let marks = noticed(&journal);
             let badge = if marks > before.replace(marks) {
@@ -114,7 +111,7 @@ fn run(name: &str, env: &[(&str, &str)], steps: &[&'static str]) -> Vec<String> 
                 .push(format!("{step}: {report}{}{badge}", receipts(&journal)));
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let reports = reports.borrow().clone();
@@ -337,51 +334,47 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let hold = temp.join("hold");
     std::fs::write(&hold, r#""get_fresh_msg_cnt""#).expect("write the hold file");
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-        // 101 to 125 unread; 101 to 105 filled only once the view asks.
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "125");
-        std::env::set_var("PIIRIT_FAKE_READ_UP_TO", "100");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    // 101 to 125 unread; 101 to 105 filled only once the view asks.
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "125");
+    std::env::set_var("PIIRIT_FAKE_READ_UP_TO", "100");
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let early = std::rc::Rc::new(std::cell::Cell::new(false));
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let early = Rc::new(std::cell::Cell::new(false));
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()` on this thread; pointees outlive it.
-    plan.until(1, 30, move |last| unsafe {
-        let up = common::ready(&*core_ptr) || last;
+    plan.until(1, 30, move |last| {
+        let up = common::ready(&core_handle.get()) || last;
         if up {
-            (*engine_ptr).invoke_method("open".into(), &[]);
+            engine_handle.invoke_method("open".into(), &[]);
         }
         up
     });
     let has = |journal: &std::path::Path, method: &str| {
         common::methods(journal).iter().any(|name| name == method)
     };
-    let (asked, marked) = (journal.clone(), early.clone());
+    let (asked, marked) = (journal.clone(), Rc::clone(&early));
     let mut looks = 0;
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         looks += i32::from(has(&asked, "get_fresh_msg_cnt"));
         // View fills its rows, reader reaches the end; last look: what that sent is in the journal.
         match looks {
             1 => {
-                (*engine_ptr).invoke_method("atEnd".into(), &[]);
+                engine_handle.invoke_method("atEnd".into(), &[]);
             }
             2 => {
-                (*engine_ptr).invoke_method("reachEnd".into(), &[]);
+                engine_handle.invoke_method("reachEnd".into(), &[]);
             }
             _ => {}
         }
@@ -393,10 +386,10 @@ fn nothing_is_marked_read_before_the_unread_ones_are_known() {
         true
     });
     let asked = journal.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let done = has(&asked, "marknoticed_chat") || last;
         if done {
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });

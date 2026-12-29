@@ -150,7 +150,7 @@ async fn send_file(
                 chat_id,
                 Option::<String>::None,
                 Some(path.to_string_lossy().into_owned()),
-                Some(name.to_string()),
+                Some(name.to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -284,7 +284,7 @@ fn loopback_mailbox() -> (u16, u16) {
             Some("QUIT") => "221 bye\r\n",
             _ => "250 ok\r\n",
         }
-        .to_string()
+        .to_owned()
     });
     (imap, smtp)
 }
@@ -360,7 +360,7 @@ fn pinned_core_version() -> String {
         .find_map(|line| line.strip_prefix("VERSION=\""))
         .and_then(|rest| rest.strip_suffix('"'))
         .unwrap_or_else(|| panic!("scripts/fetch-rpc-server.sh has no VERSION=\"...\" line"))
-        .to_string()
+        .to_owned()
 }
 
 fn real_server() -> Option<String> {
@@ -488,7 +488,7 @@ async fn offline_round_trip_against_real_core() {
     assert_eq!(name.as_deref(), Some("Piirit Test"));
 
     // Start event stream before anything emits one.
-    let (mut events, handle) = spawn_event_loop(client.clone());
+    let (mut events, handle) = spawn_event_loop(Arc::clone(&client));
 
     // Draft emits MsgsChanged: proves event delivery end to end.
     let contact_id: u32 = client
@@ -618,7 +618,7 @@ async fn offline_round_trip_against_real_core() {
     );
 
     // Reader's language replaces "Draft" via `set_stock_strings` (id 3). Restored after.
-    let stock = |text: &str| std::collections::BTreeMap::from([(3_u32, text.to_string())]);
+    let stock = |text: &str| std::collections::BTreeMap::from([(3_u32, text.to_owned())]);
     client
         .call::<_, ()>("set_stock_strings", (stock("Entwurf"),))
         .await
@@ -737,7 +737,7 @@ async fn offline_round_trip_against_real_core() {
     );
     // Description: stored as typed, less outer whitespace; empty clears.
     let description = |text: &'static str| {
-        let client = client.clone();
+        let client = Arc::clone(&client);
         async move {
             client
                 .call::<_, ()>("set_chat_description", (account_id, group_chat_id, text))
@@ -1007,7 +1007,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Some("a reply"),
                 Some(attachment.to_string_lossy().into_owned()),
-                Some("note.txt".to_string()),
+                Some("note.txt".to_owned()),
                 Option::<(f64, f64)>::None,
                 // Quote first message.
                 Some(first),
@@ -1145,7 +1145,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(picture.to_string_lossy().into_owned()),
-                Some("dot.png".to_string()),
+                Some("dot.png".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -1593,7 +1593,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(app_file.to_string_lossy().into_owned()),
-                Some("checkers.xdc".to_string()),
+                Some("checkers.xdc".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -1691,7 +1691,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(broken_file.to_string_lossy().into_owned()),
-                Some("broken.xdc".to_string()),
+                Some("broken.xdc".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -2618,7 +2618,7 @@ async fn own_address(client: &RpcClient, account: u32) -> String {
         .get("address")
         .and_then(Value::as_str)
         .unwrap_or_else(|| panic!("own contact without an address: {contact:?}"))
-        .to_string()
+        .to_owned()
 }
 
 /// Profile relays, as profile page and duplicate check read them. Three loopback relays.
@@ -2633,7 +2633,7 @@ async fn relays_listed_as_added(client: &RpcClient, account: u32, addrs: &[&str]
                     .get("addr")
                     .and_then(Value::as_str)
                     .unwrap_or_else(|| panic!("a transport without an addr: {transport:?}"))
-                    .to_string()
+                    .to_owned()
             })
             .collect()
     };

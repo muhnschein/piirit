@@ -4,8 +4,7 @@
 //! opens carrying them, once: chat already open takes them on its page. Bus is a stub: whether
 //! phone offers app is a device question (`docs/HARBOUR.md`).
 
-// Qt harness: see qml_startup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -176,12 +175,9 @@ fn what_is_shared_reaches_the_chat_the_reader_picks() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
 
     piirit_shim::register_qml_types();
 

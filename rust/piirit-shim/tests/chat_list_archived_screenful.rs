@@ -1,8 +1,7 @@
 //! Archived turned on: screen's rows come first, as on first load. Core builds items one by
 //! one; a long archive at once leaves the tap unanswered until the last is built.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -40,20 +39,17 @@ fn a_long_archive_shows_its_first_screenful_before_the_rest() {
     )
     .expect("write the hold file");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // 31 archived chats: 3, 301..=330. Ordinary: 1, 2.
-        std::env::set_var("PIIRIT_FAKE_MANY_ARCHIVED", "30");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // 31 archived chats: 3, 301..=330. Ordinary: 1, 2.
+    std::env::set_var("PIIRIT_FAKE_MANY_ARCHIVED", "30");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -61,55 +57,55 @@ fn a_long_archive_shows_its_first_screenful_before_the_rest() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {
-            QString::from_qvariant((*engine_ptr).invoke_method($name.into(), &[]))
+            QString::from_qvariant(engine_handle.invoke_method($name.into(), &[]))
                 .map(|text| text.to_string())
                 .unwrap_or_default()
         };
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only inside `exec()`; `engine`, `core_box`, `steps` outlive it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != "2" && !last {
             return false;
         }
-        (*steps_ptr).push(("ordinary-count", call!("count")));
-        (*engine_ptr).invoke_method("archive".into(), &[]);
+        steps_handle.push(("ordinary-count", call!("count")));
+        engine_handle.invoke_method("archive".into(), &[]);
         true
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != "20" && !last {
             return false;
         }
-        (*steps_ptr).push(("early-count", call!("count")));
-        (*steps_ptr).push(("early-first", call!("first")));
+        steps_handle.push(("early-count", call!("count")));
+        steps_handle.push(("early-first", call!("first")));
         std::fs::remove_file(&hold).ok();
         true
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != "31" && !last {
             return false;
         }
-        (*steps_ptr).push(("count", call!("count")));
-        (*steps_ptr).push(("first", call!("first")));
-        (*engine_ptr).quit();
+        steps_handle.push(("count", call!("count")));
+        steps_handle.push(("first", call!("first")));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let calls = common::calls(&journal);
     let fetches: Vec<usize> = calls

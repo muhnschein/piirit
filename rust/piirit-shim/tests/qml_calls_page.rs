@@ -6,8 +6,7 @@
 //! tap on a still-ringing call takes it up, not calls back. Row shown only while calls are on:
 //! `qml_contact_page.rs`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -97,19 +96,16 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "300");
-        std::env::set_var("TZ", "UTC");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "300");
+    std::env::set_var("TZ", "UTC");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -121,13 +117,13 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -138,16 +134,13 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
-    // SAFETY for every block: fire only while `exec()` runs on this thread; all they
-
     let mut plan = common::Plan::default();
 
-    // point at outlives it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // No setting written first: calls on for everybody, as in reference clients (#119).
         record!(
             "load",
@@ -156,7 +149,7 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
     });
 
     // Call rings when fake core's timer fires: wait for its row, filled (message read after).
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let row = call!("rowSays");
         if (row == "no row" || row.starts_with('|')) && !last {
             return false;
@@ -197,12 +190,13 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
         record!("video-call", call!("tap", QString::from("videoCallAction")));
         record!("call", call!("tap", QString::from("callAction")));
         record!("after-call", call!("tapRow"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

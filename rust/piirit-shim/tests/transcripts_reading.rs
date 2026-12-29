@@ -3,10 +3,10 @@
 //! Checked: refused as another. Detected: read (no words from this model). Selected: engine
 //! asked for that one, which fails. Earlier transcript outlives both.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::Path;
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -89,23 +89,20 @@ fn run(
         store.put(earlier).expect("earlier transcript");
     }
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_VOICE_FILE", whisper.join("samples/jfk.wav"));
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", piirit_speech::BUILT_LIBS);
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", bytes.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_VOICE_FILE", whisper.join("samples/jfk.wav"));
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", piirit_speech::BUILT_LIBS);
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", bytes.to_string());
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
@@ -113,21 +110,20 @@ fn run(
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let report = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("report".into(), &[]))
+    let report = move || {
+        QString::from_qvariant(engine_handle.invoke_method("report".into(), &[]))
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
 
     let mut plan = common::Plan::default();
     plan.after(1, move || act(first));
     for &(label, wanted, next) in expected {
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.until(1, 20, move |last| {
             let now = report();
             if now.to_string() != wanted && !last {
@@ -135,7 +131,7 @@ fn run(
             }
             common::record(&s, label, now);
             if next == "quit" {
-                unsafe { (*engine_ptr).quit() };
+                engine_handle.quit();
             } else {
                 act(next);
             }

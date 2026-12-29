@@ -1,7 +1,8 @@
 //! Saved Messages names who wrote a copied message, as a group does.
 
-// Qt harness: see qml_pinned_self_talk.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -52,16 +53,13 @@ fn a_copy_in_saved_messages_names_its_sender() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -71,21 +69,21 @@ fn a_copy_in_saved_messages_names_its_sender() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
     let mut plan = common::Plan::default();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
     });
-    let recorded = steps.clone();
-    plan.until(1, 30, move |last| unsafe {
-        let copy = QString::from_qvariant((*engine_ptr).invoke_method("copy".into(), &[]))
+    let recorded = Rc::clone(&steps);
+    plan.until(1, 30, move |last| {
+        let copy = QString::from_qvariant(engine_handle.invoke_method("copy".into(), &[]))
             .unwrap_or_default();
         let done = !copy.to_string().is_empty();
         if done || last {
             common::record(&recorded, "copy", copy);
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });

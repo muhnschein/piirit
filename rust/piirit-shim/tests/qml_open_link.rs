@@ -4,9 +4,9 @@
 //!
 //! Opening reads back from Qt's own log: offscreen platform opens nothing, says what it was asked.
 
-// Qt harness: see qml_voice.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
+use std::rc::Rc;
 use std::sync::Mutex;
 
 use piirit_shim::DeltaChatCore;
@@ -33,7 +33,7 @@ fn opened() -> Vec<String> {
                 .iter()
                 .filter_map(|line| line.split("openUrl() for '").nth(1))
                 .filter_map(|rest| rest.split('\'').next())
-                .map(str::to_string)
+                .map(str::to_owned)
                 .collect()
         })
         .unwrap_or_default()
@@ -96,16 +96,13 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
     let temp = common::temp_tree("open-link");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     install_message_handler(Some(keep_message));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -116,24 +113,24 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     let asked = "piirit-ask:https://evil.example/login";
     let direct = "https://example.org/a";
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Bubble.
         record!(
             "bubble",
@@ -204,10 +201,11 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
         record!("dialog-unopened", opened().join(","));
         record!("dialog-accept", call!("accept"));
         record!("dialog-opened", opened().join(","));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -223,8 +221,8 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
     assert_eq!(
         (value("bubble-asked-push"), value("page-asked-push")),
         (
-            "OpenLinkDialog.qml(https://evil.example/login)|".to_string(),
-            "OpenLinkDialog.qml(https://evil.example/login)|".to_string()
+            "OpenLinkDialog.qml(https://evil.example/login)|".to_owned(),
+            "OpenLinkDialog.qml(https://evil.example/login)|".to_owned()
         ),
         "a labelled link did not ask first with its real address. {context}"
     );
@@ -237,7 +235,7 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
         ),
         (
             String::new(),
-            direct.to_string(),
+            direct.to_owned(),
             String::new(),
             format!("{direct},{direct}")
         ),
@@ -250,10 +248,10 @@ fn a_labelled_link_shows_its_address_before_it_opens() {
             value("dialog-question")
         ),
         (
-            "https://evil.example/login".to_string(),
+            "https://evil.example/login".to_owned(),
             // Text.PlainText.
-            "0".to_string(),
-            "Do you want to open this link?".to_string()
+            "0".to_owned(),
+            "Do you want to open this link?".to_owned()
         ),
         "the dialog does not show the real address as plain text. {context}"
     );
@@ -302,15 +300,12 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
     let temp = common::temp_tree("open-link-qt");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(LINKS_QML));
     core_box
@@ -345,21 +340,21 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
             "piirit-ask:https://bank.example:a@evil.example/",
         ),
     ];
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let tapped: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let tapped: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     let mut plan = common::Plan::default();
     // One at a time: model takes no send while one is out.
     for (sent, _) in cases {
-        plan.after(1, move || unsafe {
-            (*engine_ptr).invoke_method("send".into(), &[QVariant::from(QString::from(sent))]);
+        plan.after(1, move || {
+            engine_handle.invoke_method("send".into(), &[QVariant::from(QString::from(sent))]);
         });
     }
-    let seen = tapped.clone();
-    plan.until(1, 30, move |last| unsafe {
+    let seen = Rc::clone(&tapped);
+    plan.until(1, 30, move |last| {
         let links: Vec<String> = cases
             .iter()
             .map(|(sent, _)| {
-                let result = (*engine_ptr)
+                let result = engine_handle
                     .invoke_method("tapped".into(), &[QVariant::from(QString::from(*sent))]);
                 QString::from_qvariant(result)
                     .map(|value| value.to_string())
@@ -369,14 +364,14 @@ fn qt_takes_the_address_the_message_gave_and_no_other() {
         let done = !links.iter().any(|link| link == "missing");
         if done || last {
             *seen.borrow_mut() = links;
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });
     plan.run();
     engine.exec();
 
-    let want: Vec<String> = cases.iter().map(|(_, link)| (*link).to_string()).collect();
+    let want: Vec<String> = cases.iter().map(|(_, link)| (*link).to_owned()).collect();
     assert_eq!(
         *tapped.borrow(),
         want,
@@ -425,11 +420,8 @@ const HOST_QML: &str = r"
 
 #[test]
 fn the_host_a_link_opens_is_on_the_dialogs_first_screen() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -448,7 +440,7 @@ fn the_host_a_link_opens_is_on_the_dialogs_first_screen() {
             .unwrap_or_default()
     };
     assert_eq!(loaded, "ok");
-    let mut call = |name: &str, arg: &str| {
+    let call = |name: &str, arg: &str| {
         let args = [QVariant::from(QString::from(arg))];
         let args: &[QVariant] = if arg.is_empty() { &[] } else { &args };
         QString::from_qvariant(engine.invoke_method(name.into(), args))
@@ -527,7 +519,7 @@ fn the_host_a_link_opens_is_on_the_dialogs_first_screen() {
         .collect();
     let want: Vec<(&str, String)> = cases
         .iter()
-        .map(|(address, host)| (*address, (*host).to_string()))
+        .map(|(address, host)| (*address, (*host).to_owned()))
         .collect();
     assert_eq!(got, want, "the host shown is not the one the link opens");
 }

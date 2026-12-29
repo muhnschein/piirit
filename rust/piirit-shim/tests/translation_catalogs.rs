@@ -30,12 +30,12 @@ fn read_catalog(text: &str) -> (BTreeSet<(String, String)>, Vec<String>) {
             .strip_prefix("<name>")
             .and_then(|rest| rest.strip_suffix("</name>"))
         {
-            context = name.to_string();
+            name.clone_into(&mut context);
         } else if let Some(text) = line
             .strip_prefix("<source>")
             .and_then(|rest| rest.strip_suffix("</source>"))
         {
-            source = text.to_string();
+            text.clone_into(&mut source);
             sources.insert((context.clone(), source.clone()));
         } else if line.starts_with("<translation type=\"unfinished\"") {
             unfinished.push(format!("{context}: {source}"));
@@ -252,7 +252,7 @@ fn entries() -> Vec<Entry> {
                 }
                 entries.push(Entry {
                     catalog: catalog.clone(),
-                    context: context.to_string(),
+                    context: context.to_owned(),
                     source,
                     translation,
                 });
@@ -355,7 +355,7 @@ fn every_translation_keeps_the_sites_of_its_source() {
                     .take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '-')
                     .collect::<String>()
                     .trim_end_matches('.')
-                    .to_string()
+                    .to_owned()
             })
             .collect()
     };

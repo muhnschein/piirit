@@ -4,12 +4,7 @@
 //! hint appears under Cancel at 4th second; at deadline, time-out with relay name and way back;
 //! Cancel on a second attempt (begun while core on first) stops and goes back.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params match dispatcher; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -58,7 +53,7 @@ impl PageStackProbe {
 
     fn name(page: &QString) -> String {
         let page = page.to_string();
-        page.rsplit('/').next().unwrap_or(&page).to_string()
+        page.rsplit('/').next().unwrap_or(&page).to_owned()
     }
 
     fn push(&mut self, page: QString, _properties: QVariantMap) {
@@ -128,19 +123,16 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     std::fs::write(temp.join("slow-gate"), "").expect("write the gate file");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Relay that does not answer while watched: gate never removed.
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", temp.join("slow-gate"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Relay that does not answer while watched: gate never removed.
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", temp.join("slow-gate"));
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -163,17 +155,14 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
-    // SAFETY: callbacks run only inside `exec()`; `engine` outlives them.
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
@@ -181,7 +170,7 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
     let mut plan = common::Plan::default();
 
     // 1s: page on screen asks slow relay.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -197,7 +186,7 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
 
     // Slow call open from here on: steps time against page's own timers, not core.
     // 2s: waiting, nothing said yet.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after_busy(1, move || {
         common::record(&s, "early-busy", call!("pageProperty", "busy"));
         common::record(&s, "early-hint", call!("get", "slowHint", "visible"));
@@ -205,14 +194,14 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
     });
 
     // 6s: fourth second passed.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after_busy(4, move || {
         common::record(&s, "hint", call!("get", "slowHint", "visible"));
         common::record(&s, "still-busy", call!("pageProperty", "busy"));
     });
 
     // 8s: deadline passed at seven.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 30, move |last| {
         if call!("pageProperty", "busy").to_string() != "false" && !last {
             return false;
@@ -226,7 +215,7 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
     });
 
     // 9s: second attempt, core still on first.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after_busy(1, move || {
         common::record(
             &s,
@@ -241,21 +230,21 @@ fn a_slow_relay_is_explained_given_up_on_and_cancellable() {
     });
 
     // 10s: cancelled.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after_busy(1, move || {
         common::record(&s, "cancel", call!("click", "cancelButton"));
         common::record(&s, "cancelled-busy", call!("pageProperty", "busy"));
     });
 
     let asked = journal.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let stopped = common::methods(&asked)
             .iter()
             .any(|method| method == "stop_ongoing_process");
         if !stopped && !last {
             return false;
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 

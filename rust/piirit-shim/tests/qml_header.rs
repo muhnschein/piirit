@@ -6,14 +6,7 @@
 //! itself. Header keeps its height, so line drawn only while both fit -- else it would reach over
 //! first message.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use qmetaobject::*;
 
@@ -81,24 +74,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_header_is_laid_out_as_a_page_header() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -109,7 +99,7 @@ fn the_header_is_laid_out_as_a_page_header() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -117,7 +107,7 @@ fn the_header_is_laid_out_as_a_page_header() {
 
     let header = common::component_url("ConversationHeader.qml");
     let long = "a very long name that would run the whole way across the header and further";
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!("load", QString::from(header.clone()), QString::from(long))
@@ -137,11 +127,12 @@ fn the_header_is_laid_out_as_a_page_header() {
         // No room.
         record!("shrink", call!("setRoom", 20));
         record!("no-room", call!("secondLine"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_layout(&steps);
 }
@@ -165,7 +156,7 @@ fn assert_layout(steps: &[(&str, String)]) {
             height,
             width,
             x,
-            parts.next().unwrap_or_default().to_string(),
+            parts.next().unwrap_or_default().to_owned(),
         )
     };
     let close = |a: f64, b: f64| (a - b).abs() < 0.5;

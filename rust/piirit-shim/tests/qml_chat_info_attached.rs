@@ -5,12 +5,7 @@
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key`.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
     clippy::needless_pass_by_value
@@ -49,13 +44,13 @@ impl PageStackProbe {
 
     fn push(&mut self, page: QString, _properties: QVariantMap) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         self.note(&format!("push:{name}"));
     }
 
     fn pushAttached(&mut self, page: QString, _properties: QVariantMap) -> QVariant {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         self.attached = name.clone().into();
         self.note(&format!("attach:{name}"));
         // No page handed back: conversation only connects to a group's `renamed`; null says nothing
@@ -127,17 +122,14 @@ fn the_chat_info_page_is_attached_to_the_right() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -150,15 +142,14 @@ fn the_chat_info_page_is_attached_to_the_right() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // Read from steps like engine: box outlives `exec()`; closures fire only while it runs.
-    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -169,7 +160,7 @@ fn the_chat_info_page_is_attached_to_the_right() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -177,52 +168,56 @@ fn the_chat_info_page_is_attached_to_the_right() {
 
     // Group, chat 2, loaded while arriving: nothing attachable yet.
     let group_url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load-group",
             call!("load", QString::from(group_url.clone()), 2)
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group-loaded", call!("loaded"));
         record!(
             "before-active",
-            (*stack_ptr).pinned().borrow().log.to_string()
+            stack_handle.get().pinned().borrow().log.to_string()
         );
         record!("settle-group", call!("settle"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "group-attached",
-            (*stack_ptr).pinned().borrow().attached.to_string()
+            stack_handle.get().pinned().borrow().attached.to_string()
         );
         // Settling again must not attach a second.
         record!("resettle", call!("settle"));
         record!("tap", call!("tapHeader"));
-        record!("group-log", (*stack_ptr).pinned().borrow().log.to_string());
+        record!(
+            "group-log",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
         // Now one-to-one chat (chat 1), fresh stack.
-        (*stack_ptr).pinned().borrow_mut().attached = QString::default();
+        stack_handle.get().pinned().borrow_mut().attached = QString::default();
     });
     let single_url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-single",
             call!("load", QString::from(single_url.clone()), 1)
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("settle-single", call!("settle"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "single-attached",
-            (*stack_ptr).pinned().borrow().attached.to_string()
+            stack_handle.get().pinned().borrow().attached.to_string()
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_attached(&steps);
 }

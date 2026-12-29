@@ -1,14 +1,9 @@
 //! Edit group page sends what the reader changed there, nothing else: a field left alone follows
 //! another member's change, and a page covered (gallery, call) sends nothing until it is left.
 
-// Qt harness: see qml_group_page.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -97,16 +92,13 @@ fn only_the_readers_own_edits_are_sent_and_only_on_leaving() {
     let temp = common::temp_tree("edit-group-follows");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\u{a0}!");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\u{a0}!");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
@@ -115,11 +107,10 @@ fn only_the_readers_own_edits_are_sent_and_only_on_leaving() {
         .borrow_mut()
         .start(env!("CARGO_BIN_EXE_fake-core-server").into());
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let call = move |name: &str, args: &[&str]| -> String {
         let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
-        // SAFETY: called only while `engine.exec()` runs below; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &args) };
+        let result = engine_handle.invoke_method(name.into(), &args);
         QString::from_qvariant(result)
             .unwrap_or_default()
             .to_string()
@@ -142,7 +133,7 @@ fn only_the_readers_own_edits_are_sent_and_only_on_leaving() {
         call("open", &[&url]);
         call("elsewhere", &["Renamed elsewhere", "Told elsewhere"]);
     });
-    let at = seen.clone();
+    let at = Rc::clone(&seen);
     plan.until(1, 30, move |last| {
         if call("known", &[]) != "Renamed elsewhere/Told elsewhere" && !last {
             return false;
@@ -158,7 +149,7 @@ fn only_the_readers_own_edits_are_sent_and_only_on_leaving() {
         call("type", &["descriptionField", "Mine"]);
         call("elsewhere", &["Renamed again", "Told elsewhere"]);
     });
-    let at = seen.clone();
+    let at = Rc::clone(&seen);
     plan.until(1, 30, move |last| {
         if !call("known", &[]).starts_with("Renamed again/") && !last {
             return false;
@@ -167,24 +158,23 @@ fn only_the_readers_own_edits_are_sent_and_only_on_leaving() {
         call("cover", &[]);
         true
     });
-    let (at, calls) = (seen.clone(), journal.clone());
+    let (at, calls) = (Rc::clone(&seen), journal.clone());
     plan.after(1, move || {
         common::record(&at, "covered", format!("{:?}", sent(&calls)).into());
         call("uncover", &[]);
         call("leave", &[]);
     });
     plan.after(1, move || {
-        // SAFETY: as `call`.
-        unsafe { (*engine_ptr).quit() };
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
 
     let steps = seen.borrow().clone();
     let elsewhere = [
-        "Renamed elsewhere".to_string(),
-        "Told elsewhere".to_string(),
-        "Renamed again".to_string(),
+        "Renamed elsewhere".to_owned(),
+        "Told elsewhere".to_owned(),
+        "Renamed again".to_owned(),
     ];
     assert_eq!(
         common::value_of(&steps, "followed"),
@@ -218,7 +208,7 @@ fn sent(journal: &std::path::Path) -> Vec<String> {
     let mut words: Vec<String> = common::calls(journal)
         .into_iter()
         .filter(|(name, _)| name == "set_chat_name" || name == "set_chat_description")
-        .map(|(_, params)| params[2].as_str().unwrap_or_default().to_string())
+        .map(|(_, params)| params[2].as_str().unwrap_or_default().to_owned())
         .collect();
     words.sort();
     words

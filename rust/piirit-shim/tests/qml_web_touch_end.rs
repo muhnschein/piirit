@@ -1,8 +1,7 @@
 //! Web page left by a back swipe: engine told the touch is over, once, as page starts to leave
 //! (#493). Which pages do it: `qml_syntax.rs`. That engine then frees the page: device question.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -33,10 +32,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_engine_hears_the_touch_end_as_the_page_leaves() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),

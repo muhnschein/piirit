@@ -2,8 +2,7 @@
 //! Here: `Call` object, loopback host, bridge. Page side played over real socket, as `calls.js`.
 //! Call row watched too: state read off core.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -68,17 +67,14 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -86,17 +82,17 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-    let mut served = String::new();
-    let served_ptr: *mut String = std::ptr::addr_of_mut!(served);
-    let mut page_url = String::new();
-    let url_ptr: *mut String = std::ptr::addr_of_mut!(page_url);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
+    let served = common::Shared::cell(String::new());
+    let served_handle = served.handle();
+    let page_url = common::Shared::cell(String::new());
+    let url_handle = page_url.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -107,18 +103,17 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only inside `exec()`; pointees outlive it.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // No call, no mic to switch.
         record!("mute-idle", call!("mute", true));
         record!("place", call!("place"));
@@ -132,17 +127,17 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
     });
 
     // Page up: what it is served, what it may reach. Host starts off Qt thread: read once up.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let url = call!("url");
         if url.is_empty() && !last {
             return false;
         }
         record!("url", url.clone());
-        *url_ptr = url.clone();
+        url_handle.set(url.clone());
         let authority = authority_of(&url);
-        *served_ptr = authority.clone();
+        served_handle.set(authority.clone());
         let page = get(&authority, "/index.html");
-        record!("page-status", status_of(&page).to_string());
+        record!("page-status", status_of(&page).to_owned());
         record!(
             "page-is-upstream",
             body_of(&page).contains("version: v1.0.0").to_string()
@@ -152,14 +147,14 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
             page.lines()
                 .find(|line| line.starts_with("Content-Security-Policy:"))
                 .unwrap_or_default()
-                .to_string()
+                .to_owned()
         );
         let bridge = get(&authority, "/calls.js");
-        record!("bridge-status", status_of(&bridge).to_string());
+        record!("bridge-status", status_of(&bridge).to_owned());
         let api = api_of(&url);
         record!("api", api.clone());
         // Key only in page's address: page elsewhere loading bridge learns nothing.
-        let key = api.trim_start_matches("/call-api/").to_string();
+        let key = api.trim_start_matches("/call-api/").to_owned();
         record!(
             "bridge-secret",
             (!key.is_empty() && body_of(&bridge).contains(&key)).to_string()
@@ -172,17 +167,17 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
         );
         record!(
             "webxdc-js",
-            status_of(&get(&authority, "/webxdc.js")).to_string()
+            status_of(&get(&authority, "/webxdc.js")).to_owned()
         );
         // Same address under another name is not the address.
         record!(
             "wrong-host",
-            status_of(&get_as(&authority, "localhost", "/index.html")).to_string()
+            status_of(&get_as(&authority, "localhost", "/index.html")).to_owned()
         );
         // Guessing told nothing.
         record!(
             "wrong-token",
-            status_of(&post(&authority, "/call-api/0000/start", "v=0")).to_string()
+            status_of(&post(&authority, "/call-api/0000/start", "v=0")).to_owned()
         );
         // Offer in: core places call; fake's other end answers it at once.
         record!(
@@ -192,22 +187,22 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
                 &format!("{api}/start"),
                 "v=0 test-offer answer-me"
             ))
-            .to_string()
+            .to_owned()
         );
         // Second offer from same page: not second call.
         record!(
             "start-again",
-            status_of(&post(&authority, &format!("{api}/start"), "v=0 other")).to_string()
+            status_of(&post(&authority, &format!("{api}/start"), "v=0 other")).to_owned()
         );
         true
     });
 
     // Other end's answer, delivered to page as hash command.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("answered", call!("state"));
         record!("row-ringing", call!("lastRow"));
-        let authority = (*served_ptr).clone();
-        let api = api_of(&(*url_ptr));
+        let authority = served_handle.read();
+        let api = api_of(&url_handle.read());
         let commands = get(&authority, &format!("{api}/commands"));
         let list: Vec<String> = serde_json::from_str(body_of(&commands)).unwrap_or_default();
         record!("page-muted", list.first().cloned().unwrap_or_default());
@@ -225,7 +220,7 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
         record!("unmute", call!("mute", false));
         record!(
             "page-unmuted",
-            body_of(&get(&authority, &format!("{api}/commands"))).to_string()
+            body_of(&get(&authority, &format!("{api}/commands"))).to_owned()
         );
         // Mic granted once however often asked; shut again.
         call!("microphone", true);
@@ -233,39 +228,40 @@ fn a_call_is_placed_answered_connected_and_hung_up() {
         call!("microphone", false);
         record!(
             "page-mic-again",
-            body_of(&get(&authority, &format!("{api}/commands"))).to_string()
+            body_of(&get(&authority, &format!("{api}/commands"))).to_owned()
         );
         call!("microphone", true);
         // Peer connection says through.
         record!(
             "connected",
-            status_of(&post(&authority, &format!("{api}/state"), "connected")).to_string()
+            status_of(&post(&authority, &format!("{api}/state"), "connected")).to_owned()
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("in-call", call!("state"));
         record!("hang-up", call!("hangUp"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("after", call!("state"));
-        let authority = (*served_ptr).clone();
+        let authority = served_handle.read();
         record!(
             "served-after",
             match std::net::TcpStream::connect(&authority) {
-                Ok(_) => "yes".to_string(),
-                Err(_) => "no".to_string(),
+                Ok(_) => "yes".to_owned(),
+                Err(_) => "no".to_owned(),
             }
         );
         record!("row-over", call!("lastRow"));
         record!("said", call!("said"));
         record!("reset", call!("reset"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

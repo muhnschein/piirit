@@ -3,9 +3,7 @@
 //! ambience highlight, in the best cells, under counting pill. Counted and drawn across both
 //! profiles. Third state (nobody yet) is `qml_cover_empty.rs`: needs a core seeded differently.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -228,19 +226,16 @@ fn the_cover_draws_everyone_and_lights_whoever_wrote() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-cover-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits. Two configured profiles,
-    // each with fake's two chats.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two configured profiles, each with fake's two chats.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -252,13 +247,13 @@ fn the_cover_draws_everyone_and_lights_whoever_wrote() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -274,17 +269,17 @@ fn the_cover_draws_everyone_and_lights_whoever_wrote() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load", call!("load", QString::from(cover_url())));
     });
 
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("lists", call!("lists"));
         record!("pill-quiet", get!("unreadPill", "visible"));
         record!("people", call!("people"));
@@ -303,7 +298,7 @@ fn the_cover_draws_everyone_and_lights_whoever_wrote() {
         record!("mark-second", call!("markUnread", 1, 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count-loud", get!("unreadTotal", "text"));
         record!("pill-loud", get!("unreadPill", "visible"));
         record!("pill-place", call!("pillPlace"));
@@ -316,11 +311,12 @@ fn the_cover_draws_everyone_and_lights_whoever_wrote() {
         record!("own-loud", call!("ownColoured"));
         record!("lit-places", call!("litPlaces"));
         record!("lit-order", call!("litOrder"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

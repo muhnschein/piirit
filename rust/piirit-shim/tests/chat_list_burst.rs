@@ -1,8 +1,7 @@
 //! Event burst: one refresh in flight, rest wait for one more. Each arrival is three core
 //! events; catching up hundreds asked core for whole list per event.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -64,27 +63,22 @@ fn item_asks(journal: &std::path::Path) -> Vec<Vec<u64>> {
         .collect()
 }
 
-/// Probe handles for plan steps. SAFETY: steps fire only inside `exec()`; engine and steps
-/// outlive it.
+/// Probe handles for plan steps.
 #[derive(Clone, Copy)]
 struct Probe {
-    engine: *mut QmlEngine,
-    steps: *mut Vec<(&'static str, String)>,
+    engine: common::Handle<common::Engine>,
+    steps: common::CellHandle<Vec<(&'static str, String)>>,
 }
 
 impl Probe {
     fn call(self, name: &str, args: &[QVariant]) -> String {
-        // SAFETY: see struct.
-        unsafe {
-            QString::from_qvariant((*self.engine).invoke_method(name.into(), args))
-                .map(|text| text.to_string())
-                .unwrap_or_default()
-        }
+        QString::from_qvariant(self.engine.invoke_method(name.into(), args))
+            .map(|text| text.to_string())
+            .unwrap_or_default()
     }
 
     fn note(self, label: &'static str, value: &impl ToString) {
-        // SAFETY: see struct.
-        unsafe { (*self.steps).push((label, value.to_string())) }
+        self.steps.push((label, value.to_string()));
     }
 
     fn loaded(self) -> bool {
@@ -178,43 +172,36 @@ fn run(name: &str, paused: bool) -> (Vec<(&'static str, String)>, Vec<Value>) {
     let fail = temp.join("fail");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Burst lands well inside one answer.
-        std::env::set_var("PIIRIT_FAKE_CHATLIST_DELAY_MS", "1500");
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Burst lands well inside one answer.
+    std::env::set_var("PIIRIT_FAKE_CHATLIST_DELAY_MS", "1500");
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let mut steps: Vec<(&'static str, String)> = Vec::new();
+    let steps = common::Shared::cell(Vec::new());
     let probe = Probe {
-        engine: std::ptr::addr_of_mut!(engine),
-        steps: std::ptr::addr_of_mut!(steps),
+        engine: engine.handle(),
+        steps: steps.handle(),
     };
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY: fires inside `exec()`; `core_box` outlives it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     plan.after(0, move || {
-        // SAFETY: see `Probe`.
-        unsafe {
-            (*probe.engine).load_data(QByteArray::from(PROBE_QML.replace(
-                "property bool startPaused: false",
-                &format!("property bool startPaused: {paused}"),
-            )));
-        }
+        probe.engine.load_data(QByteArray::from(PROBE_QML.replace(
+            "property bool startPaused: false",
+            &format!("property bool startPaused: {paused}"),
+        )));
     });
     if paused {
         plan_paused(&mut plan, probe, &journal);
@@ -236,12 +223,11 @@ fn run(name: &str, paused: bool) -> (Vec<(&'static str, String)>, Vec<Value>) {
     plan.after(5, move || {
         probe.note("after", &listings(&at));
         probe.note("count", &probe.call("count", &[]));
-        // SAFETY: see `Probe`.
-        unsafe { (*probe.engine).quit() };
+        probe.engine.quit();
     });
     plan.run();
     engine.exec();
-    (steps, common::records(&journal))
+    (steps.take(), common::records(&journal))
 }
 
 fn value(steps: &[(&str, String)], label: &str) -> usize {

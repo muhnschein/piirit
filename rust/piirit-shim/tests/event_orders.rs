@@ -3,11 +3,7 @@
 //! chat equal fresh load, notifications match rows (`broken_rule`). Replay: BUILDING.md.
 //! Not played: change landing while chat opens (`plan_step`), same chat id in two profiles.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     clippy::arithmetic_side_effects,
     clippy::indexing_slicing,
@@ -535,20 +531,17 @@ fn trace(steps: &[Step], last: usize) -> String {
     out
 }
 
-/// Probe handle for plan steps. SAFETY: steps fire only inside `exec()`; engine outlives it.
+/// Probe handle for plan steps.
 #[derive(Clone, Copy)]
 struct Probe {
-    engine: *mut QmlEngine,
+    engine: common::Handle<common::Engine>,
 }
 
 impl Probe {
     fn call(self, name: &str, args: &[QVariant]) -> String {
-        // SAFETY: see struct.
-        unsafe {
-            QString::from_qvariant((*self.engine).invoke_method(name.into(), args))
-                .map(|text| text.to_string())
-                .unwrap_or_default()
-        }
+        QString::from_qvariant(self.engine.invoke_method(name.into(), args))
+            .map(|text| text.to_string())
+            .unwrap_or_default()
     }
 
     /// Probe's number property.
@@ -571,7 +564,7 @@ fn text(value: &Value, key: &str) -> String {
         .get(key)
         .and_then(Value::as_str)
         .unwrap_or_default()
-        .to_string()
+        .to_owned()
 }
 
 fn number(value: &Value, key: &str) -> u64 {
@@ -846,23 +839,20 @@ fn play(seed: u64, count: usize) {
 
     let (pace, steps) = order(seed, count);
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        for (knob, millis) in &pace {
-            if *millis > 0 {
-                std::env::set_var(knob, millis.to_string());
-            }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    for (knob, millis) in &pace {
+        if *millis > 0 {
+            std::env::set_var(knob, millis.to_string());
         }
     }
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -874,13 +864,12 @@ fn play(seed: u64, count: usize) {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     let probe = Probe {
-        engine: std::ptr::addr_of_mut!(engine),
+        engine: engine.handle(),
     };
     let run = Rc::new(RefCell::new(Run::default()));
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY: fires inside `exec()`; `core_box` outlives it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     let going = Rc::clone(&run);
     plan.after(0, move || {
         let loaded = probe.call(
@@ -903,8 +892,7 @@ fn play(seed: u64, count: usize) {
         plan_step(&mut plan, probe, &run, &script, index, step, &mut mark);
     }
     plan.after(0, move || {
-        // SAFETY: see `Probe`.
-        unsafe { (*probe.engine).quit() };
+        probe.engine.quit();
     });
     plan.run();
     engine.exec();

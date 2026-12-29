@@ -6,11 +6,7 @@
 //! shows relay under Delta Chat's question instead of its list, and adds it (code as read)
 //! only when its button is pressed.
 
-// Qt harness: see qml_qr_page.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     clippy::needless_pass_by_value,
     clippy::useless_transmute
@@ -42,7 +38,7 @@ struct PageStackProbe {
 impl PageStackProbe {
     fn note(&mut self, action: &str, page: &QString) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}{action}:{name}|").into();
         self.log_changed();
@@ -143,20 +139,17 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -169,15 +162,15 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
-    let journal_ptr: *const std::path::PathBuf = std::ptr::addr_of!(journal);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let (at_relay, at_end) = (journal.clone(), journal);
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -193,20 +186,20 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("QrPage.qml")))
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("switch", call!("click", QString::from("viewOption1")));
         record!("open", call!("click", QString::from("typeLinkButton")));
         record!(
@@ -221,12 +214,13 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
     });
 
     // Page that replaced QR page, made from what it was handed.
-    plan.after(2, move || unsafe {
-        let stack = (*stack_ptr).pinned();
+    plan.after(2, move || {
+        let stack = stack_handle.get();
+        let stack = stack.pinned();
         record!("navigation", stack.borrow().log.to_string());
         let handed = stack.borrow().handed.to_string();
         record!("handed", handed.clone());
-        let added_early = common::methods(&*journal_ptr)
+        let added_early = common::methods(&at_relay)
             .iter()
             .any(|name| name == "add_transport_from_qr");
         record!("added-early", added_early.to_string());
@@ -247,8 +241,8 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
         record!("add", call!("click", QString::from("addButton")));
     });
 
-    plan.after(2, move || unsafe {
-        let calls = common::calls(&*journal_ptr);
+    plan.after(2, move || {
+        let calls = common::calls(&at_end);
         let added = calls
             .iter()
             .find(|(name, _)| name == "add_transport_from_qr")
@@ -262,11 +256,12 @@ fn a_scanned_relay_is_offered_for_this_profile_and_added_when_asked() {
                 .any(|(name, _)| name == "secure_join")
                 .to_string()
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {

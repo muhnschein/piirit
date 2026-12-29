@@ -3,9 +3,7 @@
 //! sound server. Free never true with stream open, even between two property changes: `known`
 //! and `open` change together or not at all, as far as a binding can tell.
 
-// Qt harness: needs `unsafe` for `env::set_var` pre-Qt and libpulse server lookup
-// (`unused_unsafe`: edition 2024+), `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -49,19 +47,16 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     }
     let scratch = pulse::Scratch::new();
     let daemon = pulse::Daemon::start(&scratch.dir);
-    // SAFETY: nothing else runs yet; set pre-Qt and pre-libpulse lookup.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PULSE_SERVER", daemon.server());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PULSE_SERVER", daemon.server());
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.load_data(QByteArray::from(PROBE_QML));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -91,7 +86,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
                 proxy_now = state;
             }
             if proxy_now == want {
-                return "seen".to_string();
+                return "seen".to_owned();
             }
             let left = deadline.saturating_duration_since(Instant::now());
             match proxy_states.recv_timeout(left) {
@@ -112,7 +107,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     let mut plan = common::Plan::default();
 
     let s = Rc::clone(&steps);
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         s.borrow_mut().push(("inactive", call!("state")));
         call!("activate", true);
     });
@@ -120,7 +115,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     // Each step waits for state it expects (last try records what is there): listing takes what
     // it takes on loaded runner.
     let (s, d, r) = (Rc::clone(&steps), Rc::clone(&daemon), Rc::clone(&recording));
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if (call!("state") != "known|closed" || call!("declaredState") != "known|closed") && !last {
             return false;
         }
@@ -131,7 +126,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     });
 
     let (s, r) = (Rc::clone(&steps), Rc::clone(&recording));
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("state") != "known|open" && !last {
             return false;
         }
@@ -143,7 +138,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     });
 
     let (s, d, r) = (Rc::clone(&steps), Rc::clone(&daemon), Rc::clone(&recording));
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("state") != "known|closed" && !last {
             return false;
         }
@@ -157,7 +152,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     // Qt thread during restart: taken, says "free" with stream open.
     let (s, d, r) = (Rc::clone(&steps), Rc::clone(&daemon), Rc::clone(&recording));
     let mut proxy_saw = Some(proxy_saw);
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("state") != "known|open" && !last {
             return false;
         }
@@ -180,14 +175,14 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
     });
 
     let (s, r) = (Rc::clone(&steps), Rc::clone(&recording));
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("state") != "known|open" && !last {
             return false;
         }
         s.borrow_mut().push(("reactivated", call!("state")));
         s.borrow_mut().push(("changes", call!("changes")));
         drop(r.borrow_mut().take());
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
@@ -200,7 +195,7 @@ fn the_route_is_free_only_while_it_is_known_that_nothing_of_ours_records() {
         steps
             .iter()
             .find(|(name, _)| *name == label)
-            .map_or_else(|| "<step did not run>".to_string(), |(_, v)| v.clone())
+            .map_or_else(|| "<step did not run>".to_owned(), |(_, v)| v.clone())
     };
     let log = daemon.log();
     assert_eq!(value("inactive"), "unknown|closed", "{log}");

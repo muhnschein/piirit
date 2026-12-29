@@ -9,13 +9,9 @@
 //!
 //! Writes run refused, stopped, stopped too late (core wrote it anyway: file removed), written: written one ends page, so button asks come first.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
     // `pushAttached` is Silica's own name; probe answers to it.
     non_snake_case,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` decls must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -44,13 +40,13 @@ struct PageStackProbe {
 impl PageStackProbe {
     fn push(&mut self, page: QString, _properties: QVariantMap) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         self.note(&format!("push:{name}"));
     }
 
     fn pushAttached(&mut self, page: QString, properties: QVariantMap) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let account = properties.value(QString::from("accountId"), QVariant::default());
         let account = i32::from_qvariant(account).unwrap_or_default();
         self.note(&format!("attach:{name}:{account}"));
@@ -146,19 +142,16 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
 
-    // SAFETY: single-threaded; all set pre-Qt and before shim spawns server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -171,13 +164,13 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -193,7 +186,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -201,7 +194,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
 
     // Refused, stopped, then written: written one ends page, so button asks come first.
     let refused_path = refused.to_string_lossy().into_owned();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -227,7 +220,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     });
 
     let slow_path = slow.to_string_lossy().into_owned();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Whose backup: profile drawn as invite page draws it. Address not asked: unconfigured
         // account has none.
         record!("colour", call!("profileShows", QString::from("ownColor")));
@@ -246,7 +239,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     });
 
     // Held open: core never settles; wait on first progress report.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("backup", "permille") == "0" && !last {
             return false;
         }
@@ -269,7 +262,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     // Past slow write's answer, which arrives after cancel. Then one core finishes all the same.
     let late_path = late.to_string_lossy().into_owned();
     let held = gate.clone();
-    plan.after(4, move || unsafe {
+    plan.after(4, move || {
         record!("after-cancel", get!("errorLabel", "text"));
         record!("idle", get!("backup", "running"));
         record!(
@@ -280,7 +273,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         call!("setDocuments", QString::from(late_path.clone()));
         record!("write-late", call!("click", QString::from("writeButton")));
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("backup", "permille") == "0" && !last {
             return false;
         }
@@ -290,7 +283,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
     plan.until(1, 30, ends_once_stopped(&journal, &gate, 2));
 
     let good_path = good.to_string_lossy().into_owned();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "late-nothing",
             call!("pageProperty", QString::from("writtenPath"))
@@ -303,7 +296,7 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         record!("write", call!("click", QString::from("writeButton")));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "written",
             call!("pageProperty", QString::from("writtenPath"))
@@ -317,11 +310,12 @@ fn the_backup_page_writes_one_profile_out_and_says_where() {
         // Nothing left: button gone, way on is a swipe to chats.
         record!("button-after", get!("writeButton", "visible"));
         record!("onward", get!("onwardHint", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let popped = stack_box.pinned().borrow().log.to_string();
     let calls = common::calls(&journal);
@@ -502,7 +496,7 @@ fn assert_exports(calls: &[(String, Value)], folders: [&std::path::Path; 4], con
                     .get(1)
                     .and_then(Value::as_str)
                     .unwrap_or_default()
-                    .to_string(),
+                    .to_owned(),
             )
         })
         .collect();

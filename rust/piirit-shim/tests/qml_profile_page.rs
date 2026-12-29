@@ -11,11 +11,7 @@
 //! Slow core: fields closed till profile is in (load fills them); edits sent one after another
 //! reach core in that order, and page shows newest throughout.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params match dispatcher; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -154,21 +150,18 @@ fn the_profile_page_round_trips_the_profile() {
     std::fs::write(&hold, "\"get_config\",\"params\":[1,\"displayname\"]")
         .expect("write the hold file");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Profile core lists, so profiles page row for it exists to watch.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Profile core lists, so profiles page row for it exists to watch.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -181,14 +174,14 @@ fn the_profile_page_round_trips_the_profile() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr: *const QObjectBox<DeltaChatCore> = std::ptr::addr_of!(core_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -204,19 +197,19 @@ fn the_profile_page_round_trips_the_profile() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     // Row profiles page draws: name and picture as core's account list has them.
     macro_rules! listed {
         () => {
-            listed_row(&(*core_ptr).pinned().borrow(), 1)
+            listed_row(&core_handle.get().pinned().borrow(), 1)
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -229,7 +222,7 @@ fn the_profile_page_round_trips_the_profile() {
     });
 
     let (asked, lifted) = (journal.clone(), hold.clone());
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let reading = common::calls(&asked).iter().any(|(method, params)| {
             method == "get_config"
                 && params.pointer("/1").and_then(Value::as_str) == Some("displayname")
@@ -244,7 +237,7 @@ fn the_profile_page_round_trips_the_profile() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("name-loaded", get!("profileNameField", "readOnly"));
         record!("bio-loaded", get!("profileBioField", "readOnly"));
         // Row before anything typed.
@@ -288,13 +281,13 @@ fn the_profile_page_round_trips_the_profile() {
     });
 
     // Pause after typing is the mechanism: wait it out, nothing tapped.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("autosaved", call!("pageProperty", QString::from("edited")));
         record!("receipts-before", get!("profile", "read_receipts"));
         record!("toggled", call!("toggleReceipts"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("saved-name", get!("profile", "display_name"));
         record!("saved-bio", get!("profile", "status"));
         // Profiles page under this one: its row, not reopened.
@@ -312,7 +305,7 @@ fn the_profile_page_round_trips_the_profile() {
     });
 
     // Picker hands URL; core wants path.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("receipts-after", get!("profile", "read_receipts"));
         record!("refilled", get!("profileNameField", "text"));
         // Reopened page holds saved name.
@@ -328,19 +321,19 @@ fn the_profile_page_round_trips_the_profile() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picture", get!("profile", "avatar_path"));
         record!("listed-picture", listed!());
         record!("unpicked", call!("unpick"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picture-gone", get!("profile", "avatar_path"));
         record!("listed-picture-gone", listed!());
     });
 
     // Name and bio typed, page left: saved at once.
-    let retype = move |name: &str, bio: &str| unsafe {
+    let retype = move |name: &str, bio: &str| {
         call!(
             "setText",
             QString::from("profileNameField"),
@@ -354,7 +347,7 @@ fn the_profile_page_round_trips_the_profile() {
         call!("leave");
     };
     let slow = hold.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         std::fs::write(&slow, "Slow Name").expect("write the hold file");
         // Read under way as save is asked: it knows the old name.
         call!("reload");
@@ -368,7 +361,7 @@ fn the_profile_page_round_trips_the_profile() {
             .any(|name| name == "Slow Name")
     });
     // Nothing says a read was dropped, or a write kept back: bounded wait for the wrong thing.
-    plan.until(1, 2, move |last| unsafe {
+    plan.until(1, 2, move |last| {
         let shown = get!("profileNameField", "text");
         if shown == "Slow Name" && !last {
             return false;
@@ -378,7 +371,7 @@ fn the_profile_page_round_trips_the_profile() {
         true
     });
     let written = journal.clone();
-    plan.until(1, 2, move |last| unsafe {
+    plan.until(1, 2, move |last| {
         if !written_names(&written).iter().any(|name| name == "new bio") && !last {
             return false;
         }
@@ -390,21 +383,22 @@ fn the_profile_page_round_trips_the_profile() {
         );
         true
     });
-    plan.until(1, 2, move |last| unsafe {
+    plan.until(1, 2, move |last| {
         if get!("profile", "loaded") != "true" && !last {
             return false;
         }
         std::fs::remove_file(&hold).ok();
         true
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("last-name", get!("profileNameField", "text"));
         record!("last-bio", get!("profileBioField", "text"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -563,7 +557,7 @@ fn written_names(journal: &std::path::Path) -> Vec<String> {
                     Some("displayname" | "selfstatus")
                 )
         })
-        .filter_map(|(_, params)| Some(params.pointer("/2").and_then(Value::as_str)?.to_string()))
+        .filter_map(|(_, params)| Some(params.pointer("/2").and_then(Value::as_str)?.to_owned()))
         .collect()
 }
 
@@ -574,7 +568,7 @@ fn listed_row(core: &DeltaChatCore, account_id: u32) -> String {
         .iter()
         .find(|row| row.account_id == account_id)
         .map_or_else(
-            || "<not listed>".to_string(),
+            || "<not listed>".to_owned(),
             |row| format!("{}|{}", row.display_name, row.avatar_path),
         )
 }

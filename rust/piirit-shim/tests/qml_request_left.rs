@@ -1,7 +1,8 @@
 //! Request turned down inside its chat: chat goes too, also with its info page on top.
 
-// Qt harness: see qml_quote_jump.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -93,16 +94,13 @@ fn blocking_with_the_info_page_open_leaves_both() {
 fn on_top_after_block(info_open: bool) -> String {
     let temp = common::temp_tree("request-left");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_REQUESTS", "1");
     let tree = common::qml_tree_without_enter_key();
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -112,26 +110,26 @@ fn on_top_after_block(info_open: bool) -> String {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let seen: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let seen: Rc<std::cell::RefCell<String>> = Rc::default();
 
     let mut plan = common::Plan::default();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
     });
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("block".into(), &[QVariant::from(info_open)]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("block".into(), &[QVariant::from(info_open)]);
     });
-    let said = seen.clone();
-    plan.until(1, 30, move |last| unsafe {
-        let answer = (*engine_ptr).invoke_method("verdict".into(), &[]);
+    let said = Rc::clone(&seen);
+    plan.until(1, 30, move |last| {
+        let answer = engine_handle.invoke_method("verdict".into(), &[]);
         *said.borrow_mut() = QString::from_qvariant(answer)
             .map(|v| v.to_string())
             .unwrap_or_default();
         let done = !said.borrow().is_empty() || last;
         if done {
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });

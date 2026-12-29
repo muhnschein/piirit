@@ -3,8 +3,7 @@
 //! Loaded alone, `pageStack` recorded not performed. Emoji component every reaction
 //! is drawn with falls back to text only for emoji with no picture shipped.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -181,24 +180,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -209,7 +205,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! glyph {
@@ -225,7 +221,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -238,7 +234,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         glyph!("glyph-toned", "👍🏽");
         glyph!("glyph-text", "hi");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("columns", call!("page", QString::from("columns")));
         record!("rows", call!("rows", 4));
         record!("row-count", call!("rowCount"));
@@ -246,7 +242,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         record!("options", call!("options"));
     });
     // Pictures load off thread ('!' until drawn at size): loaded runner takes seconds.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let cells = call!("cells", 4);
         let done = !cells.contains('!');
         if done || last {
@@ -254,14 +250,14 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         }
         done
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "strip",
             call!("get", QString::from("groupStrip"), QString::from("visible"))
         );
         record!("jump", call!("jump", 8));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("top-group", call!("page", QString::from("topGroup")));
         record!(
             "scrolled",
@@ -269,10 +265,10 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         );
         record!("search", call!("search", QString::from("hot pepp")));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("found", call!("results"));
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let cells = call!("cells", 1);
         let done = !cells.contains('!');
         if done || last {
@@ -280,7 +276,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         }
         done
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "strip-searching",
             call!("get", QString::from("groupStrip"), QString::from("visible"))
@@ -295,7 +291,7 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         );
         call!("search", QString::from("qqqqzz"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "placeholder-none",
             call!(
@@ -306,16 +302,17 @@ fn the_picker_offers_every_emoji_and_reports_the_one_picked() {
         );
         call!("search", QString::from(""));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-fire", call!("tap", QString::from("🔥")));
         record!("tap-mine", call!("tap", QString::from("\u{2764}\u{fe0f}")));
         record!("raised", call!("raisedSignal"));
         record!("navigation", call!("navigation"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -4,8 +4,7 @@
 //! renderer shape through same-format `Text`, lines counted. `markdown.rs` pins other half
 //! (renderer emits these shapes); together, whole chain.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -75,24 +74,21 @@ fn a_long_styled_body() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -103,7 +99,7 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -111,7 +107,7 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Newline-joined body and `<br>`-joined body.
         record!("newlines", call!("lines", QString::from("one\ntwo\nthree")));
         record!(
@@ -135,7 +131,7 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Forty-line body from rendering: fold must see forty lines.
         call!("set", QString::from("markdownMode"), 0);
         call!(
@@ -146,7 +142,7 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
         call!("set", QString::from("styledText"), QString::from(long));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "styled-truncated",
             call!(
@@ -180,11 +176,12 @@ fn the_renderings_line_breaks_are_line_breaks_on_the_screen() {
             "code",
             call!("get", QString::from("messageLabel"), QString::from("text"))
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

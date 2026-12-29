@@ -1,8 +1,6 @@
 //! Chat-list row: unread badge, last message time, sender, filing, contact request tag.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -44,27 +42,24 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_chat_row_shows_its_unread_count_time_and_marks() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("TZ", "UTC");
-        // Fixes weekday and date format rendering.
-        std::env::set_var("LC_ALL", "C");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("TZ", "UTC");
+    // Fixes weekday and date format rendering.
+    std::env::set_var("LC_ALL", "C");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -85,13 +80,13 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -108,7 +103,7 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
         set!("lastUpdated", today.parse::<f64>().unwrap_or_default());
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("no-badge", get!("unreadBadge", "visible"));
         record!("today", get!("timeLabel", "text"));
         record!("preview", get!("previewLabel", "text"));
@@ -123,7 +118,7 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
         set!("lastUpdated", recent.parse::<f64>().unwrap_or_default());
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("badge", get!("unreadBadge", "visible"));
         record!("badge-text", get!("unreadLabel", "text"));
         record!("this-week", get!("timeLabel", "text"));
@@ -136,7 +131,7 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
         set!("previewSender", QString::from("Ada"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("badge-capped", get!("unreadLabel", "text"));
         record!("marked-name", get!("nameLabel", "text"));
         record!("pinned-mark", get!("pinMark", "visible"));
@@ -149,18 +144,19 @@ fn a_chat_row_shows_its_unread_count_time_and_marks() {
         set!("isContactRequest", true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("older", get!("timeLabel", "text"));
         record!("request-tag", get!("requestTag", "visible"));
         record!("request-text", get!("requestLabel", "text"));
         record!("tag-x", get!("requestTag", "x"));
         record!("tag-width", get!("requestTag", "width"));
         record!("request-preview-x", get!("previewLabel", "x"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

@@ -1,8 +1,7 @@
 //! Video call's lines come back when there is something to say: connection lost (#578), neither
 //! camera opens (#328), mic doesn't.
 
-// Qt harness: see qml_call_video.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -94,10 +93,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_video_call_says_what_went_wrong_over_its_pictures() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
     common::register_dbus_enum();
     let mut engine = QmlEngine::new();

@@ -1,8 +1,9 @@
 //! "Delete chat" on the contact or group page, swiped back during the countdown: page is off the
 //! stack when core answers, the chat below closes all the same.
 
-// Qt harness: see qml_contact_page.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -80,14 +81,11 @@ const PROBE_QML: &str = r"
 fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
     let temp = common::temp_tree("deleted-chat-left");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -97,21 +95,21 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let seen: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let seen: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
 
     let mut plan = common::Plan::default();
     for (page, chat) in [("ContactPage.qml", 1), ("GroupPage.qml", 2)] {
-        plan.after(1, move || unsafe {
+        plan.after(1, move || {
             let url = QString::from(common::page_url(page));
-            (*engine_ptr).invoke_method("load".into(), &[url.into(), chat.into()]);
+            engine_handle.invoke_method("load".into(), &[url.into(), chat.into()]);
         });
-        plan.after(1, move || unsafe {
-            (*engine_ptr).invoke_method("deleteAndSwipeBack".into(), &[]);
+        plan.after(1, move || {
+            engine_handle.invoke_method("deleteAndSwipeBack".into(), &[]);
         });
-        let said = seen.clone();
-        plan.until(1, 30, move |last| unsafe {
-            let answer = (*engine_ptr).invoke_method("verdict".into(), &[]);
+        let said = Rc::clone(&seen);
+        plan.until(1, 30, move |last| {
+            let answer = engine_handle.invoke_method("verdict".into(), &[]);
             let answer = QString::from_qvariant(answer)
                 .unwrap_or_default()
                 .to_string();
@@ -122,7 +120,7 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
             done
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
 

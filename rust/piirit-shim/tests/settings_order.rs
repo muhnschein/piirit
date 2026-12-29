@@ -7,8 +7,7 @@
 //! List reads look alike: unordered, held one is either choice's. Three rounds, so unordered
 //! reads slip through 1 in 8; write held by value, always first one's.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -49,7 +48,7 @@ fn limits(journal: &std::path::Path) -> Vec<String> {
             method == "set_config"
                 && params.pointer("/1").and_then(Value::as_str) == Some("download_limit")
         })
-        .filter_map(|(_, params)| Some(params.pointer("/2").and_then(Value::as_str)?.to_string()))
+        .filter_map(|(_, params)| Some(params.pointer("/2").and_then(Value::as_str)?.to_owned()))
         .collect()
 }
 
@@ -61,20 +60,17 @@ fn a_later_choice_is_written_last_even_when_the_first_one_is_answered_late() {
     let slow = temp.join("slow-once");
     let exit = temp.join("exit-once");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
-        std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
+    std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -83,18 +79,18 @@ fn a_later_choice_is_written_last_even_when_the_first_one_is_answered_late() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
     let mut plan = common::Plan::default();
 
-    let back = move || unsafe {
-        let result = (*engine_ptr).invoke_method("back".into(), &[]);
+    let back = move || {
+        let result = engine_handle.invoke_method("back".into(), &[]);
         QString::from_qvariant(result)
             .map(|value| value.to_string())
             .unwrap_or_default()
     };
-    let change = move |bytes: i32| unsafe {
-        (*engine_ptr).invoke_method("change".into(), &[QVariant::from(bytes)]);
+    let change = move |bytes: i32| {
+        engine_handle.invoke_method("change".into(), &[QVariant::from(bytes)]);
     };
 
     // First limit landed on account: nothing else in flight.
@@ -128,8 +124,8 @@ fn a_later_choice_is_written_last_even_when_the_first_one_is_answered_late() {
     plan.until(1, 30, move |_| {
         limits(&written).last().map(String::as_str) == Some("4096")
     });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(0, move || {
+        engine_handle.quit();
     });
 
     plan.run();

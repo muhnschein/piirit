@@ -2,8 +2,7 @@
 //! a second device, profile copied over the network (#581). Only then, only with app in front.
 //! Display itself is a stub: whether it stays lit is a device question.
 
-// Qt harness: see qml_capture.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -72,11 +71,8 @@ const PROBE_QML: &str = r"
 #[test]
 fn the_display_stays_on_while_the_reader_waits_without_touching_it() {
     let temp = common::temp_tree("qml-display-lit");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let mut engine = QmlEngine::new();

@@ -5,6 +5,8 @@
 //! shown = that relay's quota bar, not a later relay's.
 
 mod common;
+use std::rc::Rc;
+
 use common::{call, Probe};
 
 const PROBE_QML: &str = r"
@@ -36,10 +38,10 @@ fn the_row_and_the_mailbox_are_the_profiles_own_relay() {
         call!(qml, "watch", 1);
     });
 
-    let listed = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-    let answers = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
-    let listed_at_end = listed.clone();
-    let answers_at_end = answers.clone();
+    let listed = Rc::new(std::cell::RefCell::new(String::new()));
+    let answers = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let listed_at_end = Rc::clone(&listed);
+    let answers_at_end = Rc::clone(&answers);
 
     probe.after(3, move |qml| {
         *listed.borrow_mut() = qml
@@ -50,7 +52,7 @@ fn the_row_and_the_mailbox_are_the_profiles_own_relay() {
             .borrow()
             .iter()
             .find(|row| row.account_id == 1)
-            .map_or_else(|| "<not listed>".to_string(), |row| row.addr.to_string());
+            .map_or_else(|| "<not listed>".to_owned(), |row| row.addr.to_string());
         answers.borrow_mut().push(call!(qml, "address"));
         answers.borrow_mut().push(call!(qml, "percent"));
         answers.borrow_mut().push(call!(qml, "words"));

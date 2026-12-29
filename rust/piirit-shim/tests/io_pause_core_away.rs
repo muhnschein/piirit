@@ -9,12 +9,12 @@
 //! lands a little later under load (coverage), and `single_shot` then dropped sub-seconds, so a
 //! read meant for 6.5 s ran at 6 s, beside the edge of the away window, and saw `ready`.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 mod common;
 
@@ -155,14 +155,11 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Every server dies shortly after start. Same clock as `qml_core_gone.rs`.
-        std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "300");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Every server dies shortly after start. Same clock as `qml_core_gone.rs`.
+    std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "300");
 
     piirit_shim::register_qml_types();
 
@@ -172,7 +169,7 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
         path: journal,
         ..JournalProbe::default()
     });
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -186,12 +183,12 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
     );
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let window = format!("file://{}", tree.join("piirit.qml").display());
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -206,8 +203,8 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
     let mut plan = common::Plan::default();
 
     // Window starts core; the rest runs off core's restarts, in the probe.
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -216,8 +213,8 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
     });
 
     // Once a second: done, or out of time.
-    let done = steps.clone();
-    plan.until(1, PATIENCE, move |last| unsafe {
+    let done = Rc::clone(&steps);
+    plan.until(1, PATIENCE, move |last| {
         if !last && call!("finished") != "yes" {
             return false;
         }
@@ -226,7 +223,7 @@ fn a_loss_the_core_was_away_for_still_stops_io_when_it_is_back() {
                 common::record(&done, label, call!("reading", QString::from(label)).into());
             }
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 

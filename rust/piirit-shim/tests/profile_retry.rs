@@ -7,14 +7,7 @@
 //!
 //! Contract tests as `onboarding.rs`.
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::panic
-)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -60,16 +53,13 @@ fn a_relay_given_up_on_is_neither_reused_nor_kept() {
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
 
-    // SAFETY: single-threaded; all set pre-Qt and before shim spawns server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", &accounts);
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", &accounts);
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -148,12 +138,9 @@ fn a_relay_given_up_on_is_neither_reused_nor_kept() {
     plan.after_busy(3, move || {
         std::fs::remove_file(&gate).ok();
     });
-    let engine_ptr: *const QmlEngine = &engine;
+    let engine_handle = engine.handle();
     plan.after(1, move || {
-        // SAFETY: see tests/smoke.rs; callback fires only while `exec()` runs.
-        unsafe {
-            (*engine_ptr).quit();
-        }
+        engine_handle.quit();
     });
 
     plan.run();
@@ -192,16 +179,16 @@ fn assert_retry_took_a_fresh_account(calls: &[(String, Value)], context: &str) {
                     .get(1)
                     .and_then(Value::as_str)
                     .unwrap_or_default()
-                    .to_string(),
+                    .to_owned(),
             )
         })
         .collect();
     assert_eq!(
         transports,
         vec![
-            (1, "dcaccount:slow.example".to_string()),
-            (2, "dcaccount:nine.testrun.org".to_string()),
-            (1, "dcaccount:slow.deaf.example".to_string()),
+            (1, "dcaccount:slow.example".to_owned()),
+            (2, "dcaccount:nine.testrun.org".to_owned()),
+            (1, "dcaccount:slow.deaf.example".to_owned()),
         ],
         "the transport calls, in order. {context}"
     );

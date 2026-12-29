@@ -1,8 +1,6 @@
 //! Small pieces of conversation page, loaded alone (page can't load: no `EnterKey` stub).
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -104,24 +102,21 @@ const LONG_BODY: &str = "a quoted message\n\nlong enough to need three lines of 
 #[allow(clippy::too_many_lines)]
 #[test]
 fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_quiet() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -132,13 +127,13 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "bar-load",
             call!("load", QString::from(common::component_url("ReplyBar.qml")))
@@ -147,7 +142,7 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
         call!("set", QString::from("body"), QString::from(LONG_BODY));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "bar-lines",
             call!(
@@ -203,7 +198,7 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "jump-opaque",
             call!("alphaOf", QString::from("jumpDisc"), QString::from("color"))
@@ -246,7 +241,7 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
         call!("set", QString::from("count"), 3.0);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "badge-shown",
             call!("get", QString::from("jumpBadge"), QString::from("visible"))
@@ -277,7 +272,7 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
         call!("set", QString::from("tone"), QString::from("info"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "notice-text",
             call!("get", QString::from("errorLabel"), QString::from("text"))
@@ -304,7 +299,7 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
 
     // Tick later: child of tray still fading in reads invisible (`visible` includes parent's; tray
     // follows 150ms opacity animation).
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "tray-app-hidden",
             call!("get", QString::from("attachApp"), QString::from("visible"))
@@ -317,11 +312,12 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
         record!("tray-tap", call!("tap", QString::from("attachApp")));
         record!("tray-asked", call!("askedSoFar"));
         record!("tray-closed", call!("own", QString::from("open")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

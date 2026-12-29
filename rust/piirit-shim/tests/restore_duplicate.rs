@@ -12,8 +12,7 @@
 //! shows even if page gone. It was not: import finishing while file browser animated away
 //! left profiles page missing it until restart.
 
-// Qt harness: see restore.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -50,19 +49,16 @@ fn the_same_backup_is_taken_over_once_and_the_list_hears_about_it() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Profile on two relays: own address's, and first set-up. Fake core takes
-        // the backup's address from file name, so capitalized name below is a copy.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_OLDER_RELAY", "summer-backup-tar@example.org");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Profile on two relays: own address's, and first set-up. Fake core takes
+    // the backup's address from file name, so capitalized name below is a copy.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_OLDER_RELAY", "summer-backup-tar@example.org");
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -71,14 +67,14 @@ fn the_same_backup_is_taken_over_once_and_the_list_hears_about_it() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! ask {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -89,34 +85,37 @@ fn the_same_backup_is_taken_over_once_and_the_list_hears_about_it() {
 
     // 1s: unknown backup read in. 3s: list knows unasked; copy offered.
     // 5s: first backup again. 7s: outcome.
-    // SAFETY: fire only while `exec()` runs on this thread; boxes outlive it.
-    plan.after(1, move || unsafe {
-        (*core_ptr)
+    plan.after(1, move || {
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .restore_from_file(QString::from("/tmp/holiday-backup.tar"));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("listed", ask!("profiles")));
-        (*core_ptr)
+    plan.after(2, move || {
+        steps_handle.push(("listed", ask!("profiles")));
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .restore_from_file(QString::from("/tmp/Summer-Backup.tar"));
     });
-    plan.after(2, move || unsafe {
-        (*core_ptr)
+    plan.after(2, move || {
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .restore_from_file(QString::from("/tmp/holiday-backup.tar"));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("after", ask!("profiles")));
-        (*steps_ptr).push(("summary", ask!("summary")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("after", ask!("profiles")));
+        steps_handle.push(("summary", ask!("summary")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

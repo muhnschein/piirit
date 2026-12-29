@@ -5,8 +5,9 @@
 //! picked first, card made after (backing out of picker leaves no file). Core side:
 //! `send_contact.rs`.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -116,18 +117,15 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let captures = temp.join("cache/piirit/piirit/captures");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -138,12 +136,12 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            QString::from_qvariant((*engine_ptr).invoke_method(
+            QString::from_qvariant(engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             ))
@@ -159,16 +157,16 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     let mut plan = common::Plan::default();
 
     // Tray.
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         let tray = text!(common::component_url("AttachButton.qml"));
         common::record(&recorded, "tray-load", call!("load", tray, text!("{}")));
         call!("watchTray");
         call!("set", text!("open"), true);
     });
     // Tick later: tray fades in (see qml_components.rs).
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &recorded,
             "tray-entry",
@@ -192,8 +190,8 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
         );
         call!("watchPicker");
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(
             &recorded,
             "picker-rows",
@@ -202,8 +200,8 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
         // First row: Ada, contact 10.
         common::record(&recorded, "picker-tap", call!("tap", text!("contactRow")));
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&recorded, "picker-picked", call!("picked"));
         common::record(&recorded, "picker-stack", call!("stackLog"));
 
@@ -219,8 +217,8 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
             ),
         );
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(
             &recorded,
             "share-entry",
@@ -235,19 +233,19 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
         common::record(&recorded, "share-picker", call!("stackLog"));
         call!("pickChat", 5, text!("chat 5"));
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&recorded, "share-lands", call!("stackLog"));
         // With the profile's chat list at hand: through it.
         call!("useList");
         call!("pickChat", 6, text!("chat 6"));
     });
-    let recorded = steps.clone();
-    plan.after(2, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&recorded, "share-via-list", call!("listLog"));
         common::record(&recorded, "share-not-stack", call!("stackLog"));
         common::record(&recorded, "page-error", call!("own", text!("errorMessage")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();

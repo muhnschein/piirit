@@ -4,8 +4,7 @@
 //! no forward swipe until picked, answer says which. Never deletes: accept starts wait
 //! (`qml_delete_run`); dialog left by back edge says nothing.
 
-// Qt harness: see qml_conversation.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -74,26 +73,23 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_dialog_picks_one_of_the_two_and_accepts_only_then() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let dialog = common::page_url("DeleteMessageDialog.qml");
     let (own, theirs) = (dialog.clone(), dialog);
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -104,7 +100,7 @@ fn the_dialog_picks_one_of_the_two_and_accepts_only_then() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! get {
@@ -116,7 +112,7 @@ fn the_dialog_picks_one_of_the_two_and_accepts_only_then() {
     let mut plan = common::Plan::default();
 
     // Own encrypted message: both ways open.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load-own", call!("load", QString::from(own.clone()), true));
         record!("picked-on-open", call!("switches"));
         record!("accept-on-open", call!("canAccept"));
@@ -151,14 +147,14 @@ fn the_dialog_picks_one_of_the_two_and_accepts_only_then() {
         record!("answer-so-far", call!("answered"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("tap", QString::from("forEveryoneSwitch"));
         record!("swipe", call!("swipeForward"));
         record!("answer-everyone", call!("answered"));
     });
 
     // Other's message, or unencrypted: core deletes here only, one way open.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-theirs",
             call!("load", QString::from(theirs.clone()), false)
@@ -171,12 +167,13 @@ fn the_dialog_picks_one_of_the_two_and_accepts_only_then() {
         record!("answer-me", call!("answered"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

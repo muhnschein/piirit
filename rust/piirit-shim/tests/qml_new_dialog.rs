@@ -2,8 +2,9 @@
 //! forward swipe only once picked. Picked page pushed on top (back returns here), handed chat list
 //! to open chat over. Channel is group page in channel mode.
 
-// Qt harness: see qml_new_group.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -96,22 +97,19 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_new_dialog_offers_chat_group_and_channel() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -124,9 +122,9 @@ fn the_new_dialog_offers_chat_group_and_channel() {
     let mut plan = common::Plan::default();
 
     let steps: common::Steps = common::Steps::default();
-    let taken = steps.clone();
+    let taken = Rc::clone(&steps);
     // Loads, builds switches, taps, accepts: all synchronous once loop runs.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let record = |label: &str, value: String| common::record(&taken, label, value.into());
         record(
             "load",
@@ -159,7 +157,7 @@ fn the_new_dialog_offers_chat_group_and_channel() {
         record("channel-swipe", call!("swipeForward"));
         record("navigation", call!("navigation"));
         record("builds", call!("builds"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
@@ -167,7 +165,7 @@ fn the_new_dialog_offers_chat_group_and_channel() {
 
     let steps = steps.borrow().clone();
     let context = format!("steps: {steps:?}");
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     assert_eq!(value("load"), "ok", "the dialog did not load. {context}");
     assert_eq!(
         (value("title").as_str(), value("accept-text").as_str()),

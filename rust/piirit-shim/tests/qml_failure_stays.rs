@@ -1,8 +1,9 @@
 //! A failed backup says so till next try, no clock and no tap clears it: else the page looks as if
 //! nothing had been started. Same for a failed relay, profile, second device.
 
-// Qt harness: see qml_backup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -64,15 +65,12 @@ const PROBE_QML: &str = r"
 fn a_failure_stays_on_the_page_it_happened_on() {
     let temp = common::temp_tree("failure-stays");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -83,14 +81,14 @@ fn a_failure_stays_on_the_page_it_happened_on() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        let result = (*engine_ptr).invoke_method(name.into(), args);
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        let result = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(result)
             .map(|v| v.to_string())
             .unwrap_or_default()
     };
-    let seen: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let seen: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     // Fake core refuses a folder named `fail...`.
     let refused = QString::from(temp.join("fail-Documents").to_string_lossy().into_owned());
     let mut plan = common::Plan::default();
@@ -98,13 +96,13 @@ fn a_failure_stays_on_the_page_it_happened_on() {
         let page = QString::from(common::page_url("BackupPage.qml"));
         call("open", &[QVariant::from(page), QVariant::from(refused)]);
     });
-    let (before, failed, later) = (seen.clone(), seen.clone(), seen.clone());
+    let (before, failed, later) = (Rc::clone(&seen), Rc::clone(&seen), Rc::clone(&seen));
     plan.after(1, move || {
         before.borrow_mut().push(call("shown", &[]));
         call("start", &[]);
     });
     plan.after(1, move || failed.borrow_mut().push(call("shown", &[])));
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let seconds = call("tap", &[]);
         later.borrow_mut().push(call("shown", &[]));
         later.borrow_mut().push(seconds);
@@ -116,7 +114,7 @@ fn a_failure_stays_on_the_page_it_happened_on() {
             let url = QString::from(common::page_url(page));
             later.borrow_mut().push(call("keeps", &[url.into()]));
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();

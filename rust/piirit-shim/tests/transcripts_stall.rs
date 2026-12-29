@@ -1,9 +1,9 @@
 //! Speech model's host goes silent mid-download, connection left open (#593): a new request goes
 //! on from the part; a host that stays silent ends in "failed"; a slow one is left alone.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use qmetaobject::*;
@@ -47,29 +47,25 @@ fn run(
     let temp = common::temp_tree(name);
     let body = model_bytes(SIZE);
     let server = ModelServer::start(body.clone(), script);
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", &server.url);
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", sha256_hex(&body));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", SIZE.to_string());
-        std::env::set_var("PIIRIT_SPEECH_STALL_MS", stall.as_millis().to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", &server.url);
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", sha256_hex(&body));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", SIZE.to_string());
+    std::env::set_var("PIIRIT_SPEECH_STALL_MS", stall.as_millis().to_string());
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.load_data(QByteArray::from(PROBE_QML));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: run inside `exec()`; `engine` outlives it.
-    let call = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[]))
+    let engine_handle = engine.handle();
+    let call = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[]))
             .unwrap_or_default()
             .to_string()
     };
     let steps = common::Steps::default();
     let mut plan = common::Plan::default();
     for (end, again) in ends.iter().zip(["returned", "download", "download"]) {
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.until(1, 40, move |last| {
             let now = call("report");
             let done = now.starts_with(end);
@@ -80,7 +76,7 @@ fn run(
             done
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let notes = steps

@@ -3,8 +3,7 @@
 //! rebuilds ~100 rows, stalls few hundred ms on swipe. Same for pictures, sound.
 //! Pinned: hiding changes neither content measure nor row count.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -65,24 +64,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn hiding_the_list_leaves_its_rows_as_they_were() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -94,9 +90,9 @@ fn hiding_the_list_leaves_its_rows_as_they_were() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("rows", call!("append", 60)));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("rows", call!("append", 60)));
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -104,24 +100,25 @@ fn hiding_the_list_leaves_its_rows_as_they_were() {
             ),
         ));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("end", call!("toEnd")));
+    plan.after(1, move || {
+        steps_handle.push(("end", call!("toEnd")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("before", call!("measure")));
-        (*steps_ptr).push(("hide", call!("hide")));
+    plan.after(1, move || {
+        steps_handle.push(("before", call!("measure")));
+        steps_handle.push(("hide", call!("hide")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("hidden", call!("measure")));
-        (*steps_ptr).push(("show", call!("show")));
+    plan.after(1, move || {
+        steps_handle.push(("hidden", call!("measure")));
+        steps_handle.push(("show", call!("show")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("shown", call!("measure")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("shown", call!("measure")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -1,8 +1,9 @@
 //! Charger, battery level and battery saving mode from MCE, as auto-transcription reads them. Asked on load
 //! and on MCE (re)appearance, then signals only. Loaded as shipped vs stub `Nemo.DBus`.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -48,24 +49,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn power_state_follows_mce_without_polling() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     common::register_dbus_enum();
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let watch = common::component_url("PowerWatch.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -76,8 +74,8 @@ fn power_state_follows_mce_without_polling() {
     let steps: common::Steps = common::Steps::default();
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "load", call!("load", QString::from(watch.clone())));
         common::record(&s, "asked", call!("asked"));
         common::record(&s, "unanswered", call!("power"));
@@ -93,7 +91,7 @@ fn power_state_follows_mce_without_polling() {
         common::record(&s, "back-on", call!("reappear", QString::from("on")));
         common::record(&s, "back-true", call!("reappear", true));
         common::record(&s, "back-73", call!("reappear", 73));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();

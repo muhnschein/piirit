@@ -5,8 +5,7 @@
 //! by hand otherwise.
 //! Answer played page-side over real socket. Call taken on another device first: not ended here.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -86,19 +85,16 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Call rings from first chat once probe up.
-        std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "1500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Call rings from first chat once probe up.
+    std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "1500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -107,13 +103,13 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -124,15 +120,14 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only inside `exec()`; pointees outlive it.
     // Rings when fake core's timer fires: wait for it, not the clock.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if !call!("state").starts_with("ringing") && !last {
             return false;
         }
@@ -150,12 +145,12 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         true
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("picked-up", call!("lateState"));
         let url = call!("url");
         record!("url", url.clone());
         let authority = authority_of(&url);
-        let hash = url.split_once('#').map_or("", |(_, hash)| hash).to_string();
+        let hash = url.split_once('#').map_or("", |(_, hash)| hash).to_owned();
         record!("offer", payload_of(&hash, "acceptCall"));
         let api = api_of(&url);
         record!(
@@ -165,11 +160,11 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
                 &format!("{api}/accept"),
                 "v=0 test-answer"
             ))
-            .to_string()
+            .to_owned()
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("accepted", call!("state"));
         let first: u32 = call!("state")
             .split('|')
@@ -198,7 +193,7 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
     });
 
     // Reason for rang-out call waits on core.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("missed", call!("state"));
         record!("said", call!("said"));
         call!("reset");
@@ -208,7 +203,7 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         record!("answer-5", call!("answer"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("elsewhere-5", call!("takenElsewhere", 9005));
         call!("reset");
 
@@ -219,12 +214,13 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
     });
 
     // Long enough for host still coming up to come and go.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -241,7 +237,7 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         "the core's IncomingCall did not make a ringing call, with its chat \
          and message, read from the event's snake_case: {ringing}. {context}"
     );
-    let first = ringing.rsplit('|').next().unwrap_or_default().to_string();
+    let first = ringing.rsplit('|').next().unwrap_or_default().to_owned();
     assert_eq!(
         value("second"),
         format!("ringing|{first}"),

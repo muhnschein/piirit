@@ -3,8 +3,7 @@
 //! Refused, or own invite: page says so. Declined, or chat's own invite: nothing opens. Other
 //! links on invite site stay web pages (#527). In conversation and on message page.
 
-// Qt harness: see qml_open_link.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::sync::Mutex;
 
@@ -21,7 +20,7 @@ extern "C" fn keep_message(_: QtMsgType, _: &QMessageLogContext, message: &QStri
     let message = message.to_string();
     if let Some(rest) = message.split("openUrl() for '").nth(1) {
         if let Ok(mut opened) = OPENED.lock() {
-            opened.push(rest.split('\'').next().unwrap_or_default().to_string());
+            opened.push(rest.split('\'').next().unwrap_or_default().to_owned());
         }
     }
 }
@@ -123,16 +122,13 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     install_message_handler(Some(keep_message));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -143,12 +139,12 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -157,7 +153,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
     let joins = move || {
@@ -166,7 +162,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             .filter(|(method, _)| method == "secure_join")
             // Profile 1's.
             .filter(|(_, params)| params[0] == 1)
-            .map(|(_, params)| params[1].as_str().unwrap_or_default().to_string())
+            .map(|(_, params)| params[1].as_str().unwrap_or_default().to_owned())
             .collect::<Vec<_>>()
             .join("|")
     };
@@ -188,16 +184,14 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             r#"{"accountId": 1, "messageId": 11, "senderName": "Ada"}"#,
         ),
     ] {
-        plan.after(1, move || unsafe {
+        plan.after(1, move || {
             record!(
                 format!("{page}-load"),
                 call!("load", url.as_str(), properties)
             );
         });
-        plan.until(1, 30, move |last| unsafe {
-            last || call!("has", label) == "true"
-        });
-        plan.after(0, move || unsafe {
+        plan.until(1, 30, move |last| last || call!("has", label) == "true");
+        plan.after(0, move || {
             for web in WEB {
                 call!("tap", label, web);
             }
@@ -205,20 +199,20 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
         });
         // Asked, and left at that. Last one labelled: address without its mark.
         for (index, (invite, _)) in ASKED.into_iter().enumerate() {
-            plan.after(0, move || unsafe {
+            plan.after(0, move || {
                 call!(
                     "tap",
                     label,
                     if index == 2 {
                         format!("piirit-ask:{invite}")
                     } else {
-                        invite.to_string()
+                        invite.to_owned()
                     }
                 );
                 // Second tap while core reads first: one question.
                 call!("tap", label, invite);
             });
-            plan.until(1, 30, move |last| unsafe {
+            plan.until(1, 30, move |last| {
                 let ready = !call!("said").is_empty() && piirit_shim::core_settled();
                 if ready || last {
                     record!(format!("{page}-asked{index}"), call!("pushed"));
@@ -227,12 +221,12 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             });
         }
         let joined = joins.clone();
-        plan.after(0, move || unsafe {
+        plan.after(0, move || {
             record!(format!("{page}-declined"), joined());
             call!("accept");
         });
         let joined = joins.clone();
-        plan.until(1, 30, move |last| unsafe {
+        plan.until(1, 30, move |last| {
             if !last && (joined().split('|').count() < turn || !piirit_shim::core_settled()) {
                 return false;
             }
@@ -248,11 +242,11 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             ("own-invite", OWN),
             ("again", REFUSED),
         ] {
-            plan.after(0, move || unsafe {
+            plan.after(0, move || {
                 call!("tap", label, link);
                 record!(format!("{page}-{step}-cleared"), call!("failure"));
             });
-            plan.until(1, 30, move |last| unsafe {
+            plan.until(1, 30, move |last| {
                 let ready = !call!("said").is_empty();
                 if ready || last {
                     record!(format!("{page}-{step}"), call!("said"));
@@ -279,17 +273,15 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             r#"{"accountId": 1, "chatId": 1, "messageId": 11}"#,
         ),
     ] {
-        plan.after(1, move || unsafe {
+        plan.after(1, move || {
             call!("load", url.as_str(), properties);
         });
-        plan.until(1, 30, move |last| unsafe {
-            last || call!("has", label) == "true"
-        });
-        plan.after(0, move || unsafe {
+        plan.until(1, 30, move |last| last || call!("has", label) == "true");
+        plan.after(0, move || {
             call!("onNextChat");
             call!("tap", label, INVITE);
         });
-        plan.until(1, 30, move |last| unsafe {
+        plan.until(1, 30, move |last| {
             let asked = !call!("said").is_empty();
             if asked || last {
                 call!("accept");
@@ -298,7 +290,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             asked
         });
         let joined = joins.clone();
-        plan.until(1, 30, move |last| unsafe {
+        plan.until(1, 30, move |last| {
             let count = joined().split('|').count();
             if !last && (count < joins_then || !piirit_shim::core_settled()) {
                 return false;
@@ -308,17 +300,18 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
             true
         });
     }
-    plan.after(0, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(0, move || {
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
-    let value = |label: String| common::value_of(&steps, &label).to_string();
+    let value = |label: String| common::value_of(&steps, &label).to_owned();
     let (channel, _) = ASKED[2];
     for (page, joined) in [
-        ("chat", channel.to_string()),
+        ("chat", channel.to_owned()),
         ("message", format!("{channel}|{channel}")),
     ] {
         let step = |label: &str| value(format!("{page}-{label}"));
@@ -370,7 +363,7 @@ fn an_invite_link_in_a_message_is_asked_about_and_followed_in_the_app() {
                 value(format!("own-{page}-joined")),
                 value(format!("own-{page}"))
             ),
-            (joins_then.to_string(), ASKED[0].1.to_string()),
+            (joins_then.to_owned(), ASKED[0].1.to_owned()),
             "a chat's own invite opened it a second time. {context}"
         );
     }

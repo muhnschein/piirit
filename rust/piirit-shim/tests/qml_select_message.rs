@@ -4,8 +4,7 @@
 //! handles are up; each selection copied as made. Copy still copies whole.
 //! Stub has no handles: select by asking field.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -69,17 +68,14 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -89,13 +85,13 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -111,23 +107,23 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     let page = common::page_url("MessagePage.qml");
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("page", call!("openPage", QString::from(page.clone()), 11));
     });
 
     // Text in: label shows it; field waits empty until asked, so not laid out again unseen.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("label-before", shown!("bodyLabel", "visible"));
         record!("field-before", shown!("selectableBody", "visible"));
         record!("field-text-before", shown!("selectableBody", "text"));
@@ -162,7 +158,7 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
     });
 
     // Handles at rest: said once, not per step (each replaces the notice up).
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("notice", shown!("notice", "shownText"));
         record!("notice-count", shown!("notice", "shown"));
 
@@ -170,11 +166,12 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
         record!("copy", call!("click", QString::from("copyItem")));
         record!("copy-count", shown!("notice", "shown"));
         record!("clipboard-copy", call!("clipboard"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

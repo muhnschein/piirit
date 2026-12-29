@@ -2,14 +2,7 @@
 //! row (count, first names) opens the list; tap there opens the chat via the list page, the
 //! own chat goes back when it is the page below, else opens like any other (#409).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use std::time::Duration;
 
@@ -227,19 +220,16 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before the server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", "7");
-        std::env::set_var("PIIRIT_FAKE_MANY_CHATS", "3");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SELF_TALK", "7");
+    std::env::set_var("PIIRIT_FAKE_MANY_CHATS", "3");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -253,15 +243,16 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps_json = String::new();
-    let steps_ptr: *mut String = std::ptr::addr_of_mut!(steps_json);
-    wait_for_steps(engine_ptr, steps_ptr, PATIENCE_SECONDS);
+    let engine_handle = engine.handle();
+    let steps_json = common::Shared::cell(String::new());
+    let steps_handle = steps_json.handle();
+    wait_for_steps(engine_handle, steps_handle, PATIENCE_SECONDS);
 
     engine.exec();
+    let steps_json = steps_json.take();
 
     let steps: Vec<(String, String)> = serde_json::from_str(&steps_json).unwrap_or_default();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(
@@ -279,28 +270,28 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
             value("row-size")
         ),
         (
-            "true".to_string(),
-            "Chats in common".to_string(),
-            "6 chat(s)".to_string(),
-            "chat 1, chat 2, chat 201, …".to_string(),
-            "true".to_string(),
-            "sized".to_string()
+            "true".to_owned(),
+            "Chats in common".to_owned(),
+            "6 chat(s)".to_owned(),
+            "chat 1, chat 2, chat 201, …".to_owned(),
+            "true".to_owned(),
+            "sized".to_owned()
         ),
         "the contact page does not sum up the chats shared with the contact \
          in one row: how many, and the first three names. {context}"
     );
     assert_eq!(
         (value("unshown"), value("show")),
-        ("0:0".to_string(), "ok".to_string()),
+        ("0:0".to_owned(), "ok".to_owned()),
         "the chats in common were loaded before the page was shown; it sits \
          beside every one-to-one chat, mostly never opened. {context}"
     );
     assert_eq!(
         (value("tap-all"), value("stack-all"), value("all-rows")),
         (
-            "ok".to_string(),
-            "push:CommonChatsPage.qml:undefined|".to_string(),
-            "1,2,3,201,202,203".to_string()
+            "ok".to_owned(),
+            "push:CommonChatsPage.qml:undefined|".to_owned(),
+            "1,2,3,201,202,203".to_owned()
         ),
         "the row does not open a page listing every chat in common. \
          {context}"
@@ -313,10 +304,10 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
             value("all-stack-own")
         ),
         (
-            "ok".to_string(),
-            "above:3:chat 3|".to_string(),
-            "ok".to_string(),
-            "pop:conversation|".to_string()
+            "ok".to_owned(),
+            "above:3:chat 3|".to_owned(),
+            "ok".to_owned(),
+            "pop:conversation|".to_owned()
         ),
         "a chat tapped on the all-chats page does not open through the chat \
          list, or the contact's own chat is not gone back to. {context}"
@@ -327,11 +318,7 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
             value("members-stack-own"),
             value("members-list-own")
         ),
-        (
-            "ok".to_string(),
-            String::new(),
-            "above:1:chat 1|".to_string()
-        ),
+        ("ok".to_owned(), String::new(), "above:1:chat 1|".to_owned()),
         "on a contact page opened from a group's Members, the contact's own \
          chat went back to Members instead of opening. {context}"
     );
@@ -341,11 +328,7 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
             value("members-stack-group"),
             value("members-list-group")
         ),
-        (
-            "ok".to_string(),
-            String::new(),
-            "above:2:chat 2|".to_string()
-        ),
+        ("ok".to_owned(), String::new(), "above:2:chat 2|".to_owned()),
         "a chat in common other than the contact's own went back to the page \
          below instead of opening. {context}"
     );
@@ -358,11 +341,11 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
             value("list-log-after")
         ),
         (
-            "ok".to_string(),
-            "push:ConversationPage.qml:201|".to_string(),
-            "ok".to_string(),
-            "push:ConversationPage.qml:201|".to_string(),
-            "above:3:chat 3|".to_string()
+            "ok".to_owned(),
+            "push:ConversationPage.qml:201|".to_owned(),
+            "ok".to_owned(),
+            "push:ConversationPage.qml:201|".to_owned(),
+            "above:3:chat 3|".to_owned()
         ),
         "with no chat list of this profile to open through, a common chat \
          did not open over the page, or went to the wrong list. {context}"
@@ -370,14 +353,14 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
     assert_eq!(
         (value("count-after-leave"), value("names-after-leave")),
         (
-            "5 chat(s)".to_string(),
-            "chat 1, chat 201, chat 202, …".to_string()
+            "5 chat(s)".to_owned(),
+            "chat 1, chat 201, chat 202, …".to_owned()
         ),
         "the group the contact left stays among the chats in common. {context}"
     );
     assert_eq!(
         (value("self-count"), value("self-header")),
-        ("0".to_string(), "false".to_string()),
+        ("0".to_owned(), "false".to_owned()),
         "saved messages shows chats in common: every chat is shared with \
          oneself. {context}"
     );
@@ -404,17 +387,23 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
 
 /// Whole seconds: vendored `single_shot` drops the fraction.
 #[allow(clippy::disallowed_methods)]
-fn wait_for_steps(engine: *mut QmlEngine, steps: *mut String, patience: u32) {
-    single_shot(Duration::from_secs(1), move || unsafe {
-        let finished = (*engine).invoke_method("isFinished".into(), &[]);
+fn wait_for_steps(
+    engine: common::Handle<common::Engine>,
+    steps: common::CellHandle<String>,
+    patience: u32,
+) {
+    single_shot(Duration::from_secs(1), move || {
+        let finished = engine.invoke_method("isFinished".into(), &[]);
         let finished = QString::from_qvariant(finished)
             .map(|value| value.to_string())
             .unwrap_or_default();
         if finished == "true" || patience == 0 {
-            *steps = QString::from_qvariant((*engine).invoke_method("stepsJson".into(), &[]))
-                .map(|value| value.to_string())
-                .unwrap_or_default();
-            (*engine).quit();
+            steps.set(
+                QString::from_qvariant(engine.invoke_method("stepsJson".into(), &[]))
+                    .map(|value| value.to_string())
+                    .unwrap_or_default(),
+            );
+            engine.quit();
         } else {
             wait_for_steps(engine, steps, patience - 1);
         }

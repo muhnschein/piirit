@@ -1,7 +1,8 @@
 //! Voice message plays on when its row is scrolled away, one at a time, till its list goes.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -145,33 +146,32 @@ const PROBE_QML: &str = r"
 ";
 
 fn run(steps: &[&'static str]) -> Vec<String> {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let reports: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let reports: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     let mut plan = common::Plan::default();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let list = QString::from(common::component_url("ConversationList.qml"));
         let player = QString::from(common::component_url("SoundPlayer.qml"));
-        (*engine_ptr).invoke_method("open".into(), &[list.into(), player.into()]);
+        engine_handle.invoke_method("open".into(), &[list.into(), player.into()]);
     });
     for step in std::iter::once("toVoice").chain(steps.iter().copied()) {
-        let reports = reports.clone();
-        plan.after(1, move || unsafe {
-            (*engine_ptr).invoke_method(step.into(), &[]);
+        let reports = Rc::clone(&reports);
+        plan.after(1, move || {
+            engine_handle.invoke_method(step.into(), &[]);
         });
-        plan.after(0, move || unsafe {
-            let report = (*engine_ptr).invoke_method("report".into(), &[]);
+        plan.after(0, move || {
+            let report = engine_handle.invoke_method("report".into(), &[]);
             let report = QString::from_qvariant(report).unwrap_or_default();
             reports.borrow_mut().push(format!("{step}: {report}"));
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let reports = reports.borrow().clone();
@@ -338,15 +338,12 @@ fn deleting_the_message_that_plays_ends_its_sound() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -356,30 +353,29 @@ fn deleting_the_message_that_plays_ends_its_sound() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let heard: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let heard: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()` on this thread; engine outlives it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let page = QString::from(common::page_url_in(&tree, "ConversationPage.qml"));
         let sound = QString::from(common::component_url("SoundPlayer.qml"));
-        (*engine_ptr).invoke_method("open".into(), &[page.into(), sound.into()]);
+        engine_handle.invoke_method("open".into(), &[page.into(), sound.into()]);
     });
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("play".into(), &[]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("play".into(), &[]);
     });
     for id in [1_u32, 2] {
-        plan.after(0, move || unsafe {
-            (*engine_ptr).invoke_method("drop".into(), &[id.into()]);
+        plan.after(0, move || {
+            engine_handle.invoke_method("drop".into(), &[id.into()]);
         });
-        let heard = heard.clone();
-        plan.after(1, move || unsafe {
-            let key = (*engine_ptr).invoke_method("heard".into(), &[]);
+        let heard = Rc::clone(&heard);
+        plan.after(1, move || {
+            let key = engine_handle.invoke_method("heard".into(), &[]);
             let key = QString::from_qvariant(key).unwrap_or_default();
             heard.borrow_mut().push(key.to_string());
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     assert_eq!(*heard.borrow(), ["1/2/file:///nowhere/2.aac", ""]);

@@ -2,8 +2,7 @@
 //!
 //! Filtering loaded rows finds only on-screen chats; archived is a disjoint list.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -64,38 +63,35 @@ fn a_search_and_the_archived_list_are_asked_of_the_core() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Ordinary list asked first, then the search.
     let asked = journal.clone();
     plan.until(1, 30, move |_| !entry_calls(&asked).is_empty());
-    plan.after(0, move || unsafe {
-        (*engine_ptr).invoke_method("search".into(), &[QVariant::from(QString::from("anna"))]);
+    plan.after(0, move || {
+        engine_handle.invoke_method("search".into(), &[QVariant::from(QString::from("anna"))]);
     });
 
     let asked = journal.clone();
@@ -104,14 +100,14 @@ fn a_search_and_the_archived_list_are_asked_of_the_core() {
             .iter()
             .any(|params| query_of(params) == Some("anna"))
     });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).invoke_method("showArchived".into(), &[]);
-        (*engine_ptr).invoke_method("accept".into(), &[QVariant::from(7u32)]);
-        (*engine_ptr).invoke_method("block".into(), &[QVariant::from(9u32)]);
+    plan.after(0, move || {
+        engine_handle.invoke_method("showArchived".into(), &[]);
+        engine_handle.invoke_method("accept".into(), &[QVariant::from(7u32)]);
+        engine_handle.invoke_method("block".into(), &[QVariant::from(9u32)]);
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("byContact".into(), &[QVariant::from(10u32)]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("byContact".into(), &[QVariant::from(10u32)]);
     });
 
     let asked = journal.clone();
@@ -125,22 +121,23 @@ fn a_search_and_the_archived_list_are_asked_of_the_core() {
         done || last
     });
     // Archived still set: contact's chats show all the same (core ignores it for them).
-    let mut shown = String::new();
-    let shown_ptr = std::ptr::addr_of_mut!(shown);
-    plan.until(1, 30, move |last| unsafe {
-        let ids = QString::from_qvariant((*engine_ptr).invoke_method("ids".into(), &[]))
+    let shown = common::Shared::cell(String::new());
+    let shown_handle = shown.handle();
+    plan.until(1, 30, move |last| {
+        let ids = QString::from_qvariant(engine_handle.invoke_method("ids".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default();
         if ids != "1,2,3" && !last {
             return false;
         }
-        *shown_ptr = ids;
-        (*engine_ptr).quit();
+        shown_handle.set(ids);
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let shown = shown.take();
 
     let entries = entry_calls(&journal);
     assert!(

@@ -5,8 +5,7 @@
 //! replaced with pre-send state: in chat, not on page, until reopened. So nothing goes alone
 //! until chat loaded, and sent message lands on rows page shows.
 
-// Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -60,22 +59,19 @@ fn a_capture_sent_at_once_shows_in_a_chat_that_was_still_loading() {
     let photo = captures.join("photo-20261013-070707.png");
     std::fs::copy(common::a_real_picture(), &photo).expect("copy a picture");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-        // Chat's first page 2s coming; send answered after 0.5s: after message list read, long
-        // before its page.
-        std::env::set_var("PIIRIT_FAKE_PAGE_DELAY_MS", "2000");
-        std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", &cache);
+    // Chat's first page 2s coming; send answered after 0.5s: after message list read, long
+    // before its page.
+    std::env::set_var("PIIRIT_FAKE_PAGE_DELAY_MS", "2000");
+    std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -87,13 +83,13 @@ fn a_capture_sent_at_once_shows_in_a_chat_that_was_still_loading() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -104,7 +100,7 @@ fn a_capture_sent_at_once_shows_in_a_chat_that_was_still_loading() {
     }
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
@@ -116,9 +112,8 @@ fn a_capture_sent_at_once_shows_in_a_chat_that_was_still_loading() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: the callbacks fire only while `exec()` runs on this thread.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -137,15 +132,16 @@ fn a_capture_sent_at_once_shows_in_a_chat_that_was_still_loading() {
     });
 
     // Sent and answered by now.
-    plan.after(7, move || unsafe {
+    plan.after(7, move || {
         probe!("loaded", "messages", "loaded");
         probe!("rows", "messages", "count");
         probe!("bar", "attachmentBar", "visible");
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

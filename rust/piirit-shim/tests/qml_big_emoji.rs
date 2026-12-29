@@ -4,8 +4,7 @@
 //! space shows, line break kept, wrap at width, bubble as wide as pictures; caption and mixed text
 //! stay inline at text size.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use serde_json::{json, Value};
@@ -75,24 +74,21 @@ fn probe_qml() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn few_emoji_alone_are_drawn_big() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -120,7 +116,8 @@ fn few_emoji_alone_are_drawn_big() {
         ("empty", "", "false"),
         ("plain", "hello", "false"),
     ];
-    let texts_ptr = std::ptr::addr_of!(texts);
+    let texts = common::Shared::new(texts);
+    let texts_handle = texts.handle();
 
     // Stub fontSizeMedium 18: edge round(18 x 2.875) = 52, gap 4, sender's space 13, line 56.
     // Inline: "normal", label's own size, picture 1.15 x it.
@@ -151,7 +148,8 @@ fn few_emoji_alone_are_drawn_big() {
             "normal",
         ),
     ];
-    let rows_ptr = std::ptr::addr_of!(rows);
+    let rows = common::Shared::new(rows);
+    let rows_handle = rows.handle();
 
     // Edge 100: gap 8, space 25, line 108. Wraps past width given; spaces and breaks as sent.
     let layouts: Vec<(&'static str, &'static str, f64, &'static str)> = vec![
@@ -168,26 +166,27 @@ fn few_emoji_alone_are_drawn_big() {
             r#"{"pictures":[{"picture":"1f600","x":0,"y":0},{"picture":"1f600","x":158,"y":0},{"picture":"1f600","x":0,"y":216}],"width":258,"height":316}"#,
         ),
     ];
-    let layouts_ptr = std::ptr::addr_of!(layouts);
+    let layouts = common::Shared::new(layouts);
+    let layouts_handle = layouts.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        for (label, text, _) in &*texts_ptr {
-            (*steps_ptr).push((
-                (*label).to_string(),
+    plan.after(1, move || {
+        for (label, text, _) in texts_handle.get().iter() {
+            steps_handle.push((
+                (*label).to_owned(),
                 call!("onlyEmoji", QString::from(*text)),
             ));
         }
-        for (label, text, width, _) in &*layouts_ptr {
-            (*steps_ptr).push((
-                (*label).to_string(),
+        for (label, text, width, _) in layouts_handle.get().iter() {
+            steps_handle.push((
+                (*label).to_owned(),
                 call!("layout", QString::from(*text), 100.0, *width),
             ));
         }
-        for (label, props, _) in &*rows_ptr {
-            (*steps_ptr).push((
-                (*label).to_string(),
+        for (label, props, _) in rows_handle.get().iter() {
+            steps_handle.push((
+                (*label).to_owned(),
                 call!(
                     "body",
                     QString::from(common::component_url("MessageDelegate.qml")),
@@ -195,21 +194,22 @@ fn few_emoji_alone_are_drawn_big() {
                 ),
             ));
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
-    for (label, text, expected) in &texts {
+    for (label, text, expected) in texts.iter() {
         assert_eq!(
             common::value_of(&steps, label),
             *expected,
             "{label}: is {text:?} only a few emoji? {context}"
         );
     }
-    for (label, text, _, expected) in &layouts {
+    for (label, text, _, expected) in layouts.iter() {
         assert_eq!(
             common::value_of(&steps, label),
             *expected,
@@ -226,7 +226,7 @@ fn few_emoji_alone_are_drawn_big() {
         normal > 0.0,
         "plain text row's font is {normal} px. {context}"
     );
-    for (label, props, expected) in &rows {
+    for (label, props, expected) in rows.iter() {
         let wanted = if *expected == "normal" {
             let has_emoji = props["messageText"] != "hi there";
             #[allow(clippy::cast_possible_truncation)]
@@ -240,7 +240,7 @@ fn few_emoji_alone_are_drawn_big() {
                 }
             )
         } else {
-            (*expected).to_string()
+            (*expected).to_owned()
         };
         assert_eq!(
             common::value_of(&steps, label),

@@ -7,9 +7,7 @@
 //! "Drawn as member" = `shown`, not `visible`: rows are what `picked_rows` hands back, so unpicked
 //! contact has no row at all rather than a hidden one.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -117,17 +115,14 @@ fn the_new_group_page_makes_the_group_it_shows() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded test; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -139,13 +134,13 @@ fn the_new_group_page_makes_the_group_it_shows() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -161,13 +156,13 @@ fn the_new_group_page_makes_the_group_it_shows() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -178,7 +173,7 @@ fn the_new_group_page_makes_the_group_it_shows() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Nothing typed: create refused.
         record!("empty", get!("createButton", "enabled"));
         // Reader is member from start.
@@ -214,21 +209,22 @@ fn the_new_group_page_makes_the_group_it_shows() {
         record!("add-members-row", get!("addMembersButton", "visible"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("named", get!("createButton", "enabled"));
         record!("create", call!("click", QString::from("createButton")));
         record!("creating", get!("createButton", "enabled"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("navigation", call!("navigation"));
         record!("opened", call!("openedChat"));
         record!("landed-on", call!("landedOn"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps, &common::calls(&journal));
 }

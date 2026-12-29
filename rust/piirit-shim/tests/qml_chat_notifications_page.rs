@@ -6,8 +6,9 @@
 //! still notify. Row: length and time left, time left alone when narrow. Callers:
 //! `qml_mute_flow.rs`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -144,20 +145,17 @@ fn marked(marked: Option<i32>) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
     // Each step synchronous: no event loop needed. No core: kept mute never read.
-    let mut call = |name: &str, args: &[QVariant]| -> String {
+    let call = |name: &str, args: &[QVariant]| -> String {
         QString::from_qvariant(engine.invoke_method(name.into(), args))
             .map(|value| value.to_string())
             .unwrap_or_default()
@@ -172,7 +170,7 @@ fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
             call("get", &[named("pageHeader"), named("title")]),
             call("get", &[named("pageHeader"), named("description")]),
         ),
-        ("Notifications".to_string(), String::new()),
+        ("Notifications".to_owned(), String::new()),
         "the page is not headed Notifications alone"
     );
     assert_eq!(
@@ -195,7 +193,7 @@ fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
             call("get", &[named("saveHint"), named("text")]),
             call("get", &[named("mentionsNote"), named("visible")]),
         ),
-        ("missing:saveHint".to_string(), "false".to_string()),
+        ("missing:saveHint".to_owned(), "false".to_owned()),
         "the page spells out how it saves, or shows the mentions note uncalled for"
     );
 
@@ -204,7 +202,7 @@ fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
     assert_eq!(call("click", &[named("muteOption-1")]), "ok");
     assert_eq!(
         (call("options", &[]), call("leave", &[])),
-        (marked(Some(-1)), "-1".to_string()),
+        (marked(Some(-1)), "-1".to_owned()),
         "the last choice is not marked alone, or leaving did not save it"
     );
     // Second Deactivating (stub only): still once.
@@ -233,7 +231,7 @@ fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
         (
             marked(None),
             "On|Off for 1 hour(s)|Off for 8 hour(s)|Off for 1 day(s)|Off for 7 day(s)|Off"
-                .to_string()
+                .to_owned()
         ),
         "a mute of unknown length marks a choice, or claims time left"
     );
@@ -257,7 +255,7 @@ fn the_page_offers_the_choices_and_saves_another_one_on_leaving() {
             call("setRowMuted", &[false.into()]),
             call("setRowMuted", &[true.into()])
         ),
-        ("On".to_string(), "Off".to_string()),
+        ("On".to_owned(), "Off".to_owned()),
         "the row does not say On, or plain Off for a mute this app did not keep"
     );
 }
@@ -269,16 +267,13 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -289,12 +284,12 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_handle = core_box.handle();
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -307,15 +302,13 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
     let named = QString::from;
 
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()`; `engine`, `core_box`, `steps` outlive
-    // it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     // Set before core ran: read now.
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         call!("reloadChat");
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         if call!("chatState") != "true,false" && !last {
             return false;
         }
@@ -323,8 +316,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         common::record(&at, "mute", call!("mute", 28800).into());
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         if call!("chatState") != "true,true" && !last {
             return false;
         }
@@ -332,8 +325,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         common::record(&at, "wide", call!("loadRow", row_url(), 2000).into());
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         let read = call!("labels").contains("remaining") && call!("rowValue").contains("remaining");
         if !read && !last {
             return false;
@@ -344,8 +337,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         common::record(&at, "narrow", call!("loadRow", row_url(), 300).into());
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         let shown = call!("rowValue");
         let short = shown.contains("remaining") && !shown.contains("for");
         if !short && !last {
@@ -356,8 +349,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         common::record(&at, "forever", call!("mute", -1).into());
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         if call!("rowValue") != "Off" && !last {
             return false;
         }
@@ -369,8 +362,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         );
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         let options = call!("options");
         if options != marked(Some(-1)) && !last {
             return false;
@@ -379,8 +372,8 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         common::record(&at, "unmute", call!("mute", 0).into());
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         if call!("rowValue") != "On" && !last {
             return false;
         }
@@ -393,14 +386,14 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         );
         true
     });
-    let at = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let at = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         if call!("get", named("keptMute"), named("loaded")) != "true" && !last {
             return false;
         }
         common::record(&at, "unknown-options", call!("options").into());
         common::record(&at, "unknown-labels", call!("labels").into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();
@@ -409,7 +402,7 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
     let steps = steps.borrow().clone();
     let methods: Vec<String> = common::methods(&journal);
     let context = format!("steps: {steps:?}\ncalls: {methods:?}");
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     for label in [
         "mute",
         "page",
@@ -429,22 +422,22 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
             marked(Some(28800)),
             "On|Off for 1 hour(s)|Off for 8 hour(s) (8 h remaining)|Off for 1 day(s)|\
              Off for 7 day(s)|Off"
-                .to_string()
+                .to_owned()
         ),
         "the page does not mark the kept length with its time left. {context}"
     );
     assert_eq!(
         (value("wide-value"), value("narrow-value")),
         (
-            "Off for 8 hour(s) (8 h remaining)".to_string(),
-            "Off (8 h remaining)".to_string()
+            "Off for 8 hour(s) (8 h remaining)".to_owned(),
+            "Off (8 h remaining)".to_owned()
         ),
         "the row does not show length and time left, or time left alone when narrow. \
          {context}"
     );
     assert_eq!(
         (value("forever-value"), value("forever-options")),
-        ("Off".to_string(), marked(Some(-1))),
+        ("Off".to_owned(), marked(Some(-1))),
         "a mute forever is not shown as such. {context}"
     );
     assert_eq!(
@@ -507,13 +500,12 @@ const RUNNING_QML: &str = r"
 
 #[test]
 fn choosing_the_running_length_again_starts_it_anew() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.load_data(QByteArray::from(RUNNING_QML));
-    let mut call = |name: &str, args: &[QVariant]| -> String {
+    let call = |name: &str, args: &[QVariant]| -> String {
         QString::from_qvariant(engine.invoke_method(name.into(), args))
             .unwrap_or_default()
             .to_string()

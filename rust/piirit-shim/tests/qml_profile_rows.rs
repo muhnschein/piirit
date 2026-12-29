@@ -6,15 +6,7 @@
 //! row (`PendingRemoval`); list still refreshed in place, not rebuilt (no row flicker when one
 //! goes). Measured here: second row is same object after first deletion.
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    non_snake_case,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::needless_pass_by_value
-)]
+#![allow(non_snake_case, clippy::expect_used, clippy::needless_pass_by_value)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -172,18 +164,15 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -196,13 +185,13 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -213,22 +202,22 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("seed", call!("seed"));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picture", call!("givePicture"));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call!("refresh");
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!(
@@ -238,12 +227,12 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Nothing unread; then chat marked unread: core announces, row follows.
         record!("badge-before", call!("badgeOf", 1));
         record!("mark-unread", call!("markUnread"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("badge-after", call!("badgeOf", 1));
         record!(
             "avatar-path",
@@ -266,7 +255,7 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
         // Read while waiting: the state reader sees for those seconds.
         record!("going-1", call!("goingOut", 1));
     });
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("row-2-after", call!("stillThere", 2));
         record!("rows-after", call!("rowCount"));
         record!(
@@ -274,12 +263,13 @@ fn a_profile_row_has_its_picture_leads_to_its_page_and_outlives_a_neighbour() {
             call!("clickIn", 2, QString::from("deleteProfileItem"))
         );
     });
-    plan.after(3, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_rows(&steps, &navigation, &common::calls(&journal));

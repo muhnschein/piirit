@@ -6,8 +6,7 @@
 //! while the provider kept running (profile IO paused, live code). Nothing could
 //! stop it: `cancel` saw no running offer.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -51,18 +50,15 @@ fn an_offer_made_again_straight_after_cancel_is_not_ended_by_the_first() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "4");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "4");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -71,13 +67,13 @@ fn an_offer_made_again_straight_after_cancel_is_not_ended_by_the_first() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -85,19 +81,18 @@ fn an_offer_made_again_straight_after_cancel_is_not_ended_by_the_first() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: fire only while `exec()` runs; all they point at outlives it.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("offer", call!("offer"));
     });
 
     // Offer open till stopped: core never settles; wait on code.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if !call!("state").contains("DCBACKUP") && !last {
             return false;
         }
@@ -107,24 +102,25 @@ fn an_offer_made_again_straight_after_cancel_is_not_ended_by_the_first() {
     });
 
     // Second offer up.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         call!("state").contains("DCBACKUP") || last
     });
 
     // Past the held second.
-    plan.after_busy(2, move || unsafe {
+    plan.after_busy(2, move || {
         record!("second", call!("state"));
         record!("said", call!("said"));
         // Second offer still stoppable.
         record!("cancel-second", call!("cancel"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

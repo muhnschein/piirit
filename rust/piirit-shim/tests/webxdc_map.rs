@@ -4,8 +4,7 @@
 //! behind chat token, fetches via core's `get_http_response`. Only digits reach core; only a
 //! picture reaches page. Ordinary app: no tile path, scripts untouched.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::io::{Read, Write};
@@ -92,7 +91,7 @@ fn get(authority: &str, cookie: &str, path: &str) -> String {
 
 /// Status line and body, headers dropped but content type.
 fn summary(answer: &str) -> String {
-    let status = answer.lines().next().unwrap_or_default().to_string();
+    let status = answer.lines().next().unwrap_or_default().to_owned();
     let kind = answer
         .lines()
         .find_map(|line| line.strip_prefix("Content-Type: "))
@@ -111,7 +110,7 @@ fn labels(answer: &str) -> String {
                 .pointer("/payload/label")
                 .and_then(Value::as_str)
                 .unwrap_or("?")
-                .to_string()
+                .to_owned()
         })
         .collect::<Vec<_>>()
         .join("|")
@@ -119,7 +118,7 @@ fn labels(answer: &str) -> String {
 
 fn authority_of(url: &str) -> String {
     let rest = url.strip_prefix("http://").unwrap_or(url);
-    rest.split('/').next().unwrap_or_default().to_string()
+    rest.split('/').next().unwrap_or_default().to_owned()
 }
 
 fn api_of(bridge: &str) -> String {
@@ -128,7 +127,7 @@ fn api_of(bridge: &str) -> String {
         .nth(1)
         .and_then(|rest| rest.split('"').next())
         .unwrap_or_default()
-        .to_string()
+        .to_owned()
 }
 
 #[test]
@@ -138,44 +137,39 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+    std::env::set_var("XDG_DATA_HOME", temp.join("data"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*])
-            };
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).unwrap_or_default().to_string()
         }};
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     plan.until(1, 10, move |_| call!("open", 2) == "ok");
     // Nothing to show: no app readied.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("emptied") == "1";
         if done || last {
@@ -185,7 +179,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("opened") != "0";
         if done || last {
@@ -195,7 +189,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
         done
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let url = call!("url");
         let done = !url.is_empty();
@@ -258,7 +252,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
     });
 
     // Ordinary app: no tiles, though asked with its token.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let url = call!("url");
         let done = !url.is_empty() && call!("error").is_empty();
@@ -277,7 +271,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
                 "other-tile",
                 summary(&get(&authority, &cookie, &format!("{api}/tile/3/4/5.png"))).into(),
             );
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         done
     });
@@ -286,7 +280,7 @@ fn a_map_gets_its_tiles_through_core_and_nothing_else() {
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     let api = value("api");
     assert!(api.starts_with("/webxdc-api/"), "{context}");

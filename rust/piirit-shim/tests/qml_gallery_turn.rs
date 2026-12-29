@@ -12,8 +12,7 @@
 //! Turn = page's width and height swapped, as Silica does. Steps a second apart, each after one
 //! before ended (`common::Plan`).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -183,18 +182,15 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
     let png_url = format!("file://{}", png.display());
     let downloads = temp.join("Downloads");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -206,13 +202,13 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -223,7 +219,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! s {
@@ -235,12 +231,10 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
     let gallery = common::page_url("GalleryPage.qml");
     let video = common::component_url("VideoView.qml");
 
-    // SAFETY for every step: runs only while `exec()` runs on this thread; all it points at
-    // outlives it.
     let mut plan = common::Plan::default();
 
     let page = gallery.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -255,7 +249,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
 
     // Jolla's chrome: up or down closes, X, sender and day. Video: page turns it; seek bar's
     // length from row mid-swipe.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("allowed", call!("page", s!("allowedOrientations")));
         record!("back-way", call!("page", s!("navigationStyle")));
         record!("back-arrow", call!("page", s!("showNavigationIndicator")));
@@ -288,7 +282,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("turn", call!("turn", 960, 540));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "turned-index",
             call!("get", s!("slides"), s!("currentIndex"))
@@ -300,7 +294,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("turn-back", call!("turn", 540, 960));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "upright-index",
             call!("get", s!("slides"), s!("currentIndex"))
@@ -317,7 +311,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("controls-tapped-at-once", call!("controls"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-tapped", call!("controls"));
         record!("tappable", call!("get", s!("overlay"), s!("enabled")));
         // Swipes keep them as they are; video's play button stays (not playing).
@@ -332,14 +326,14 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("tap-again", call!("tapCurrent", s!("pictureTap")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-tapped-again", call!("controls"));
         record!("double-tap", call!("doubleTapPicture"));
         record!("controls-zoomed", call!("controls"));
         record!("tap-zoomed", call!("tapCurrent", s!("pictureTap")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "zoomed-after-tap",
             call!("current", s!("pictureView"), s!("zoomed"))
@@ -354,7 +348,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-double-tapped", call!("controls"));
         // Play: controls away, list still, play button gone.
         record!("play", call!("click", s!("playButton"), true));
@@ -374,7 +368,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("tap-video", call!("tapCurrent", s!("videoTap")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-video-tapped", call!("controls"));
         record!(
             "swipeable-tapped",
@@ -423,7 +417,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-timed-out", call!("controls"));
         record!(
             "hide-later",
@@ -436,7 +430,7 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
     let page = gallery;
     let picture = png_url;
     let downloads_for_probe = downloads.to_string_lossy().into_owned();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("controls-back", call!("controls"));
         // Share: video waits (its fake file has nothing to copy; picture's share below).
         record!(
@@ -492,24 +486,25 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         record!("save", call!("click", s!("saveButton"), false));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("saved", call!("get", s!("notice"), s!("shownText")));
         // Share: sheet gets Downloads copy (saved one reused), not chat's own file.
         record!("share-picture", call!("click", s!("shareButton"), false));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("shared", call!("shared"));
         record!("share-opened", call!("get", s!("sharer"), s!("handedOn")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps.iter().find(|(name, _)| *name == label).map_or_else(
-            || "<step did not run>".to_string(),
+            || "<step did not run>".to_owned(),
             |(_, value)| value.clone(),
         )
     };

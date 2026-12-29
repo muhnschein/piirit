@@ -5,8 +5,9 @@
 //! most once a second. `get_account_file_size` is the one counted: most expensive, and only
 //! this read asks for it.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -59,18 +60,15 @@ fn a_burst_of_connection_changes_is_one_read() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -82,11 +80,11 @@ fn a_burst_of_connection_changes_is_one_read() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -100,9 +98,8 @@ fn a_burst_of_connection_changes_is_one_read() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread; all they point at outlives it.
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -115,19 +112,19 @@ fn a_burst_of_connection_changes_is_one_read() {
         );
     });
 
-    let bursting = steps.clone();
+    let bursting = Rc::clone(&steps);
     let opened = journal.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         common::record(&bursting, "on-open", sizings(&opened).to_string().into());
         common::record(&bursting, "burst", call!("burst").into());
     });
 
     // Long enough after burst for the owed read to return.
-    let settled = steps.clone();
+    let settled = Rc::clone(&steps);
     let after = journal.clone();
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         common::record(&settled, "after-burst", sizings(&after).to_string().into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();

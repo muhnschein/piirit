@@ -5,8 +5,7 @@
 //!
 //! Home screen is stub's `Phone.js`; what real one gives back (`notifications()`): phone only.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -100,15 +99,12 @@ const PROBE_QML: &str = r"
 fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
     let temp = common::temp_tree("notifications-taken-over");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -121,10 +117,9 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
             .as_str(),
     ));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: called inside `exec()`; engine outlives it.
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), args))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
@@ -172,7 +167,7 @@ fn a_new_chat_list_takes_over_what_the_phone_still_shows() {
         look("details again");
         call("off", &[]);
         look("off");
-        unsafe { (*engine_ptr).quit() }
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
@@ -271,18 +266,15 @@ fn left_behind_counting(
     if !held.is_empty() {
         std::fs::write(&gate, held).expect("write hold");
     }
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
-        // Reader's own, in chat 2.
-        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
+    // Reader's own, in chat 2.
+    std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -294,10 +286,9 @@ fn left_behind_counting(
             .replace("__COMPONENTS__", &components.display().to_string())
             .as_str(),
     ));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: called inside `exec()`; engine outlives it.
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), args))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
@@ -351,7 +342,7 @@ fn left_behind_counting(
     }
     plan.after(2, move || {
         keep.borrow_mut().push(call("held", &[]));
-        unsafe { (*engine_ptr).quit() }
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();

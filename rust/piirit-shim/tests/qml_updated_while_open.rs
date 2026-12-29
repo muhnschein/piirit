@@ -3,8 +3,7 @@
 //! Pages load from disk when first opened, so new ones ran against the old binary: a tapped chat
 //! or accepted call failed. Said after any call, backup or page change under way, not over it.
 
-// Qt harness: see qml_startup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -91,11 +90,8 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     // `EnterKey` has no stub; see common::qml_tree_without_enter_key.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
@@ -105,7 +101,7 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     piirit_shim::remember_installed(&main_qml);
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -116,10 +112,10 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     );
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -129,22 +125,22 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
         }};
     }
 
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let window = format!("file://{}", main_qml.display());
     let mut plan = common::Plan::default();
     macro_rules! step {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     // Notice waits half a second between looks: each step reads what the one before led to.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("load", call!("load", window.as_str()));
         call!("leave");
         call!("comeBack");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("no update", call!("pushed"));
         // As rpm does it: new file renamed over the old.
         let new = main_qml.with_extension("qml;new");
@@ -154,41 +150,42 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
         step!("call", call!("placeCall"));
         call!("comeBack");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("during a call", call!("pushed"));
         step!("still in it", call!("hangUp"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("over the call's page", call!("pushed"));
         step!("backup up", call!("setPaused", "true"));
         step!("call's page gone", call!("closeCallPage"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("over a backup", call!("pushed"));
         call!("leave");
         step!("backup done", call!("setPaused", "false"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("app away", call!("pushed"));
         call!("setBusy", "true");
         call!("comeBack");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("mid page change", call!("pushed"));
         call!("setBusy", "false");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("free", call!("pushed"));
         step!("words", call!("said"));
         call!("leave");
         call!("comeBack");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         step!("again", call!("pushed"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let expected = [
         ("load", "ok"),

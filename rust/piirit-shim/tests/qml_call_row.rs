@@ -5,8 +5,7 @@
 //! Chat's own translated words. Where core won't say state, row falls back to sentence (still
 //! true).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -98,24 +97,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -126,7 +122,7 @@ fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! show {
@@ -135,12 +131,9 @@ fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
         };
     }
 
-    // SAFETY for every block: fire only while `exec()` runs on this thread; all they
-
     let mut plan = common::Plan::default();
 
-    // point at outlives it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -149,46 +142,47 @@ fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("completed", call!("says"));
         record!("completed-tap", call!("tapRow"));
         show!(true, "Completed", false, 30);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("short", call!("says"));
         show!(false, "Missed", false, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("missed", call!("says"));
         record!("missed-tap", call!("tapRow"));
         show!(false, "Alerting", false, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ringing-here", call!("says"));
         record!("ringing-tap", call!("tapRow"));
         show!(true, "Alerting", false, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ringing-there", call!("says"));
         show!(true, "Declined", true, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("declined-video", call!("says"));
         show!(true, "Canceled", false, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("canceled", call!("says"));
         // No state from core: sentence stands.
         show!(true, "", false, 0);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("unknown", call!("says"));
         record!("unknown-tap", call!("tapRow"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

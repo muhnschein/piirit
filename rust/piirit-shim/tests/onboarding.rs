@@ -3,8 +3,7 @@
 //! Contract tests: Qt event loop vs recording double (`src/bin/fake_core_server.rs`), asserting on
 //! its JSON-RPC journal. One process: Qt allows one `QGuiApplication`.
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -59,7 +58,7 @@ fn read_journal(path: &PathBuf) -> Vec<Call> {
                 .get("method")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
-                .to_string(),
+                .to_owned(),
             params: value.get("params").cloned().unwrap_or(Value::Null),
         })
         .collect()
@@ -80,16 +79,13 @@ fn onboarding_speaks_the_current_transport_api() {
     let accounts = temp.join("accounts");
     std::fs::create_dir_all(&accounts).expect("create temp dirs");
 
-    // SAFETY: single-threaded; all three set before Qt and before shim spawns server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        // Keeps shim's accounts dir out of developer's real XDG data dir.
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", &accounts);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    // Keeps shim's accounts dir out of developer's real XDG data dir.
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", &accounts);
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     // QML is part of the assertion: the signals half of contract. Qt 5.6 dialect the device
@@ -135,12 +131,9 @@ fn onboarding_speaks_the_current_transport_api() {
         }
     });
 
-    let engine_ptr: *const QmlEngine = &engine;
+    let engine_handle = engine.handle();
     plan.after(2, move || {
-        // SAFETY: see tests/smoke.rs; callback fires only while `exec()` runs.
-        unsafe {
-            (*engine_ptr).quit();
-        }
+        engine_handle.quit();
     });
 
     plan.run();

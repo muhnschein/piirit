@@ -1,14 +1,9 @@
 //! Core answers late: reader went on meanwhile. Answer ends only what was asked: that edit, that
 //! reply, that text's draft; message core took isn't offered again.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -373,23 +368,20 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
     let exit = temp.join("exit-once");
     let slow = temp.join("slow-once");
     let old = temp.join("old-draft");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
-        std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
-        std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
-        std::env::set_var("PIIRIT_FAKE_DRAFT", &old);
-        std::env::set_var("PIIRIT_FAKE_DRAFT_GATE", &draft_gate);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_HOLD", &gate);
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
+    std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
+    std::env::set_var("PIIRIT_FAKE_SLOW_ONCE", &slow);
+    std::env::set_var("PIIRIT_FAKE_DRAFT", &old);
+    std::env::set_var("PIIRIT_FAKE_DRAFT_GATE", &draft_gate);
     let tree = common::qml_tree_without_enter_key();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -400,10 +392,10 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let state: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        let answer = (*engine_ptr).invoke_method(name.into(), args);
+    let engine_handle = engine.handle();
+    let state: Rc<std::cell::RefCell<String>> = Rc::default();
+    let call = move |name: &str, args: &[QVariant]| {
+        let answer = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(answer)
             .map(|value| value.to_string())
             .unwrap_or_default()
@@ -496,10 +488,10 @@ fn run(case: &Case) -> (String, Vec<(String, serde_json::Value)>) {
     // Answers in, a late tap (`tapLater`) done.
     plan.after(0, || ());
     plan.until(1, 10, move |last| call("isWaiting", &[]).is_empty() || last);
-    let (read, said) = (case.state, state.clone());
+    let (read, said) = (case.state, Rc::clone(&state));
     plan.after(1, move || {
         *said.borrow_mut() = call(read, &[]);
-        unsafe { (*engine_ptr).quit() };
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
@@ -513,7 +505,7 @@ fn last_stored(calls: &[(String, serde_json::Value)]) -> Option<String> {
         .iter()
         .rev()
         .find(|(name, _)| name == "misc_set_draft");
-    stored.map(|(_, params)| params[2].as_str().unwrap_or_default().to_string())
+    stored.map(|(_, params)| params[2].as_str().unwrap_or_default().to_owned())
 }
 
 fn asked(calls: &[(String, serde_json::Value)], method: &str) -> usize {
@@ -909,7 +901,7 @@ fn texts_sent(calls: &[(String, serde_json::Value)]) -> Vec<String> {
             "send_msg" => Some(&params[2]["text"]),
             _ => None,
         })
-        .map(|text| text.as_str().unwrap_or("none").to_string())
+        .map(|text| text.as_str().unwrap_or("none").to_owned())
         .collect()
 }
 
@@ -1130,7 +1122,7 @@ fn an_edit_changed_after_it_was_sent_goes_on() {
 fn an_edit_is_sent_once_and_gives_the_draft_back() {
     assert_eq!(
         edit_after("edit-twice", &["submitAgain"], "editState"),
-        ("0||draft".to_string(), 1)
+        ("0||draft".to_owned(), 1)
     );
 }
 

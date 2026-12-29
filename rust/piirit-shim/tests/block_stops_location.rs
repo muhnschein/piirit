@@ -1,8 +1,7 @@
 //! Blocking contact who gets reader's live location ends the sharing (#586), from contact page and
 //! from block list. Core alone goes on sending.
 
-// Qt harness: see location_sharing.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -57,25 +56,21 @@ fn shared_then_blocked(how: &'static str) -> (String, Vec<(String, Value)>) {
     let temp = common::temp_tree(&format!("block-location-{how}"));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let call = move |name: &str| {
-        // SAFETY: fires only while `exec()` runs on this thread; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &[]) };
+        let result = engine_handle.invoke_method(name.into(), &[]);
         QString::from_qvariant(result)
             .unwrap_or_default()
             .to_string()
@@ -84,8 +79,8 @@ fn shared_then_blocked(how: &'static str) -> (String, Vec<(String, Value)>) {
     let seen = std::rc::Rc::clone(&active);
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     plan.after(1, move || {
         call("share");
@@ -108,9 +103,9 @@ fn shared_then_blocked(how: &'static str) -> (String, Vec<(String, Value)>) {
     });
     let written = journal.clone();
     plan.until(1, 5, move |last| {
-        let done = last || common::methods(&written).contains(&"block_contact".to_string());
+        let done = last || common::methods(&written).contains(&"block_contact".to_owned());
         if done {
-            unsafe { (*engine_ptr).quit() }
+            engine_handle.quit();
         }
         done
     });

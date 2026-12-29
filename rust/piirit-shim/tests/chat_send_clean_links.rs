@@ -49,12 +49,12 @@ fn links_are_cleaned_on_the_way_out_only_when_asked() {
             params
                 .pointer("/2")
                 .and_then(Value::as_str)
-                .map(ToString::to_string)
+                .map(str::to_owned)
         })
         .collect();
     assert_eq!(
         sent,
-        vec![DIRTY.to_string(), CLEAN.to_string()],
+        vec![DIRTY.to_owned(), CLEAN.to_owned()],
         "the first send should go as typed and the second with its link cleaned"
     );
 }

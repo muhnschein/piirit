@@ -10,8 +10,7 @@
 //! seconds, "Tap to cancel"), raised by row with a no-op callback since deletion is list's; a tap
 //! on it puts back only the one it covers.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -177,24 +176,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn every_delete_in_a_run_arrives() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -205,13 +201,13 @@ fn every_delete_in_a_run_arrives() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -224,7 +220,7 @@ fn every_delete_in_a_run_arrives() {
 
     // Run: three deletes in one wait, list changing mid-way: what first delete does to rows
     // rest wait on.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("box-1-before", call!("rowBox", 1));
         record!("box-2-before", call!("rowBox", 2));
         record!("delete-1", call!("deleteRow", 1));
@@ -240,7 +236,7 @@ fn every_delete_in_a_run_arrives() {
         call!("removeRow", 0);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after-removal", call!("sentSoFar"));
         record!("delete-3", call!("deleteRow", 3));
         // One the reader changes mind about, same run.
@@ -251,7 +247,7 @@ fn every_delete_in_a_run_arrives() {
     });
 
     // Past wait: all asked for gone, only that.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("sent", call!("sentSoFar"));
         record!("back-4", call!("goingOut", 4));
         // Reader asks one more, leaves chat before wait ends.
@@ -259,11 +255,12 @@ fn every_delete_in_a_run_arrives() {
         record!("leaving", call!("sentSoFar"));
         call!("leaveChat");
         record!("left", call!("sentSoFar"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

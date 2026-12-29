@@ -7,14 +7,7 @@
 //! label over it while not edited. Every other name label: `qml_syntax.rs`
 //! `every_name_draws_its_emoji_as_pictures`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::panic
-)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use qmetaobject::*;
 
@@ -95,24 +88,21 @@ const HIGHLIGHT: &str = "#80c0ff";
 #[test]
 #[allow(clippy::too_many_lines)]
 fn names_draw_their_emoji_as_twemoji() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -123,7 +113,7 @@ fn names_draw_their_emoji_as_twemoji() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
     macro_rules! load {
@@ -151,7 +141,7 @@ fn names_draw_their_emoji_as_twemoji() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let component = |name: &str| common::component_url(name);
 
         // Chat, searched: marks, picture, sender's markup text.
@@ -240,14 +230,15 @@ fn names_draw_their_emoji_as_twemoji() {
         });
         label!("decline-text", "deleteGroupText");
     });
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     for which in [
         "chat", "contact", "result", "header", "field", "fallback", "bubble", "request", "viewer",
@@ -309,7 +300,7 @@ fn names_draw_their_emoji_as_twemoji() {
             value("field-shown-visible"),
             value("field-text-colour").to_lowercase()
         ),
-        ("true".to_string(), "#00000000".to_string()),
+        ("true".to_owned(), "#00000000".to_owned()),
         "the name field's own text shows through under its pictures. {context}"
     );
     assert_eq!(
@@ -317,7 +308,7 @@ fn names_draw_their_emoji_as_twemoji() {
             value("field-editing-visible"),
             value("field-editing-colour").to_lowercase()
         ),
-        ("false".to_string(), HIGHLIGHT.to_string()),
+        ("false".to_owned(), HIGHLIGHT.to_owned()),
         "a name being edited is hidden under its pictures. {context}"
     );
     assert_eq!(
@@ -352,7 +343,7 @@ fn names_draw_their_emoji_as_twemoji() {
                 "styled:Anna&nbsp;{}&nbsp;&lt;b&gt;, 23/12/2026",
                 img("1f33b", 12.0)
             ),
-            "plain:Anna <b>, 23/12/2026".to_string()
+            "plain:Anna <b>, 23/12/2026".to_owned()
         ),
         "the viewer's top line loses its pictures, or its name became markup. {context}"
     );

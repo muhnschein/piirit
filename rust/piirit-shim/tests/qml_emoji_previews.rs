@@ -7,14 +7,7 @@
 //! have no colour; same picture as message draws it has. Picture gets a space more from text
 //! beside it than Qt's one (measured on phone: reads as touching).
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -168,24 +161,21 @@ fn colour_in(file: &str) -> (i32, usize) {
 fn previews_draw_their_emoji_as_grey_twemoji() {
     let temp = std::env::temp_dir().join(format!("piirit-emoji-previews-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("a temporary directory");
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Window drawn to be grabbed; software scene graph needs no GL.
-        std::env::set_var("QT_QUICK_BACKEND", "software");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Window drawn to be grabbed; software scene graph needs no GL.
+    std::env::set_var("QT_QUICK_BACKEND", "software");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     // As app: grey pictures come from here.
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
     let shot = |name: &str| temp.join(format!("{name}.png")).display().to_string();
     let (row_shot, message_shot) = (shot("previewLabel"), shot("messageLabel"));
     let (row_path, message_path) = (row_shot.clone(), message_shot.clone());
@@ -196,7 +186,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -207,7 +197,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
     macro_rules! props {
@@ -218,7 +208,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let row_url = QString::from(common::component_url("ChatListDelegate.qml"));
         // Sender's markup stays text; sender name escaped too.
         record!(
@@ -380,7 +370,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         // Stems and a full square: three lit runs, two gaps.
         record!("space", call!("pair", QString::from("l 🟥 l")));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         for (name, path) in [
             ("previewLabel", &row_path),
             ("messageLabel", &message_path),
@@ -395,21 +385,22 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
         }
     });
     // Each second: all labels grabbed, or patience spent? Then quit.
-    plan.until(1, 6, move |last| unsafe {
-        let saved = QString::from_qvariant((*engine_ptr).invoke_method("savedShots".into(), &[]))
+    plan.until(1, 6, move |last| {
+        let saved = QString::from_qvariant(engine_handle.invoke_method("savedShots".into(), &[]))
             .map(|value| value.to_string())
             .unwrap_or_default();
         if saved.split(';').filter(|name| !name.is_empty()).count() < 5 && !last {
             return false;
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     for which in ["row", "result", "reply", "bar"] {
         assert_eq!(

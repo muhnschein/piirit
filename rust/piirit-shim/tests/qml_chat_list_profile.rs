@@ -3,8 +3,7 @@
 //! Shows the list's own profile only (core's list holds all), follows a new name or picture,
 //! taps through to profiles.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -116,18 +115,15 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
     let temp = std::env::temp_dir().join(format!("piirit-header-profile-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Two profiles: header must pick the list's.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: header must pick the list's.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -145,15 +141,15 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let picture = common::a_real_picture();
     let picture_arg = picture.clone();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -164,13 +160,13 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("key", call!("settingKey"));
         record!("default", call!("setting"));
         record!(
@@ -185,14 +181,14 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
     });
 
     // Off: nothing built, not just hidden.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("off-built", call!("built"));
         record!("frost", call!("frost"));
         record!("switch-on", call!("setShown", true));
     });
 
     // Address stands in for a profile with no name, as settings' profile row.
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let shown = call!("shown");
         let done = !shown.is_empty();
         if done || last {
@@ -202,23 +198,23 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
         done
     });
 
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = call!("loaded") == "true";
         if done || last {
             record!("rename", call!("rename", QString::from("Muhn")));
         }
         done
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "picture",
             call!("picture", QString::from(picture_arg.as_str()))
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("refresh", call!("refresh"));
     });
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let shown = call!("shown");
         let done = shown.starts_with("Muhn|");
         if done || last {
@@ -229,13 +225,14 @@ fn the_chat_list_shows_its_own_profile_once_asked() {
             record!("switch-off", call!("setShown", false));
             record!("off-again-built", call!("built"));
             record!("frost-on", call!("frost"));
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -5,8 +5,7 @@
 //!
 //! Decoding itself: `qml_scan.rs`. This is what is around it.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use serde_json::{json, Value};
@@ -147,15 +146,12 @@ fn the_scanner_zooms_and_lights_with_only_the_torch_and_link_button() {
     let temp = std::env::temp_dir().join(format!("piirit-scan-controls-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -166,20 +162,23 @@ fn the_scanner_zooms_and_lights_with_only_the_torch_and_link_button() {
 
     let mut plan = common::Plan::default();
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut answer = String::new();
-    let answer_ptr: *mut String = std::ptr::addr_of_mut!(answer);
+    let engine_handle = engine.handle();
+    let answer = common::Shared::cell(String::new());
+    let answer_handle = answer.handle();
     let url = common::component_url("ScanView.qml");
-    plan.after(0, move || unsafe {
-        let result = (*engine_ptr)
+    plan.after(0, move || {
+        let result = engine_handle
             .invoke_method("run".into(), &[QVariant::from(QString::from(url.as_str()))]);
-        *answer_ptr = QString::from_qvariant(result)
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).quit();
+        answer_handle.set(
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        );
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let answer = answer.take();
 
     let out: Value = serde_json::from_str(&answer)
         .unwrap_or_else(|err| panic!("the probe did not run ({err}): {answer:?}"));

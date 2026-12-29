@@ -5,8 +5,9 @@
 //!
 //! Never stop IO for backgrounding: background is the only way messages arrive here.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -101,19 +102,16 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_EXIT_ONCE", &exit);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -126,12 +124,12 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     );
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let window = format!("file://{}", tree.join("piirit.qml").display());
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -145,8 +143,8 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
 
     let mut plan = common::Plan::default();
 
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -155,9 +153,9 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
     });
 
     // Backgrounded: where app spends most life and does its only useful work. IO must survive.
-    let backgrounded = steps.clone();
+    let backgrounded = Rc::clone(&steps);
     let background_journal = journal.clone();
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         common::record(&backgrounded, "status", call!("coreStatus").into());
         common::record(&backgrounded, "hurry", call!("hurry").into());
         call!("away");
@@ -175,9 +173,9 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
         call!("connman", QString::from("offline"));
     });
 
-    let lost = steps.clone();
+    let lost = Rc::clone(&steps);
     let lost_journal = journal.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         common::record(
             &lost,
             "stops-after-loss",
@@ -193,23 +191,23 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
         call!("connman", QString::from("online"));
     });
 
-    let back = steps.clone();
-    plan.after(2, move || unsafe {
+    let back = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&back, "paused-after-return", call!("paused").into());
         // Second outage: core dies in it, network returns before replacement is up.
         call!("connman", QString::from("offline"));
     });
 
-    let dying = steps.clone();
-    plan.after(2, move || unsafe {
+    let dying = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&dying, "paused-again", call!("paused").into());
         std::fs::write(&exit, "").expect("drop exit-once file");
         call!("returnWhileAway");
     });
 
-    let restarted = steps.clone();
+    let restarted = Rc::clone(&steps);
     let restarted_journal = journal.clone();
-    plan.until(1, 15, move |last_try| unsafe {
+    plan.until(1, 15, move |last_try| {
         let methods = common::methods(&restarted_journal);
         let running = last(&methods, "start_io_for_all_accounts")
             > last(&methods, "stop_io_for_all_accounts");
@@ -223,7 +221,7 @@ fn io_stops_only_for_a_lasting_loss_of_network_and_starts_again_with_it() {
             call!("coreStatus").into(),
         );
         common::record(&restarted, "paused-after-restart", call!("paused").into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 

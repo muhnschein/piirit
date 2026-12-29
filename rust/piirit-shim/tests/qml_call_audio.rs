@@ -22,14 +22,7 @@
 //! back once ringing stops; for answered call only after call's own set is had, so music doesn't
 //! return in between. Not asked again for a ring manager refused.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use qmetaobject::*;
 
@@ -216,25 +209,22 @@ fn given_back(id: u32, first: u32) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_call_moves_its_sound_only_with_the_microphone_shut() {
-    // SAFETY: single-threaded test binary; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     common::register_dbus_enum();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -245,7 +235,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! set {
@@ -268,9 +258,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only while `exec()` runs on this thread; all they point at
-    // outlives it.
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let load = |app: &str| call!("load", QString::from(url.as_str()), QString::from(app));
         record!("load", load("1234"));
         record!("start", call!("said"));
@@ -620,11 +608,12 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
         record!("no-id-settling", running!("settling"));
         fire!("settling");
         record!("no-id-state", call!("state"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

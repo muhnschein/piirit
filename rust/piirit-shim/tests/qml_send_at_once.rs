@@ -7,8 +7,9 @@
 //!
 //! Video made by `piirit_video::synth`; fake core given a ceiling it nears, so it shrinks first.
 
-// Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -98,19 +99,16 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     let video = captures.join("video-20261012-101012.mp4");
     piirit_video::synth(&video, (640, 360), 3, 4_000_000, 90, true).expect("make a clip");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1000000");
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1000000");
+    std::env::set_var("XDG_CACHE_HOME", &cache);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -122,13 +120,13 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -139,7 +137,7 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     }
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
@@ -147,7 +145,7 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     }
     macro_rules! open {
         ($label:expr, $url:expr, $file:expr, $now:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!(
                     "load",
@@ -182,31 +180,31 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
 
     // Picture at once, reader's words in field.
     let page_a = page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         open!("photo-load", page_a, photo_path, true);
-        (*steps_ptr).push(("photo-type", call!("type", QString::from("half a thought"))));
+        steps_handle.push(("photo-type", call!("type", QString::from("half a thought"))));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("photo-sends", sends_in(&journal_b).len().to_string()));
+    plan.after(2, move || {
+        steps_handle.push(("photo-sends", sends_in(&journal_b).len().to_string()));
         probe!("photo-bar", "attachmentBar", "visible");
         probe!("photo-field", "messageField", "text");
     });
 
     // Not at once: waits for reader.
     let page_b = page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         open!("waiting-load", page_b, waiting_path, false);
     });
 
     // Asked while page open: page replacing it discards what was left on its bar, as a closed
     // chat does.
     let waiting_c = waiting;
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("waiting-sends", sends_in(&journal_c).len().to_string()));
+    plan.after(2, move || {
+        steps_handle.push(("waiting-sends", sends_in(&journal_c).len().to_string()));
         probe!("waiting-bar", "attachmentBar", "visible");
         probe!("waiting-send-enabled", "sendButton", "enabled");
-        (*steps_ptr).push(("waiting-kept", waiting_c.exists().to_string()));
+        steps_handle.push(("waiting-kept", waiting_c.exists().to_string()));
     });
 
     // Swapped for another file before it went: only the capture was to go alone; replacement
@@ -215,16 +213,16 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     let swapped_path = swapped.to_string_lossy().into_owned();
     let instead_path = instead.to_string_lossy().into_owned();
     let journal_e = journal.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         open!("swapped-load", page_d, swapped_path, true);
-        (*steps_ptr).push((
+        steps_handle.push((
             "swapped-attach",
             call!("attach", QString::from(instead_path.as_str())),
         ));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("swapped-sends", sends_in(&journal_e).len().to_string()));
+    plan.after(2, move || {
+        steps_handle.push(("swapped-sends", sends_in(&journal_e).len().to_string()));
         probe!("swapped-bar", "attachmentBar", "visible");
     });
 
@@ -232,13 +230,13 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     let page_e = page.clone();
     let replied_path = replied.to_string_lossy().into_owned();
     let journal_f = journal.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         open!("replied-load", page_e, replied_path, true);
-        (*steps_ptr).push(("replied-reply", call!("reply")));
+        steps_handle.push(("replied-reply", call!("reply")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("replied-sends", sends_in(&journal_f).len().to_string()));
+    plan.after(2, move || {
+        steps_handle.push(("replied-sends", sends_in(&journal_f).len().to_string()));
         probe!("replied-bar", "attachmentBar", "visible");
     });
 
@@ -246,42 +244,42 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
     // second up to 3s, for shrink to start: coverage-instrumented machine starts slowly.
     let page_f = page.clone();
     let stopped_path = stopped.to_string_lossy().into_owned();
-    let stop = std::rc::Rc::new(move |last: bool| unsafe {
+    let stop = Rc::new(move |last: bool| {
         let preparing = call!("get", QString::from("messages"), QString::from("preparing"));
         if preparing != "true" && !last {
             return false;
         }
-        (*steps_ptr).push(("stopped-preparing", preparing));
-        (*steps_ptr).push((
+        steps_handle.push(("stopped-preparing", preparing));
+        steps_handle.push((
             "stopped-stop",
             call!("click", QString::from("cancelAttachmentButton")),
         ));
         true
     });
-    let stopped_done = std::rc::Rc::new(std::cell::Cell::new(false));
-    let (stop_now, done_now) = (stop.clone(), stopped_done.clone());
-    plan.after(1, move || unsafe {
+    let stopped_done = Rc::new(std::cell::Cell::new(false));
+    let (stop_now, done_now) = (Rc::clone(&stop), Rc::clone(&stopped_done));
+    plan.after(1, move || {
         open!("stopped-load", page_f, stopped_path, true);
         done_now.set(stop_now(false));
     });
     plan.until(1, 3, move |last| stopped_done.get() || stop(last));
 
     let journal_g = journal.clone();
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("stopped-sends", sends_in(&journal_g).len().to_string()));
+    plan.after(2, move || {
+        steps_handle.push(("stopped-sends", sends_in(&journal_g).len().to_string()));
         probe!("stopped-bar", "attachmentBar", "visible");
     });
 
     // Video at once: shrunk then sent. Judged by what core is handed; shrink time is machine's.
     let page_c = page;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         open!("video-load", page_c, video_path, true);
     });
 
     // Asked 1x/s until sent, or as long as slow machine needs for 3s video; within nextest's
     // 2 min.
     let journal_h = journal.clone();
-    plan.until(1, 56, move |last| unsafe {
+    plan.until(1, 56, move |last| {
         // Bar cleared on send's answer, after core journals it.
         let sent = sends_in(&journal_h).len() >= 2
             && call!(
@@ -294,12 +292,13 @@ fn a_capture_set_to_send_at_once_goes_once_it_is_ready() {
         }
         probe!("video-preparing-done", "messages", "preparing");
         probe!("video-bar", "attachmentBar", "visible");
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

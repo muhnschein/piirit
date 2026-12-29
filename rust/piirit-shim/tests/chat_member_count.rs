@@ -4,8 +4,7 @@
 //! (this or other device) on same events as name. One-to-one has no count: "2" would be wrong.
 //! Field follows too: group left while open turns read-only; failed `can_send` ask doesn't.
 
-// Qt harness allows: unsafe `env::set_var` pre-Qt, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -55,19 +54,16 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // 1:1's `can_send` ask fails: unknown, not read-only.
-        std::env::set_var("PIIRIT_FAKE_CAN_SEND_ERRORS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // 1:1's `can_send` ask fails: unknown, not read-only.
+    std::env::set_var("PIIRIT_FAKE_CAN_SEND_ERRORS", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -76,13 +72,13 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -93,37 +89,38 @@ fn the_header_over_a_group_counts_its_members_and_follows_a_joiner() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("open", call!("open"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group", call!("groupness"));
         record!("counted", call!("count"));
         record!("one-to-one", call!("oneToOneCount"));
         record!("add", call!("add", 11));
     });
 
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("after-joining", call!("count"));
         record!("announced", call!("announced"));
         record!("writable", call!("readOnly"));
         record!("leave", call!("leave"));
     });
 
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("left", call!("readOnly"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

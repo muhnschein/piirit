@@ -3,8 +3,7 @@
 //! Real core's shapes pinned in `deltachat-jsonrpc/tests/real_server.rs`. Here: what shim asks of
 //! core, what QML sees. Map app's serving: `webxdc_map.rs`.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -103,47 +102,42 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
-        // Map app written here, not runner's cache.
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
+    // Map app written here, not runner's cache.
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*])
-            };
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     plan.until(1, 10, move |_| call!("loaded").to_string() == "true");
 
     // Ada's one-off point, then her live sharing's notice, then every chat.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(0, move || {
         common::record(&s, "rows", {
             let one_off = call!("row", 30).to_string();
@@ -153,7 +147,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         });
         call!("look", 1, 10, 30);
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("answers").to_string() == "1";
         if done || last {
@@ -162,7 +156,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("answers").to_string() == "2";
         if done || last {
@@ -171,7 +165,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("answers").to_string() == "3";
         if done || last {
@@ -182,7 +176,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
     });
 
     // Reader's own point, once; then one the world has no place for.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let sent = call!("sent").to_string();
         let done = sent != "0";
@@ -196,7 +190,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         done
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("answers").to_string() == "4";
         if done || last {
@@ -206,12 +200,12 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(&s, "before", call!("sharing"));
         call!("share", 1800);
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("sharing").to_string() == "true,true,true";
         if done || last {
@@ -221,7 +215,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("laterSharing").to_string() == "true";
         if done || last {
@@ -232,7 +226,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         done
     });
     // Position stored: open map hears of it.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("moved").to_string() != "0";
         if done || last {
@@ -242,7 +236,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         // Past half an hour from now: the two hours' end.
         let soon = std::time::SystemTime::now()
@@ -260,7 +254,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("sharing").to_string() == "false,false,false";
         if done || last {
@@ -273,7 +267,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("sharing").to_string() == "true,true,true";
         if done || last {
@@ -282,12 +276,12 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("sharing").to_string().contains(",false,");
         if done || last {
             common::record(&s, "ran-out", call!("sharing"));
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         done
     });
@@ -296,7 +290,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(
@@ -309,7 +303,7 @@ fn a_place_goes_once_or_live_and_a_row_shows_where_its_sender_is() {
     let app = every
         .strip_suffix("?bounds=60.1,24.9,60.2,25")
         .unwrap_or_default()
-        .to_string();
+        .to_owned();
     assert!(
         !app.is_empty() && app.bytes().all(|b| b.is_ascii_digit()),
         "every chat's map did not open framing every location. {context}"

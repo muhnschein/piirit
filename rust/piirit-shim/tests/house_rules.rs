@@ -53,7 +53,7 @@ fn direct_dependencies() -> Vec<(String, String)> {
                 continue;
             }
             let name = dependency["name"].as_str().expect("dependency name");
-            found.push((user.to_string(), name.to_string()));
+            found.push((user.to_owned(), name.to_owned()));
         }
     }
     found

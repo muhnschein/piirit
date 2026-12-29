@@ -1,8 +1,9 @@
 //! Group made, but core refused a member or the picture: the chat that opens says which, and says
 //! it until tapped away. The page that made the group is gone by then.
 
-// Qt harness: see qml_group_page.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -75,16 +76,13 @@ fn the_chat_of_a_group_made_in_part_says_what_is_missing() {
     let journal = common::fresh_journal(&temp);
     let refuse = temp.join("refuse");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &refuse);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &refuse);
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
@@ -94,20 +92,18 @@ fn the_chat_of_a_group_made_in_part_says_what_is_missing() {
         .borrow_mut()
         .start(env!("CARGO_BIN_EXE_fake-core-server").into());
 
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_handle = core_box.handle();
+    let engine_handle = engine.handle();
     let call = move |name: &str, args: &[&str]| -> String {
         let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
-        // SAFETY: called only while `engine.exec()` runs below; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &args) };
+        let result = engine_handle.invoke_method(name.into(), &args);
         QString::from_qvariant(result)
             .unwrap_or_default()
             .to_string()
     };
     let seen = common::Steps::default();
     let mut plan = common::Plan::default();
-    // SAFETY: as `call`.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     for (label, refused, picture) in [
         ("member", r#""add_contact_to_chat""#, ""),
         ("picture", r#""set_chat_profile_image""#, "/tmp/hikers.png"),
@@ -124,7 +120,7 @@ fn the_chat_of_a_group_made_in_part_says_what_is_missing() {
             }
             call("create", &[picture]);
         });
-        let at = seen.clone();
+        let at = Rc::clone(&seen);
         plan.until(1, 30, move |last| {
             let outcome = call("outcome", &[]);
             let done = !outcome.is_empty() || last;
@@ -134,7 +130,7 @@ fn the_chat_of_a_group_made_in_part_says_what_is_missing() {
             done
         });
     }
-    let at = seen.clone();
+    let at = Rc::clone(&seen);
     let chat = common::page_url_in(&tree, "ConversationPage.qml");
     plan.after(1, move || {
         common::record(&at, "chat", call("chat", &[&chat, "Without Ada."]).into());
@@ -146,14 +142,13 @@ fn the_chat_of_a_group_made_in_part_says_what_is_missing() {
         common::record(&at, "again", call("said", &[]).into());
         call("tap", &[]);
         common::record(&at, "tapped", call("said", &[]).into());
-        // SAFETY: as `call`.
-        unsafe { (*engine_ptr).quit() };
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
 
     let steps = seen.borrow().clone();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let named = value("member");
     assert!(
         named.starts_with("opened: The group was created without ") && !named.contains("picture"),

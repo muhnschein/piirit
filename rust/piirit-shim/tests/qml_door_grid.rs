@@ -2,8 +2,7 @@
 //! a line; one per line once one does not (long word, big text), so no name is ever cut. A tap
 //! names its kind.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -47,10 +46,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn rows_pair_up_only_while_every_name_fits() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),

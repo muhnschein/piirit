@@ -6,8 +6,7 @@
 //!
 //! Fake ceiling 1 KB (`PIIRIT_FAKE_MSGSIZE_MAX`): test files stay small.
 
-// Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -73,18 +72,15 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
     std::fs::write(&video, vec![0_u8; 4096]).expect("write the video");
     std::fs::write(&picture, vec![0_u8; 4096]).expect("write the picture");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1024");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1024");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -96,13 +92,13 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -114,7 +110,7 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
 
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
@@ -127,8 +123,8 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -137,44 +133,45 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
                 1
             ),
         ));
-        (*steps_ptr).push(("settle", call!("settle")));
+        steps_handle.push(("settle", call!("settle")));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         probe!("bar-before", "attachmentBar", "tooLarge");
-        (*steps_ptr).push((
+        steps_handle.push((
             "attach-video",
             call!("attach", QString::from(video_path.as_str())),
         ));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         probe!("bar-after", "attachmentBar", "tooLarge");
         probe!("bar-name", "pendingAttachmentLabel", "text");
         probe!("bar-text", "attachmentDetailLabel", "text");
         probe!("send-enabled", "sendButton", "enabled");
-        (*steps_ptr).push(("type", call!("type", QString::from("look at this"))));
+        steps_handle.push(("type", call!("type", QString::from("look at this"))));
         probe!("send-enabled-with-caption", "sendButton", "enabled");
-        (*steps_ptr).push(("send", call!("send")));
+        steps_handle.push(("send", call!("send")));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Sent: card gone.
         probe!("bar-after-send", "attachmentBar", "visible");
-        (*steps_ptr).push((
+        steps_handle.push((
             "attach-picture",
             call!("attach", QString::from(picture_path.as_str())),
         ));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         probe!("bar-for-picture", "attachmentDetailLabel", "text");
         probe!("send-enabled-for-picture", "sendButton", "enabled");
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -233,7 +230,7 @@ fn a_file_over_the_recommended_size_is_said_to_be_large_and_is_sent() {
         .and_then(|(_, params)| params.get(3))
         .and_then(serde_json::Value::as_str)
         .unwrap_or_default()
-        .to_string();
+        .to_owned();
     assert_eq!(
         sent_file, video_file,
         "the large file did not reach the core. {context}. Sends: {sends:?}"

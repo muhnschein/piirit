@@ -3,8 +3,7 @@
 //! the two components that build it. Avatars: image provider `src/pictures.rs`,
 //! one encoded value; measure: picture under such name found and drawn.
 
-// Qt harness: see qml_avatar.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -46,10 +45,7 @@ const AWKWARD: &str = "/home/u/.local/share/piirit/blobs/100% sure#1?.png";
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_file_url_encodes_every_character_that_is_not_a_slash() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     // Real picture under awkward name, which also holds recipe's own `&` and `=`.
     let blobs = std::env::temp_dir().join(format!("piirit-file-urls-{}", std::process::id()));
@@ -58,20 +54,20 @@ fn a_file_url_encodes_every_character_that_is_not_a_slash() {
     std::fs::copy(common::a_real_picture(), &awkward_picture).expect("the picture copies");
     let awkward_picture = awkward_picture.display().to_string();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -82,13 +78,13 @@ fn a_file_url_encodes_every_character_that_is_not_a_slash() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "attachment-load",
             call!(
@@ -104,7 +100,7 @@ fn a_file_url_encodes_every_character_that_is_not_a_slash() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "avatar-load",
             call!(
@@ -121,18 +117,19 @@ fn a_file_url_encodes_every_character_that_is_not_a_slash() {
     });
 
     // Loaded off main thread: read once in, however slow the load (`Image.Ready` is 1).
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let status = call!("get", QString::from("avatarImage"), QString::from("status"));
         if status != "1" && !last {
             return false;
         }
         record!("avatar-status", status);
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

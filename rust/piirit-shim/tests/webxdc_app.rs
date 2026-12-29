@@ -11,14 +11,7 @@
 //! `sendToChat` skips core: host writes file and raises signal for page. Pinned:
 //! signal carries file on disk; app can't write outside cache.
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -86,7 +79,7 @@ fn set_cookie_of(answer: &str) -> String {
         .find_map(|line| line.strip_prefix("Set-Cookie: "))
         .and_then(|value| value.split(';').next())
         .unwrap_or_default()
-        .to_string()
+        .to_owned()
 }
 
 /// One request, one answer, one closed connection. `Err`: nothing listening, as for a
@@ -118,12 +111,12 @@ fn get_six(authority: &str, path: &str) -> String {
         return format!("no port in {authority}");
     };
     let Ok(mut stream) = std::net::TcpStream::connect(("::1", port)) else {
-        return "connect failed".to_string();
+        return "connect failed".to_owned();
     };
     let request = format!("GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n");
     let mut answer = Vec::new();
     if stream.write_all(request.as_bytes()).is_err() || stream.read_to_end(&mut answer).is_err() {
-        return "write or read failed".to_string();
+        return "write or read failed".to_owned();
     }
     String::from_utf8_lossy(&answer).into_owned()
 }
@@ -253,7 +246,7 @@ fn get_bare(authority: &str, path: &str) -> Result<String, String> {
 /// App's address. Files at its root.
 fn authority_of(url: &str) -> String {
     let rest = url.strip_prefix("http://").unwrap_or(url);
-    rest.split('/').next().unwrap_or_default().to_string()
+    rest.split('/').next().unwrap_or_default().to_owned()
 }
 
 /// Chat's address, from served bridge. Token appears nowhere else (not app address, not
@@ -264,7 +257,7 @@ fn api_of(bridge: &str) -> String {
         .nth(1)
         .and_then(|rest| rest.split('"').next())
         .unwrap_or_default()
-        .to_string()
+        .to_owned()
 }
 
 #[test]
@@ -287,21 +280,18 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     let reset_partial = outbox.join("reset.bin");
     let reset_gone = reset_partial.clone();
 
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Icon written here, not runner's cache; fresh dir proves it.
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-        // Sweep list (`web_profile`) here, not runner's home.
-        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Icon written here, not runner's cache; fresh dir proves it.
+    std::env::set_var("XDG_CACHE_HOME", &cache);
+    // Sweep list (`web_profile`) here, not runner's home.
+    std::env::set_var("XDG_DATA_HOME", temp.join("data"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -309,9 +299,9 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     // App's update request, on its own thread: records answer, and whether it
     // came before move.
@@ -331,7 +321,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -339,18 +329,17 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: fire only while `exec()` runs; `engine` outlives it.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         let url = call!("url");
         record!("url", url.clone());
         record!("info", call!("info"));
@@ -367,7 +356,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         let start = url
             .split_once(&authority)
             .map_or("", |(_, path)| path)
-            .to_string();
+            .to_owned();
         record!(
             "start-wrong-key",
             get_bare(&authority, "/webxdc-start/0123456789abcdef0123456789abcdef")
@@ -408,7 +397,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
                 .lines()
                 .next()
                 .unwrap_or_default()
-                .to_string()
+                .to_owned()
         );
         // Guessed cookie: right name, wrong key.
         let name = COOKIE
@@ -592,7 +581,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
                 .lines()
                 .next()
                 .unwrap_or_default()
-                .to_string()
+                .to_owned()
         };
         let injected = "{\"payload\":{\"injected\":true}}";
         record!(
@@ -651,7 +640,7 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
     plan.until(1, 10, move |_| !reset_gone.exists());
 
     // Send's event had a loop turn to arrive; woken request answered by then.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "woken",
             waited_rx
@@ -668,11 +657,12 @@ fn an_app_is_served_to_itself_alone_and_its_updates_reach_the_chat() {
         );
         record!("after-stop-six", get_six(&authority, "/index.html"));
         record!("log", call!("said"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

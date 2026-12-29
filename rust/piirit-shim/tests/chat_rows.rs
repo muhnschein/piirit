@@ -1,10 +1,10 @@
 //! What a message row takes from core: sender's name (renamed; not in the group), day it is listed
 //! under.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::os::unix::fs::PermissionsExt;
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -76,25 +76,22 @@ fn run(name: &str, chat: u32, sed: &str, steps: &[&'static str]) -> (String, Vec
     )
     .expect("write the wrapper");
     std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(server.to_string_lossy().into_owned()));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        let answer = (*engine_ptr).invoke_method(name.into(), args);
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        let answer = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(answer)
             .map(|value| value.to_string())
             .unwrap_or_default()
@@ -109,15 +106,15 @@ fn run(name: &str, chat: u32, sed: &str, steps: &[&'static str]) -> (String, Vec
             call(step, &[]);
         });
     }
-    let said: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
-    let (seen, read) = (said.clone(), *last_step);
+    let said: Rc<std::cell::RefCell<String>> = Rc::default();
+    let (seen, read) = (Rc::clone(&said), *last_step);
     // After core is through with what steps asked.
     plan.after(1, || {});
     plan.until(1, 30, move |last| {
         *seen.borrow_mut() = call(read, &[]);
         let done = !seen.borrow().is_empty() || last;
         if done {
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         done
     });

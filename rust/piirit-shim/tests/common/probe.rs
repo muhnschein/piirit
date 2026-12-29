@@ -4,17 +4,17 @@
 
 #![allow(clippy::panic)]
 
-use std::cell::{Cell, UnsafeCell};
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
 use piirit_shim::DeltaChatCore;
-use qmetaobject::{QByteArray, QMetaType, QObjectBox, QString, QVariant, QmlEngine};
+use qmetaobject::{QByteArray, QMetaType, QObjectBox, QString, QVariant};
 use serde_json::Value;
 
-use super::{Plan, Steps, TempTree};
+use super::{Engine, Plan, Steps, TempTree};
 
 /// Value a probe function takes. `QVariant` has no `From<&str>`.
 pub trait Arg {
@@ -63,7 +63,7 @@ pub(crate) use call;
 /// What a step works with: engine, core, steps recorded so far.
 // Field order = drop order: engine before core, which QML still reads as it goes.
 pub struct Qml {
-    engine: UnsafeCell<QmlEngine>,
+    engine: Engine,
     core: Option<QObjectBox<DeltaChatCore>>,
     steps: Steps,
     /// Every step ran.
@@ -72,12 +72,8 @@ pub struct Qml {
 
 impl Qml {
     /// Engine, for what this handle does not wrap.
-    // Steps run inside `exec`, which borrows engine too: no safe borrow spans both. Engine is
-    // only a pointer to Qt's object, which allows calls from its own event loop.
-    #[allow(unsafe_code, clippy::mut_from_ref)]
-    pub fn engine(&self) -> &mut QmlEngine {
-        // SAFETY: see above.
-        unsafe { &mut *self.engine.get() }
+    pub fn engine(&self) -> &Engine {
+        &self.engine
     }
 
     /// Core made by [`Probe::core`].
@@ -106,7 +102,7 @@ impl Qml {
     pub fn record(&self, label: &str, value: impl Into<String>) {
         self.steps
             .borrow_mut()
-            .push((label.to_string(), value.into()));
+            .push((label.to_owned(), value.into()));
     }
 }
 
@@ -139,13 +135,9 @@ impl Probe {
     }
 
     /// Set before Qt starts and server inherits.
-    #[allow(unsafe_code, unused_unsafe)]
     pub fn env(self, key: &str, value: impl AsRef<OsStr>) -> Self {
         assert!(self.qml.is_none(), "{key} set after Qt started");
-        // SAFETY: single-threaded: no Qt, no server yet.
-        unsafe {
-            std::env::set_var(key, value);
-        }
+        std::env::set_var(key, value);
         self
     }
 
@@ -185,14 +177,14 @@ impl Probe {
 
     /// Handle steps get; engine made on first use.
     pub fn qml(&mut self) -> Rc<Qml> {
-        self.qml.get_or_insert_with(|| Self::engine(false)).clone()
+        Rc::clone(self.qml.get_or_insert_with(|| Self::engine(false)))
     }
 
     fn engine(with_core: bool) -> Rc<Qml> {
         piirit_shim::register_qml_types();
         let core = with_core.then(|| QObjectBox::new(DeltaChatCore::default()));
         Rc::new(Qml {
-            engine: UnsafeCell::new(QmlEngine::new()),
+            engine: Engine::new(),
             core,
             steps: Steps::default(),
             finished: Cell::new(false),
@@ -235,7 +227,7 @@ impl Probe {
     /// Run steps in turn, quit after last one. Panics if something quit before.
     pub fn run(&mut self) {
         let qml = self.qml();
-        let last = qml.clone();
+        let last = Rc::clone(&qml);
         self.plan.poll(Duration::ZERO, 1, move |_| {
             last.finished.set(true);
             last.engine().quit();

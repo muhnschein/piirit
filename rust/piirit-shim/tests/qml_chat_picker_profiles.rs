@@ -4,8 +4,7 @@
 //! they are in, no chat to tap: old one would pair with new profile. Not asked: no choice;
 //! forward/share send from starting profile.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -97,20 +96,18 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
 
     let hold = temp.join("hold");
     let fail = temp.join("fail-once");
-    // SAFETY: single-threaded; set pre-Qt and before server inherits. Two profiles: choice exists.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
-        std::env::set_var("PIIRIT_FAKE_LOST_ROW", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: choice exists.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
+    std::env::set_var("PIIRIT_FAKE_LOST_ROW", "2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -122,13 +119,13 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -144,7 +141,7 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! load {
@@ -157,16 +154,13 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         };
     }
 
-    // SAFETY for every block: fire only while `exec()` runs on this thread; all they
-
     let mut plan = common::Plan::default();
 
-    // point at outlives it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("read-profiles", call!("readProfiles"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Asked for: choice, on profile picker opened on.
         record!(
             "load-choice",
@@ -184,7 +178,7 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         record!("turned-says", get!("pickerProfileCombo", "value"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("turned-loaded", call!("page", QString::from("chatsLoaded")));
         record!("turned-count", get!("pickerChats", "count"));
 
@@ -200,7 +194,7 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("gone-on", call!("page", QString::from("accountId")));
         record!("gone-list", get!("pickerChats", "account_id"));
         record!("gone-loaded", call!("page", QString::from("chatsLoaded")));
@@ -212,20 +206,20 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("gone-first-on", call!("page", QString::from("accountId")));
     });
 
     // Turned while the other profile's chats take their time.
     let holding = hold.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-before", call!("tappable"));
         std::fs::write(&holding, chats_of(2)).expect("hold profile 2");
         call!("click", QString::from("pickerProfile2"));
         record!("tap-turned", call!("tappable"));
     });
     let holding = hold.clone();
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         record!("tap-waiting", call!("tappable"));
         record!(
             "waiting-loaded",
@@ -233,27 +227,27 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         );
         std::fs::remove_file(&holding).expect("release profile 2");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-landed", call!("tappable"));
         // Profile 2's chat 2 won't load: profile 1's must not stand in.
         record!("landed-count", get!("pickerChats", "count"));
         std::fs::write(&fail, chats_of(1)).expect("fail profile 1");
         call!("click", QString::from("pickerProfile1"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-failed", call!("tappable"));
         record!("failed-says", call!("page", QString::from("errorMessage")));
         record!("core-back", call!("coreBack"));
     });
     let holding = hold.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-back", call!("tappable"));
         // Next: profile 1's answer on its way as reader turns to 2.
         std::fs::write(&holding, chats_of(1)).expect("hold profile 1");
         load!(r#"{"accountId": 1, "profileChoice": true}"#);
     });
     let holding = hold.clone();
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         std::fs::remove_file(&holding).expect("release profile 1");
         // Answer waits in Qt's queue: this step holds the loop.
         let patience = std::time::Instant::now();
@@ -264,14 +258,15 @@ fn the_picker_offers_the_other_profiles_only_when_asked() {
         std::fs::write(&holding, chats_of(2)).expect("hold profile 2");
         call!("click", QString::from("pickerProfile2"));
     });
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         record!("late-loaded", call!("page", QString::from("chatsLoaded")));
         std::fs::remove_file(&hold).expect("release profile 2");
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

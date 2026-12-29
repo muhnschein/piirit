@@ -64,13 +64,13 @@ fn the_limit_is_written_to_each_account_when_set_and_when_the_list_is_read() {
         .filter_map(|(_, params)| {
             Some((
                 params.pointer("/0").and_then(Value::as_u64)?,
-                params.pointer("/2").and_then(Value::as_str)?.to_string(),
+                params.pointer("/2").and_then(Value::as_str)?.to_owned(),
             ))
         })
         .collect();
     assert_eq!(
         limits,
-        vec![(1, "1048576".to_string()), (1, "0".to_string())],
+        vec![(1, "1048576".to_owned()), (1, "0".to_owned())],
         "expected the limit written to account 1 when the list was first \
          read, and again when it changed -- and not each time the list was \
          read again: {calls:?}"

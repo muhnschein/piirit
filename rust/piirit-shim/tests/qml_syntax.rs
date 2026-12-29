@@ -154,7 +154,7 @@ fn wrapping_list_rows_size_to_their_text() {
         .iter()
         .position(|line| line.trim_start().starts_with("contentHeight:"))
         .expect("ConversationList.qml states a row's contentHeight");
-    let mut height = lines[start].trim().to_string();
+    let mut height = lines[start].trim().to_owned();
     for line in &lines[start + 1..] {
         let trimmed = line.trim();
         if !trimmed.starts_with(['+', '-', '*', '/', '?', ':', '&', '|']) {
@@ -682,7 +682,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
                 let trimmed = line.trim();
                 let name = trimmed.strip_suffix('{')?.trim();
                 (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '.'))
-                    .then(|| name.to_string())
+                    .then(|| name.to_owned())
             })
             .unwrap_or_default()
     }
@@ -710,7 +710,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
             }
             // Binding continues while lines indented past `text:`.
             let indent = line.len() - trimmed.len();
-            let mut value = trimmed.to_string();
+            let mut value = trimmed.to_owned();
             for next in &lines[number + 1..] {
                 let next_indent = next.len() - next.trim_start().len();
                 if next.trim().is_empty() || next_indent <= indent {
@@ -751,7 +751,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
 /// Binding from `lines[at]` on, continuation lines (indented past it) joined.
 fn binding(lines: &[&str], at: usize) -> String {
     let indent = lines[at].len() - lines[at].trim_start().len();
-    let mut value = lines[at].trim().to_string();
+    let mut value = lines[at].trim().to_owned();
     for next in &lines[at + 1..] {
         if next.trim().is_empty() || next.len() - next.trim_start().len() <= indent {
             break;
@@ -920,7 +920,7 @@ fn only_the_settings_object_names_the_dconf_keys() {
             .lines()
             .filter_map(|line| line.trim().strip_prefix("key: \""))
             .filter_map(|rest| rest.split('"').next())
-            .map(ToString::to_string)
+            .map(str::to_owned)
             .collect();
         if named.is_empty() {
             continue;
@@ -1425,7 +1425,7 @@ fn the_share_methods_and_what_answers_them_agree() {
             value
                 .split(';')
                 .filter(|name| !name.is_empty())
-                .map(str::to_string)
+                .map(str::to_owned)
                 .collect()
         })
         .unwrap_or_default();
@@ -1441,7 +1441,7 @@ fn the_share_methods_and_what_answers_them_agree() {
         .filter_map(|line| {
             line.trim()
                 .strip_prefix("path: \"/share/")
-                .map(|value| value.trim_end_matches('"').to_string())
+                .map(|value| value.trim_end_matches('"').to_owned())
         })
         .collect();
     for name in &offered {
@@ -1454,7 +1454,7 @@ fn the_share_methods_and_what_answers_them_agree() {
         let description = block_of(&desktop, &group)
             .lines()
             .find_map(|line| line.trim().strip_prefix("Description="))
-            .map(str::to_string)
+            .map(str::to_owned)
             .unwrap_or_default();
         assert!(
             !description.is_empty(),
@@ -1510,11 +1510,11 @@ fn a_share_to_the_closed_app_can_start_it() {
         fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
     let exec = block_of(&desktop, "[Desktop Entry]")
         .lines()
-        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_string))
+        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_owned))
         .unwrap_or_default();
     let exec_dbus = block_of(&desktop, "[X-Sailjail]")
         .lines()
-        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_string))
+        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_owned))
         .unwrap_or_default();
     assert!(!exec.is_empty(), "the desktop entry has no Exec=");
     assert_eq!(
@@ -1591,11 +1591,11 @@ fn the_frame_scripts_the_pages_load_are_there() {
                 file.display(),
                 script.display()
             );
-            loaded.push(path.to_string());
+            loaded.push(path.to_owned());
         }
     }
     assert!(
-        loaded.contains(&"../webxdc/catch.js".to_string()),
+        loaded.contains(&"../webxdc/catch.js".to_owned()),
         "the store no longer loads the frame script that catches a tap on \
          an app; if that moved, this list moves with it: {loaded:?}"
     );
@@ -1788,7 +1788,7 @@ fn the_pages_the_app_pushes_are_there() {
                 file.display(),
                 target.display()
             );
-            pushed.push(path.to_string());
+            pushed.push(path.to_owned());
         }
     }
     assert!(
@@ -2806,9 +2806,9 @@ fn regex_flags_are_no_name_read() {
             .filter(|(_, name)| name != "parent")
             .collect::<Vec<_>>(),
         [
-            (2, "i".to_string()),
-            (3, "img".to_string()),
-            (3, "img".to_string())
+            (2, "i".to_owned()),
+            (3, "img".to_owned()),
+            (3, "img".to_owned())
         ]
     );
 }

@@ -3,8 +3,7 @@
 //! One list feeds notifications and shows either side: archived listing alone holds no row for
 //! the arrival, reader would hear nothing until filter off.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -54,16 +53,13 @@ fn an_ordinary_chats_arrival_is_announced_under_the_archived_filter() {
         std::env::temp_dir().join(format!("piirit-archived-announces-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -75,13 +71,13 @@ fn an_ordinary_chats_arrival_is_announced_under_the_archived_filter() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -91,28 +87,29 @@ fn an_ordinary_chats_arrival_is_announced_under_the_archived_filter() {
     let mut plan = common::Plan::default();
 
     // Archived side: chat 3 alone.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("loaded") != "1" && !last {
             return false;
         }
-        (*steps_ptr).push(("loaded", call!("loaded")));
-        (*steps_ptr).push(("quiet", call!("heard")));
-        (*steps_ptr).push(("land", call!("land")));
+        steps_handle.push(("loaded", call!("loaded")));
+        steps_handle.push(("quiet", call!("heard")));
+        steps_handle.push(("land", call!("land")));
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("heard").is_empty() && !last {
             return false;
         }
-        (*steps_ptr).push(("heard", call!("heard")));
-        (*steps_ptr).push(("shown", call!("loaded")));
-        (*engine_ptr).quit();
+        steps_handle.push(("heard", call!("heard")));
+        steps_handle.push(("shown", call!("loaded")));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -4,8 +4,7 @@
 //! Nothing in row takes press but few small controls needing one; those pass long
 //! press to row. A picture taking press itself would block row menu on long press.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -163,24 +162,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -191,7 +187,7 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! show {
@@ -215,7 +211,7 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -225,13 +221,13 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("picture-tap", call!("tapRow"));
         record!("menu-before", call!("menuOpen"));
         show!("Image", broken.as_str(), "Done");
     });
     // Decode fails on Qt's reader thread: wait for it, not the clock.
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if call!("pictureFailed") != "true" && !last {
             return false;
         }
@@ -239,15 +235,15 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         show!("Video", "/tmp/clip.mp4", "Done");
         true
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("video-tap", call!("tapRow"));
         show!("File", "/tmp/report.pdf", "Done");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("file-tap", call!("tapRow"));
         show!("Voice", "/tmp/note.ogg", "Done");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Sound plays where it sits: tap on row opens nothing;
         // long press on its play button is still the menu.
         record!("voice-tap", call!("tapRow"));
@@ -257,59 +253,60 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
         );
         show!("Text", "", "Available");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Message limit held back: whole row asks for rest.
         record!("held-tap", call!("tapRow"));
         record!("held-copies", call!("copies"));
         show!("Text", "", "Done");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("here-copies", call!("copies"));
         record!("footer", call!("footer", 0));
         record!("footer-saved", call!("footer", 10));
         call!("showLink", false);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("link-tap", call!("tapLine", 0));
         record!("words-tap", call!("tapLine", 1));
         call!("showLink", true);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("notice-link-tap", call!("tapLine", 0));
         show!("Text", "", "Done");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("text-tap", call!("tapRow"));
         // Webxdc app, apps off: nothing to run, so row hands the .xdc on like any file. Every
         // probe row is called holiday.png, this one too.
         show!("Webxdc", "/tmp/checkers.xdc", "Done");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("xdc-tap-off", call!("tapRow"));
         record!("apps-on", call!("setApps", true));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Apps on: run here, not handed to whatever system thinks opens .xdc.
         record!("xdc-tap-on", call!("tapRow"));
         call!("showLocated", false);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Location streaming off (experimental, as in Delta Chat): no map.
         record!("point-tap-off", call!("tapRow"));
         record!("locations-on", call!("setLocations", true));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Map of row's own point; then of sender's newest, from their notice.
         record!("point-tap", call!("tapRow"));
         call!("showLocated", true);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("notice-tap", call!("tapRow"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -367,18 +364,18 @@ fn a_tap_opens_the_attachment_and_a_long_press_anywhere_opens_the_menu() {
     );
     assert_eq!(
         (value("held-copies"), value("here-copies")),
-        ("false,false".to_string(), "true,true".to_string()),
+        ("false,false".to_owned(), "true,true".to_owned()),
         "a held-back message offers to forward or save what is only its file's name and size. \
          {context}"
     );
     assert_eq!(
         (value("link-tap"), value("words-tap")),
-        ("ask:https://a.example".to_string(), String::new()),
+        ("ask:https://a.example".to_owned(), String::new()),
         "a tap on a link did not follow it, or one beside it did. {context}"
     );
     assert_eq!(
         (value("footer"), value("footer-saved")),
-        ("TIME".to_string(), "DATE TIME".to_string()),
+        ("TIME".to_owned(), "DATE TIME".to_owned()),
         "a message listed under another day than its own does not say when it was sent. {context}"
     );
     assert_eq!(

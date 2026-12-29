@@ -13,8 +13,7 @@
 //! than once; each import is its own account. Two imports: duplicate profile
 //! (`restore_duplicate.rs`), without reader asking twice.
 
-// Qt harness: see qml_restore.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -84,18 +83,15 @@ fn the_profile_that_arrived_is_handed_over_once_the_stack_is_free() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-lands-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -107,16 +103,13 @@ fn the_profile_that_arrived_is_handed_over_once_the_stack_is_free() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: callbacks fire only while `exec()` runs; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
@@ -127,7 +120,7 @@ fn the_profile_that_arrived_is_handed_over_once_the_stack_is_free() {
 
     // 1s: page, and file chosen on it, browser still animating away (stack busy). Chosen
     // twice, as a picker reporting one choice twice would.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -145,7 +138,7 @@ fn the_profile_that_arrived_is_handed_over_once_the_stack_is_free() {
     });
 
     // 3s: core answered. Transfer over; move not made yet; page holds back gesture over it.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(2, move || {
         common::record(&s, "transferring", call!("pageProperty", "busy"));
         common::record(&s, "said", call!("pageProperty", "errorMessage"));
@@ -159,14 +152,14 @@ fn the_profile_that_arrived_is_handed_over_once_the_stack_is_free() {
     });
 
     // 4s: stack free: held move made.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(&s, "landed", call!("stackLog"));
         common::record(&s, "backAgain", call!("pageProperty", "backNavigation"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();

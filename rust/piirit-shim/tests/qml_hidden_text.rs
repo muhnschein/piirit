@@ -3,8 +3,7 @@
 //! Hidden `Text` is still laid out: body wrapped twice per message (info label), sender name and
 //! call lines, date on every row. Every part made costs too: plain row was ~40 items.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -129,23 +128,20 @@ const NOT_MADE: [&str; 9] = [
 
 #[test]
 fn a_plain_message_row_makes_and_lays_out_only_what_it_shows() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
@@ -159,21 +155,22 @@ fn a_plain_message_row_makes_and_lays_out_only_what_it_shows() {
 
     let list = common::component_url("ConversationList.qml");
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("load", call!("load", QString::from(list.clone()))));
+    plan.after(1, move || {
+        steps_handle.push(("load", call!("load", QString::from(list.clone()))));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("rows", call!("count")));
-        (*steps_ptr).push(("hidden", call!("texts", names(&HIDDEN))));
-        (*steps_ptr).push(("not-made", call!("texts", names(&NOT_MADE))));
-        (*steps_ptr).push(("pictured", call!("pictured")));
-        (*steps_ptr).push(("day", call!("texts", names(&["dayLabel"]))));
-        (*steps_ptr).push(("unread", call!("texts", names(&["unreadLabel"]))));
-        (*steps_ptr).push(("body", call!("texts", names(&["messageLabel"]))));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("rows", call!("count")));
+        steps_handle.push(("hidden", call!("texts", names(&HIDDEN))));
+        steps_handle.push(("not-made", call!("texts", names(&NOT_MADE))));
+        steps_handle.push(("pictured", call!("pictured")));
+        steps_handle.push(("day", call!("texts", names(&["dayLabel"]))));
+        steps_handle.push(("unread", call!("texts", names(&["unreadLabel"]))));
+        steps_handle.push(("body", call!("texts", names(&["messageLabel"]))));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -250,23 +247,20 @@ fn a_long_message() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_part_that_goes_gives_its_room_back() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
@@ -279,17 +273,17 @@ fn a_part_that_goes_gives_its_room_back() {
     let list = common::component_url("ConversationList.qml");
     let long = a_long_message();
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("load", call!("load", QString::from(list.clone()))));
+    plan.after(1, move || {
+        steps_handle.push(("load", call!("load", QString::from(list.clone()))));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("base", call!("heights")));
+    plan.after(2, move || {
+        steps_handle.push(("base", call!("heights")));
         set!("quote_author", "Bo");
         set!("quote_text", "an earlier message");
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("quoted", call!("heights")));
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push(("quoted", call!("heights")));
+        steps_handle.push((
             "quote-room",
             call!(
                 "room",
@@ -299,17 +293,17 @@ fn a_part_that_goes_gives_its_room_back() {
         ));
         set!("quote_text", "");
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("unquoted", call!("heights")));
+    plan.after(2, move || {
+        steps_handle.push(("unquoted", call!("heights")));
         set!("text", long.as_str());
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("long", call!("heights")));
+    plan.after(2, move || {
+        steps_handle.push(("long", call!("heights")));
         let offer = QVariant::from(
             std::iter::once(QVariant::from(QString::from("fullButton"))).collect::<QVariantList>(),
         );
-        (*steps_ptr).push(("offer", call!("texts", offer)));
-        (*steps_ptr).push((
+        steps_handle.push(("offer", call!("texts", offer)));
+        steps_handle.push((
             "offer-room",
             call!(
                 "room",
@@ -319,12 +313,13 @@ fn a_part_that_goes_gives_its_room_back() {
         ));
         set!("text", "a plain message, number 2");
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("short", call!("heights")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("short", call!("heights")));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

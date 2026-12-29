@@ -4,8 +4,9 @@
 //! `VoiceTranscript.qml` alone vs stub Silica, driven by its plain properties. Wiring to
 //! `Transcript`: `qml_transcript_wiring.rs`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -146,23 +147,20 @@ const LONG: &str = "So the plan for the weekend is that we meet at the harbour a
 #[test]
 #[allow(clippy::too_many_lines)]
 fn each_state_shows_its_line_and_its_button() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -177,8 +175,8 @@ fn each_state_shows_its_line_and_its_button() {
 
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = QString::from(common::component_url("VoiceTranscript.qml"));
         common::record(&s, "load", call!("load", url));
 
@@ -288,14 +286,14 @@ fn each_state_shows_its_line_and_its_button() {
             call!("click", QString::from("transcriptTextArea")),
         );
         common::record(&s, "list-unfolded", call!("fold"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(
@@ -375,9 +373,9 @@ fn each_state_shows_its_line_and_its_button() {
     assert_eq!(
         (value("2-asked"), value("4-asked"), value("6-asked")),
         (
-            "transcribe:false;".to_string(),
-            "stop;".to_string(),
-            "stop;".to_string()
+            "transcribe:false;".to_owned(),
+            "stop;".to_owned(),
+            "stop;".to_owned()
         ),
         "one queued on its own does not run now, or a tapped or running one does not stop. \
          {context}"
@@ -390,8 +388,8 @@ fn each_state_shows_its_line_and_its_button() {
     assert_eq!(
         (value("9-asked"), value("9-selected-asked")),
         (
-            "transcribe:true;".to_string(),
-            "transcribe:true;selected;".to_string()
+            "transcribe:true;".to_owned(),
+            "transcribe:true;selected;".to_owned()
         ),
         "the word did not skip the language check, or the line did not ask for the selected \
          language. {context}"

@@ -6,14 +6,7 @@
 //! together. Text in `DejaVu Sans`, about a seventh wider than Sailfish's face. Indian scripts:
 //! not in it, each in its Noto (`fonts-noto-core`), taken as is.
 
-// Qt harness: see qml_send_file.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::panic
-)]
+#![allow(clippy::expect_used, clippy::panic)]
 
 use qmetaobject::*;
 use std::fs;
@@ -87,7 +80,7 @@ fn texts() -> Vec<(String, String, u32)> {
         };
         let catalog = fs::read_to_string(entry.path()).expect("read a catalog");
         let sharing = |source: &str| translated(&catalog, "SharingBar", source).replace("%1", "60");
-        let mut add = |words: String, room: u32| found.push((language.to_string(), words, room));
+        let mut add = |words: String, room: u32| found.push((language.to_owned(), words, room));
         add(
             translated(&catalog, "AttachmentBar", "Making video smaller"),
             CARD,
@@ -113,18 +106,15 @@ fn bar_texts_fit_one_line_in_every_language() {
         wanted.len()
     );
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut too_wide: Vec<String> = Vec::new();
-    let too_wide_ptr: *mut Vec<String> = std::ptr::addr_of_mut!(too_wide);
+    let engine_handle = engine.handle();
+    let too_wide = common::Shared::cell(Vec::<String>::new());
+    let too_wide_handle = too_wide.handle();
     let mut plan = common::Plan::default();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         for (language, words, room) in &wanted {
             let indian = INDIAN.iter().find(|(block, _)| {
                 words
@@ -132,7 +122,7 @@ fn bar_texts_fit_one_line_in_every_language() {
                     .any(|c| (*block..block + 0x80).contains(&u32::from(c)))
             });
             let face = indian.map_or("DejaVu Sans", |(_, face)| face);
-            let wide = (*engine_ptr).invoke_method(
+            let wide = engine_handle.invoke_method(
                 "wide".into(),
                 &[
                     QVariant::from(QString::from(words.as_str())),
@@ -147,13 +137,14 @@ fn bar_texts_fit_one_line_in_every_language() {
                 on_phone <= *room
             });
             if !fits {
-                (*too_wide_ptr).push(format!("{language}: {words:?} {wide} in {room}"));
+                too_wide_handle.push(format!("{language}: {words:?} {wide} in {room}"));
             }
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let too_wide = too_wide.take();
 
     assert!(
         too_wide.is_empty(),

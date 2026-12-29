@@ -8,8 +8,7 @@
 //! Pinned: view unmoved while away does not move on return; one that lost place is
 //! put back to the pixel, not nearest row's centre.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -150,24 +149,21 @@ fn coming_back_puts_the_view_back_with_other_row_heights() {
 /// Scenario, rows' heights cycling over `spread` line counts; `follow`: also following parts.
 #[allow(clippy::too_many_lines)]
 fn coming_back(spread: i32, follow: bool) {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -179,10 +175,10 @@ fn coming_back(spread: i32, follow: bool) {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("setSpread", spread);
-        (*steps_ptr).push(("rows", call!("append", 60)));
-        (*steps_ptr).push((
+        steps_handle.push(("rows", call!("append", 60)));
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -190,34 +186,34 @@ fn coming_back(spread: i32, follow: bool) {
             ),
         ));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("settle", call!("settleMidway")));
+    plan.after(1, move || {
+        steps_handle.push(("settle", call!("settleMidway")));
     });
     // Away and back, nothing moved: plain swipe back.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("before", call!("position")));
-        (*steps_ptr).push(("leave", call!("leave")));
+    plan.after(1, move || {
+        steps_handle.push(("before", call!("position")));
+        steps_handle.push(("leave", call!("leave")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("back", call!("comeBack")));
+    plan.after(1, move || {
+        steps_handle.push(("back", call!("comeBack")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("after", call!("position")));
+    plan.after(1, move || {
+        steps_handle.push(("after", call!("position")));
         // Away again; list loses place while under the other page.
-        (*steps_ptr).push(("leave-again", call!("leave")));
+        steps_handle.push(("leave-again", call!("leave")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("lose", call!("lose")));
+    plan.after(1, move || {
+        steps_handle.push(("lose", call!("lose")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("built-away", call!("built")));
-        (*steps_ptr).push(("while-away", call!("position")));
-        (*steps_ptr).push(("back-again", call!("comeBack")));
+    plan.after(1, move || {
+        steps_handle.push(("built-away", call!("built")));
+        steps_handle.push(("while-away", call!("position")));
+        steps_handle.push(("back-again", call!("comeBack")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("after-losing", call!("position")));
+    plan.after(1, move || {
+        steps_handle.push(("after-losing", call!("position")));
         if !follow {
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         // Down to newest message: lets go of held row.
         call!("jump");
@@ -225,36 +221,37 @@ fn coming_back(spread: i32, follow: bool) {
     // Twice, a moment apart. First stop short brings one more row into view's buffer above,
     // changing content measure; following view is taken back to end for that. Second finds
     // those rows there and stays.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("stopJustShort", 12.0);
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("following", call!("stopJustShort", 12.0)));
+    plan.after(1, move || {
+        steps_handle.push(("following", call!("stopJustShort", 12.0)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("short-ended", call!("ended")));
-        (*steps_ptr).push(("short-before", call!("position")));
-        (*steps_ptr).push(("leave-short", call!("leave")));
+    plan.after(1, move || {
+        steps_handle.push(("short-ended", call!("ended")));
+        steps_handle.push(("short-before", call!("position")));
+        steps_handle.push(("leave-short", call!("leave")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("back-short", call!("comeBack")));
+    plan.after(1, move || {
+        steps_handle.push(("back-short", call!("comeBack")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("short-after", call!("position")));
+    plan.after(1, move || {
+        steps_handle.push(("short-after", call!("position")));
         // Away once more; a message arrives meanwhile.
-        (*steps_ptr).push(("leave-following", call!("leave")));
-        (*steps_ptr).push(("arrival", call!("append", 1)));
+        steps_handle.push(("leave-following", call!("leave")));
+        steps_handle.push(("arrival", call!("append", 1)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("back-following", call!("comeBack")));
+    plan.after(1, move || {
+        steps_handle.push(("back-following", call!("comeBack")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("at-end", call!("ended")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("at-end", call!("ended")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -295,7 +292,7 @@ fn coming_back(spread: i32, follow: bool) {
     let row_at_top = |label: &str| {
         value(label)
             .split_once(' ')
-            .map(|(_, row)| row.to_string())
+            .map(|(_, row)| row.to_owned())
             .unwrap_or_default()
     };
     assert_eq!(

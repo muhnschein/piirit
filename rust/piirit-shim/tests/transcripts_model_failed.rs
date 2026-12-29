@@ -2,8 +2,7 @@
 //! on "Try again", on the Audio page's entry for all, and the network's return each start the
 //! download again. Model host refuses each, so each ask is seen as a connection of its own.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::net::{SocketAddr, TcpListener};
 use std::rc::Rc;
@@ -91,19 +90,16 @@ impl Host {
 
 fn set_env(temp: &std::path::Path, address: SocketAddr) {
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(temp));
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var(
-            "PIIRIT_SPEECH_MODEL_URL",
-            format!("http://{address}/model.bin"),
-        );
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(temp));
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var(
+        "PIIRIT_SPEECH_MODEL_URL",
+        format!("http://{address}/model.bin"),
+    );
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
 }
 
 const TAPS: [(&str, &str); 3] = [
@@ -119,7 +115,7 @@ fn a_tap_says_that_the_model_is_missing_and_downloads_it_again() {
     set_env(&temp, address);
     piirit_shim::register_qml_types();
     let core = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(&*common::stubs_dir().to_string_lossy()));
     engine.set_object_property("core".into(), core.pinned());
     engine.load_data(QByteArray::from(&*BUBBLE_QML.replace("FIND", FIND)));
@@ -127,24 +123,23 @@ fn a_tap_says_that_the_model_is_missing_and_downloads_it_again() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
-    // SAFETY: run inside `exec()`; `engine` outlives it.
-    let call = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[])).unwrap_or_default()
+    let call = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[])).unwrap_or_default()
     };
     let mut plan = common::Plan::default();
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let page = QString::from(common::page_url("ChatMediaPage.qml"));
-        let loaded = unsafe { (*engine_ptr).invoke_method("load".into(), &[page.into()]) };
+        let loaded = engine_handle.invoke_method("load".into(), &[page.into()]);
         common::record(
             &s,
             "load",
             QString::from_qvariant(loaded).unwrap_or_default(),
         );
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 30, move |last| {
         let done = call("modelState").to_string() == "3" && call("bubble").to_string() != "none";
         if done || last {
@@ -154,7 +149,7 @@ fn a_tap_says_that_the_model_is_missing_and_downloads_it_again() {
     });
     let host: Rc<std::cell::OnceCell<Host>> = Rc::default();
     for (act, label) in TAPS {
-        let listening = host.clone();
+        let listening = Rc::clone(&host);
         plan.after(1, move || {
             if listening.get().is_none() {
                 listening.set(Host::start(address)).ok();
@@ -163,7 +158,7 @@ fn a_tap_says_that_the_model_is_missing_and_downloads_it_again() {
             listening.get().expect("host").asked();
             call(act);
         });
-        let (s, listening) = (steps.clone(), host.clone());
+        let (s, listening) = (Rc::clone(&steps), Rc::clone(&host));
         let mut asked = false;
         plan.until(1, 30, move |last| {
             asked |= listening.get().expect("host").asked();
@@ -175,7 +170,7 @@ fn a_tap_says_that_the_model_is_missing_and_downloads_it_again() {
             done
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
 
@@ -210,7 +205,7 @@ fn a_failed_download_starts_again_when_the_network_returns() {
     common::register_dbus_enum();
     let core = QObjectBox::new(DeltaChatCore::default());
     let stack = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(&*common::stubs_dir().to_string_lossy()));
     engine.set_object_property("core".into(), core.pinned());
     engine.set_object_property("pageStack".into(), stack.pinned());
@@ -225,25 +220,24 @@ fn a_failed_download_starts_again_when_the_network_returns() {
             .replace("FIND", FIND),
     ));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
-    // SAFETY: run inside `exec()`; `engine` outlives it.
-    let call = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[])).unwrap_or_default()
+    let call = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[])).unwrap_or_default()
     };
     let window = format!("file://{}", tree.join("piirit.qml").display());
     let mut plan = common::Plan::default();
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let window = QString::from(&*window);
-        let loaded = unsafe { (*engine_ptr).invoke_method("load".into(), &[window.into()]) };
+        let loaded = engine_handle.invoke_method("load".into(), &[window.into()]);
         common::record(
             &s,
             "load",
             QString::from_qvariant(loaded).unwrap_or_default(),
         );
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 30, move |last| {
         let now = call("modelState");
         let done = now.to_string() == "3";
@@ -253,19 +247,19 @@ fn a_failed_download_starts_again_when_the_network_returns() {
         done
     });
     let host: Rc<std::cell::OnceCell<Host>> = Rc::default();
-    let listening = host.clone();
+    let listening = Rc::clone(&host);
     plan.after(1, move || {
         call("offline");
         listening.set(Host::start(address)).ok();
         call("online");
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     let mut asked = false;
     plan.until(1, 30, move |last| {
         asked |= host.get().expect("host").asked();
         if asked || last {
             common::record(&s, "asked again", asked.to_string().into());
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         asked
     });

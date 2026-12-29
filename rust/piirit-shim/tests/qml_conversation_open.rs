@@ -13,8 +13,7 @@
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key` for why shipped file can't load headlessly.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -107,16 +106,13 @@ fn a_chat_is_on_its_page_before_the_page_arrives() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -128,13 +124,13 @@ fn a_chat_is_on_its_page_before_the_page_arrives() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -147,13 +143,13 @@ fn a_chat_is_on_its_page_before_the_page_arrives() {
     let mut plan = common::Plan::default();
 
     // Tap: load chat, then push page.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("prefetch", call!("prefetchChat", 1)));
+    plan.after(1, move || {
+        steps_handle.push(("prefetch", call!("prefetchChat", 1)));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("prefetched", call!("prefetched")));
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push(("prefetched", call!("prefetched")));
+        steps_handle.push((
             "load",
             call!(
                 "loadInactive",
@@ -164,20 +160,21 @@ fn a_chat_is_on_its_page_before_the_page_arrives() {
         ));
         // Read in same callback as load, on purpose: nothing had a turn in between, so what's here
         // was put here by page building itself.
-        (*steps_ptr).push(("chat-while-arriving", call!("chatOfModel")));
-        (*steps_ptr).push(("rows-while-arriving", call!("rowsOfModel")));
-        (*steps_ptr).push(("reading-history", call!("readingHistory")));
-        (*steps_ptr).push(("settle", call!("settle")));
+        steps_handle.push(("chat-while-arriving", call!("chatOfModel")));
+        steps_handle.push(("rows-while-arriving", call!("rowsOfModel")));
+        steps_handle.push(("reading-history", call!("readingHistory")));
+        steps_handle.push(("settle", call!("settle")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("rows-after-arriving", call!("rowsOfModel")));
-        (*steps_ptr).push(("band", call!("band")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("rows-after-arriving", call!("rowsOfModel")));
+        steps_handle.push(("band", call!("band")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

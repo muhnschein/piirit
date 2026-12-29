@@ -96,7 +96,7 @@ fn camel_case_literals(text: &str) -> BTreeSet<String> {
         };
         rest = left;
         if looks_like_a_kind(literal) {
-            found.insert(literal.to_string());
+            found.insert(literal.to_owned());
         }
     }
     found
@@ -116,7 +116,7 @@ fn qml_kinds(text: &str) -> BTreeSet<String> {
                 break;
             };
             if looks_like_a_kind(literal) {
-                found.insert(literal.to_string());
+                found.insert(literal.to_owned());
             }
         }
     }
@@ -200,7 +200,7 @@ fn the_list_is_sorted_and_says_each_kind_once() {
 #[test]
 fn every_kind_the_app_reads_is_one_the_core_is_allowed_to_send_it() {
     let read = kinds_read();
-    let allowed: BTreeSet<String> = HANDLED_EVENT_KINDS.iter().map(|&s| s.to_string()).collect();
+    let allowed: BTreeSet<String> = HANDLED_EVENT_KINDS.iter().map(|&s| s.to_owned()).collect();
 
     let unreachable: Vec<&String> = read.difference(&allowed).collect();
     assert!(
