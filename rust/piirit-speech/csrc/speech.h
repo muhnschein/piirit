@@ -58,10 +58,19 @@ struct piirit_speech_hooks {
                       const float *probs, int32_t n);
     /* 0..=1000. */
     void (*progress)(void *context, int32_t permille);
-    /* Next phrase, valid during call only, and which of clip's samples it is said in. */
-    void (*segment)(void *context, const char *text, int32_t start, int32_t end);
-    /* Nonzero: speech among these samples, past last phrase; else window is done. */
-    int32_t (*more)(void *context, int32_t start, int32_t end);
+    /* Next phrase, valid during call only, and which of clip's samples it is said in.
+     * `held`: whisper wanted to end message before it; `sure`: mean log probability of its
+     * words. 0: not said, window is done. */
+    int32_t (*segment)(void *context, const char *text, int32_t start, int32_t end,
+                       int32_t held, float sure);
+    /* Nonzero: speech among these samples, past last phrase; else window is done.
+     * `ending`: whisper wants to end message at `start`. */
+    int32_t (*more)(void *context, int32_t start, int32_t end, int32_t ending);
+    /* Before each token of a phrase: its `text` so far, sample it `start`s at, window's `end`;
+     * likelihood of message being over, and of phrase ending at each time, 20 ms apart from
+     * `start`: -INFINITY forbids. */
+    void (*hold)(void *context, const char *text, int32_t start, int32_t end,
+                 float *over, float *times, int32_t n_times);
     /* Nonzero stops; polled before each compute step. */
     int32_t (*cancelled)(void *context);
 };
@@ -88,11 +97,11 @@ void piirit_speech_free(struct piirit_speech *speech);
 /* Pins and may lower calling thread for good: call on a thread of its own.
  * Spoken language's code to `language`. Structs changed: new name, as an app updated while
  * running loads new library with its own old ones. */
-int piirit_speech_run_timed(struct piirit_speech *speech,
-                            const struct piirit_speech_job *job,
-                            const struct piirit_speech_hooks *hooks,
-                            char *language, size_t language_len,
-                            char *error, size_t error_len);
+int piirit_speech_run_held(struct piirit_speech *speech,
+                           const struct piirit_speech_job *job,
+                           const struct piirit_speech_hooks *hooks,
+                           char *language, size_t language_len,
+                           char *error, size_t error_len);
 
 #ifdef __cplusplus
 }

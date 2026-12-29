@@ -13,10 +13,13 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <exception>
 #include <new>
+#include <string>
 #include <vector>
 
 #define EXPORT extern "C" __attribute__((visibility("default")))
@@ -32,6 +35,8 @@ namespace {
 constexpr int32_t SHORTEST = WHISPER_SAMPLE_RATE / 10;
 
 constexpr int32_t MOST_PASSES = 5;
+/* Whisper's times: 20 ms apart. */
+constexpr int32_t TIME_STEP = WHISPER_SAMPLE_RATE / 50;
 
 /* whisper.cpp's last error line on this thread: the reason behind a NULL. */
 thread_local char last_error[256];
@@ -68,6 +73,17 @@ struct run_state {
     /* Window being decoded, and how often so far. */
     piirit_speech_window window;
     int32_t passes;
+    /* Tries at this pass: whisper.cpp starts over, less strictly, on poor text. */
+    int32_t tries;
+    /* Sample this pass starts at, and last time whisper wrote in it: next one's start. */
+    int32_t from;
+    int32_t last_time;
+    /* Sample whisper wants to end message at in this pass, with speech left; else -1. */
+    int32_t closing;
+    /* It did in a pass before. */
+    bool held;
+    /* Whisper had nothing to say from there on: window is done. */
+    bool done;
 };
 
 bool stop_asked(void *data)
@@ -89,34 +105,114 @@ int32_t sample(const run_state *run, int64_t time)
 
 /* With timestamps whisper.cpp decodes on from last phrase's end, up to 100 ms before window's:
  * mostly silence, for which it says "Thank you." (FLEURS), at a second encode's cost. */
-bool encoder_may_begin(whisper_context *, whisper_state *state, void *data)
+bool encoder_may_begin(whisper_context *, whisper_state *, void *data)
 {
     if (stop_asked(data)) {
         return false;
     }
     auto *run = static_cast<run_state *>(data);
-    const int count = whisper_full_n_segments_from_state(state);
+    run->tries = 0;
+    run->passes++;
+    run->from = run->last_time;
+    run->held = run->held || run->closing >= 0;
     /* Song: whisper.cpp may creep on by a second a pass. */
-    if (++run->passes > MOST_PASSES) {
+    if (run->done || run->passes > MOST_PASSES) {
         return false;
     }
-    return count == 0 ||
-           run->hooks->more(run->hooks->context,
-                            sample(run, whisper_full_get_segment_t1_from_state(state, count - 1)),
-                            run->window.start + run->window.n_samples) != 0;
+    return run->passes == 1 ||
+           run->hooks->more(run->hooks->context, run->from,
+                            run->window.start + run->window.n_samples, 0) != 0;
 }
 
-void on_segments(whisper_context *, whisper_state *state, int n_new, void *data)
+void allow_only(float *logits, whisper_context *context, whisper_token token)
+{
+    std::fill_n(logits, whisper_n_vocab(context), -INFINITY);
+    logits[token] = 0.0f;
+}
+
+/* Whisper ends message after a phrase ended at `time`: that is likelier than all times still
+ * to come together, as whisper.cpp weighs them. */
+bool wants_to_end(whisper_context *context, const float *logits, whisper_token time)
+{
+    const float over = logits[whisper_token_eot(context)];
+    float times = 0.0f;
+    for (int i = time; i < whisper_n_vocab(context); i++) {
+        times += std::exp(logits[i] - over);
+    }
+    return times < 1.0f;
+}
+
+/* Before each token. Message ending after a phrase makes whisper.cpp skip rest of window
+ * (#622). Speech left there: phrase's end written twice instead, so a new pass starts at it.
+ * What this pass wrote stays as it is. */
+void before_token(whisper_context *context, whisper_state *, const whisper_token_data *tokens,
+                  int n_tokens, float *logits, void *data)
+{
+    auto *run = static_cast<run_state *>(data);
+    const int first_time = whisper_token_beg(context);
+    const int end = whisper_token_eot(context);
+    if (n_tokens == 0) {
+        run->closing = -1;
+        /* No speech after all: no more tries at it. */
+        if (++run->tries > 1 && run->held) {
+            allow_only(logits, context, end);
+        }
+        return;
+    }
+    int last = n_tokens - 1;
+    std::string text;
+    while (last >= 0 && tokens[last].id < first_time) {
+        text.insert(0, whisper_token_to_str(context, tokens[last].id));
+        last--;
+    }
+    if (last < 0) {
+        return;
+    }
+    const int32_t start = run->from + (tokens[last].id - first_time) * TIME_STEP;
+    const int32_t window_end = run->window.start + run->window.n_samples;
+    run->last_time = start;
+    if (last < n_tokens - 1) {
+        if (run->tries == 1) {
+            float *times = logits + tokens[last].id;
+            run->hooks->hold(run->hooks->context, text.c_str(), start, window_end, logits + end,
+                             times,
+                             static_cast<int32_t>(logits + whisper_n_vocab(context) - times));
+        }
+    } else if (start == run->closing) {
+        allow_only(logits, context, end);
+    } else if (last > 0 && tokens[last - 1].id < first_time &&
+               wants_to_end(context, logits, tokens[last].id) &&
+               run->hooks->more(run->hooks->context, start, window_end, 1) != 0) {
+        run->closing = start;
+        allow_only(logits, context, tokens[last].id);
+    }
+}
+
+/* Mean log probability of a phrase's words. */
+float sureness(whisper_context *context, whisper_state *state, int phrase)
+{
+    float sum = 0.0f;
+    int words = 0;
+    for (int i = 0; i < whisper_full_n_tokens_from_state(state, phrase); i++) {
+        const whisper_token_data token = whisper_full_get_token_data_from_state(state, phrase, i);
+        if (token.id < whisper_token_eot(context)) {
+            sum += token.plog;
+            words++;
+        }
+    }
+    return sum / static_cast<float>(std::max(words, 1));
+}
+
+void on_segments(whisper_context *context, whisper_state *state, int n_new, void *data)
 {
     auto *run = static_cast<run_state *>(data);
     const int count = whisper_full_n_segments_from_state(state);
-    for (int i = count - n_new; i < count; i++) {
-        if (i >= 0) {
-            run->hooks->segment(run->hooks->context,
-                                whisper_full_get_segment_text_from_state(state, i),
-                                sample(run, whisper_full_get_segment_t0_from_state(state, i)),
-                                sample(run, whisper_full_get_segment_t1_from_state(state, i)));
-        }
+    for (int i = std::max(count - n_new, 0); i < count && !run->done; i++) {
+        run->done = run->hooks->segment(
+                        run->hooks->context, whisper_full_get_segment_text_from_state(state, i),
+                        sample(run, whisper_full_get_segment_t0_from_state(state, i)),
+                        sample(run, whisper_full_get_segment_t1_from_state(state, i)),
+                        run->held, sureness(context, state, i)) == 0;
     }
 }
 
@@ -247,7 +343,8 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
         const piirit_speech_hooks *hooks, char *language, size_t language_len,
         char *error, size_t error_len)
 {
-    run_state run = {hooks, false, {}, 0};
+    run_state run = {};
+    run.hooks = hooks;
     last_error[0] = '\0';
     if (language && language_len > 0) {
         language[0] = '\0';
@@ -315,6 +412,8 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
     if (result != PIIRIT_SPEECH_OK) {
         return result;
     }
+    params.logits_filter_callback = before_token;
+    params.logits_filter_callback_user_data = &run;
     int32_t audio_ctx = clearest.audio_ctx;
     int64_t done = 0;
     for (int32_t i = 0; i < plan.n_windows; i++) {
@@ -329,6 +428,10 @@ int run(piirit_speech *speech, const piirit_speech_job *job,
         params.audio_ctx = window.audio_ctx;
         run.window = window;
         run.passes = 0;
+        run.done = false;
+        run.last_time = window.start;
+        run.closing = -1;
+        run.held = false;
         const int code = whisper_full_with_state(speech->context, guard.state, params,
                                                  job->samples + window.start,
                                                  window.n_samples);
@@ -405,11 +508,11 @@ EXPORT void piirit_speech_free(piirit_speech *speech)
     }
 }
 
-EXPORT int piirit_speech_run_timed(piirit_speech *speech,
-                                   const piirit_speech_job *job,
-                                   const piirit_speech_hooks *hooks,
-                                   char *language, size_t language_len,
-                                   char *error, size_t error_len)
+EXPORT int piirit_speech_run_held(piirit_speech *speech,
+                                  const piirit_speech_job *job,
+                                  const piirit_speech_hooks *hooks,
+                                  char *language, size_t language_len,
+                                  char *error, size_t error_len)
 {
     try {
         return run(speech, job, hooks, language, language_len, error, error_len);

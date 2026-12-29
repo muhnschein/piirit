@@ -77,7 +77,7 @@ fn split(phrase: &str) -> Vec<Unit> {
     let mut at = 0_u32;
     let mut inside = false;
     for c in phrase.chars() {
-        let alone = matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{3ffff}');
+        let alone = alone(c);
         if !c.is_whitespace() && (alone || !inside) {
             words.push(Unit { at, letters: 1 });
         }
@@ -88,6 +88,32 @@ fn split(phrase: &str) -> Vec<Unit> {
         at = at.saturating_add(units(c));
     }
     words
+}
+
+/// Mean log probability of text made up from music, a crowd: -0.5 and less; of words really
+/// said: -0.3 and more, unless mumbled or in loud noise (BUILDING.md).
+const SURE: f32 = -0.4;
+
+/// Whether whisper believes in words it writes after it wanted to end message. After music,
+/// voices in background it makes some up.
+pub(crate) fn sure(probability: f32) -> bool {
+    probability >= SURE
+}
+
+/// Whether `text` is end of what was `said`, or no words: whisper repeats itself too.
+pub(crate) fn again(text: &str, said: &str) -> bool {
+    let plain = |text: &str| -> String {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    plain(said).ends_with(&plain(text))
+}
+
+/// Chinese or Japanese character.
+pub(crate) fn alone(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{20000}'..='\u{3ffff}')
 }
 
 fn units(c: char) -> u32 {
@@ -119,7 +145,7 @@ pub(crate) fn trimmed(mut words: Vec<Word>, text: &str) -> Vec<Word> {
 
 #[cfg(test)]
 mod tests {
-    use super::{append, spread, trimmed, Word, STEP};
+    use super::{again, append, spread, sure, trimmed, Word, STEP};
 
     /// `(seconds, loud)` in a row.
     fn sound(parts: &[(f32, bool)]) -> Vec<f32> {
@@ -206,5 +232,16 @@ mod tests {
             trimmed(words, " \u{1f600} so on "),
             [word(0, 0), word(4, 300), word(6, 900)]
         );
+    }
+
+    #[test]
+    fn made_up_and_repeated_text_is_told() {
+        assert!(sure(-0.24) && !sure(-0.48) && !sure(f32::NAN));
+        let said = " Good morning. How are you? Es ist Januar.";
+        assert!(again(" how are you? Es ist Januar!", said));
+        assert!(again(" ...", said), "no word in it");
+        assert!(!again(" Ja.", said), "in another word");
+        assert!(!again(" Good morning.", said));
+        assert!(!again(" I am fine.", said));
     }
 }
