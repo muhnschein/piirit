@@ -1,5 +1,7 @@
 //! Loopback host as a page talks: tests play page's side over a socket.
 
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
 use std::io::{Read, Write};
 use std::time::Duration;
 

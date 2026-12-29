@@ -193,5 +193,5 @@ fn a_search_and_the_archived_list_are_asked_of_the_core() {
         "blocking a contact request asked the core nothing. calls: {methods:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

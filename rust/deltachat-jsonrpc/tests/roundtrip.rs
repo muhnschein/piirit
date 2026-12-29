@@ -1,5 +1,7 @@
 //! `RpcClient` vs `fake-rpc-test-server`. Any stdio JSON-RPC 2.0 peer proves transport.
 
+#![allow(clippy::panic)]
+
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;

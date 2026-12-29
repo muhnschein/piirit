@@ -317,7 +317,7 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
 
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     let steps = steps.borrow();
     let value = |label: &str| common::value_of(&steps, label).to_string();

@@ -3,7 +3,13 @@
 //! blocked, deleted, read chat's one goes (#473); opening quote lines skipped (#496).
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;

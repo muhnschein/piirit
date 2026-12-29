@@ -295,5 +295,5 @@ fn a_part_of_the_whole_message_can_be_selected_and_copied() {
         "the hidden field holds the whole message, and Qt lays out all of \
          it for a field nobody can see. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

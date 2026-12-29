@@ -302,6 +302,6 @@ fn problems_are_plain_text_below_the_page_and_short_words_are_silicas_notice() {
             wrong.push(format!("{page} told {told:?}: {answer}"));
         }
     }
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

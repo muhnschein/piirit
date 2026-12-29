@@ -347,5 +347,5 @@ fn the_chats_and_channels_pills_filter_by_kind() {
          them. {context}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

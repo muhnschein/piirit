@@ -67,7 +67,7 @@ fn a_long_styled_body() -> String {
         if number > 1 {
             out.push_str("<br>");
         }
-        let _ = write!(out, "the {number}th thing to do today");
+        write!(out, "the {number}th thing to do today").ok();
     }
     out
 }

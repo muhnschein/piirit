@@ -8,6 +8,8 @@
 //! `piirit.ts` is untranslated source; `piirit-en.ts` exists only for plural
 //! forms: both held to different rules.
 
+#![allow(clippy::arithmetic_side_effects, clippy::panic)]
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
@@ -122,13 +124,13 @@ fn every_language_catalog_is_complete() {
 fn placeholders(text: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     let mut rest = text;
-    while let Some(at) = rest.find('%') {
-        rest = &rest[at + 1..];
+    while let Some((_, after)) = rest.split_once('%') {
+        rest = after;
         let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
         if digits.is_empty() {
             continue;
         }
-        let after = &rest[digits.len()..];
+        let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
         let printf = ["$s", "$d"]
             .into_iter()
             .find(|tail| after.starts_with(tail));
@@ -149,11 +151,9 @@ fn marks(text: &str) -> String {
 fn messages(text: &str) -> Vec<(String, String)> {
     let between = |chunk: &str, open: &str, close: &str| -> String {
         chunk
-            .find(open)
-            .and_then(|start| {
-                let body = &chunk[start + open.len()..];
-                body.find(close).map(|end| body[..end].to_string())
-            })
+            .split_once(open)
+            .and_then(|(_, body)| body.split_once(close))
+            .map(|(inside, _)| inside.to_owned())
             .unwrap_or_default()
     };
     text.split("<message")
@@ -162,9 +162,9 @@ fn messages(text: &str) -> Vec<(String, String)> {
             let source = between(chunk, "<source>", "</source>");
             // `<translation>` or `<translation type="unfinished">`.
             let translation = chunk
-                .find("<translation")
-                .and_then(|start| chunk[start..].find('>').map(|end| start + end + 1))
-                .map(|start| between(&chunk[start..], "", "</translation>"))
+                .split_once("<translation")
+                .and_then(|(_, tag)| tag.split_once('>'))
+                .map(|(_, body)| between(body, "", "</translation>"))
                 .unwrap_or_default();
             (source, translation)
         })
@@ -310,13 +310,15 @@ fn a_placeholder_is_not_glued_to_a_word() {
     for entry in entries() {
         let text = &entry.translation;
         for (at, _) in text.match_indices('%') {
-            let rest = text[at + 1..].trim_start_matches(|c: char| c.is_ascii_digit());
+            let (before, mark) = text.split_at(at);
+            let rest = mark
+                .trim_start_matches('%')
+                .trim_start_matches(|c: char| c.is_ascii_digit());
             if rest.len() == text.len() - at - 1 {
                 continue; // A percent sign.
             }
             let after = rest.strip_prefix("$s").unwrap_or(rest);
-            if spaced_letter(text[..at].chars().next_back()) || spaced_letter(after.chars().next())
-            {
+            if spaced_letter(before.chars().next_back()) || spaced_letter(after.chars().next()) {
                 problems.push(format!("{}: {text:?}", entry.catalog));
             }
         }

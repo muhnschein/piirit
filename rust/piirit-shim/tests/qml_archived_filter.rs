@@ -351,5 +351,5 @@ fn the_archived_pill_swaps_the_list_in_place() {
         "tapping a lit Archived did not bring the ordinary chats back. {context}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

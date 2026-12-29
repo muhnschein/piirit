@@ -4,7 +4,13 @@
 //! arrive after cover is up, so rows build one by one while it watches.
 
 // Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::print_stderr
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::log::{install_message_handler, QMessageLogContext, QtMsgType};

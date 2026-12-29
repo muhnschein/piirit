@@ -151,7 +151,7 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
     engine.exec();
 
     assert_steps(&steps);
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Tile made before its row filled in, then asked for a video frame.

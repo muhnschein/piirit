@@ -2,7 +2,13 @@
 //! forgotten with the message. Real files, real store.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use std::cell::RefCell;
 use std::rc::Rc;

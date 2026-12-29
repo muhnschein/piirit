@@ -463,7 +463,7 @@ fn ends_once_stopped(
         if stops < times && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&gate);
+        std::fs::remove_file(&gate).ok();
         true
     }
 }

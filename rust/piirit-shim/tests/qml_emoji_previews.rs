@@ -8,7 +8,13 @@
 //! beside it than Qt's one (measured on phone: reads as touching).
 
 // Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -554,7 +560,7 @@ fn previews_draw_their_emoji_as_grey_twemoji() {
             "a picture has no more room from its text than Qt gives it: {spaced}"
         );
     }
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// `encodeURIComponent`, for paths: ASCII letters, digits, `-_.!~*'()` kept.

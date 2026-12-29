@@ -8,7 +8,13 @@
 //! `every_name_draws_its_emoji_as_pictures`.
 
 // Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::panic
+)]
 
 use qmetaobject::*;
 

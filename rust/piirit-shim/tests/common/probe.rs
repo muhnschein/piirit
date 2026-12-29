@@ -2,6 +2,8 @@
 //!
 //! Test keeps what is its own: probe QML, steps, asserts.
 
+#![allow(clippy::panic)]
+
 use std::cell::{Cell, UnsafeCell};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

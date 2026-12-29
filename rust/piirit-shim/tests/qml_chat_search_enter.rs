@@ -7,7 +7,13 @@
 //! `page.dismissKeyboard()`. The function itself is exercised via probe.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -267,26 +273,29 @@ fn assert_source_wires_enter() {
     let marker = source
         .find("objectName: \"chatSearchField\"")
         .expect("chatSearchField is not in ChatListPage.qml");
-    let open = source[..marker]
-        .rfind("SearchField {")
+    let open = source
+        .match_indices("SearchField {")
+        .map(|(at, _)| at)
+        .take_while(|at| *at < marker)
+        .last()
         .expect("no SearchField { opens the chatSearchField block");
-    let body_start = open + source[open..].find('{').expect("brace");
+    let (_, field) = source.split_at(open);
     let mut depth = 0usize;
     let mut end = None;
-    for (offset, byte) in source[body_start..].bytes().enumerate() {
+    for (offset, byte) in field.bytes().enumerate() {
         match byte {
             b'{' => depth += 1,
             b'}' => {
                 depth -= 1;
                 if depth == 0 {
-                    end = Some(body_start + offset);
+                    end = Some(offset);
                     break;
                 }
             }
             _ => {}
         }
     }
-    let block = &source[open..end.expect("chatSearchField block closes")];
+    let (block, _) = field.split_at(end.expect("chatSearchField block closes"));
 
     for handler in [
         "Keys.onReturnPressed: page.dismissKeyboard()",

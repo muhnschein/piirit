@@ -881,5 +881,5 @@ fn the_viewer_turns_with_the_phone_and_a_tap_fades_its_controls() {
         entries, 1,
         "Share made a second copy of a file already saved. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

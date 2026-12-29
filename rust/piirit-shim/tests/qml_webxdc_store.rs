@@ -439,7 +439,7 @@ fn an_app_picked_from_the_phone_lands_back_in_the_chat() {
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(result.0, "ok", "the store page did not load");
     let (chosen, log) = result.1.split_once('|').unwrap_or_default();

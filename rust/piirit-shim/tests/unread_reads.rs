@@ -44,7 +44,7 @@ fn a_burst_of_events_reads_the_count_once_more_not_once_each() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let arrive = temp.join("arrive");
-    let _ = std::fs::remove_file(&arrive);
+    std::fs::remove_file(&arrive).ok();
     let hold = temp.join("hold");
     std::fs::write(&hold, "get_fresh_msgs").expect("write the hold file");
 
@@ -93,7 +93,7 @@ fn a_burst_of_events_reads_the_count_once_more_not_once_each() {
         if relayed != "2" && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
     let seen = journal.clone();

@@ -6,7 +6,13 @@
 //! `send_contact.rs`.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -99,11 +105,10 @@ fn shape(log: &str, captures: &std::path::Path) -> String {
     let dir = format!("{}/contact-", captures.display());
     let mut out = String::new();
     let mut rest = log;
-    while let Some(at) = rest.find(&dir) {
-        out.push_str(&rest[..at]);
+    while let Some((before, after)) = rest.split_once(&dir) {
+        out.push_str(before);
         out.push_str("<card>");
-        let after = &rest[at + dir.len()..];
-        rest = after.find(".vcf").map_or("", |end| &after[end + 4..]);
+        rest = after.split_once(".vcf").map_or("", |(_, left)| left);
     }
     out.push_str(rest);
     out

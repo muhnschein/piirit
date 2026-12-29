@@ -8,7 +8,8 @@
     unused_unsafe,
     clippy::borrow_as_ptr,
     clippy::disallowed_methods,
-    clippy::expect_used
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
 )]
 
 use std::time::Duration;
@@ -399,7 +400,7 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
          list, or by oneself. calls: {entries:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Whole seconds: vendored `single_shot` drops the fraction.

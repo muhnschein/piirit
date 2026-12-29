@@ -6,6 +6,13 @@
 //!
 //! Offline: sender's mail is a stub on 127.0.0.1, IO stopped after. Sends to Saved Messages only.
 
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::print_stderr
+)]
+
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -1059,10 +1066,11 @@ async fn offline_round_trip_against_real_core() {
     let mut long_body = String::new();
     for number in 1..=50 {
         use std::fmt::Write as _;
-        let _ = writeln!(
+        writeln!(
             long_body,
             "line {number} of a message nobody would call short"
-        );
+        )
+        .ok();
     }
     let (fourth, _): (u32, Value) = client
         .call(
@@ -1253,7 +1261,7 @@ async fn offline_round_trip_against_real_core() {
         .call::<_, ()>("set_config", (sender_id, "media_quality", Some("0")))
         .await
         .expect("put media_quality back");
-    let _ = std::fs::remove_file(&wide);
+    std::fs::remove_file(&wide).ok();
 
     // Largest attachment for relay; conversation refuses bigger.
     let recommended: Option<String> = client
@@ -2146,7 +2154,7 @@ async fn offline_round_trip_against_real_core() {
         )
         .await
         .expect("set_config selfavatar null clears it");
-    let _ = std::fs::remove_file(&avatar);
+    std::fs::remove_file(&avatar).ok();
 
     // Configured account: name, picture, colour; no address (core 2.61 removed).
     let accounts: Vec<Value> = client
@@ -2294,10 +2302,10 @@ async fn offline_round_trip_against_real_core() {
     channels_against(&client, mailbox).await;
     locations_against(&client, sender_id, saved).await;
 
-    let _ = std::fs::remove_file(&attachment);
+    std::fs::remove_file(&attachment).ok();
     handle.stop();
     client.shutdown().await.expect("shutdown");
-    let _ = std::fs::remove_dir_all(&accounts_dir);
+    std::fs::remove_dir_all(&accounts_dir).ok();
 }
 
 /// Location as shim reads it (`location.rs`, `chat.rs`): one-off point carried and found by

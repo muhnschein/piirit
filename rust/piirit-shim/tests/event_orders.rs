@@ -4,7 +4,15 @@
 //! Not played: change landing while chat opens (`plan_step`), same chat id in two profiles.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -516,12 +524,12 @@ impl World {
 fn trace(steps: &[Step], last: usize) -> String {
     let mut out = String::new();
     for (index, step) in steps.iter().enumerate().take(last.saturating_add(1)) {
-        let _ = write!(out, "\n  step {index}:");
+        write!(out, "\n  step {index}:").ok();
         for phase in &step.phases {
             let reader = phase
                 .reader
                 .map_or_else(String::new, |reader| format!("{reader:?}"));
-            let _ = write!(out, " [{reader} | {}]", phase.script.join(", "));
+            write!(out, " [{reader} | {}]", phase.script.join(", ")).ok();
         }
     }
     out
@@ -683,7 +691,7 @@ fn pace(rng: &mut Rng) -> Vec<(&'static str, usize)> {
 /// Hand fake its next lines, whole: written beside, then moved in.
 fn drop_script(script: &Path, lines: &[String], mark: u32) {
     let mut text = lines.join("\n");
-    let _ = write!(text, "\nmark {mark}\n");
+    write!(text, "\nmark {mark}\n").ok();
     let beside = script.with_extension("next");
     std::fs::write(&beside, text).expect("write the script");
     std::fs::rename(&beside, script).expect("hand the script over");

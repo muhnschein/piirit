@@ -8,7 +8,13 @@
 //! unsaid.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;

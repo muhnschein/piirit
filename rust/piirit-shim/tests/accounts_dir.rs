@@ -19,7 +19,7 @@ fn marker(dir: &Path, name: &str) {
 #[test]
 fn a_profile_from_the_old_name_is_adopted_but_never_overwrites_one() {
     let root = std::env::temp_dir().join(format!("piirit-accounts-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    fs::remove_dir_all(&root).ok();
     let data = root.join("share");
 
     // SAFETY: single-threaded test binary.
@@ -88,5 +88,5 @@ fn a_profile_from_the_old_name_is_adopted_but_never_overwrites_one() {
         "the stale directory was consumed rather than left alone"
     );
 
-    let _ = fs::remove_dir_all(&root);
+    fs::remove_dir_all(&root).ok();
 }

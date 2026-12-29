@@ -111,7 +111,7 @@ fn a_second_ask_goes_out_while_the_first_is_still_in_the_air() {
         }
         (*steps_ptr).push(("in-air", fetches.to_string()));
         (*steps_ptr).push(("busy", call!("busy")));
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
     // Both answers in.

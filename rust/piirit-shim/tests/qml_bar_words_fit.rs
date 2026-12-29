@@ -7,7 +7,13 @@
 //! not in it, each in its Noto (`fonts-noto-core`), taken as is.
 
 // Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::panic
+)]
 
 use qmetaobject::*;
 use std::fs;

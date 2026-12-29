@@ -11,7 +11,8 @@
     clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;
@@ -243,7 +244,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     let (mp4_asked, mp4_picked) = (value("mp4-asked"), value("mp4-picked"));
     let matroska_asked = matroska_asked.trim_start_matches("file://").to_string();
     let mp4_asked = mp4_asked.trim_start_matches("file://").to_string();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(
         value("load"),
@@ -408,7 +409,7 @@ fn an_empty_recording_is_said_and_not_handed_on() {
             .unwrap_or_default()
     };
     let context = format!("steps: {steps:?}");
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(
         value("load"),

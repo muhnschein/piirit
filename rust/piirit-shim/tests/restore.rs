@@ -13,7 +13,13 @@
 
 // Qt harness: `unsafe` `set_var` pre-Qt (`unused_unsafe`: edition 2024 only);
 // `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -64,7 +70,7 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
     let hold = temp.join("hold");
-    let _ = std::fs::remove_file(&hold);
+    std::fs::remove_file(&hold).ok();
 
     // SAFETY: single-threaded; set before Qt and server.
     unsafe {
@@ -148,7 +154,7 @@ fn a_profile_is_taken_over_from_a_device_or_a_file_and_never_half_kept() {
         {
             return false;
         }
-        let _ = std::fs::remove_file(&gate);
+        std::fs::remove_file(&gate).ok();
         true
     });
     given_up_while_held(
@@ -237,7 +243,7 @@ fn given_up_while_held(
         if let Some(this) = cancel.as_pinned() {
             this.borrow_mut().cancel_ongoing();
         }
-        let _ = std::fs::remove_file(&holding);
+        std::fs::remove_file(&holding).ok();
         true
     });
 }

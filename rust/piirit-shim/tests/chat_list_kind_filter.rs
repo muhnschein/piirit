@@ -220,7 +220,7 @@ fn chats_and_channels_split_the_list_and_combine_with_unread() {
          that is gone. {context}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 const RESTATE_QML: &str = r"
@@ -321,5 +321,5 @@ fn an_edit_in_a_chat_the_filter_hides_is_still_restated() {
          keeps the old text"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

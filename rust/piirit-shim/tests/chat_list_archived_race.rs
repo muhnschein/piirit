@@ -99,7 +99,7 @@ fn the_archived_list_is_not_overwritten_by_a_slow_ordinary_one() {
             return false;
         }
         (*steps_ptr).push(("early", call!("count")));
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
 

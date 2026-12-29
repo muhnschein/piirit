@@ -3,6 +3,8 @@
 //! `qml/js/Relays.js` copied by hand from chatmail.at/relays (no list a build could read).
 //! Drift checks: every row a relay core can use, none twice, first = app's default relay.
 
+#![allow(clippy::arithmetic_side_effects, clippy::panic)]
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -13,9 +15,9 @@ fn relays() -> Vec<(String, String)> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml/js/Relays.js");
     let text = fs::read_to_string(&path).unwrap_or_else(|err| panic!("read Relays.js: {err}"));
     let field = |line: &str, name: &str| -> Option<String> {
-        let start = line.find(&format!("{name}: \""))? + name.len() + 3;
-        let end = line[start..].find('"')? + start;
-        Some(line[start..end].to_string())
+        let (_, value) = line.split_once(&format!("{name}: \""))?;
+        let (value, _) = value.split_once('"')?;
+        Some(value.to_owned())
     };
     text.lines()
         .filter_map(|line| Some((field(line, "domain")?, field(line, "location")?)))

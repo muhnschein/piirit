@@ -6,7 +6,13 @@
 //! Real model: `PIIRIT_SPEECH_MODEL=<ggml model>` runs `real_*` (skipped
 //! unset; CI has no model).
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -458,7 +464,7 @@ fn a_dropped_engine_hands_freed_memory_back_to_the_system() {
 
 /// Field `index` (1-based, after the `(comm)`) of `/proc/self/task/<tid>/stat`.
 fn stat_field(stat: &str, index: usize) -> String {
-    let after = &stat[stat.rfind(')').unwrap() + 2..];
+    let (_, after) = stat.rsplit_once(") ").unwrap();
     after.split(' ').nth(index - 3).unwrap().to_owned()
 }
 
@@ -664,10 +670,8 @@ fn real_short_speech_is_transcribed() {
     };
     assert!(words(&text).starts_with("and so"), "{text}");
     // 1 s mid-sentence ("what"): whisper's own no-speech skip dropped it whole.
-    let word = jfk()
-        .get(4 * SAMPLE_RATE as usize + 8_000..5 * SAMPLE_RATE as usize + 8_000)
-        .unwrap()
-        .to_vec();
+    let from = 4 * SAMPLE_RATE as usize + 8_000;
+    let word = jfk()[from..from + SAMPLE_RATE as usize].to_vec();
     let outcome = engine
         .transcribe(&word, &english, &NO_STOP, &mut keep_going)
         .expect("transcribe");

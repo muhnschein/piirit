@@ -95,7 +95,7 @@ fn a_long_archive_shows_its_first_screenful_before_the_rest() {
         }
         (*steps_ptr).push(("early-count", call!("count")));
         (*steps_ptr).push(("early-first", call!("first")));
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
     plan.until(1, 30, move |last| unsafe {

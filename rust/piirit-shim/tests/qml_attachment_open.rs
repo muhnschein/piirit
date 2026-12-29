@@ -40,7 +40,7 @@ const PROBE_QML: &str = r"
 #[allow(clippy::too_many_lines)]
 fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     let temp = std::env::temp_dir().join(format!("piirit-attachment-open-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
     std::fs::create_dir_all(&temp).expect("create temp dir");
     let blob = temp.join("5d41402abc4b2a76b9719d911017c592.pdf");
     std::fs::write(&blob, b"%PDF one").expect("write blob");
@@ -129,7 +129,7 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     names.sort();
     let read = |name: &str| std::fs::read(kept.join(name)).unwrap_or_default();
     let (one, two) = (read("minutes #1.pdf"), read("minutes #1 (2).pdf"));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(value("load"), "ok", "the saver did not load. {context}");
     let base = format!("file://{}/", kept.display());

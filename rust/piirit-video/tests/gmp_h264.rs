@@ -2,7 +2,13 @@
 //! build.rs's dir, fed by `gmp-check` (`tests/gmp_check.cpp`), read as Gecko's
 //! packetizer reads. Each test is one scenario.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -285,7 +291,7 @@ impl Log {
 
 impl Drop for Log {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        std::fs::remove_file(&self.0).ok();
     }
 }
 
@@ -331,7 +337,7 @@ fn an_encoder_that_cannot_start_says_why_in_the_call_log() {
 #[test]
 fn no_call_log_is_made_where_the_call_host_made_none() {
     let path = std::env::temp_dir().join(format!("piirit-gmp-none-{}.log", std::process::id()));
-    let _ = std::fs::remove_file(&path);
+    std::fs::remove_file(&path).ok();
     run("odd", Some(&path));
     assert!(!path.exists());
 }

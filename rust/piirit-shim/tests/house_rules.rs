@@ -1,7 +1,11 @@
 //! AGENTS.md rules on the tree itself, checked: a rule only written down gets broken unseen.
 
 // Helpers outside `#[test]` fail like the tests they serve.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,13 +18,10 @@ fn repo() -> PathBuf {
 /// First cells of the table rows in `docs/BUILDING.md` "Dependencies", up to the next `## `:
 /// a crate the prose or a "why" cell names (`chrono`, rejected) has no row.
 fn dependency_rows(building: &str) -> String {
-    let from = building
-        .find("\n## Dependencies\n")
+    let (_, rest) = building
+        .split_once("\n## Dependencies\n")
         .expect("docs/BUILDING.md has a Dependencies section");
-    let rest = &building[from + 1..];
-    let section = rest[3..]
-        .find("\n## ")
-        .map_or(rest, |until| &rest[..until + 3]);
+    let section = rest.split("\n## ").next().unwrap_or(rest);
     section
         .lines()
         .filter_map(|line| line.strip_prefix("| "))

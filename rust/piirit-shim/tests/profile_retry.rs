@@ -8,7 +8,13 @@
 //! Contract tests as `onboarding.rs`.
 
 // Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::panic
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -121,7 +127,7 @@ fn a_relay_given_up_on_is_neither_reused_nor_kept() {
         if asked < 2 && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&first);
+        std::fs::remove_file(&first).ok();
         true
     });
 
@@ -140,7 +146,7 @@ fn a_relay_given_up_on_is_neither_reused_nor_kept() {
     });
 
     plan.after_busy(3, move || {
-        let _ = std::fs::remove_file(&gate);
+        std::fs::remove_file(&gate).ok();
     });
     let engine_ptr: *const QmlEngine = &engine;
     plan.after(1, move || {

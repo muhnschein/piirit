@@ -1,5 +1,7 @@
 //! Chat-list context menu calls, with parameter shapes core accepts (pinned by `real_server.rs`).
 
+#![allow(clippy::indexing_slicing)]
+
 use serde_json::Value;
 
 mod common;

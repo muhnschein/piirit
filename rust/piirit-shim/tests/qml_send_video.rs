@@ -9,7 +9,14 @@
 //! size, so bar warns nothing about a file that fits once shrunk.
 
 // Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -530,7 +537,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         "a dropped or sent video left its file behind"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Recoded videos in `dir`.

@@ -309,7 +309,7 @@ fn the_members_page_finds_opens_and_removes_members() {
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_members(&steps, &navigation, &common::calls(&journal));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 #[allow(clippy::too_many_lines)]

@@ -20,7 +20,9 @@
     clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
 )]
 
 use std::path::Path;
@@ -494,7 +496,7 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {

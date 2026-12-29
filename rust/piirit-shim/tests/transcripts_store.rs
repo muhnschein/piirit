@@ -1,6 +1,10 @@
 //! Transcript store: rows by message, deletion paths, search index kept by triggers.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects
+)]
 
 #[allow(dead_code)]
 #[path = "../src/transcripts/store.rs"]
@@ -21,7 +25,7 @@ impl Scratch {
             "piirit-transcripts-store-{}-{name}",
             std::process::id()
         ));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -33,7 +37,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 
@@ -248,7 +252,7 @@ fn previews_read_done_transcripts_with_text_only() {
     store.put(&row(2, 14, DONE, "other profile")).unwrap();
     assert_eq!(
         store.texts(1, &[10, 11, 12, 13, 14, 99]).unwrap(),
-        [(10, "hello".to_owned())].into_iter().collect()
+        std::iter::once((10, "hello".to_owned())).collect()
     );
 }
 

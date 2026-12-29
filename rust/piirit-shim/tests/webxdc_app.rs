@@ -12,7 +12,13 @@
 //! signal carries file on disk; app can't write outside cache.
 
 // Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
