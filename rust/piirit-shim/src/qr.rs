@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 /// Module rows: `1` dark, `0` light, newline-joined.
@@ -299,10 +299,7 @@ fn remove_codes_not_shown(dir: &std::path::Path, keep: &[std::path::PathBuf]) {
             .is_some_and(is_code_file);
         if is_code && !keep.contains(&path) {
             if let Err(err) = std::fs::remove_file(&path) {
-                log_to_stderr(format_args!(
-                    "piirit: removing old code {}: {err}",
-                    path.display()
-                ));
+                log_line!("piirit: removing old code {}: {err}", path.display());
             }
         }
     }

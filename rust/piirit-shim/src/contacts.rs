@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient, RpcError};
+use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
 use qmetaobject::*;
 
 use crate::core::{connection, reconcile_rows};
@@ -403,9 +403,7 @@ impl ContactList {
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
                     {
-                        log_to_stderr(format_args!(
-                            "piirit: add_contact_to_chat {member}: {err:#}"
-                        ));
+                        log_line!("piirit: add_contact_to_chat {member}: {err:#}");
                         refused.push(member);
                     }
                 }
@@ -415,7 +413,7 @@ impl ContactList {
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
                         .map_err(|err| {
-                            log_to_stderr(format_args!("piirit: set_chat_profile_image: {err:#}"));
+                            log_line!("piirit: set_chat_profile_image: {err:#}");
                         })
                         .is_err(),
                     None => false,
@@ -653,7 +651,7 @@ pub(crate) async fn block_contact(
 
 /// Payload not followed: not an invite. Core's word: log.
 fn not_an_invite(what: &str) -> String {
-    log_to_stderr(format_args!("piirit: not an invite: {what}"));
+    log_line!("piirit: not an invite: {what}");
     reasons::NOT_AN_INVITE.to_owned()
 }
 

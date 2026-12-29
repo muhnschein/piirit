@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
@@ -197,7 +197,7 @@ impl Shared {
             .call("end_call", (self.account_id, message_id))
             .await;
         if let Err(err) = ended {
-            log_to_stderr(format_args!("piirit: end_call: {err:#}"));
+            log_line!("piirit: end_call: {err:#}");
         }
     }
 }
@@ -601,7 +601,7 @@ impl CallLog {
     /// Log page text as one line.
     fn write(&self, text: &str) {
         let line = log_line(text);
-        log_to_stderr(format_args!("piirit: call: {line}"));
+        log_line!("piirit: call: {line}");
         let Some(path) = &self.path else { return };
         let seconds = self.started.elapsed().as_secs_f64();
         let appended = std::fs::OpenOptions::new()

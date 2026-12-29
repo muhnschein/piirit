@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use deltachat_jsonrpc::{log_to_stderr, spawn_event_loop, CoreEvent, RpcClient};
+use deltachat_jsonrpc::{log_line, spawn_event_loop, CoreEvent, RpcClient};
 use qmetaobject::*;
 
 use crate::json;
@@ -329,9 +329,7 @@ async fn sends_done(rpc: &RpcClient) {
         .await
         .is_err()
     {
-        log_to_stderr(format_args!(
-            "piirit: a message was not stored in time; stopping the core anyway"
-        ));
+        log_line!("piirit: a message was not stored in time; stopping the core anyway");
         return;
     }
     let gone = async {
@@ -376,13 +374,11 @@ pub fn shutdown() -> bool {
             .await
             .is_ok();
         if !ended {
-            log_to_stderr(format_args!(
-                "piirit: a call did not end in time; stopping the core anyway"
-            ));
+            log_line!("piirit: a call did not end in time; stopping the core anyway");
         }
         sends_done(&rpc).await;
         if let Err(err) = rpc.shutdown().await {
-            log_to_stderr(format_args!("piirit: stopping the core: {err}"));
+            log_line!("piirit: stopping the core: {err}");
         }
         // Receiver gone only if wait gave up.
         done_tx.send(ended).ok();
@@ -914,11 +910,11 @@ impl DeltaChatCore {
         if std::fs::create_dir_all(parent).is_ok() {
             // Failure leaves old dir intact.
             if let Err(err) = std::fs::rename(legacy, wanted) {
-                log_to_stderr(format_args!(
+                log_line!(
                     "piirit: could not move the old profiles from {} to {}: {err}",
                     legacy.display(),
                     wanted.display()
-                ));
+                );
             }
         }
     }
@@ -981,10 +977,7 @@ impl DeltaChatCore {
         };
         if kind == "Error" {
             // Core's log line, no answer to anything asked: not for the reader.
-            log_to_stderr(format_args!(
-                "piirit: core: {}",
-                json::str_at(&event.event, "msg")
-            ));
+            log_line!("piirit: core: {}", json::str_at(&event.event, "msg"));
         }
         if kind == "ConfigureProgress" {
             if let Some(permille) = json::u32_opt(&event.event, "progress") {
@@ -1264,7 +1257,7 @@ impl DeltaChatCore {
                         .call::<_, ()>("set_config", (account_id, key, Some(value.clone())))
                         .await
                     {
-                        log_to_stderr(format_args!("piirit: set_config {key}: {err:#}"));
+                        log_line!("piirit: set_config {key}: {err:#}");
                         failed((account_id, err.to_string()));
                     }
                 }
@@ -1405,7 +1398,7 @@ impl DeltaChatCore {
         });
         runtime.spawn(async move {
             if let Err(err) = rpc.call::<_, ()>("select_account", (account_id,)).await {
-                log_to_stderr(format_args!("piirit: select_account: {err:#}"));
+                log_line!("piirit: select_account: {err:#}");
                 failed(err.to_string());
             }
         });
@@ -1746,9 +1739,7 @@ impl DeltaChatCore {
                     if let Some((rpc, runtime)) = this.borrow().connection() {
                         runtime.spawn(async move {
                             if let Err(err) = start_io(&rpc, Some(account_id)).await {
-                                log_to_stderr(format_args!(
-                                    "piirit: starting IO for a restored profile: {err}"
-                                ));
+                                log_line!("piirit: starting IO for a restored profile: {err}");
                             }
                         });
                     }
@@ -1848,9 +1839,7 @@ async fn send_stock_strings(rpc: &RpcClient, stock: &StockStrings) {
         return;
     }
     if let Err(err) = rpc.call::<_, ()>("set_stock_strings", (strings,)).await {
-        log_to_stderr(format_args!(
-            "piirit: the core refused the stock strings: {err:#}"
-        ));
+        log_line!("piirit: the core refused the stock strings: {err:#}");
     }
 }
 

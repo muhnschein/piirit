@@ -17,7 +17,7 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 
 use cpp::cpp;
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 use crate::voice::{self, Transcoder};
@@ -394,9 +394,7 @@ impl VoiceRecorder {
         let actual = read_actual_location(handle);
         if !actual.is_empty() {
             if let Err(err) = std::fs::remove_file(&actual) {
-                log_to_stderr(format_args!(
-                    "piirit: removing abandoned recording {actual}: {err}"
-                ));
+                log_line!("piirit: removing abandoned recording {actual}: {err}");
             }
         }
         self.path.clear();
@@ -517,9 +515,11 @@ fn read_progress(handle: usize) -> (u32, i32, i32, String) {
     let duration = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i64 as "qint64" {
         return recorder->duration();
     });
+    // SAFETY: as `read_list`.
     let status = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i32 as "int" {
         return static_cast<int>(recorder->status());
     });
+    // SAFETY: as `read_list`.
     let state = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i32 as "int" {
         return static_cast<int>(recorder->state());
     });

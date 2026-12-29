@@ -1,7 +1,7 @@
 //! Why something failed, for `error` signals. `qml/js/Errors.js` words them for the reader;
 //! details go to the log. Core's own messages are translated already (`set_stock_strings`).
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 
 /// Scanned or pasted text leads to no chat.
 pub(crate) const NOT_AN_INVITE: &str = "not an invite";
@@ -14,7 +14,7 @@ pub(crate) const STORAGE_FULL: &str = "storage full";
 
 /// Reason a file could not be written, from system's error.
 pub(crate) fn not_saved(err: &std::io::Error) -> &'static str {
-    log_to_stderr(format_args!("piirit: cannot write a file: {err}"));
+    log_line!("piirit: cannot write a file: {err}");
     // ENOSPC, EDQUOT. `ErrorKind::StorageFull`: newer than Rust 1.75.
     match err.raw_os_error() {
         Some(28 | 122) => STORAGE_FULL,

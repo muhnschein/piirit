@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 
 use crate::json;
 use crate::runtime::CoreRuntime;
@@ -430,9 +430,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
             .await
             .map_err(|err| {
                 // Reader sees "not-a-backup"; core's reason is logged.
-                log_to_stderr(format_args!(
-                    "piirit: checking a code for a profile: {err:#}"
-                ));
+                log_line!("piirit: checking a code for a profile: {err:#}");
                 "not-a-backup"
             })?;
     match json::str_at(&checked, "kind") {
@@ -447,9 +445,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
 pub(crate) async fn discard(rpc: &RpcClient, account_id: u32) {
     // Failure leaves empty profile in switcher; logged only.
     if let Err(err) = rpc.call::<_, ()>("remove_account", (account_id,)).await {
-        log_to_stderr(format_args!(
-            "piirit: removing an abandoned profile: {err:#}"
-        ));
+        log_line!("piirit: removing an abandoned profile: {err:#}");
     }
 }
 

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -774,7 +774,7 @@ impl ChatMessages {
         let as_is = match started {
             Ok(()) => false,
             Err(err) => {
-                log_to_stderr(format_args!("piirit: sending the video as it is: {err}"));
+                log_line!("piirit: sending the video as it is: {err}");
                 true
             }
         };
@@ -805,16 +805,14 @@ impl ChatMessages {
             Prepared::Made(made)
                 if media::file_bytes(&made) >= media::file_bytes(&recode.source) =>
             {
-                log_to_stderr(format_args!(
-                    "piirit: sending the video as it is: it came out no smaller"
-                ));
+                log_line!("piirit: sending the video as it is: it came out no smaller");
                 video::discard(&made);
                 recode.as_is = true;
             }
             Prepared::Made(made) => recode.made = Some(made),
             // Courtesy to relay: unreadable video goes as is.
             Prepared::Failed(reason) => {
-                log_to_stderr(format_args!("piirit: sending the video as it is: {reason}"));
+                log_line!("piirit: sending the video as it is: {reason}");
                 recode.as_is = true;
             }
             // Reader stopped it: file kept as is; see `cancel_preparing`.
@@ -1847,7 +1845,7 @@ impl ChatMessages {
                     .call::<_, ()>("marknoticed_chat", (account_id, chat_id))
                     .await
                 {
-                    log_to_stderr(format_args!("piirit: marknoticed_chat: {err:#}"));
+                    log_line!("piirit: marknoticed_chat: {err:#}");
                 }
             }
             mark_seen(&rpc, account_id, unseen).await;
@@ -2557,9 +2555,7 @@ pub(crate) fn connected() {
         // Page open: it reads core's draft first, and joins them.
         if whole || opened_again(chat).is_none() {
             write_draft(chat, |message| {
-                log_to_stderr(format_args!(
-                    "piirit: draft kept while core was away: {message}"
-                ));
+                log_line!("piirit: draft kept while core was away: {message}");
             });
         }
     }
@@ -2621,7 +2617,7 @@ async fn drop_sent_draft(rpc: &RpcClient, account_id: u32, chat_id: u32, text: &
             .call::<_, serde_json::Value>("remove_draft", (account_id, chat_id))
             .await
         {
-            log_to_stderr(format_args!("piirit: remove_draft: {err:#}"));
+            log_line!("piirit: remove_draft: {err:#}");
         }
     }
 }
@@ -3037,7 +3033,7 @@ async fn mark_seen(rpc: &RpcClient, account_id: u32, unseen: Vec<u32>) {
         .call::<_, ()>("markseen_msgs", (account_id, unseen))
         .await
     {
-        log_to_stderr(format_args!("piirit: markseen_msgs: {err:#}"));
+        log_line!("piirit: markseen_msgs: {err:#}");
     }
 }
 

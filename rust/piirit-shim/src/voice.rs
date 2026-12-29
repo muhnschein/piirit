@@ -12,7 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use mp3lame_encoder::{Bitrate, Builder, Encoder, FlushGap, Mode, MonoPcm, Quality, VbrMode};
 
 /// Recorder and MP3 rate: voice band, native MPEG-2, no resample.
@@ -499,10 +499,7 @@ impl Transcoder {
 fn remove_scratch(path: &Path) {
     match std::fs::remove_file(path) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            log_to_stderr(format_args!(
-                "piirit: cannot remove {}: {err}",
-                path.display()
-            ));
+            log_line!("piirit: cannot remove {}: {err}", path.display());
         }
         _ => {}
     }

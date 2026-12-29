@@ -11,7 +11,7 @@ mod worker;
 
 use std::path::Path;
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 use download::{Fetch, FetchEvent, Hasher};
@@ -412,7 +412,7 @@ impl Transcriber {
     }
 
     fn fail_model(&mut self, error: String) {
-        log_to_stderr(format_args!("piirit: speech model: {error}"));
+        log_line!("piirit: speech model: {error}");
         self.offline = false;
         self.set_model(MODEL_FAILED, self.model_permille, error);
     }
@@ -480,9 +480,7 @@ fn permille(have: u64, total: u64) -> u32 {
 fn remove(path: &Path) {
     match std::fs::remove_file(path) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            log_to_stderr(format_args!(
-                "piirit: could not delete a speech file: {err}"
-            ));
+            log_line!("piirit: could not delete a speech file: {err}");
         }
         _ => {}
     }

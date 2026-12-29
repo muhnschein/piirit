@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use piirit_video::{Outcome, Target};
 use qmetaobject::*;
 
@@ -78,10 +78,7 @@ pub(crate) fn discard(path: &str) {
     let path = Path::new(path);
     if path.parent() == dir.parent() && path.file_name().is_some() {
         if let Err(err) = std::fs::remove_file(path) {
-            log_to_stderr(format_args!(
-                "piirit: removing recoded video {}: {err}",
-                path.display()
-            ));
+            log_line!("piirit: removing recoded video {}: {err}", path.display());
         }
     }
 }

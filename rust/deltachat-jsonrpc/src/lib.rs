@@ -11,5 +11,6 @@ mod protocol;
 pub use client::{set_call_timeout, RpcClient};
 pub use error::{RpcError, SpawnError};
 pub use events::{spawn_event_loop, CoreEvent, EventLoopHandle};
-pub use log::log_to_stderr;
+#[doc(hidden)]
+pub use log::write_line;
 pub use protocol::ErrorObject;

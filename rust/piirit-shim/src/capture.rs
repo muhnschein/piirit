@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::{Duration, SystemTime};
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 use crate::qr::cache_file;
@@ -81,7 +81,7 @@ fn sweep_once() {
                 }
             });
         if let Err(err) = started {
-            log_to_stderr(format_args!("piirit: not sweeping the cache: {err}"));
+            log_line!("piirit: not sweeping the cache: {err}");
         }
     });
 }
@@ -104,7 +104,7 @@ fn sweep(dir: &Path, now: SystemTime) {
             .is_some_and(|age| age > STALE_AFTER);
         if metadata.is_file() && stale {
             if let Err(err) = std::fs::remove_file(&path) {
-                log_to_stderr(format_args!("piirit: sweeping {}: {err}", path.display()));
+                log_line!("piirit: sweeping {}: {err}", path.display());
             }
         }
     }
@@ -150,7 +150,7 @@ impl Captures {
         };
         if is_capture(Path::new(&path), &dir) {
             if let Err(err) = std::fs::remove_file(&path) {
-                log_to_stderr(format_args!("piirit: removing capture {path}: {err}"));
+                log_line!("piirit: removing capture {path}: {err}");
             }
             crate::thumbnails::forget(&path);
         }
@@ -265,10 +265,7 @@ fn named_in(path: &Path, dir: &Path) -> PathBuf {
     }
     if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() == 0) {
         if let Err(err) = std::fs::remove_file(path) {
-            log_to_stderr(format_args!(
-                "piirit: removing empty capture {}: {err}",
-                path.display()
-            ));
+            log_line!("piirit: removing empty capture {}: {err}", path.display());
         }
         return PathBuf::new();
     }
@@ -294,10 +291,7 @@ fn rename_by_content(path: &Path) -> PathBuf {
     match std::fs::rename(path, &renamed) {
         Ok(()) => renamed,
         Err(err) => {
-            log_to_stderr(format_args!(
-                "piirit: renaming capture {}: {err}",
-                path.display()
-            ));
+            log_line!("piirit: renaming capture {}: {err}", path.display());
             path.to_path_buf()
         }
     }

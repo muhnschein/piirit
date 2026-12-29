@@ -31,6 +31,8 @@ async fn health_check_round_trip() {
     let client = RpcClient::spawn(fake_server_path(), Vec::<&str>::new())
         .await
         .expect("spawn fake server");
+    // Its fields: pending calls, with what people wrote.
+    assert_eq!(format!("{client:?}"), "RpcClient { .. }");
 
     let info: HashMap<String, String> = client
         .call_unit("get_system_info")

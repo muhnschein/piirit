@@ -10,7 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::call_host::{self, Host, Report, Setup};
@@ -491,14 +491,14 @@ impl Call {
         // Won't open: switch off visibly; not if let go for background.
         if video.failed && self.camera_live() {
             // Phone-only: written where log is read.
-            log_to_stderr(format_args!(
+            log_line!(
                 "piirit: the camera would not open: {}",
                 if video.error.is_empty() {
                     "no reason given"
                 } else {
                     video.error.as_str()
                 }
-            ));
+            );
             self.camera = false;
             self.camera_unavailable = true;
             self.video_changed();

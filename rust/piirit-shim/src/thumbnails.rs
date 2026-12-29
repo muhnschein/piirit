@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use deltachat_jsonrpc::log_to_stderr;
+use deltachat_jsonrpc::log_line;
 
 /// Remove every thumbnail of `file`, gone or about to be.
 pub(crate) fn forget(file: &str) {
@@ -38,7 +38,7 @@ fn forget_in(thumbnails: &Path, file: &str) {
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&name) {
             if let Err(err) = std::fs::remove_file(entry.path()) {
-                log_to_stderr(format_args!("piirit: removing a thumbnail: {err}"));
+                log_line!("piirit: removing a thumbnail: {err}");
             }
         }
     }

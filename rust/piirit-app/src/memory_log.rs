@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use piirit_shim::log_to_stderr;
+use piirit_shim::log_line;
 
 /// Start if env is whole seconds. Daemon thread: dies with process.
 pub fn start_from_env() {
@@ -19,7 +19,7 @@ pub fn start_from_env() {
         .name("memory-log".into())
         .spawn(move || log_forever(every));
     if result.is_err() {
-        log_to_stderr(format_args!("memory: could not start the log thread"));
+        log_line!("memory: could not start the log thread");
     }
 }
 
@@ -28,7 +28,7 @@ pub fn start_from_env() {
 fn log_forever(every: u64) -> ! {
     loop {
         std::thread::sleep(Duration::from_secs(every));
-        log_to_stderr(format_args!("{}", report()));
+        log_line!("{}", report());
     }
 }
 

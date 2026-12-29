@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
@@ -221,9 +221,7 @@ const EAFNOSUPPORT: i32 = 97;
 fn listen(account_id: u32, message_id: u32) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
     let mut result = listen_on(fixed_port(account_id, message_id));
     if let Err(err) = &result {
-        log_to_stderr(format_args!(
-            "piirit: webxdc: own port taken ({err}), storage for this run only"
-        ));
+        log_line!("piirit: webxdc: own port taken ({err}), storage for this run only");
     }
     for _ in 0..8 {
         if result.is_ok() {

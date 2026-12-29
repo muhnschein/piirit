@@ -272,7 +272,7 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
     qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
 }
-pub use deltachat_jsonrpc::log_to_stderr;
+pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
     MessageListModel, SearchItem, SearchListModel, TransportItem, TransportListModel,

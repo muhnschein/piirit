@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::core::connection;
@@ -217,7 +217,7 @@ fn unwanted(result: &Result<String, String>, cancelled: bool, folder: &str) -> O
 /// Delete a cancelled backup.
 async fn remove(backup: PathBuf) {
     if let Err(err) = off_the_runtime(move || discard(&backup)).await {
-        log_to_stderr(format_args!("piirit: removing a cancelled backup: {err}"));
+        log_line!("piirit: removing a cancelled backup: {err}");
     }
 }
 

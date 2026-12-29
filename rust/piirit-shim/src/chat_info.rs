@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::{log_to_stderr, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::contacts::{contact_row, row_map};
@@ -456,9 +456,7 @@ impl ChatInfo {
                     .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                     .await
                 {
-                    log_to_stderr(format_args!(
-                        "piirit: add_contact_to_chat {member}: {err:#}"
-                    ));
+                    log_line!("piirit: add_contact_to_chat {member}: {err:#}");
                     refused = true;
                 }
             }

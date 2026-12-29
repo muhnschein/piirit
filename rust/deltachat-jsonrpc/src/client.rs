@@ -13,7 +13,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::error::{RpcError, SpawnError};
-use crate::log::log_to_stderr;
+use crate::log_line;
 use crate::protocol::{RequestEnvelope, ResponseEnvelope};
 
 /// Waiters by request id; `None` once transport gone, so later calls fail instead of waiting on
@@ -339,7 +339,7 @@ impl RpcClient {
                 seconds: limit.as_secs(),
             };
             // Reader is told no method: log is only place.
-            log_to_stderr(format_args!("piirit: {err:#}"));
+            log_line!("piirit: {err:#}");
             return Err(err);
         };
         answer.unwrap_or(Err(RpcError::TransportClosed))
