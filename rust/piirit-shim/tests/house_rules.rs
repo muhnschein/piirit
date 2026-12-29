@@ -160,3 +160,52 @@ fn a_five_line_comment_is_found_and_a_doc_comment_is_not() {
     let doc = "/// a\n/// b\n/// c\n/// d\n/// e\n//! f\nfn f() {}\n";
     assert_eq!(long_comments(Path::new("x.rs"), doc), Vec::<String>::new());
 }
+
+/// `file:line` of every `cpp!(unsafe ...)` without a `// SAFETY:` note right above. Clippy's
+/// `undocumented_unsafe_blocks` can't see into macros.
+fn cpp_without_note(file: &Path, text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut noted = false;
+    for (number, line) in text.lines().enumerate() {
+        let line = line.trim_start();
+        if line.starts_with("//") {
+            noted |= line.starts_with("// SAFETY: ");
+            continue;
+        }
+        if line.contains("cpp!(unsafe") && !noted {
+            found.push(format!("{}:{}", file.display(), number + 1));
+        }
+        noted = false;
+    }
+    found
+}
+
+#[test]
+fn every_cpp_block_says_why_it_is_sound() {
+    let mut files = Vec::new();
+    rust_files(&repo().join("rust"), &mut files);
+    let mut blocks = 0;
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read Rust file");
+        blocks += text.matches("cpp!(unsafe").count();
+        offenders.extend(cpp_without_note(file, &text));
+    }
+    assert!(blocks >= 20, "found only {blocks} C++ blocks");
+    assert!(
+        offenders.is_empty(),
+        "a C++ block has no `// SAFETY:` note above it that says why it is sound.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+#[test]
+fn a_cpp_block_without_a_note_is_found_and_one_with_it_is_not() {
+    let bare = "// Why.\nlet a = cpp!(unsafe [] {});\n";
+    assert_eq!(cpp_without_note(Path::new("x.rs"), bare), ["x.rs:2"]);
+    let noted = "// SAFETY: keeps\n// nothing.\nlet a = cpp!(unsafe [] {});\n";
+    assert_eq!(
+        cpp_without_note(Path::new("x.rs"), noted),
+        Vec::<String>::new()
+    );
+}

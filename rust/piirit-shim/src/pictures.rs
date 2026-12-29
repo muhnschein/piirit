@@ -230,6 +230,7 @@ cpp! {{
 /// picture test add it; without, avatars show initial.
 pub fn install(engine: &qmetaobject::QmlEngine) {
     let engine = engine.cpp_ptr();
+    // SAFETY: `engine` is alive (borrowed); Qt owns provider from here.
     cpp!(unsafe [engine as "QQmlEngine *"] {
         if (engine) {
             engine->addImageProvider(QStringLiteral("piirit"), new PiiritPictures);
@@ -245,6 +246,7 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
     let mut size = (0_usize, 0_usize);
     let out = std::ptr::addr_of_mut!(pixels);
     let dims = std::ptr::addr_of_mut!(size);
+    // SAFETY: `out`, `dims` point to locals above, alive and used by nothing else till this ends.
     let found = cpp!(unsafe [id as "QString", width as "int", height as "int", out as "void *", dims as "void *"] -> bool as "bool" {
         QImage image = piirit_picture(id, QSize(width, height));
         if (image.isNull()) {
@@ -275,6 +277,7 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
 /// SHA-1 of `text`, hex: how platform names a file's thumbnails (`thumbnails.rs`).
 pub(crate) fn sha1_hex(text: &str) -> String {
     let text = QByteArray::from(text);
+    // SAFETY: takes and gives Qt values, keeps no pointer.
     cpp!(unsafe [text as "QByteArray"] -> QByteArray as "QByteArray" {
         return QCryptographicHash::hash(text, QCryptographicHash::Sha1).toHex();
     })
@@ -301,6 +304,7 @@ pub fn round_copy(file: &str, size: i32) -> Option<String> {
         "face?file={}",
         crate::call_host::percent_encode(file)
     ));
+    // SAFETY: takes Qt values and a number, keeps no pointer.
     let saved = cpp!(unsafe [id as "QString", size as "int", path as "QString"] -> bool as "bool" {
         QImage image = piirit_picture(id, QSize(size, size));
         return !image.isNull() && image.save(path, "PNG");
