@@ -33,42 +33,46 @@ use std::process::Command;
 
 #[path = "build_reuse.rs"]
 mod reuse;
+use reuse::Failed;
 
-fn main() {
-    let manifest = PathBuf::from(env("CARGO_MANIFEST_DIR"));
+fn main() -> Result<(), Failed> {
+    let manifest = PathBuf::from(env("CARGO_MANIFEST_DIR")?);
     let root = manifest.join("../../third_party");
     let ffmpeg_src = root.join("ffmpeg");
     let x264_src = root.join("x264");
     for (src, marker) in [(&ffmpeg_src, "configure"), (&x264_src, "x264.h")] {
-        assert!(
-            src.join(marker).is_file(),
-            "{} is empty. FFmpeg and x264 are git submodules: run\n    \
-             git submodule update --init --depth 1\nfrom the repository root.",
-            src.display()
-        );
+        if !src.join(marker).is_file() {
+            return Err(Failed(format!(
+                "{} is empty. FFmpeg and x264 are git submodules: run\n    \
+                 git submodule update --init --depth 1\nfrom the repository root.",
+                src.display()
+            )));
+        }
         println!("cargo:rerun-if-changed={}", src.display());
     }
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build_reuse.rs");
     println!("cargo:rerun-if-env-changed=PIIRIT_MAKE_JOBS");
+    println!("cargo:rerun-if-env-changed=PIIRIT_WERROR");
     println!("cargo:rerun-if-changed=csrc");
     println!("cargo:rerun-if-changed={GMP_CHECK}");
     println!("cargo:rerun-if-changed={}", root.join("gmp-api").display());
 
-    let out = PathBuf::from(env("OUT_DIR"));
-    let target = Target::from_env();
+    let out = PathBuf::from(env("OUT_DIR")?);
+    let target = Target::from_env()?;
 
-    let x264 = build_x264(&x264_src, &out, &target);
-    let ffmpeg = build_ffmpeg(&ffmpeg_src, &out, &target);
+    let x264 = build_x264(&x264_src, &out, &target)?;
+    let ffmpeg = build_ffmpeg(&ffmpeg_src, &out, &target)?;
 
     let mut glue = cc::Build::new();
     glue.files(GLUE)
         .include(x264.join("include"))
         .include(ffmpeg.join("include"))
         .warnings(true)
-        .extra_warnings(true);
+        .extra_warnings(true)
+        .warnings_into_errors(reuse::strict().is_some());
     let compiler = glue.get_compiler();
-    let mut database: Vec<(PathBuf, Vec<String>)> = GLUE
+    let mut database: Vec<CompileEntry> = GLUE
         .iter()
         .map(|file| {
             let path = manifest.join(file);
@@ -78,8 +82,8 @@ fn main() {
     glue.compile("piirit_video");
 
     let plugin = Plugin::new(&manifest, &root.join("gmp-api"), &x264);
-    database.extend(plugin.build(&out, &target));
-    write_compile_commands(&database, &manifest, &out);
+    database.extend(plugin.build(&out, &target)?);
+    write_compile_commands(&database, &manifest, &out)?;
 
     // Dependency order: each lib after its users.
     println!(
@@ -106,6 +110,7 @@ fn main() {
     for lib in ["m", "pthread"] {
         println!("cargo:rustc-link-lib={lib}");
     }
+    Ok(())
 }
 
 /// C glue between FFmpeg, x264 and Rust.
@@ -131,6 +136,9 @@ const GMP_INFO: &str = "Name: piirit\n\
                         Version: 1.0\n\
                         APIs: encode-video[h264]\n";
 
+/// File and its compiler command, for [`write_compile_commands`].
+type CompileEntry = (PathBuf, Vec<String>);
+
 /// Plugin and test harness: cargo's C++ compiler, `third_party/gmp-api`, x264.
 struct Plugin {
     compiler: cc::Tool,
@@ -143,7 +151,7 @@ struct Plugin {
 impl Plugin {
     fn new(manifest: &Path, gmp_api: &Path, x264: &Path) -> Self {
         let compiler = cc::Build::new().cpp(true).get_compiler();
-        let flags = vec![
+        let mut flags = vec![
             "-std=c++17".to_owned(),
             "-O2".to_owned(),
             "-Wall".to_owned(),
@@ -153,6 +161,7 @@ impl Plugin {
             format!("-I{}", gmp_api.display()),
             format!("-I{}", x264.join("include").display()),
         ];
+        flags.extend(reuse::strict().map(str::to_owned));
         Self {
             compiler,
             flags,
@@ -164,10 +173,10 @@ impl Plugin {
 
     /// Builds plugin in `OUT_DIR`, copies beside binary, builds harness if tests
     /// can run it. Returns compile commands.
-    fn build(&self, out: &Path, target: &Target) -> Vec<(PathBuf, Vec<String>)> {
+    fn build(&self, out: &Path, target: &Target) -> Result<Vec<CompileEntry>, Failed> {
         let dir = out.join(format!("gmp-{GMP_NAME}")).join(GMP_VERSION);
         std::fs::create_dir_all(&dir)
-            .unwrap_or_else(|err| panic!("mkdir {}: {err}", dir.display()));
+            .map_err(|err| Failed(format!("mkdir {}: {err}", dir.display())))?;
         let library = dir.join(format!("lib{GMP_NAME}.so"));
         let mut link = self.command();
         link.args([
@@ -189,16 +198,16 @@ impl Plugin {
             &mut link,
             "the media plugin's build",
             Path::new("the compiler's output above"),
-        );
+        )?;
         let info = dir.join(format!("{GMP_NAME}.info"));
         std::fs::write(&info, GMP_INFO)
-            .unwrap_or_else(|err| panic!("write {}: {err}", info.display()));
+            .map_err(|err| Failed(format!("write {}: {err}", info.display())))?;
         println!("cargo:rustc-env=PIIRIT_GMP_PLUGIN={}", dir.display());
         if let Some(profile) = reuse::profile_dir(out) {
             install(
                 &dir,
                 &profile.join(format!("gmp-{GMP_NAME}")).join(GMP_VERSION),
-            );
+            )?;
         }
 
         let mut database = vec![(
@@ -214,14 +223,14 @@ impl Plugin {
                 &mut build,
                 "the media plugin's test harness",
                 Path::new("the compiler's output above"),
-            );
+            )?;
             println!("cargo:rustc-env=PIIRIT_GMP_CHECK={}", check.display());
             database.push((
                 self.check.clone(),
                 compile_command(&self.compiler, &self.flags, &self.check),
             ));
         }
-        database
+        Ok(database)
     }
 
     fn command(&self) -> Command {
@@ -233,12 +242,12 @@ impl Plugin {
 
 /// Copies plugin files via temp name: a build running alongside never sees
 /// half a library.
-fn install(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap_or_else(|err| panic!("mkdir {}: {err}", to.display()));
+fn install(from: &Path, to: &Path) -> Result<(), Failed> {
+    std::fs::create_dir_all(to).map_err(|err| Failed(format!("mkdir {}: {err}", to.display())))?;
     let files =
-        std::fs::read_dir(from).unwrap_or_else(|err| panic!("read {}: {err}", from.display()));
+        std::fs::read_dir(from).map_err(|err| Failed(format!("read {}: {err}", from.display())))?;
     for file in files {
-        let file = file.unwrap_or_else(|err| panic!("read {}: {err}", from.display()));
+        let file = file.map_err(|err| Failed(format!("read {}: {err}", from.display())))?;
         let name = file.file_name();
         let partial = to.join(format!(
             ".{}.{}",
@@ -246,10 +255,11 @@ fn install(from: &Path, to: &Path) {
             std::process::id()
         ));
         std::fs::copy(file.path(), &partial)
-            .unwrap_or_else(|err| panic!("copy to {}: {err}", partial.display()));
+            .map_err(|err| Failed(format!("copy to {}: {err}", partial.display())))?;
         std::fs::rename(&partial, to.join(&name))
-            .unwrap_or_else(|err| panic!("rename {}: {err}", partial.display()));
+            .map_err(|err| Failed(format!("rename {}: {err}", partial.display())))?;
     }
+    Ok(())
 }
 
 /// One entry's args: compiler, target flags, `extra`, file.
@@ -269,7 +279,11 @@ fn compile_command(compiler: &cc::Tool, extra: &[String], file: &Path) -> Vec<St
 
 /// Writes `OUT_DIR/compile_commands.json` for Sonar (`make sonar-reports`),
 /// which needs it (include paths) to analyse C/C++ at all. Build never reads it.
-fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, out: &Path) {
+fn write_compile_commands(
+    entries: &[CompileEntry],
+    manifest: &Path,
+    out: &Path,
+) -> Result<(), Failed> {
     let quote = |text: &str| {
         let mut quoted = String::from("\"");
         for c in text.chars() {
@@ -279,7 +293,7 @@ fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, o
                     quoted.push(c);
                 }
                 c if u32::from(c) < 0x20 => {
-                    let _ = write!(quoted, "\\u{:04x}", u32::from(c));
+                    write!(quoted, "\\u{:04x}", u32::from(c)).ok();
                 }
                 c => quoted.push(c),
             }
@@ -301,12 +315,12 @@ fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, o
         .collect();
     let database = out.join("compile_commands.json");
     std::fs::write(&database, format!("[{}]\n", entries.join(",\n")))
-        .unwrap_or_else(|err| panic!("write {}: {err}", database.display()));
+        .map_err(|err| Failed(format!("write {}: {err}", database.display())))
 }
 
 /// Env var cargo always sets for build scripts.
-fn env(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("cargo did not set {name}"))
+fn env(name: &str) -> Result<String, Failed> {
+    std::env::var(name).map_err(|err| Failed(format!("{name} from cargo: {err}")))
 }
 
 /// Target settings for configure scripts.
@@ -331,7 +345,7 @@ struct Target {
 }
 
 impl Target {
-    fn from_env() -> Self {
+    fn from_env() -> Result<Self, Failed> {
         let build = cc::Build::new();
         let compiler = build.get_compiler();
         let cflags = compiler
@@ -340,8 +354,8 @@ impl Target {
             .map(|arg| arg.to_string_lossy().into_owned())
             .filter(|arg| !arg.starts_with("-O") && !arg.starts_with("-g"))
             .collect();
-        let target = env("TARGET");
-        let host = env("HOST");
+        let target = env("TARGET")?;
+        let host = env("HOST")?;
         let version = Command::new(compiler.path())
             .arg("--version")
             .output()
@@ -351,18 +365,18 @@ impl Target {
                 let text = String::from_utf8_lossy(&output.stdout);
                 text.lines().next().map(str::to_owned)
             });
-        Self {
+        Ok(Self {
             cc: compiler.path().to_path_buf(),
             cflags,
             ar: build.get_archiver().get_program().into(),
             ranlib: build.get_ranlib().get_program().into(),
-            arch: env("CARGO_CFG_TARGET_ARCH"),
+            arch: env("CARGO_CFG_TARGET_ARCH")?,
             cross: (target != host).then_some(target),
             jobs: std::env::var("PIIRIT_MAKE_JOBS")
                 .or_else(|_| std::env::var("NUM_JOBS"))
                 .unwrap_or_else(|_| "1".into()),
             version,
-        }
+        })
     }
 
     /// Whether asm is left out; see module doc.
@@ -378,11 +392,11 @@ impl Target {
 
 /// Configures and builds x264 out of tree, installs under `OUT_DIR/x264`
 /// (kept if there from same inputs: `build_reuse.rs`); returns prefix.
-fn build_x264(src: &Path, out: &Path, target: &Target) -> PathBuf {
+fn build_x264(src: &Path, out: &Path, target: &Target) -> Result<PathBuf, Failed> {
     let build = out.join("x264-build");
     let prefix = out.join("x264");
     std::fs::create_dir_all(&build)
-        .unwrap_or_else(|err| panic!("mkdir {}: {err}", build.display()));
+        .map_err(|err| Failed(format!("mkdir {}: {err}", build.display())))?;
 
     let mut configure = Command::new(src.join("configure"));
     configure
@@ -421,17 +435,17 @@ fn build_x264(src: &Path, out: &Path, target: &Target) -> PathBuf {
         make,
         &build.join("config.log"),
         target,
-    );
-    prefix
+    )?;
+    Ok(prefix)
 }
 
 /// Configures and builds FFmpeg out of tree, installs under `OUT_DIR/ffmpeg`
 /// (kept if there from same inputs: `build_reuse.rs`); returns prefix.
-fn build_ffmpeg(src: &Path, out: &Path, target: &Target) -> PathBuf {
+fn build_ffmpeg(src: &Path, out: &Path, target: &Target) -> Result<PathBuf, Failed> {
     let build = out.join("ffmpeg-build");
     let prefix = out.join("ffmpeg");
     std::fs::create_dir_all(&build)
-        .unwrap_or_else(|err| panic!("mkdir {}: {err}", build.display()));
+        .map_err(|err| Failed(format!("mkdir {}: {err}", build.display())))?;
 
     let mut configure = Command::new(src.join("configure"));
     configure
@@ -494,8 +508,8 @@ fn build_ffmpeg(src: &Path, out: &Path, target: &Target) -> PathBuf {
         make,
         &build.join("ffbuild/config.log"),
         target,
-    );
-    prefix
+    )?;
+    Ok(prefix)
 }
 
 /// `make <goal>` in `build` with `Target::jobs`.
@@ -517,7 +531,7 @@ fn configure_and_make(
     mut make: Command,
     log: &Path,
     target: &Target,
-) {
+) -> Result<(), Failed> {
     let inputs = reuse::inputs(
         src,
         &[&configure, &make],
@@ -528,24 +542,27 @@ fn configure_and_make(
         .as_deref()
         .is_some_and(|inputs| reuse::is_current(prefix, inputs))
     {
-        return;
+        return Ok(());
     }
-    reuse::forget(prefix);
-    run(&mut configure, &format!("{name}'s configure"), log);
-    run(&mut make, &format!("{name}'s make"), log);
+    reuse::forget(prefix)?;
+    run(&mut configure, &format!("{name}'s configure"), log)?;
+    run(&mut make, &format!("{name}'s make"), log)?;
     if let Some(inputs) = inputs {
-        reuse::record(prefix, &inputs);
+        reuse::record(prefix, &inputs)?;
     }
+    Ok(())
 }
 
 /// Runs a step; on failure, names it and its log.
-fn run(command: &mut Command, what: &str, log: &Path) {
+fn run(command: &mut Command, what: &str, log: &Path) -> Result<(), Failed> {
     let status = command
         .status()
-        .unwrap_or_else(|err| panic!("{what} could not be started: {err}"));
-    assert!(
-        status.success(),
-        "{what} failed ({status}); see {}",
-        log.display()
-    );
+        .map_err(|err| Failed(format!("{what} could not be started: {err}")))?;
+    if !status.success() {
+        return Err(Failed(format!(
+            "{what} failed ({status}); see {}",
+            log.display()
+        )));
+    }
+    Ok(())
 }
