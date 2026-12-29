@@ -19,25 +19,26 @@ count=0
 status=0
 
 # parse CHECKER DIR: every .qml and .js under DIR (read, not word-split: spaces in path).
-# node: from stdin, since it takes a file with `export` for a module, browser does not.
+# node: `vm.Script` = browser's plain script; `node --check` lets `export`, bare `return` pass.
 parse() {
     checker=$1
+    dir=$2
     before=$count
     while IFS= read -r file; do
         [ -n "$file" ] || continue
         count=$((count + 1))
         case $checker in
-        node) node --check --input-type=commonjs - <"$file" ;;
+        node) node -e 'new (require("vm").Script)(require("fs").readFileSync(0, "utf8"))' <"$file" ;;
         *) "$checker" "$file" ;;
         esac || {
             echo "qml-lint: FAIL $file" >&2
             status=1
         }
     done <<EOF
-$(find "$root/$2" \( -name '*.qml' -o -name '*.js' \) | sort)
+$(find "$root/$dir" \( -name '*.qml' -o -name '*.js' \) | sort)
 EOF
     if [ "$count" -eq "$before" ]; then
-        echo "qml-lint: FAIL (nothing to parse in $2 -- did the tree move?)" >&2
+        echo "qml-lint: FAIL (nothing to parse in $dir -- did the tree move?)" >&2
         exit 1
     fi
 }
