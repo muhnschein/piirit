@@ -4,19 +4,13 @@
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-fn main() {
+fn main() -> std::io::Result<()> {
     // Not `#[tokio::main]`: needs `macros` feature, a proc-macro crate app build doesn't need.
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            eprintln!("fake server: cannot build a runtime: {err}");
-            std::process::exit(1);
-        }
-    };
-    runtime.block_on(serve());
+        .build()?
+        .block_on(serve());
+    Ok(())
 }
 
 async fn serve() {
@@ -44,8 +38,8 @@ async fn serve() {
             "id": id,
             "result": {"name": "fake-health-server", "version": "0.0.0-test"},
         });
-        let _ = stdout.write_all(response.to_string().as_bytes()).await;
-        let _ = stdout.write_all(b"\n").await;
-        let _ = stdout.flush().await;
+        stdout.write_all(response.to_string().as_bytes()).await.ok();
+        stdout.write_all(b"\n").await.ok();
+        stdout.flush().await.ok();
     }
 }
