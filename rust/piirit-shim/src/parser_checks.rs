@@ -53,7 +53,7 @@ pub(crate) fn markdown(input: &str) {
     }
 }
 
-/// `text` between characters: every offset here is one.
+/// Slice of `text`; panics when an offset is inside a character.
 fn cut(text: &str, range: impl std::slice::SliceIndex<str, Output = str>) -> &str {
     text.get(range)
         .unwrap_or_else(|| panic!("cut inside a character: {text:?}"))

@@ -3,7 +3,7 @@
 //! `qml/js/Relays.js` copied by hand from chatmail.at/relays (no list a build could read).
 //! Drift checks: every row a relay core can use, none twice, first = app's default relay.
 
-#![allow(clippy::arithmetic_side_effects, clippy::panic)]
+#![allow(clippy::panic)]
 
 use std::fs;
 use std::path::PathBuf;

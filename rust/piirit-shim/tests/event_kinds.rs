@@ -31,7 +31,7 @@ fn qml_dir() -> PathBuf {
 fn handle_event_bodies(source: &str) -> Vec<String> {
     let mut bodies = Vec::new();
     let bytes: Vec<char> = source.chars().collect();
-    // Char offset of signature, then its opening brace.
+    // Char offset past the marker, then of the opening brace.
     let mut head = 0;
     let mut pieces = source.split_inclusive("fn handle_event").peekable();
     while let Some(piece) = pieces.next() {

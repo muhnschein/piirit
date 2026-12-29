@@ -37,7 +37,7 @@ impl std::fmt::Debug for Failed {
 
 /// `-Werror` where CI and `make` ask for it; SDK's old GCC warns of other things.
 pub fn strict() -> Option<&'static str> {
-    std::env::var_os("PIIRIT_WERROR").map(|_| "-Werror")
+    (std::env::var("PIIRIT_WERROR").as_deref() == Ok("1")).then_some("-Werror")
 }
 
 /// Commit checked out in git checkout `src` (submodule or own clone). Read

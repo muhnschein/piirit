@@ -20,8 +20,8 @@ publish = false
 
 # One list for every crate; none keeps its own. A rule is switched off at the function or file
 # that needs it, test files for the crash rules only (docs/BUILDING.md "Lints"). No
-# `warnings = "deny"`: it stops nightly builds (fuzz, mutation tests); `-D warnings` is on the
-# command line.
+# `warnings = "deny"`: a newer compiler's new warning would stop every build; `-D warnings` is
+# on the command line.
 [workspace.lints.rust]
 unsafe_code = "deny"
 unsafe_op_in_unsafe_fn = "deny"
@@ -29,6 +29,8 @@ missing_docs = "deny"
 missing_debug_implementations = "deny"
 unused_qualifications = "deny"
 trivial_casts = "deny"
+# `c_char` is i8 on CI, u8 on phone: an `as` that passes here can stop the phone build. Use
+# `from_ne_bytes`.
 trivial_numeric_casts = "deny"
 
 [workspace.lints.clippy]

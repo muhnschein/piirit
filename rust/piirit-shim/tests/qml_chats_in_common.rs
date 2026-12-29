@@ -7,7 +7,6 @@
     unsafe_code,
     unused_unsafe,
     clippy::borrow_as_ptr,
-    clippy::disallowed_methods,
     clippy::expect_used,
     clippy::arithmetic_side_effects
 )]
@@ -404,6 +403,7 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
 }
 
 /// Whole seconds: vendored `single_shot` drops the fraction.
+#[allow(clippy::disallowed_methods)]
 fn wait_for_steps(engine: *mut QmlEngine, steps: *mut String, patience: u32) {
     single_shot(Duration::from_secs(1), move || unsafe {
         let finished = (*engine).invoke_method("isFinished".into(), &[]);

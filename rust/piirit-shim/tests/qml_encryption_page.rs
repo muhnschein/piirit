@@ -8,7 +8,6 @@
     unused_unsafe,
     clippy::borrow_as_ptr,
     clippy::expect_used,
-    clippy::arithmetic_side_effects,
     clippy::indexing_slicing
 )]
 

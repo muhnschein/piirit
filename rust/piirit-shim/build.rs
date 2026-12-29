@@ -61,7 +61,7 @@ fn main() -> Result<(), &'static str> {
 
 /// `-Werror` where CI and `make` ask for it; SDK's old GCC warns of other things.
 fn strict() -> Option<&'static str> {
-    std::env::var_os("PIIRIT_WERROR").map(|_| "-Werror")
+    (std::env::var("PIIRIT_WERROR").as_deref() == Ok("1")).then_some("-Werror")
 }
 
 /// Include dirs for `<pulse/pulseaudio.h>` from pkg-config.

@@ -9,6 +9,9 @@
 fn main() -> Result<(), &'static str> {
     let list = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("main.dynlist");
     println!("cargo:rerun-if-changed={}", list.display());
+    // Files with `cpp!`, all of them: else a new block waits for a clean build.
+    println!("cargo:rerun-if-changed=src/main.rs");
+    println!("cargo:rerun-if-changed=src/translations.rs");
     println!("cargo:rerun-if-env-changed=PIIRIT_WERROR");
     println!(
         "cargo:rustc-link-arg-bins=-Wl,--dynamic-list={}",
@@ -41,5 +44,5 @@ fn main() -> Result<(), &'static str> {
 
 /// `-Werror` where CI and `make` ask for it; SDK's old GCC warns of other things.
 fn strict() -> Option<&'static str> {
-    std::env::var_os("PIIRIT_WERROR").map(|_| "-Werror")
+    (std::env::var("PIIRIT_WERROR").as_deref() == Ok("1")).then_some("-Werror")
 }

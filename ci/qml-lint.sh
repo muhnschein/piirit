@@ -18,33 +18,42 @@ fi
 count=0
 status=0
 
-# parse CHECKER FILES (one a line; read, not word-split: spaces in path)
+# parse CHECKER DIR: every .qml and .js under DIR (read, not word-split: spaces in path).
+# node: from stdin, since it takes a file with `export` for a module, browser does not.
 parse() {
     checker=$1
+    before=$count
     while IFS= read -r file; do
         [ -n "$file" ] || continue
         count=$((count + 1))
-        $checker "$file" || status=1
+        case $checker in
+        node) node --check --input-type=commonjs - <"$file" ;;
+        *) "$checker" "$file" ;;
+        esac || {
+            echo "qml-lint: FAIL $file" >&2
+            status=1
+        }
     done <<EOF
-$2
+$(find "$root/$2" \( -name '*.qml' -o -name '*.js' \) | sort)
 EOF
+    if [ "$count" -eq "$before" ]; then
+        echo "qml-lint: FAIL (nothing to parse in $2 -- did the tree move?)" >&2
+        exit 1
+    fi
 }
 
-parse qmllint "$(find "$root/qml" "$root/tests/silica-stubs" \( -name '*.qml' -o -name '*.js' \) | sort)"
+parse qmllint qml
+parse qmllint tests/silica-stubs
 
 # Browser scripts: newer JavaScript than qmllint reads.
 if command -v node >/dev/null 2>&1; then
-    parse "node --check" "$(find "$root/rust/piirit-shim/src" "$root/tests/js" -name '*.js' | sort)"
+    parse node rust/piirit-shim/src
+    parse node tests/js
 elif [ -n "${CI:-}" ]; then
     echo "qml-lint: FAIL (node not found)" >&2
     exit 1
 else
     echo "qml-lint: SKIP page scripts (install nodejs)"
-fi
-
-if [ "$count" -eq 0 ]; then
-    echo "qml-lint: FAIL (no .qml files found -- did the tree move?)" >&2
-    exit 1
 fi
 
 [ "$status" -eq 0 ] && echo "qml-lint: ok ($count files)"

@@ -312,7 +312,8 @@ fn a_placeholder_is_not_glued_to_a_word() {
         for (at, _) in text.match_indices('%') {
             let (before, mark) = text.split_at(at);
             let rest = mark
-                .trim_start_matches('%')
+                .strip_prefix('%')
+                .unwrap_or(mark)
                 .trim_start_matches(|c: char| c.is_ascii_digit());
             if rest.len() == text.len() - at - 1 {
                 continue; // A percent sign.
