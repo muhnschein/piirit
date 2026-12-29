@@ -1,5 +1,5 @@
 #!/bin/sh
-# Parse every .qml and .js shipped beside them.
+# Parse every .qml and .js of ours: app, test stubs, scripts of call and webxdc pages.
 #
 # Syntax only: qmllint can't resolve `Sailfish.Silica`. Qt 5.6 rules:
 # rust/piirit-shim/tests/qml_syntax.rs.
@@ -17,16 +17,30 @@ fi
 
 count=0
 status=0
-# Read, not word-split: spaces in path.
-while IFS= read -r file; do
-    [ -n "$file" ] || continue
-    count=$((count + 1))
-    if ! qmllint "$file"; then
-        status=1
-    fi
-done <<EOF
-$(find "$root/qml" \( -name '*.qml' -o -name '*.js' \) | sort)
+
+# parse CHECKER FILES (one a line; read, not word-split: spaces in path)
+parse() {
+    checker=$1
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        count=$((count + 1))
+        $checker "$file" || status=1
+    done <<EOF
+$2
 EOF
+}
+
+parse qmllint "$(find "$root/qml" "$root/tests/silica-stubs" \( -name '*.qml' -o -name '*.js' \) | sort)"
+
+# Browser scripts: newer JavaScript than qmllint reads.
+if command -v node >/dev/null 2>&1; then
+    parse "node --check" "$(find "$root/rust/piirit-shim/src" "$root/tests/js" -name '*.js' | sort)"
+elif [ -n "${CI:-}" ]; then
+    echo "qml-lint: FAIL (node not found)" >&2
+    exit 1
+else
+    echo "qml-lint: SKIP page scripts (install nodejs)"
+fi
 
 if [ "$count" -eq 0 ]; then
     echo "qml-lint: FAIL (no .qml files found -- did the tree move?)" >&2

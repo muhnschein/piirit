@@ -23,6 +23,8 @@
 CARGO ?= cargo
 # Shim tests need a Qt event-loop platform plugin.
 export QT_QPA_PLATFORM = offscreen
+# Warnings in our own C and C++ are errors, as in CI.
+export PIIRIT_WERROR = 1
 
 ## CI's steps, same order; keep in step with ci.yml. `msrv` fetches toolchain
 ## first time, `deny` needs advisory DB.
@@ -76,7 +78,8 @@ doc-lint:
 ## std methods/syntax: only a real 1.75 build proves device builds.
 msrv:
 	rustup toolchain install 1.75.0 --profile minimal
-	cd rust && $(CARGO) +1.75.0 check --workspace --all-targets
+	cd rust && RUSTC_WORKSPACE_WRAPPER="$(CURDIR)/ci/deny-warnings.sh" \
+		$(CARGO) +1.75.0 check --workspace --all-targets
 
 ## Harbour rejects, from sources (authority: `sfdk check -s harbour`,
 ## docs/HARBOUR.md).

@@ -52,7 +52,7 @@ done
 export CC="$wrappers/cc"
 export CXX="$wrappers/c++"
 
-# --cap-lints=warn: workspace denies warnings; newer nightly lints are
+# --cap-lints=warn: workspace denies lints; newer nightly lints are
 # scheduled.yml's next-stable-clippy job's, not a reason to skip this.
 export RUSTFLAGS="-Zsanitizer=address --cap-lints=warn"
 export CARGO_UNSTABLE_BUILD_STD=std
