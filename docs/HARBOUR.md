@@ -49,6 +49,7 @@ Check IDs = Jolla's.
 - Validator warns "...then the rpath must be set accordingly": binary doesn't link it, no rpath. Gecko loads full path in own `plugin-container` (in app sandbox), dir from `MOZ_GMP_PATH` set before Gecko starts (`prepare_media_plugins`, `rust/piirit-shim/src/call_host.rs`). Env vars: Harbour silent.
 - Speech engine (voice to text): `libpiirit-speech-v8.so`, `-v82.so` at `/usr/share/harbour-piirit/lib/speech/` (with `ggml-silero-v5.1.2.bin`, speech detector model: data, not code), same rules: links only libc, libm, libstdc++, libgcc_s, ld-linux; whisper.cpp, ggml inside, hidden. App `dlopen()`s full path, no rpath; same validator warning, no waiver. No libgomp (not allowed): built without OpenMP.
 - Web engine: app `dlopen()`s allowed `libsailfishwebengine.so.1` by soname at first web page (`rust/piirit-shim/src/web_profile.rs`), not in NEEDED: linked, libxul maps at start. Spec's `Requires: sailfish-components-webview-qt5` brings it.
+- Notification hints: `libnemonotifications-qt5.so.1`, already loaded by QML plugin, looked up by soname (`rust/piirit-shim/src/notification_hints.rs`), not in NEEDED. One symbol, `setHintValue`: not callable from QML.
 
 ## Waivers
 

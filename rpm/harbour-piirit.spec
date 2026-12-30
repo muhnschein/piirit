@@ -29,7 +29,7 @@
 # Harbour: `harbour-` prefix, lowercase. Users see .desktop Name=, not this.
 Name:       harbour-piirit
 Summary:    Native SailfishOS client for Delta Chat
-Version:    2.6.0
+Version:    2.7.0
 Release:    1
 # Licences: GPL-3.0-or-later app; MPL-2.0 server, maps app; calls-webapp GPL-3.0 (+MIT, Apache-2.0);
 # Leaflet BSD-2-Clause; emoji CC-BY-4.0, MIT, Unicode-3.0; FFmpeg LGPL-2.1+, x264 GPL-2.0+;
@@ -65,8 +65,8 @@ Requires:   nemo-qml-plugin-dbus-qt5
 # Nemo.Configuration: profile-less settings in dconf, so a change reaches every open page.
 Requires:   nemo-qml-plugin-configuration-qt5
 # Nemo.KeepAlive: phone awake during a call, screen on while ringing
-# (qml/components/CallCenter.qml), and while location shared live. Package carries QML
-# module beside the library.
+# (qml/components/CallCenter.qml), and while location shared live; screen on while video plays,
+# recording, profile copied. Package carries QML module beside the library.
 Requires:   libkeepalive
 # QtPositioning: phone's position for location sharing (qml/components/LocationFeed.qml).
 Requires:   qml(QtPositioning)
@@ -103,8 +103,8 @@ BuildRequires:  pkgconfig(Qt5Quick)
 BuildRequires:  pkgconfig(Qt5Multimedia)
 # libpulse for mic watch (piirit-shim/src/mic_watch.rs); libpulse.so.0 Harbour-allowed.
 BuildRequires:  pkgconfig(libpulse)
-# Phone's SQLite for transcript store (piirit-shim/src/transcripts/store.rs), not a bundled
-# copy; libsqlite3.so.0 Harbour-allowed.
+# Phone's SQLite for transcript and sound stores (piirit-shim/src/transcripts/store.rs,
+# sounds/store.rs), not a bundled copy; libsqlite3.so.0 Harbour-allowed.
 BuildRequires:  pkgconfig(sqlite3)
 # QNetworkAccessManager for speech model download (piirit-shim/src/transcripts/download.rs);
 # libQt5Network Harbour-allowed.
@@ -215,6 +215,7 @@ builddir=%{builddir}
 [ -x "$builddir/%{name}" ] || builddir=%{nativedir}
 install -Dm 755 "$builddir/%{name}" \
     %{buildroot}%{_bindir}/%{name}
+./scripts/check-thread-slots.sh %{buildroot}%{_bindir}/%{name}
 
 # H.264 for video calls: media plugin for Gecko, built from x264 by rust/piirit-video/build.rs.
 # Lives in %%{appdatadir}/lib (Harbour's one allowed private lib); piirit-app points Gecko at it.

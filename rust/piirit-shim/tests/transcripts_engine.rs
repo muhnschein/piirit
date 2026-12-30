@@ -2,8 +2,7 @@
 //! (weightless test model) → outcome in `Transcript` and store. Stubbed or broken step ends
 //! FAILED, which this refuses.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -51,34 +50,30 @@ fn a_tapped_voice_message_goes_through_decoder_and_engine() {
     let voice = temp.join("voice.aac");
     piirit_video::synth_tone(&voice, 3, 48_000, 1, true).expect("make voice message");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_VOICE_FILE", &voice);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", piirit_speech::BUILT_LIBS);
-        // Model already on phone at this size: nothing fetched.
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", bytes.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_VOICE_FILE", &voice);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", piirit_speech::BUILT_LIBS);
+    // Model already on phone at this size: nothing fetched.
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", bytes.to_string());
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let report = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("report".into(), &[]))
+    let engine_handle = engine.handle();
+    let report = move || {
+        QString::from_qvariant(engine_handle.invoke_method("report".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
@@ -92,27 +87,27 @@ fn a_tapped_voice_message_goes_through_decoder_and_engine() {
     let last: Rc<RefCell<String>> = Rc::default();
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     // Model ready (size matches) and core up: tap.
     plan.until(1, 30, move |last| {
         if field(0) != "2" && !last {
             return false;
         }
-        unsafe { (*engine_ptr).invoke_method("tap".into(), &[]) };
+        engine_handle.invoke_method("tap".into(), &[]);
         true
     });
     // Ended: done, no speech, other language or failed.
     {
-        let last = last.clone();
+        let last = Rc::clone(&last);
         plan.until(1, 90, move |out_of_time| {
             let state = field(1);
             if !matches!(state.as_str(), "3" | "4" | "5" | "6") && !out_of_time {
                 return false;
             }
             *last.borrow_mut() = report();
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
             true
         });
     }

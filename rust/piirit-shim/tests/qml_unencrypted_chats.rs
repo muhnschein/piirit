@@ -3,11 +3,7 @@
 //! for everyone (core refuses it for unencrypted messages). Encrypted chats: `qml_group_page`,
 //! `qml_contact_page`.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher: piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -100,28 +96,25 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Stubs: chat 1 Ada's 1:1, chat 2 the group, chat 4 (below).
-        std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "1,2,4");
-        // File 12, video 15: sent from here.
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "12,15");
-        // Chat 3: 1:1 request, takes nothing either, but has a key. Chat 4: old classic-email
-        // request, never accepted: keyless.
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "3,4");
-        // Chat 5: device messages, takes nothing, no key needed.
-        std::env::set_var("PIIRIT_FAKE_DEVICE_CHATS", "5");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Stubs: chat 1 Ada's 1:1, chat 2 the group, chat 4 (below).
+    std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "1,2,4");
+    // File 12, video 15: sent from here.
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "12,15");
+    // Chat 3: 1:1 request, takes nothing either, but has a key. Chat 4: old classic-email
+    // request, never accepted: keyless.
+    std::env::set_var("PIIRIT_FAKE_REQUESTS", "3,4");
+    // Chat 5: device messages, takes nothing, no key needed.
+    std::env::set_var("PIIRIT_FAKE_DEVICE_CHATS", "5");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -134,14 +127,14 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -157,13 +150,13 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! opened {
         () => {{
-            let log = (*stack_ptr).pinned().borrow().log.to_string();
-            (*stack_ptr).pinned().borrow_mut().log = QString::default();
+            let log = stack_handle.get().pinned().borrow().log.to_string();
+            stack_handle.get().pinned().borrow_mut().log = QString::default();
             log
         }};
     }
@@ -181,13 +174,13 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
     };
 
     let url = group;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "group-load",
             call!("load", QString::from(url.clone()), chat_props(2))
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group-loaded", get!("chat", "loaded"));
         record!("group-stub", get!("chat", "keyless"));
         record!("group-info", get!("encryptionInfo", "visible"));
@@ -197,13 +190,13 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
     });
 
     let url = contact.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "contact-load",
             call!("load", QString::from(url.clone()), chat_props(1))
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("contact-loaded", get!("chat", "loaded"));
         record!("contact-stub", get!("chat", "keyless"));
         record!("contact-label", get!("encryptionLabel", "visible"));
@@ -215,30 +208,30 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
     });
 
     let url = contact.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("load", QString::from(url.clone()), chat_props(3));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("request-writable", get!("chat", "can_send"));
         record!("request-stub", get!("chat", "keyless"));
         record!("request-label", get!("encryptionLabel", "visible"));
         opened!();
     });
     let url = contact.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("load", QString::from(url.clone()), chat_props(4));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("old-request-keyless", get!("chat", "keyless"));
         record!("old-request-label", get!("encryptionLabel", "visible"));
         record!("old-request-share", get!("shareContact", "visible"));
         opened!();
     });
     let url = contact;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("load", QString::from(url.clone()), chat_props(5));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("device-writable", get!("chat", "can_send"));
         record!("device-keyless", get!("chat", "keyless"));
         opened!();
@@ -252,7 +245,7 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
         ("tile-writable", "gallery", "mediaTile15", true),
     ] {
         let url = media.clone();
-        plan.after(1, move || unsafe {
+        plan.after(1, move || {
             let mut props = QVariantMap::default();
             props.insert("accountId".into(), 1.into());
             props.insert("chatId".into(), 2.into());
@@ -261,18 +254,19 @@ fn old_classic_email_chats_claim_no_encryption_and_offer_nothing_core_refuses() 
             call!("load", QString::from(url.clone()), props);
             opened!();
         });
-        plan.after(2, move || unsafe {
+        plan.after(2, move || {
             call!("clickIn", QString::from(row), QString::from("deleteItem"));
             record!(label, opened!());
         });
     }
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -1,6 +1,8 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
 import "../components"
+import "../js/Errors.js" as Errors
 
 /*
  * Bring existing profile here, two ways (as other apps):
@@ -42,6 +44,12 @@ Page {
     // No back mid-transfer (drops listener, core goes on) or while hand-over waits (swipe takes
     // page and move).
     backNavigation: !page.busy && !navigation.pending
+
+    // Lit while other device sends (sleeping phone stalls transfer), app in front.
+    DisplayBlanking {
+        objectName: "restoreDisplay"
+        preventBlanking: page.busy && page.fromDevice && page.appActive
+    }
 
     /// Hand-over to arrived profile, held until stack can make it.
     PendingNavigation {
@@ -237,6 +245,9 @@ Page {
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.secondaryHighlightColor
                     text: qsTr("On the other device, go to Settings and tap \"Add second device\". Both devices must be on the same network.")
+                          //: Follows "On the other device, go to Settings ...", which is the way in
+                          //: Delta Chat. Names Piirit's own page and menu entry.
+                          + " " + qsTr("If the other device runs Piirit, go to Profiles, press and hold the profile and tap \"Add a second device\".")
                 }
             }
         }
@@ -330,7 +341,7 @@ Page {
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                     color: Theme.highlightColor
-                    text: page.errorMessage
+                    text: Errors.words(page.errorMessage)
                 }
 
                 Button {

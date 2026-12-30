@@ -7,14 +7,11 @@
 //! Via `QtMultimedia` stubs: two back cameras, one front unless a step says otherwise; zooms 4x.
 //! What page asked of camera is read back off it.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;
@@ -302,16 +299,13 @@ fn the_camera_page_has_the_platform_cameras_controls() {
     let temp = std::env::temp_dir().join(format!("piirit-capture-controls-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -321,14 +315,14 @@ fn the_camera_page_has_the_platform_cameras_controls() {
     let probe = PROBE_QML.replace("__COMPONENTS__", &components.display().to_string());
     engine.load_data(QByteArray::from(probe.as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut answers: Vec<String> = Vec::new();
-    let answers_ptr: *mut Vec<String> = std::ptr::addr_of_mut!(answers);
+    let engine_handle = engine.handle();
+    let answers = common::Shared::cell(Vec::<String>::new());
+    let answers_handle = answers.handle();
     let url = common::page_url("CapturePage.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -341,16 +335,17 @@ fn the_camera_page_has_the_platform_cameras_controls() {
     let mut plan = common::Plan::default();
 
     let first = url;
-    plan.after(0, move || unsafe {
-        (*answers_ptr).push(call!("run", QString::from(first.as_str())));
-        (*answers_ptr).push(call!("arm", QString::from(first.as_str())));
+    plan.after(0, move || {
+        answers_handle.push(call!("run", QString::from(first.as_str())));
+        answers_handle.push(call!("arm", QString::from(first.as_str())));
     });
-    plan.after(4, move || unsafe {
-        (*answers_ptr).push(call!("fired"));
-        (*engine_ptr).quit();
+    plan.after(4, move || {
+        answers_handle.push(call!("fired"));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let answers = answers.take();
 
     let parse = |index: usize| -> Value {
         let text = answers.get(index).cloned().unwrap_or_default();

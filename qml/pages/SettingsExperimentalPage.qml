@@ -53,9 +53,9 @@ Page {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: column.height + Theme.paddingLarge
+        contentHeight: column.pageHeight + Theme.paddingLarge
 
-        Column {
+        PageColumn {
             id: column
             width: parent.width
             spacing: Theme.paddingMedium

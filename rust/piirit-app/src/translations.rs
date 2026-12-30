@@ -1,6 +1,6 @@
 //! Load catalog for reader's language.
 //!
-//! Crate's only `unsafe` and C++ build step: qmetaobject doesn't bind `QTranslator`. Silica
+//! Crate's only C++ build step: qmetaobject doesn't bind `QTranslator`. Silica
 //! strings come translated with system; these are app's: `translations/piirit-<lang>.qm` (RPM
 //! runs lrelease on `.ts`). Startup locale: `de_DE`, then `de`; no catalog: strings as written.
 
@@ -45,18 +45,13 @@ pub fn install(dir: &str, locale: &str) -> bool {
     })
 }
 
-// Qt harness, as shim tests: `unused_unsafe` (`set_var` unsafe from edition 2024),
-// `borrow_as_ptr` (engine pointer), `disallowed_methods` (bare `single_shot`: shim's `Plan` out
-// of reach), `expect_used`.
 #[cfg(test)]
-#[allow(
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::disallowed_methods,
-    clippy::expect_used
-)]
+#[allow(clippy::expect_used)]
 mod tests {
+    use std::cell::RefCell;
+    use std::mem::ManuallyDrop;
     use std::path::PathBuf;
+    use std::rc::Rc;
     use std::time::Duration;
 
     use qmetaobject::*;
@@ -106,10 +101,7 @@ mod tests {
             return;
         }
 
-        // SAFETY: single-threaded; set before Qt starts.
-        unsafe {
-            std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        }
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         // App object: translator needs it.
         let mut engine = QmlEngine::new();
         let dir = out.to_string_lossy().into_owned();
@@ -142,20 +134,24 @@ mod tests {
             .replace("__STOCK__", &format!("file://{}", stock.display()))
             .as_str(),
         ));
-        let engine_ptr = std::ptr::addr_of_mut!(engine);
-        let mut seen: Vec<(&str, String)> = Vec::new();
-        let seen_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(seen);
-        single_shot(Duration::from_millis(200), move || unsafe {
+        // SAFETY: `QmlEngine` is three pointers to Qt's objects, which no call replaces; bytes may
+        // move (`cpp_class!`). Copy is never dropped, used inside `exec` only: engine outlives it.
+        let mut inside = ManuallyDrop::new(unsafe { std::ptr::read(&engine) });
+        let seen: Rc<RefCell<Vec<(&str, String)>>> = Rc::default();
+        let noted = Rc::clone(&seen);
+        #[allow(clippy::disallowed_methods)] // Shim's `Plan` is out of reach.
+        single_shot(Duration::from_millis(200), move || {
             for name in ["plain", "one", "many", "untranslated", "stock"] {
-                let value = (*engine_ptr).invoke_method(name.into(), &[]);
+                let value = inside.invoke_method(name.into(), &[]);
                 let text = QString::from_qvariant(value)
                     .map(|value| value.to_string())
                     .unwrap_or_default();
-                (*seen_ptr).push((name, text));
+                noted.borrow_mut().push((name, text));
             }
-            (*engine_ptr).quit();
+            inside.quit();
         });
         engine.exec();
+        let seen = seen.take();
 
         let value = |label: &str| {
             seen.iter()
@@ -177,6 +173,6 @@ mod tests {
             "not in any catalog",
             "a string with no translation does not fall back to itself. seen: {seen:?}"
         );
-        let _ = std::fs::remove_dir_all(&out);
+        std::fs::remove_dir_all(&out).ok();
     }
 }

@@ -12,15 +12,12 @@
 //! continuous video focus a search locks lens where it is (issue #122). Tap focuses
 //! on its point in plain autofocus, released after hold.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
 )]
 
 use std::path::Path;
@@ -146,6 +143,17 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function heardText() { return heard }
+        // Every state camera goes through from now on.
+        property string camStates: ''
+        function watchCamera() {
+            var cam = cameraOf()
+            camStates = ''
+            cam.cameraStateChanged.connect(function() {
+                camStates += (camStates.length > 0 ? ',' : '') + cam.cameraState
+            })
+            return 'ok'
+        }
+        function cameraStates() { return camStates }
         // A camera that gets no picture when started, with or without saying so.
         function failStarts(fails) {
             var camera = cameraOf()
@@ -183,7 +191,7 @@ fn write_frame(encoded: &str, path: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("no size in {encoded:?}"))?;
     let size: usize = size.parse().map_err(|err| format!("size: {err}"))?;
     if size == 0 {
-        return Err("the code has no modules".to_string());
+        return Err("the code has no modules".to_owned());
     }
     let (quiet, scale) = (4, 4);
     let edge = (size + 2 * quiet) * scale;
@@ -212,27 +220,24 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     std::fs::create_dir_all(&temp).expect("create temp dir");
     let frame = temp.join("frame.pgm");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -248,19 +253,19 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     let frame_path = frame;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // The picture: page's own encoder, drawn into a file.
         let encoded = call!("encode", QString::from(INVITE));
         record!(
             "frame",
-            write_frame(&encoded, &frame_path).map_or_else(|err| err, |()| "ok".to_string())
+            write_frame(&encoded, &frame_path).map_or_else(|err| err, |()| "ok".to_owned())
         );
         record!(
             "load",
@@ -288,7 +293,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     });
 
     // Decode over: read while running, `heard` is empty.
-    let mut read = Some(move || unsafe {
+    let mut read = Some(move || {
         record!("heard", call!("heardText"));
         record!("camera-after", get!("camera", "running"));
         record!("grabbing-after", get!("grabber", "running"));
@@ -302,6 +307,20 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
             call!("load", QString::from(common::component_url("ScanView.qml")))
         );
         call!("setActive", true);
+        call!("setActive", false);
+        // Unloading would hold up a page sliding away.
+        record!("camera-sliding", get!("camera", "cameraState"));
+        call!("expire", QString::from("letGo"));
+        // Only stopped, it could not come back: see CapturePage `unloadCamera`.
+        record!("camera-away", get!("camera", "cameraState"));
+        call!("setActive", true);
+        record!("camera-back", get!("camera", "cameraState"));
+        // Back before that: started afresh, and not let go later.
+        call!("setActive", false);
+        call!("watchCamera");
+        call!("setActive", true);
+        record!("camera-quick", call!("cameraStates"));
+        record!("letting-go", get!("letGo", "running"));
         // Tap: plain autofocus on point under finger for a while,
         // then lock off, continuous back.
         record!(
@@ -334,6 +353,18 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("typed-heard", call!("heardText"));
         record!("typed-camera", get!("camera", "running"));
         record!("typed-acting", get!("acting", "running"));
+        // Answered out of sight, as by a late decode: camera stays unloaded.
+        call!("load", QString::from(common::component_url("ScanView.qml")));
+        call!("setActive", true);
+        call!("click", QString::from("typeLinkButton"));
+        call!("setActive", false);
+        call!("expire", QString::from("letGo"));
+        call!("click", QString::from("followButton"));
+        record!("late-heard", call!("heardText"));
+        record!("late-camera", get!("camera", "cameraState"));
+        // Shown again, answer still being acted on.
+        call!("setActive", true);
+        record!("done-camera", get!("camera", "cameraState"));
         // Frame grabbed in viewfinder's shape, long side capped;
         // viewfinder smaller than cap taken as is, not blown up.
         call!("sizeView", QString::from("1080"), QString::from("1920"));
@@ -347,10 +378,10 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("asked", call!("askedResolution"));
         record!("offer-nothing", call!("offerNothing"));
         record!("asked-after", call!("askedResolution"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.until(1, 30, move |last| {
-        if unsafe { get!("scanner", "busy") } == "true" && !last {
+        if get!("scanner", "busy") == "true" && !last {
             return false;
         }
         if let Some(read) = read.take() {
@@ -361,6 +392,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_scan(&steps);
     assert_typed(&steps);
@@ -375,27 +407,24 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
     let temp = std::env::temp_dir().join(format!("piirit-scan-failed-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -411,12 +440,12 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let view = || QString::from(common::component_url("ScanView.qml"));
         record!("load", call!("load", view()));
         record!("asks", call!("recorderAsks"));
@@ -453,11 +482,12 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
         record!("reload-idle", call!("load", view()));
         call!("cameraError");
         record!("idle-said", get!("cameraFailed", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    let steps = steps.take();
+    std::fs::remove_dir_all(&temp).ok();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
@@ -668,6 +698,26 @@ fn assert_scan(steps: &[(&str, String)]) {
         value("grabbing-before"),
         "false",
         "frames are grabbed before the view is on screen. {context}"
+    );
+    assert_eq!(
+        value("camera-away"),
+        "0",
+        "a camera out of sight is not unloaded. {context}"
+    );
+    assert_eq!(value("done-camera"), "0", "{context}");
+    assert_eq!(value("camera-sliding"), "1", "{context}");
+    assert_eq!(value("camera-back"), "2", "{context}");
+    assert_eq!(
+        value("camera-quick"),
+        "0,2",
+        "a stopped camera is started without letting it go first. {context}"
+    );
+    assert_eq!(value("letting-go"), "false", "{context}");
+    assert_eq!(value("late-heard"), value("typed-heard"), "{context}");
+    assert_eq!(
+        value("late-camera"),
+        "0",
+        "an answer out of sight loads the camera. {context}"
     );
     assert_eq!(
         value("camera-active"),

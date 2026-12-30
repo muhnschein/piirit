@@ -6,19 +6,19 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Mutex, Notify};
 
-fn main() {
+fn main() -> std::io::Result<()> {
     // Not `#[tokio::main]`: needs `macros`, a proc-macro crate.
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            eprintln!("fake server: cannot build a runtime: {err}");
-            std::process::exit(1);
-        }
-    };
-    runtime.block_on(serve());
+        .build()?
+        .block_on(serve());
+    Ok(())
+}
+
+/// Exit, not `return`: requests run as tasks of their own.
+#[allow(clippy::exit)]
+fn quit() -> ! {
+    std::process::exit(0)
 }
 
 async fn serve() {
@@ -32,9 +32,9 @@ async fn serve() {
         if line.trim().is_empty() {
             continue;
         }
-        let stdout = stdout.clone();
-        let batch_counter = batch_counter.clone();
-        let released = released.clone();
+        let stdout = Arc::clone(&stdout);
+        let batch_counter = Arc::clone(&batch_counter);
+        let released = Arc::clone(&released);
         tokio::spawn(async move {
             let request: Value = match serde_json::from_str(&line) {
                 Ok(v) => v,
@@ -45,7 +45,7 @@ async fn serve() {
                 .get("method")
                 .and_then(|m| m.as_str())
                 .unwrap_or_default()
-                .to_string();
+                .to_owned();
             let params = request.get("params").cloned().unwrap_or(Value::Null);
 
             let response = match method.as_str() {
@@ -63,8 +63,8 @@ async fn serve() {
                 // Non-UTF-8 line: one bad line, not closed pipe.
                 "garbage" => {
                     let mut out = stdout.lock().await;
-                    let _ = out.write_all(b"\xff\xfe this is not text\n").await;
-                    let _ = out.flush().await;
+                    out.write_all(b"\xff\xfe this is not text\n").await.ok();
+                    out.flush().await.ok();
                     drop(out);
                     ok(id, &json!("after-garbage"))
                 }
@@ -79,10 +79,10 @@ async fn serve() {
                 }
                 // No answer: exit closes pipe. Tests end here, not on `shutdown`'s kill, which
                 // loses this binary's coverage (written at exit).
-                "quit" => std::process::exit(0),
+                "quit" => quit(),
                 "get_next_event_batch" => {
                     let mut count = batch_counter.lock().await;
-                    *count += 1;
+                    *count = count.saturating_add(1);
                     // Six unusable answers (core changing event shape): stream must survive.
                     if (2..=7).contains(&*count) {
                         err(id, -32000, "no events for you")
@@ -98,8 +98,7 @@ async fn serve() {
                     } else {
                         // Blocks forever, like real long poll.
                         drop(count);
-                        std::future::pending::<()>().await;
-                        unreachable!("pending future never resolves")
+                        std::future::pending().await
                     }
                 }
                 _ => err(id, -32601, "method not found"),
@@ -107,9 +106,10 @@ async fn serve() {
 
             if let Some(response) = response {
                 let mut out = stdout.lock().await;
-                let _ = out.write_all(response.to_string().as_bytes()).await;
-                let _ = out.write_all(b"\n").await;
-                let _ = out.flush().await;
+                out.write_all(response.to_string().as_bytes()).await.ok();
+                out.write_all(b"\n").await.ok();
+                out.flush().await.ok();
+                drop(out);
             }
         });
     }

@@ -57,8 +57,12 @@ Page {
 
     /// Cover quick actions must not jump away from this.
     readonly property bool pausesQuickActions: page.busy
+    readonly property bool needsQuiet: page.busy
 
     backNavigation: !page.busy
+
+    // Over pictures (black, shaded): light, whatever ambience.
+    palette.colorScheme: page.video ? Theme.LightOnDark : Theme.colorScheme
 
     /// Connected; clock running.
     readonly property bool connected: page.call !== null && page.call.state === "connected"
@@ -134,16 +138,36 @@ Page {
         onTriggered: page.controlsShown = false
     }
 
-    onVideoChanged: {
-        if (!page.video) {
+    onVideoChanged: page.showUnlessWatching()
+    // Connection lost: said over still picture.
+    onConnectedChanged: page.showUnlessWatching()
+    function showUnlessWatching() {
+        if (!page.video || !page.connected) {
             page.controlsShown = true
+        }
+    }
+    /// Neither camera opens. Lines stay longer: says so.
+    readonly property bool cameraFailed: page.call !== null && page.call.camera_unavailable
+    onCameraFailedChanged: {
+        if (page.cameraFailed) {
+            page.touched()
+        }
+    }
+    /// Mic would not open: rest of call silent. Camera already on can go off, not back on.
+    readonly property bool microphoneFailed: page.call !== null && page.call.microphone_unavailable
+    onMicrophoneFailedChanged: {
+        if (page.microphoneFailed) {
+            page.touched()
         }
     }
 
     /// Touch: lines stay longer.
     function touched() {
         page.controlsShown = true
-        tuck.restart()
+        // Its own condition starts it.
+        if (tuck.running) {
+            tuck.restart()
+        }
     }
 
     /// Turn camera. `turning` set after `flip_camera`: call reports facing at once, so later
@@ -175,7 +199,7 @@ Page {
         if (!page.video) {
             return
         }
-        if (page.controlsShown) {
+        if (page.controlsShown && page.connected) {
             page.controlsShown = false
         } else {
             page.touched()
@@ -409,7 +433,8 @@ Page {
             left: parent.left
             right: parent.right
         }
-        height: who.y + who.height + statusLine.height + 2 * Theme.paddingLarge
+        height: (statusLine.visible ? statusLine.y : who.y + who.height)
+                + statusLine.height + 2 * Theme.paddingLarge
         visible: page.video && page.overlay
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.rgba("black", 0.6) }
@@ -424,7 +449,8 @@ Page {
             left: parent.left
             right: parent.right
         }
-        height: parent.height - switches.y + Theme.paddingLarge
+        height: parent.height + Theme.paddingLarge
+                - (deviceFailure.visible ? deviceFailure.y : switches.y)
         visible: page.video && page.overlay
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
@@ -453,7 +479,7 @@ Page {
             width: parent.width - clock.width - Theme.paddingLarge
             truncationMode: TruncationMode.Fade
             font.pixelSize: Theme.fontSizeLarge
-            color: Theme.primaryColor
+            color: page.palette.primaryColor
             // Their own name for themselves; emoji as Twemoji (Emoji.js).
             readonly property string plain: page.call ? page.call.peer_name : ""
             readonly property string pictured: Emoji.inText(name.plain, false, font.pixelSize,
@@ -467,11 +493,12 @@ Page {
             objectName: "callClock"
             anchors.right: parent.right
             font.pixelSize: Theme.fontSizeLarge
-            color: Theme.secondaryColor
+            color: page.palette.secondaryColor
             textFormat: Text.PlainText
             // Message-time form; over pictures, duration.
             text: page.video && page.connected ? page.elapsed()
-                                               : Qt.formatTime(new Date(page.now), "hh:mm")
+                                               : Format.formatDate(new Date(page.now),
+                                                                   Formatter.TimeValue)
         }
     }
 
@@ -480,7 +507,10 @@ Page {
         id: statusLine
         anchors {
             top: who.bottom
-            topMargin: Theme.itemSizeLarge
+            // Clear of own picture.
+            topMargin: Math.max(Theme.itemSizeLarge, ownPicture.cornered
+                                ? ownPicture.y + ownPicture.height + Theme.paddingLarge
+                                  - who.y - who.height : 0)
         }
         width: parent.width
         height: clockMetric.height
@@ -504,7 +534,7 @@ Page {
             wrapMode: Text.Wrap
             font.family: Theme.fontFamilyHeading
             font.pixelSize: page.connected ? Theme.fontSizeHuge : Theme.fontSizeLarge
-            color: Theme.highlightColor
+            color: page.palette.highlightColor
             // Markup only for own clock digits.
             textFormat: page.connected ? Text.StyledText : Text.PlainText
             text: page.connected ? page.elapsedMarkup() : page.describe()
@@ -528,6 +558,7 @@ Page {
             visible: page.inCall
             icon.source: "image://theme/icon-m-mic-mute"
             automaticCheck: false
+            enabled: page.call !== null && !page.microphoneFailed
             checked: page.call !== null && page.call.muted
             onClicked: {
                 page.touched()
@@ -555,13 +586,34 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
-            enabled: page.call !== null && !page.call.camera_unavailable
+            enabled: page.call !== null && !page.cameraFailed
+                     && (page.call.camera || !page.microphoneFailed)
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()
                 page.call.set_camera(!page.call.camera)
             }
         }
+    }
+
+    // Under switches; over pictures, above them.
+    Label {
+        id: deviceFailure
+        objectName: "deviceFailure"
+        visible: switches.visible && (page.microphoneFailed || page.cameraFailed)
+        x: Theme.horizontalPageMargin
+        width: parent.width - 2 * Theme.horizontalPageMargin
+        y: page.video ? switches.y - height - Theme.paddingLarge
+                      : switches.y + switches.height + Theme.paddingLarge
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        color: page.palette.highlightColor
+        text: page.microphoneFailed
+              //: On the call screen, when the microphone does not start: the other end hears
+              //: nothing for the rest of the call.
+              ? qsTr("Microphone unavailable. Please call again.")
+              //: Delta Chat's "chat_camera_unavailable". On the call screen, when the camera does not start.
+              : qsTr("Camera unavailable.")
     }
 
     // Decline left, answer right while ringing, as phone.

@@ -68,13 +68,20 @@ Item {
         "dclogin:"
     ]
 
+    /// Controls on camera picture: light, whatever ambience. No picture: on page, ambience's.
+    readonly property int controlScheme: camera.cameraStatus === Camera.ActiveStatus
+                                         ? Theme.LightOnDark : Theme.colorScheme
+
     /// Read or typed text, once worth acting on.
     function found(text) {
         if (root.done) {
             return
         }
         root.done = true
-        camera.stop()
+        // Out of sight it is unloaded: stop() would load it.
+        if (root.active) {
+            camera.stop()
+        }
         root.scanned(text)
     }
 
@@ -244,14 +251,31 @@ Item {
         if (root.active && !root.done) {
             root.cameraFailed = false
             root.chooseViewfinder()
+            if (letGo.running) {
+                letGo.stop()
+                camera.cameraState = Camera.UnloadedState
+            }
             camera.start()
             if (camera.cameraStatus !== Camera.ActiveStatus) {
                 startLimit.restart()
             }
         } else {
             startLimit.stop()
-            camera.stop()
+            // On an unloaded camera stop() would load it.
+            if (camera.cameraState === Camera.ActiveState) {
+                camera.stop()
+            }
+            letGo.restart()
         }
+    }
+
+    // Not only stopped (CapturePage `unloadCamera`), but once page slid away: unloading holds
+    // the slide up 0.1 s longer.
+    Timer {
+        id: letGo
+        objectName: "letGo"
+        interval: 1000
+        onTriggered: camera.cameraState = Camera.UnloadedState
     }
 
     /// Grab's long side = viewfinder's, else detail lost.
@@ -369,6 +393,7 @@ Item {
         IconButton {
             id: torchButton
             objectName: "torchButton"
+            palette.colorScheme: root.controlScheme
             anchors {
                 left: parent.left
                 leftMargin: Theme.horizontalPageMargin
@@ -383,6 +408,7 @@ Item {
         Button {
             id: typeLinkButton
             objectName: "typeLinkButton"
+            palette.colorScheme: root.controlScheme
             visible: root.offerLink
             anchors {
                 horizontalCenter: parent.horizontalCenter

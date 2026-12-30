@@ -1,11 +1,11 @@
-//! Message menu (#506): words in one order, emoji above, icons below, each as message allows.
-//! Emoji and icons are picked as words are: tap, or hold, slide, let go.
+//! Message menu (#506): one row of icons, each as message allows; face swaps it for emoji, dots
+//! for what doesn't fit. Picked by tap, or hold, slide, let go; resting on face or dots swaps.
 //!
 //! Finger comes from stub `ContextMenu`, modelled on Silica's; real one only on a phone.
 
-// Qt harness: `unsafe` `env::set_var` pre-Qt (`unused_unsafe`: unsafe only from edition
-// 2024), `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -17,8 +17,10 @@ const PROBE_QML: &str = r"
         width: 540
         height: 900
         property string raised: ''
+        QtObject { id: appWindow; property bool _dimScreen: false }
+        property real across: 540
         ListModel { id: rows }
-        Loader { id: list; width: 540; height: 900 }
+        Loader { id: list; width: parent.across; height: 3000 }
         // Press that opened menu, on a part of the row: picture, chip.
         Item {
             id: held
@@ -55,6 +57,8 @@ const PROBE_QML: &str = r"
             row(7, { text: 'seven', view_type: 'File', file_path: '/tmp/piirit-menu/b.pdf',
                      file_name: 'b.pdf', file_mime: 'application/pdf',
                      download_state: 'Available' })
+            row(8, { text: 'eight', is_outgoing: true, state: 26, file_path: '/tmp/piirit-menu/b.pdf',
+                     file_name: 'b.pdf', file_mime: 'application/pdf', view_type: 'File' })
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
             var view = list.item
@@ -65,6 +69,11 @@ const PROBE_QML: &str = r"
                     raised += name + ':' + a + (b === undefined ? '' : ':' + b) + ';'
                 }
             }
+            view.originalRequested.connect(log('original'))
+            view.resendRequested.connect(log('again'))
+            view.copyRequested.connect(log('copy'))
+            view.forwardRequested.connect(log('forward'))
+            view.editRequested.connect(log('edit'))
             view.replyRequested.connect(function(id) { log('reply')(id) })
             view.reactionRequested.connect(log('react'))
             view.reactionPickerRequested.connect(function(id) { log('more')(id) })
@@ -92,93 +101,108 @@ const PROBE_QML: &str = r"
             for (var i = 0; kids && i < kids.length; i++) { findAll(kids[i], name, out) }
             return out
         }
-        /// Menu of message `id` (ids are rows from the top).
+        /// Menu of message `id`.
         function menuOf(id) {
-            var found = findAll(list.item, 'messageRow', [])
-            var seen = found.filter(function(row, at) { return found.indexOf(row) === at })
-            seen.sort(function(a, b) { return a.y - b.y })
-            return seen[id - 1].menu
+            return findAll(list.item, 'messageRow', []).filter(function(row) {
+                var shown = findIn(row, 'messageDelegate')
+                return shown && shown.messageId === id
+            })[0].menu
         }
-        /// Entries shown, top to bottom; a strip's cells left to right in brackets.
-        function menuText(id) {
+        function setAcross(px) { across = px; return 'ok' }
+        function setChannel(on) { list.item.channel = on; return 'ok' }
+        function named(menu, step) {
+            return findAll(menu, step.split('/')[0], [])[+(step.split('/')[1] || 0)]
+        }
+        function cells(menu) {
+            var bar = findIn(menu, 'messageBar')
             var out = []
-            var entries = findIn(menuOf(id), 'reactionPicker').parent.children
-            for (var i = 0; i < entries.length; i++) {
-                var entry = entries[i]
-                if (!entry.visible) { continue }
-                if (entry.objectName === 'reactionPicker') {
-                    out.push('[' + entry.count + ' emoji]')
-                } else if (entry.objectName === 'actionRow') {
-                    var cells = []
-                    for (var k = 0; k < entry.children.length; k++) {
-                        if (/Item$/.test(entry.children[k].objectName)) {
-                            cells.push(entry.children[k])
-                        }
-                    }
-                    cells.sort(function(a, b) { return a.x - b.x })
-                    out.push('[' + cells.map(function(cell) {
-                        return ('' + cell.source).split('?file=').pop().split(/[?&]/)[0]
-                            .split('/').pop().replace('.svg', '')
-                    }).join(' ') + ']')
-                } else {
-                    out.push(entry.text)
+            for (var i = 0; i < bar.children.length; i++) {
+                if (bar.children[i].emoji !== undefined) { out.push(bar.children[i]) }
+            }
+            return out
+        }
+        /// Glyph's drawing, or emoji.
+        function drawing(cell) {
+            return cell.emoji || ('' + findIn(cell, 'cellIcon').source).split('?file=').pop()
+                .split(/[?&]/)[0].split('/').pop().replace('.svg', '')
+        }
+        /// Seen left to right; lit in brackets, one with lit mark but unlit ink or reverse as '!'.
+        function look(menu) {
+            var seen = cells(menu).filter(function(cell) { return cell.visible })
+            seen.sort(function(a, b) { return a.x - b.x })
+            return seen.map(function(cell) {
+                var lit = findIn(cell, 'cellMark').visible
+                var inked = ('' + findIn(cell, 'cellIcon').source).indexOf('80c0ff') > 0
+                return (!cell.emoji && lit !== inked ? '!' : '')
+                       + (lit ? '[' + drawing(cell) + ']' : drawing(cell))
+            }).join(' ')
+        }
+        function menuText(id) { return look(menuOf(id)) }
+        /// Rest timer runs out; 'still' if it was not running.
+        function rest(menu) {
+            var bar = findIn(menu, 'messageBar')
+            for (var i = 0; i < bar.data.length; i++) {
+                if (bar.data[i].objectName === 'restTimer') {
+                    if (!bar.data[i].running) { return 'still' }
+                    if (bar.data[i].interval < 200 || bar.data[i].repeat) { return 'interval' }
+                    bar.data[i].stop()
+                    bar.data[i].triggered()
+                    return 'swapped'
                 }
             }
-            return out.join(' ')
+            return 'missing'
         }
-        function tap(id, name, nth) {
+        function end(menu) { return raised + (menu.active ? ' open: ' + look(menu) : ' closed') }
+        /// Taps one after other; menu then: closed, or open and its look.
+        function tap(id, path) {
             raised = ''
             var menu = menuOf(id)
-            menu.tap(findAll(menu, name, [])[nth])
-            return raised
+            path.split(' ').forEach(function(step) { menu.tap(named(menu, step)) })
+            var ended = end(menu)
+            menu.close()
+            return ended
         }
-        /// Lit now: cell under finger by strip's mark, or not; menu's own bar; image cell's ink.
-        function lit(menu, cell) {
-            var strip = cell.parent
-            var bar = menu.highlightColor.a === 0 ? 'nobar' : 'bar'
-            if (strip.current === undefined) { return 'word ' + bar }
-            var mark = findIn(strip, 'stripMark')
-            var middle = cell.x + cell.width / 2
-            var on = mark.visible && mark.x < middle && middle < mark.x + mark.width
-                     && mark.width < 540 / 2
-            var inked = cell.source === undefined || ('' + cell.source).indexOf('80c0ff') > 0
-            return (on && inked ? 'cell ' : 'none ') + bar
-        }
-        /// Finger slid over `path` ('name' or 'name/nth'), let go on last: what lit on the way,
-        /// what was asked, cells lit after. `how`: 'held' since before menu opened, 'pressed' on
-        /// open menu, 'scrolled' held while list scrolled under it.
+        /// Finger slid over `path` (names, 'name/nth', '.' rests), let go on last: lit on the way,
+        /// what was asked, menu then. `how`: 'held' since before menu opened, 'pressed' on open
+        /// menu, 'scrolled' held while list scrolled under it.
         function slide(id, how, path) {
             raised = ''
             var menu = menuOf(id)
             var out = []
-            menu.hold(held)
+            if (how === 'pressed') { menu.unfold() } else { menu.hold(held) }
             menu._flickableMoved = how === 'scrolled'
             path.split(' ').forEach(function(step, at) {
-                var target = findAll(menu, step.split('/')[0], [])[+(step.split('/')[1] || 0)]
-                if (how === 'pressed' && at === 0) {
-                    menu.press(target)
-                } else {
-                    menu.moveTo(target)
+                if (step === '.') {
+                    out.push(rest(menu))
+                    return
                 }
-                out.push(lit(menu, target))
+                var target = named(menu, step)
+                if (how === 'pressed' && at === 0) { menu.press(target) } else { menu.moveTo(target) }
+                var lit = cells(menu).filter(function(cell) {
+                    return cell.visible && findIn(cell, 'cellMark').visible
+                })
+                out.push(lit.map(drawing).join('+') || 'none')
             })
             menu.letGo()
-            out.push(raised)
-            out.push(findIn(menu, 'actionRow').current + ','
-                     + findIn(menu, 'reactionPicker').current)
+            out.push(end(menu))
+            menu.close()
             return out.join('|')
         }
-        /// Finger `x` px into menu, at height of `name` strip, let go.
-        function letGoAt(id, name, x) {
+        /// Finger `x` px into bar, after `view` was tapped if named; let go.
+        function letGoAt(id, view, x) {
             raised = ''
             var menu = menuOf(id)
+            if (view) { menu.tap(findIn(menu, view)) }
+            var bar = findIn(menu, 'messageBar')
+            menu.press(bar)
             menu.mouseX = x
-            menu.pressed = true
-            menu.highlight(findIn(menu, name))
+            menu.positionChanged({ x: x, y: 5 })
             menu.letGo()
-            return raised
+            var ended = end(menu)
+            menu.close()
+            return ended
         }
-        /// Hold and let go without reaching an entry.
+        /// Hold and let go without reaching bar.
         function letGoNowhere(id) {
             raised = ''
             var menu = menuOf(id)
@@ -186,10 +210,11 @@ const PROBE_QML: &str = r"
             held.mouseX = 20
             held.positionChanged({ x: 20, y: 5 })
             menu.letGo()
-            return 'asked:' + raised
+            var ended = end(menu)
+            menu.close()
+            return ended
         }
-        /// Slid to bin, letting go went unheeded (list moved): bin stays lit. Then tap on first
-        /// icon.
+        /// Slid to bin, letting go went unheeded (list moved): bin stays lit. Then tap elsewhere.
         function tapAfterUnheeded(id) {
             raised = ''
             var menu = menuOf(id)
@@ -197,52 +222,367 @@ const PROBE_QML: &str = r"
             menu.moveTo(findIn(menu, 'deleteItem'))
             menu._flickableMoved = true
             menu.letGo()
-            menu.tap(findIn(menu, 'saveMessageItem'))
-            return raised
+            menu.tap(findIn(menu, 'replyItem'))
+            return end(menu)
         }
-        /// Finger off strip, no entry under it: bar fades from what it was.
-        function barAfterLeaving(id) {
+        /// Left showing emoji, opened again.
+        function openedAgain(id) {
             var menu = menuOf(id)
-            menu.hold(held)
-            menu.moveTo(findIn(menu, 'deleteItem'))
-            menu.leave()
-            return menu.highlightColor.a === 0 ? 'nobar' : 'bar'
+            menu.tap(findIn(menu, 'reactItem'))
+            var before = findIn(menu, 'messageBar').view
+            menu.close()
+            menu.unfold()
+            var after = look(menu)
+            menu.close()
+            return before + '|' + after
         }
-        /// Pin goes (send failed) under a resting finger: lit cell, and what letting go asks.
+        /// Showing what list then has no more: icons again. Wider list fits all; chat stops
+        /// taking reactions.
+        function viewGoes(id) {
+            var menu = menuOf(id)
+            across = 420
+            menu.tap(findIn(menu, 'moreItem'))
+            var before = findIn(menu, 'messageBar').view
+            across = 540
+            var wide = look(menu)
+            menu.close()
+            menu.tap(findIn(menu, 'reactItem'))
+            list.item.canReact = false
+            var bare = look(menu)
+            list.item.canReact = true
+            menu.close()
+            return before + '|' + wide + '|' + bare
+        }
+        /// Pin goes (send failed) under a finger on bin: lit, and what letting go asks.
         function pinGoes(id) {
             raised = ''
             var menu = menuOf(id)
             menu.hold(held)
             menu.moveTo(findIn(menu, 'deleteItem'))
             rows.setProperty(id - 1, 'state', 24)
-            var strip = findIn(menu, 'actionRow')
-            var lit = strip.current + '/' + strip.count
+            held.mouseX = held.mapFromItem(menu, 535, 0).x
+            held.positionChanged({ x: held.mouseX, y: held.mapFromItem(menu, 0, 5).y })
+            var lit = look(menu)
             menu.letGo()
-            return lit + ' ' + raised
+            rows.setProperty(id - 1, 'state', 26)
+            return lit + '|' + end(menu)
+        }
+        /// Each view's cells side by side, bar's end to end; 'x' where not. Sizes drawn.
+        function geometry(id) {
+            var menu = menuOf(id)
+            var bar = findIn(menu, 'messageBar')
+            var sizes = {}
+            var out = [];
+            ['', 'reactItem', 'moreItem'].forEach(function(view) {
+                if (view && !findIn(menu, view)) { return }
+                if (view) { menu.tap(findIn(menu, view)) }
+                var seen = cells(menu).filter(function(cell) { return cell.visible })
+                seen.sort(function(a, b) { return a.x - b.x })
+                var at = seen[0].x
+                var tight = true
+                seen.forEach(function(cell) {
+                    tight = tight && Math.abs(cell.x - at) < 0.01
+                    at = cell.x + cell.width
+                    var icon = findIn(cell, 'cellIcon')
+                    var glyph = findIn(cell, 'emojiImage')
+                    sizes[cell.emoji ? 'emoji' + glyph.width
+                          : (drawing(cell) === 'icon-m-add' ? 'plus' : 'icon') + icon.width] = true
+                })
+                out.push((tight && Math.abs(at - bar.width) < 0.01 ? '' : 'x')
+                         + Math.round(seen[0].x) + '+' + seen.length)
+                if (view) { menu.tap(findIn(menu, view)) }
+            })
+            menu.close()
+            return out.join(' ') + ' ' + Object.keys(sizes).sort().join(' ')
+        }
+        /// Message marked while its menu is open, window undimmed once menu unfolds; menu's own
+        /// ground and bar not drawn. Leaves menu open.
+        function openRow(id) {
+            var menu = menuOf(id)
+            var row = findAll(list.item, 'messageRow', []).filter(function(one) {
+                return one.menu === menu
+            })[0]
+            var before = findIn(row, 'messageDelegate').isHeld
+            row.openMenu()
+            appWindow._dimScreen = true
+            menu.unfold()
+            return before + ' ' + findIn(row, 'messageDelegate').isHeld + ' '
+                   + appWindow._dimScreen + ' ' + menu.backgroundColor.a + ' '
+                   + menu.highlightColor.a
+        }
+        function bubbleGround(id) {
+            return findIn(menuOf(id).parent, 'bubble').color.a.toFixed(2)
         }
     }
 ";
 
+/// List's width (stub `itemSizeSmall` 60: 420 fits 7, 540 fits 9), message, row, why.
+const LOOKS: [(i32, i32, &str, &str); 12] = [
+    (
+        540,
+        1,
+        "react reply forward copy bookmark pin icon-m-delete",
+        "someone's text",
+    ),
+    (
+        540,
+        2,
+        "react reply forward edit copy bookmark pin icon-m-delete",
+        "own text",
+    ),
+    (
+        540,
+        3,
+        "react reply forward bookmark icon-m-downloads pin icon-m-delete",
+        "a picture",
+    ),
+    (
+        540,
+        4,
+        "react send-again reply forward edit copy bookmark icon-m-delete",
+        "core refuses to pin a message that failed to send",
+    ),
+    (
+        540,
+        5,
+        "react reply forward copy bookmark-on pin-on icon-m-delete",
+        "saved and pinned",
+    ),
+    (540, 6, "copy icon-m-delete", "a core notice"),
+    (
+        540,
+        7,
+        "react reply copy icon-m-downloads pin icon-m-delete",
+        "a file not here yet",
+    ),
+    (
+        540,
+        8,
+        "react reply forward edit copy bookmark icon-m-downloads pin icon-m-delete",
+        "nine fit",
+    ),
+    (
+        420,
+        1,
+        "react reply forward copy bookmark pin icon-m-delete",
+        "seven fit",
+    ),
+    (
+        420,
+        2,
+        "react reply forward edit copy icon-m-delete more",
+        "eight don't: bin stays",
+    ),
+    (
+        420,
+        8,
+        "react reply forward edit copy icon-m-delete more",
+        "nine don't",
+    ),
+    (
+        180,
+        8,
+        "react reply forward icon-m-delete more",
+        "never under five",
+    ),
+];
+
+/// Views in turn: first cell's x + cells; then sizes: icon sheet 64 with glyph 44, "+" 48 of 64.
+const GEOMETRY: [(i32, i32, &str); 3] = [
+    (540, 8, "0+9 0+8 emoji44 icon64 plus59"),
+    (420, 8, "0+7 0+7 180+4 emoji44 icon64 plus59"),
+    (540, 6, "0+2 icon64"),
+];
+
+/// Width, message, taps, what came of it.
+const TAPS: [(i32, i32, &str, &str); 24] = [
+    (540, 1, "replyItem", "reply:1; closed"),
+    (540, 1, "forwardItem", "forward:1; closed"),
+    (540, 1, "copyItem", "copy:one; closed"),
+    (540, 2, "editItem", "edit:2:two; closed"),
+    (540, 4, "resendItem", "again:4; closed"),
+    (540, 1, "saveMessageItem", "keep:1; closed"),
+    (540, 5, "unsaveMessageItem", "unkeep:5; closed"),
+    (
+        540,
+        3,
+        "saveItem",
+        "file:file:///tmp/piirit-menu/a b.jpg:sea.jpg; closed",
+    ),
+    (540, 1, "pinItem", "pin:1:true; closed"),
+    (540, 5, "unpinItem", "pin:5:false; closed"),
+    (540, 2, "deleteItem", "delete:2:true; closed"),
+    (
+        540,
+        1,
+        "reactItem",
+        " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
+    ),
+    (
+        420,
+        1,
+        "reactItem reactItem",
+        " open: react reply forward copy bookmark pin icon-m-delete",
+    ),
+    (540, 1, "reactItem reactionOption/1", "react:1:❤️; closed"),
+    (540, 1, "reactItem reactionOption/5", "react:1:🙏; closed"),
+    (420, 1, "reactItem reactionOption/4", "react:1:😢; closed"),
+    (540, 1, "reactItem reactionMore", "more:1; closed"),
+    (
+        420,
+        8,
+        "moreItem",
+        " open: bookmark icon-m-downloads pin [more]",
+    ),
+    (
+        420,
+        8,
+        "moreItem moreItem",
+        " open: react reply forward edit copy icon-m-delete more",
+    ),
+    (420, 8, "moreItem saveMessageItem", "keep:8; closed"),
+    (
+        420,
+        8,
+        "moreItem saveItem",
+        "file:file:///tmp/piirit-menu/b.pdf:b.pdf; closed",
+    ),
+    (420, 8, "moreItem pinItem", "pin:8:true; closed"),
+    (420, 8, "deleteItem", "delete:8:true; closed"),
+    (
+        420,
+        8,
+        "moreItem moreItem reactItem",
+        " open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+    ),
+];
+
+/// Message, how, way, lit on it and end, why. 420 px wide.
+const SLIDES: [(i32, &str, &str, &str, &str); 13] = [
+    (
+        1,
+        "held",
+        "replyItem copyItem deleteItem",
+        "reply|copy|icon-m-delete|delete:1:false; closed",
+        "slide along the icons",
+    ),
+    (
+        1,
+        "held",
+        "deleteItem replyItem",
+        "icon-m-delete|reply|reply:1; closed",
+        "slide back",
+    ),
+    (
+        1,
+        "pressed",
+        "replyItem deleteItem",
+        "reply|icon-m-delete|delete:1:false; closed",
+        "press on the open menu, slide",
+    ),
+    (
+        1,
+        "scrolled",
+        "replyItem deleteItem",
+        "none|icon-m-delete|delete:1:false; closed",
+        "slide sideways only, after the list scrolled to fit the menu",
+    ),
+    (
+        5,
+        "scrolled",
+        "deleteItem deleteItem",
+        "none|none| open: react reply forward copy bookmark-on pin-on icon-m-delete",
+        "a finger that rests while the list scrolls picks nothing",
+    ),
+    (
+        1,
+        "held",
+        "reactItem . reactionOption/2",
+        "react|swapped|react+😂|react:1:😂; closed",
+        "rest on the face, slide to an emoji",
+    ),
+    (
+        1,
+        "held",
+        "reactItem . reactionMore",
+        "react|swapped|react+icon-m-add|more:1; closed",
+        "rest on the face, slide to +",
+    ),
+    (
+        1,
+        "held",
+        "reactItem .",
+        "react|swapped| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "letting go on the face after a rest swaps back",
+    ),
+    (
+        1,
+        "held",
+        "reactItem . .",
+        "react|swapped|still| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "one rest swaps more than once",
+    ),
+    (
+        1,
+        "held",
+        "reactItem . reactionOption/0 reactItem . replyItem",
+        "react|swapped|react+👍|react|swapped|reply|reply:1; closed",
+        "rest again to go back",
+    ),
+    (
+        1,
+        "held",
+        "reactItem",
+        "react| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "let go on the face before it swapped",
+    ),
+    (
+        1,
+        "held",
+        "reactItem replyItem .",
+        "react|reply|still|reply:1; closed",
+        "passing over the face swaps",
+    ),
+    (
+        8,
+        "held",
+        "moreItem . saveItem",
+        "more|swapped|icon-m-downloads+more|file:file:///tmp/piirit-menu/b.pdf:b.pdf; closed",
+        "rest on the dots, slide to a hidden icon",
+    ),
+];
+
+/// Width, view tapped open, finger's x, end. Message 8.
+const EDGES: [(i32, &str, i32, &str); 5] = [
+    (540, "", -5, " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add"),
+    (540, "", 545, "delete:8:true; closed"),
+    (
+        420,
+        "moreItem",
+        100,
+        " open: bookmark icon-m-downloads pin [more]",
+    ),
+    (420, "moreItem", 185, "keep:8; closed"),
+    (420, "reactItem", 425, "more:8; closed"),
+];
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            QString::from_qvariant((*engine_ptr).invoke_method(
+            QString::from_qvariant(engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             ))
@@ -251,245 +591,167 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
     }
 
     let mut plan = common::Plan::default();
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = QString::from(common::component_url("ConversationList.qml"));
         common::record(&recorded, "load", call!("load", url));
     });
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
-        for (label, id) in [
-            ("theirs", 1),
-            ("own", 2),
-            ("picture", 3),
-            ("failed", 4),
-            ("saved-pinned", 5),
-            ("notice", 6),
-            ("file", 7),
-        ] {
-            common::record(&recorded, label, call!("menuText", id));
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
+        for (width, id, _, _) in LOOKS {
+            call!("setAcross", width);
+            common::record(&recorded, &format!("{width}/{id}"), call!("menuText", id));
         }
-        for (label, id, name, nth) in [
-            ("tap-emoji", 1, "reactionOption", 1),
-            ("tap-more", 1, "reactionMore", 0),
-            ("tap-reply", 1, "replyItem", 0),
-            ("tap-keep", 1, "saveMessageItem", 0),
-            ("tap-unkeep", 5, "unsaveMessageItem", 0),
-            ("tap-file", 3, "saveItem", 0),
-            ("tap-pin", 1, "pinItem", 0),
-            ("tap-unpin", 5, "unpinItem", 0),
-            ("tap-delete", 1, "deleteItem", 0),
-            ("tap-delete-own", 2, "deleteItem", 0),
-        ] {
-            common::record(&recorded, label, call!("tap", id, QString::from(name), nth));
-        }
-        for (label, id, how, path) in [
-            (
-                "slide-emoji",
-                1,
-                "held",
-                "reactionOption/0 reactionOption/5",
-            ),
-            ("slide-more", 1, "held", "reactionOption/0 reactionMore"),
-            (
-                "slide-pressed",
-                1,
-                "pressed",
-                "saveMessageItem pinItem deleteItem",
-            ),
-            (
-                "slide-scrolled",
-                1,
-                "scrolled",
-                "saveMessageItem pinItem deleteItem",
-            ),
-            ("rest-scrolled", 5, "scrolled", "deleteItem deleteItem"),
-            (
-                "slide-icons",
-                3,
-                "held",
-                "saveMessageItem saveItem pinItem deleteItem",
-            ),
-            ("slide-back", 3, "held", "deleteItem saveMessageItem"),
-            (
-                "slide-through",
-                1,
-                "held",
-                "reactionOption/3 replyItem deleteItem",
-            ),
-            (
-                "slide-word",
-                1,
-                "held",
-                "deleteItem reactionOption/2 replyItem",
-            ),
-        ] {
+        for (width, id, _) in GEOMETRY {
+            call!("setAcross", width);
             common::record(
                 &recorded,
-                label,
-                call!("slide", id, QString::from(how), QString::from(path)),
+                &format!("{width}/{id} cells"),
+                call!("geometry", id),
             );
         }
-        for (label, name, x) in [
-            ("edge-emoji-left", "reactionPicker", 0),
-            ("edge-emoji-right", "reactionPicker", 539),
-            ("edge-icon-left", "actionRow", 0),
-            ("edge-icon-right", "actionRow", 539),
-        ] {
+        for (width, id, path, _) in TAPS {
+            call!("setAcross", width);
             common::record(
                 &recorded,
-                label,
-                call!("letGoAt", 1, QString::from(name), x),
+                &format!("{id} {path}"),
+                call!("tap", id, QString::from(path)),
             );
         }
-        common::record(&recorded, "nowhere", call!("letGoNowhere", 1));
+        for (id, how, path, _, _) in SLIDES {
+            call!("setAcross", 420);
+            let ended = call!("slide", id, QString::from(how), QString::from(path));
+            common::record(&recorded, &format!("{how} {path}"), ended);
+        }
+        for (width, view, x, _) in EDGES {
+            call!("setAcross", width);
+            let ended = call!("letGoAt", 8, QString::from(view), x);
+            common::record(&recorded, &format!("{view}@{x}"), ended);
+        }
+        call!("setAcross", 540);
+        for (name, id) in [
+            ("letGoNowhere", 1),
+            ("tapAfterUnheeded", 1),
+            ("openedAgain", 1),
+            ("pinGoes", 2),
+            ("viewGoes", 8),
+        ] {
+            common::record(&recorded, name, call!(name, id));
+        }
+        call!("setChannel", true);
         common::record(
             &recorded,
-            "tap-after-hold",
-            call!("tap", 1, QString::from("deleteItem"), 0),
+            "channel",
+            call!("tap", 1, QString::from("reactItem")),
         );
-        for (label, name, id) in [
-            ("tap-after-unheeded", "tapAfterUnheeded", 1),
-            ("bar-after-leaving", "barAfterLeaving", 1),
-            ("pin-goes", "pinGoes", 2),
-        ] {
-            common::record(&recorded, label, call!(name, id));
+        call!("setChannel", false);
+        common::record(&recorded, "openRow", call!("openRow", 1));
+    });
+    let recorded = Rc::clone(&steps);
+    plan.until(1, 30, move |last| {
+        let ground = call!("bubbleGround", 1);
+        let done = last || ground.to_string() == "0.60";
+        if done {
+            common::record(&recorded, "bubble", ground);
+            engine_handle.quit();
         }
-        (*engine_ptr).quit();
+        done
     });
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
     let context = format!("steps: {steps:?}");
-    for (label, expected, why) in [
-        ("load", "ok", "the list did not load"),
-        (
-            "theirs",
-            "[7 emoji] Reply Forward Copy [bookmark pin icon-m-delete]",
-            "someone's text message",
-        ),
-        (
-            "own",
-            "[7 emoji] Reply Forward Edit Copy [bookmark pin icon-m-delete]",
-            "own text message",
-        ),
-        (
-            "picture",
-            "[7 emoji] Reply Forward [bookmark icon-m-downloads pin icon-m-delete]",
-            "a picture is kept from its menu, as any file",
-        ),
-        (
-            "failed",
-            "[7 emoji] Reply Forward Edit Copy Send again [bookmark icon-m-delete]",
-            "core refuses to pin a message that failed to send",
-        ),
-        (
-            "saved-pinned",
-            "[7 emoji] Reply Forward Copy [bookmark-on pin-on icon-m-delete]",
-            "saved and pinned show filled",
-        ),
-        ("notice", "Copy [icon-m-delete]", "a core notice"),
-        (
-            "file",
-            "[7 emoji] Reply Forward Copy Open Download \
-             [bookmark icon-m-downloads pin icon-m-delete]",
-            "a file",
-        ),
-        ("tap-emoji", "react:1:❤️;", "tap on an emoji"),
-        ("tap-more", "more:1;", "tap on +"),
-        ("tap-reply", "reply:1;", "tap on a word"),
-        ("tap-keep", "keep:1;", "tap on the bookmark"),
-        ("tap-unkeep", "unkeep:5;", "tap on the filled bookmark"),
-        (
-            "tap-file",
-            "file:file:///tmp/piirit-menu/a b.jpg:sea.jpg;",
-            "tap on the tray",
-        ),
-        ("tap-pin", "pin:1:true;", "tap on the pin"),
-        ("tap-unpin", "pin:5:false;", "tap on the filled pin"),
-        ("tap-delete", "delete:1:false;", "tap on the bin"),
-        (
-            "tap-delete-own",
-            "delete:2:true;",
-            "tap on the bin, own message",
-        ),
-        (
-            "slide-emoji",
-            "cell nobar|cell nobar|react:1:🙏;|-1,-1",
-            "slide along the emoji",
-        ),
-        (
-            "slide-more",
-            "cell nobar|cell nobar|more:1;|-1,-1",
-            "slide to +",
-        ),
-        (
-            "slide-pressed",
-            "cell nobar|cell nobar|cell nobar|delete:1:false;|-1,-1",
-            "press on an icon of the open menu, slide to another",
-        ),
-        (
-            "slide-scrolled",
-            "none nobar|cell nobar|cell nobar|delete:1:false;|-1,-1",
-            "slide sideways only, after the list scrolled to fit the menu",
-        ),
-        (
-            "rest-scrolled",
-            "none nobar|none nobar||-1,-1",
-            "a finger that rests while the list scrolls picks nothing",
-        ),
-        (
-            "slide-icons",
-            "cell nobar|cell nobar|cell nobar|cell nobar|delete:3:false;|-1,-1",
-            "slide along the icons",
-        ),
-        (
-            "slide-back",
-            "cell nobar|cell nobar|keep:3;|-1,-1",
-            "slide back along the icons",
-        ),
-        (
-            "slide-through",
-            "cell nobar|word bar|cell nobar|delete:1:false;|-1,-1",
-            "slide from emoji over a word to an icon",
-        ),
-        (
-            "slide-word",
-            "cell nobar|cell nobar|word bar|reply:1;|-1,-1",
-            "slide over strips to a word",
-        ),
-        // Words take whole width; so do strips.
-        ("edge-emoji-left", "react:1:👍;", "left of the emoji"),
-        ("edge-emoji-right", "more:1;", "right of +"),
-        ("edge-icon-left", "keep:1;", "left of the icons"),
-        ("edge-icon-right", "delete:1:false;", "right of the icons"),
-        ("nowhere", "asked:", "let go short of the menu"),
-        (
-            "tap-after-hold",
-            "delete:1:false;",
-            "tap on the menu a hold left open",
-        ),
-        (
-            "tap-after-unheeded",
-            "keep:1;",
-            "a tap runs the cell lit before, not the one tapped",
-        ),
-        (
-            "bar-after-leaving",
-            "nobar",
-            "menu's bar flashes as the finger leaves a strip",
-        ),
-        (
-            "pin-goes",
-            "1/2 delete:2:true;",
-            "an icon that goes under a resting finger leaves another action lit than is run",
-        ),
-    ] {
+    let expect = |label: &str, expected: &str, why: &str| {
         assert_eq!(
             common::value_of(&steps, label),
             expected,
             "{label}: {why}. {context}"
         );
+    };
+    expect("load", "ok", "the list did not load");
+    for (width, id, expected, why) in LOOKS {
+        expect(&format!("{width}/{id}"), expected, why);
     }
+    for (width, id, expected) in GEOMETRY {
+        let label = format!("{width}/{id} cells");
+        expect(
+            &label,
+            expected,
+            "cells leave gaps, or glyphs differ in size",
+        );
+    }
+    for (_, id, path, expected) in TAPS {
+        expect(
+            &format!("{id} {path}"),
+            expected,
+            "tapped one after the other",
+        );
+    }
+    for (_, how, path, expected, why) in SLIDES {
+        expect(&format!("{how} {path}"), expected, why);
+    }
+    for (_, view, x, expected) in EDGES {
+        expect(
+            &format!("{view}@{x}"),
+            expected,
+            "let go at the bar's edge, or on its blank part",
+        );
+    }
+    for (label, expected, why) in [
+        ("letGoNowhere", " open: react reply forward copy bookmark pin icon-m-delete",
+         "let go short of the bar"),
+        ("tapAfterUnheeded", "reply:1; closed", "a tap runs the cell lit before, not the one tapped"),
+        ("openedAgain", "reactions|react reply forward copy bookmark pin icon-m-delete",
+         "a menu opens as it was left"),
+        ("pinGoes",
+         "react send-again reply forward edit copy bookmark [icon-m-delete]|delete:2:true; closed",
+         "another icon is lit than is run once one goes under the finger"),
+        (
+            "viewGoes",
+            "rest|react reply forward edit copy bookmark icon-m-downloads pin icon-m-delete|\
+             reply forward edit copy bookmark icon-m-downloads pin icon-m-delete",
+            "a view stays with nothing in it",
+        ),
+        (
+            "openRow",
+            "false true false 0 0",
+            "the message is not marked, the chat is dimmed, or Silica's own colours show",
+        ),
+        ("bubble", "0.60", "the bubble does not show its mark"),
+        ("channel", " open: [react] 👍 👎 ❤️ 😂 🙁", "a channel takes five reactions, no others"),
+    ] {
+        expect(label, expected, why);
+    }
+
+    // Own drawings as big as stock ones and emoji beside them: longer side 44 of 64.
+    let art = common::art_dir().join("menu");
+    let mut drawn = 0;
+    for entry in std::fs::read_dir(&art).expect("own menu icons") {
+        let file = entry.expect("own menu icon").path();
+        let side = longer_side(&file.to_string_lossy());
+        assert!(
+            (43..=46).contains(&side),
+            "{}: {side} of 64",
+            file.display()
+        );
+        drawn += 1;
+    }
+    assert_eq!(drawn, 14, "not every own menu icon was measured");
+}
+
+/// Longer side of what is drawn (red on black).
+fn longer_side(file: &str) -> u32 {
+    let image = QImage::load_from_file(QString::from(file));
+    let size = image.size();
+    assert_eq!((size.width, size.height), (64, 64), "{file}");
+    let inked: Vec<(u32, u32)> = (0..64)
+        .flat_map(|y| (0..64).map(move |x| (x, y)))
+        .filter(|&(x, y)| image.get_pixel_color(x, y).get_rgba().0 > 40)
+        .collect();
+    let extent = |of: fn(&(u32, u32)) -> u32| {
+        let least = inked.iter().map(of).min().expect("something drawn");
+        inked.iter().map(of).max().expect("something drawn") - least + 1
+    };
+    extent(|at| at.0).max(extent(|at| at.1))
 }

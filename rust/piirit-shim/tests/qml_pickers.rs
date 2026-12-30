@@ -4,8 +4,7 @@
 //! one button, not the conversation. Checked: each reports path on `picked`, nothing when
 //! left without choice. Silica types existing is a device question.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -47,44 +46,42 @@ const PICKERS: [(&str, &str); 3] = [
 #[test]
 fn each_picker_reports_the_file_that_was_chosen() {
     // No core: pages talk only to caller.
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut heard: Vec<(&str, String)> = Vec::new();
-    let heard_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(heard);
+    let engine_handle = engine.handle();
+    let heard = common::Shared::cell(Vec::<(&str, String)>::new());
+    let heard_handle = heard.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         for (page, path) in PICKERS {
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 "pick".into(),
                 &[
                     QVariant::from(QString::from(common::page_url(page))),
                     QVariant::from(QString::from(path)),
                 ],
             );
-            (*heard_ptr).push((
+            heard_handle.push((
                 page,
                 QString::from_qvariant(result)
                     .map(|value| value.to_string())
                     .unwrap_or_default(),
             ));
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let heard = heard.take();
 
     assert_eq!(
         heard.len(),

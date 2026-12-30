@@ -25,6 +25,7 @@ use std::sync::Mutex;
 
 #[path = "../piirit-video/build_reuse.rs"]
 mod reuse;
+use reuse::Failed;
 
 /// Lib file name stem; `src/lib.rs` adds CPU level and `.so`.
 const LIB: &str = "libpiirit-speech";
@@ -33,7 +34,7 @@ const GLUE: &str = "csrc/speech.cpp";
 const VAD_MODEL: &str = "ggml-silero-v5.1.2.bin";
 /// Only these leave the lib.
 const EXPORTS: &str =
-    "{ global: piirit_speech_load; piirit_speech_free; piirit_speech_run; local: *; };\n";
+    "{ global: piirit_speech_load; piirit_speech_free; piirit_speech_run_held; local: *; };\n";
 
 /// ggml base, registry, CPU backend: C, C++.
 const GGML_C: [&str; 5] = [
@@ -68,37 +69,40 @@ const GGML_CXX: [&str; 20] = [
 /// whisper.cpp; ANE file is an empty stub off Apple, still referenced.
 const WHISPER_CXX: [&str; 2] = ["src/whisper.cpp", "src/aneforge/whisper-aneforge.cpp"];
 
-fn main() {
-    let manifest = PathBuf::from(env("CARGO_MANIFEST_DIR"));
+fn main() -> Result<(), Failed> {
+    let manifest = PathBuf::from(env("CARGO_MANIFEST_DIR")?);
     let src = manifest.join("../../third_party/whisper.cpp");
-    assert!(
-        src.join("include/whisper.h").is_file(),
-        "{} is empty. whisper.cpp is a git submodule: run\n    \
-         git submodule update --init --depth 1\nfrom the repository root.",
-        src.display()
-    );
+    if !src.join("include/whisper.h").is_file() {
+        return Err(Failed(format!(
+            "{} is empty. whisper.cpp is a git submodule: run\n    \
+             git submodule update --init --depth 1\nfrom the repository root.",
+            src.display()
+        )));
+    }
     println!("cargo:rerun-if-changed={}", src.display());
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../piirit-video/build_reuse.rs");
     println!("cargo:rerun-if-changed=csrc");
     println!("cargo:rerun-if-env-changed=PIIRIT_MAKE_JOBS");
+    println!("cargo:rerun-if-env-changed=PIIRIT_WERROR");
     let vad = manifest.join("../../vendor/silero-vad").join(VAD_MODEL);
     println!("cargo:rerun-if-changed={}", vad.display());
 
-    let out = PathBuf::from(env("OUT_DIR"));
-    let arch = env("CARGO_CFG_TARGET_ARCH");
+    let out = PathBuf::from(env("OUT_DIR")?);
+    let arch = env("CARGO_CFG_TARGET_ARCH")?;
     let tools = Tools::from_env();
     let libs = out.join("speech");
-    std::fs::create_dir_all(&libs).unwrap_or_else(|err| panic!("mkdir {}: {err}", libs.display()));
+    std::fs::create_dir_all(&libs)
+        .map_err(|err| Failed(format!("mkdir {}: {err}", libs.display())))?;
     std::fs::copy(&vad, libs.join(VAD_MODEL))
-        .unwrap_or_else(|err| panic!("copy {}: {err}", vad.display()));
+        .map_err(|err| Failed(format!("copy {}: {err}", vad.display())))?;
     let exports = out.join("speech.map");
     std::fs::write(&exports, EXPORTS)
-        .unwrap_or_else(|err| panic!("write {}: {err}", exports.display()));
+        .map_err(|err| Failed(format!("write {}: {err}", exports.display())))?;
 
     let mut database = Vec::new();
     for (suffix, level) in levels(&arch) {
-        let archive = build_whisper(&src, &out, &tools, (&arch, suffix, level));
+        let archive = build_whisper(&src, &out, &tools, (&arch, suffix, level))?;
         let glue = manifest.join(GLUE);
         let glue_flags = glue_flags(&src, level);
         let object = out.join(format!("speech{suffix}.o"));
@@ -109,7 +113,7 @@ fn main() {
             .arg(&glue)
             .arg("-o")
             .arg(&object);
-        run(&mut compile, "the speech glue's build");
+        run(&mut compile, "the speech glue's build")?;
         if database.is_empty() {
             database.push((
                 glue.clone(),
@@ -128,13 +132,14 @@ fn main() {
             .args(tools.filesystem_lib())
             .args(["-ldl", "-lm", "-o"])
             .arg(&library);
-        run(&mut link, "the speech engine's link");
+        run(&mut link, "the speech engine's link")?;
     }
-    write_compile_commands(&database, &manifest, &out);
+    write_compile_commands(&database, &manifest, &out)?;
     println!("cargo:rustc-env=PIIRIT_SPEECH_LIBS={}", libs.display());
-    if let Some(profile) = profile_dir(&out) {
-        install(&libs, &profile.join("speech"));
+    if let Some(profile) = reuse::profile_dir(&out) {
+        install(&libs, &profile.join("speech"))?;
     }
+    Ok(())
 }
 
 /// Lib per CPU level: name suffix, flags. aarch64: 8.0 (Xperia 10 II; `OnePlus` 6, no
@@ -225,18 +230,18 @@ fn build_whisper(
     out: &Path,
     tools: &Tools,
     (arch, suffix, level): (&str, &str, &[&str]),
-) -> PathBuf {
+) -> Result<PathBuf, Failed> {
     let dir = out.join(format!("whisper{suffix}"));
     let objects = dir.join("objects");
     let archive = dir.join("libwhisper.a");
     std::fs::create_dir_all(&objects)
-        .unwrap_or_else(|err| panic!("mkdir {}: {err}", objects.display()));
-    let (generated, whisper_version) = version_header(src, &dir);
+        .map_err(|err| Failed(format!("mkdir {}: {err}", objects.display())))?;
+    let (generated, whisper_version) = version_header(src, &dir)?;
 
     let mut units = Vec::new();
     let mut names = Vec::new();
     let defines = (generated.as_path(), whisper_version.as_str());
-    for (tool, flags, file) in sources(src, tools, (arch, level), defines) {
+    for (tool, flags, file) in sources(src, tools, (arch, level), defines)? {
         let name = format!("{}.o", file.replace('/', "_"));
         let mut command = tool.to_command();
         command
@@ -263,57 +268,60 @@ fn build_whisper(
             .as_deref()
             .is_some_and(|inputs| reuse::is_current(&dir, inputs))
     {
-        return archive;
+        return Ok(archive);
     }
-    reuse::forget(&dir);
-    compile_all(units, tools.jobs);
+    reuse::forget(&dir)?;
+    compile_all(units, tools.jobs)?;
     if archive.is_file() {
         std::fs::remove_file(&archive)
-            .unwrap_or_else(|err| panic!("remove {}: {err}", archive.display()));
+            .map_err(|err| Failed(format!("remove {}: {err}", archive.display())))?;
     }
-    run(&mut pack, "whisper.cpp's archive");
+    run(&mut pack, "whisper.cpp's archive")?;
     if let Some(inputs) = inputs {
-        reuse::record(&dir, &inputs);
+        reuse::record(&dir, &inputs)?;
     }
-    archive
+    Ok(archive)
 }
 
 /// `ggml-version.h`, which ggml's `CMake` generates, in `dir/include`; returns that dir
 /// and whisper.cpp's version.
-fn version_header(src: &Path, dir: &Path) -> (PathBuf, String) {
-    let version = |cmake: &str, name: &str| {
+fn version_header(src: &Path, dir: &Path) -> Result<(PathBuf, String), Failed> {
+    let version = |cmake: &str, name: &str| -> Result<String, Failed> {
         let text = std::fs::read_to_string(src.join(cmake))
-            .unwrap_or_else(|err| panic!("read {cmake}: {err}"));
-        ["MAJOR", "MINOR", "PATCH"]
+            .map_err(|err| Failed(format!("read {cmake}: {err}")))?;
+        let parts = ["MAJOR", "MINOR", "PATCH"]
             .iter()
             .map(|part| {
                 let key = format!("set({name}_VERSION_{part} ");
                 text.lines()
                     .find_map(|line| line.trim().strip_prefix(&key))
                     .and_then(|rest| rest.strip_suffix(')'))
-                    .unwrap_or_else(|| panic!("no {name}_VERSION_{part} in {cmake}"))
-                    .to_owned()
+                    .map(str::to_owned)
+                    .ok_or_else(|| Failed(format!("no {name}_VERSION_{part} in {cmake}")))
             })
-            .collect::<Vec<_>>()
-            .join(".")
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(parts.join("."))
     };
     let commit = reuse::commit(src)
         .and_then(|commit| commit.get(..7).map(str::to_owned))
         .unwrap_or_else(|| "unknown".to_owned());
     let generated = dir.join("include");
     std::fs::create_dir_all(&generated)
-        .unwrap_or_else(|err| panic!("mkdir {}: {err}", generated.display()));
+        .map_err(|err| Failed(format!("mkdir {}: {err}", generated.display())))?;
     let header = generated.join("ggml-version.h");
     std::fs::write(
         &header,
         format!(
             "#pragma once\n#define GGML_VERSION \"{}\"\n#define GGML_COMMIT \"{commit}\"\n",
-            version("ggml/CMakeLists.txt", "GGML")
+            version("ggml/CMakeLists.txt", "GGML")?
         ),
     )
-    .unwrap_or_else(|err| panic!("write {}: {err}", header.display()));
-    (generated, version("CMakeLists.txt", "WHISPER"))
+    .map_err(|err| Failed(format!("write {}: {err}", header.display())))?;
+    Ok((generated, version("CMakeLists.txt", "WHISPER")?))
 }
+
+/// Compiler, flags, file.
+type Source<'a> = (&'a cc::Tool, Vec<String>, String);
 
 /// Every source with compiler and flags, as whisper.cpp's `CMake` would build it.
 fn sources<'a>(
@@ -321,7 +329,7 @@ fn sources<'a>(
     tools: &'a Tools,
     (arch, level): (&str, &[&str]),
     (generated, whisper_version): (&Path, &str),
-) -> Vec<(&'a cc::Tool, Vec<String>, String)> {
+) -> Result<Vec<Source<'a>>, Failed> {
     let include = |path: &str| format!("-I{}", src.join(path).display());
     let common = |flags: &[String], standard: &str| -> Vec<String> {
         let mut all = flags.to_vec();
@@ -354,7 +362,7 @@ fn sources<'a>(
     let arch_dir = match arch {
         "aarch64" | "arm" => "arm",
         "x86_64" | "x86" => "x86",
-        other => panic!("no ggml CPU code picked for {other}"),
+        other => return Err(Failed(format!("no ggml CPU code picked for {other}"))),
     };
 
     let mut c_flags = common(&tools.cflags, "-std=c11");
@@ -378,27 +386,38 @@ fn sources<'a>(
     let whisper = WHISPER_CXX
         .iter()
         .map(|&file| (&tools.cxx, whisper_flags.clone(), file.to_owned()));
-    c.chain(cxx).chain(whisper).collect()
+    Ok(c.chain(cxx).chain(whisper).collect())
 }
 
 /// Runs compile commands, `jobs` at a time.
-fn compile_all(units: Vec<Command>, jobs: usize) {
+fn compile_all(units: Vec<Command>, jobs: usize) -> Result<(), Failed> {
     let next = AtomicUsize::new(0);
     let units: Vec<Mutex<Command>> = units.into_iter().map(Mutex::new).collect();
+    let work = || {
+        while let Some(unit) = units.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let mut command = unit
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            run(&mut command, "whisper.cpp's build")?;
+        }
+        Ok(())
+    };
+    let failed = Mutex::new(None);
     std::thread::scope(|scope| {
         for _ in 0..jobs.clamp(1, units.len().max(1)) {
-            scope.spawn(|| loop {
-                let index = next.fetch_add(1, Ordering::Relaxed);
-                let Some(unit) = units.get(index) else {
-                    break;
-                };
-                let mut command = unit
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                run(&mut command, "whisper.cpp's build");
+            scope.spawn(|| {
+                if let Err(why) = work() {
+                    *failed
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(why);
+                }
             });
         }
     });
+    failed
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .map_or(Ok(()), Err)
 }
 
 /// Glue's flags: warnings on (our code), whisper.cpp headers.
@@ -417,27 +436,17 @@ fn glue_flags(src: &Path, level: &[&str]) -> Vec<String> {
     );
     flags.push(format!("-I{}", src.join("include").display()));
     flags.push(format!("-I{}", src.join("ggml/include").display()));
+    flags.extend(reuse::strict().map(str::to_owned));
     flags
 }
 
-/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`; spec
-/// installs binary and libs from there.
-fn profile_dir(out: &Path) -> Option<&Path> {
-    let build = out.parent()?.parent()?;
-    if build.file_name()? == "build" {
-        build.parent()
-    } else {
-        None
-    }
-}
-
 /// Copies libs via temp name: a build running alongside never sees half a library.
-fn install(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap_or_else(|err| panic!("mkdir {}: {err}", to.display()));
+fn install(from: &Path, to: &Path) -> Result<(), Failed> {
+    std::fs::create_dir_all(to).map_err(|err| Failed(format!("mkdir {}: {err}", to.display())))?;
     let files =
-        std::fs::read_dir(from).unwrap_or_else(|err| panic!("read {}: {err}", from.display()));
+        std::fs::read_dir(from).map_err(|err| Failed(format!("read {}: {err}", from.display())))?;
     for file in files {
-        let file = file.unwrap_or_else(|err| panic!("read {}: {err}", from.display()));
+        let file = file.map_err(|err| Failed(format!("read {}: {err}", from.display())))?;
         let name = file.file_name();
         let partial = to.join(format!(
             ".{}.{}",
@@ -445,10 +454,11 @@ fn install(from: &Path, to: &Path) {
             std::process::id()
         ));
         std::fs::copy(file.path(), &partial)
-            .unwrap_or_else(|err| panic!("copy to {}: {err}", partial.display()));
+            .map_err(|err| Failed(format!("copy to {}: {err}", partial.display())))?;
         std::fs::rename(&partial, to.join(&name))
-            .unwrap_or_else(|err| panic!("rename {}: {err}", partial.display()));
+            .map_err(|err| Failed(format!("rename {}: {err}", partial.display())))?;
     }
+    Ok(())
 }
 
 /// One entry's args: compiler, target flags, `extra`, file.
@@ -468,7 +478,11 @@ fn compile_command(compiler: &cc::Tool, extra: &[String], file: &Path) -> Vec<St
 
 /// `OUT_DIR/compile_commands.json` for Sonar (`make sonar-reports` merges it with
 /// piirit-video's). Build never reads it.
-fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, out: &Path) {
+fn write_compile_commands(
+    entries: &[(PathBuf, Vec<String>)],
+    manifest: &Path,
+    out: &Path,
+) -> Result<(), Failed> {
     let quote = |text: &str| {
         let mut quoted = String::from("\"");
         for c in text.chars() {
@@ -478,7 +492,7 @@ fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, o
                     quoted.push(c);
                 }
                 c if u32::from(c) < 0x20 => {
-                    let _ = write!(quoted, "\\u{:04x}", u32::from(c));
+                    write!(quoted, "\\u{:04x}", u32::from(c)).ok();
                 }
                 c => quoted.push(c),
             }
@@ -500,18 +514,21 @@ fn write_compile_commands(entries: &[(PathBuf, Vec<String>)], manifest: &Path, o
         .collect();
     let database = out.join("compile_commands.json");
     std::fs::write(&database, format!("[{}]\n", entries.join(",\n")))
-        .unwrap_or_else(|err| panic!("write {}: {err}", database.display()));
+        .map_err(|err| Failed(format!("write {}: {err}", database.display())))
 }
 
 /// Env var cargo always sets for build scripts.
-fn env(name: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| panic!("cargo did not set {name}"))
+fn env(name: &str) -> Result<String, Failed> {
+    std::env::var(name).map_err(|err| Failed(format!("{name} from cargo: {err}")))
 }
 
 /// Runs a step; on failure, names it (compiler's message is above it).
-fn run(command: &mut Command, what: &str) {
+fn run(command: &mut Command, what: &str) -> Result<(), Failed> {
     let status = command
         .status()
-        .unwrap_or_else(|err| panic!("{what} could not be started: {err}"));
-    assert!(status.success(), "{what} failed ({status}): {command:?}");
+        .map_err(|err| Failed(format!("{what} could not be started: {err}")))?;
+    if !status.success() {
+        return Err(Failed(format!("{what} failed ({status}): {command:?}")));
+    }
+    Ok(())
 }

@@ -3,8 +3,7 @@
 //!
 //! Stubs: no layout, no position. Whether the phone finds itself is a device question.
 
-// Qt harness: see chat_actions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -125,19 +124,16 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -147,24 +143,21 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
     macro_rules! fix {
         ($name:expr, $latitude:expr, $longitude:expr, $accuracy:expr $(, $age:expr)?) => {{
-            unsafe {
-                (*engine_ptr).invoke_method(
+            engine_handle.invoke_method(
                     $name.into(),
                     &[
                         QVariant::from($latitude),
@@ -173,13 +166,12 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
                         $(QVariant::from($age),)?
                     ],
                 );
-            }
         }};
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Tray: location entry asks, tray goes away. Location streaming off (experimental, as in
@@ -188,7 +180,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         call!("load", common::component_url("AttachButton.qml"), "{}");
         call!("set", "open", "true");
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 20, move |last| {
         let done = call!("get", "attachTray", "visible") == QString::from("true");
         if done || last {
@@ -207,7 +199,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 20, move |last| {
         let done = call!("get", "attachTray", "visible") == QString::from("true");
         if done || last {
@@ -221,7 +213,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
 
     // Row with a point: pin and word, tap asks for map. Plain row: neither. Notice of live
     // sharing: lit, tap asks too. Notice never draws pin row.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let delegate = common::component_url("MessageDelegate.qml");
         // Location streaming off: no pin, tap asks nothing.
@@ -287,7 +279,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     });
 
     // Sharing bar: nothing unless sharing; tap asks. Alone on its row, or beside a pinned message.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let bar = common::component_url("SharingBar.qml");
         call!("load", bar.clone(), "{}");
@@ -327,7 +319,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     });
 
     // Dialog: once waits for a fix; live times; stop only while sharing.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let dialog = common::page_url("LocationShareDialog.qml");
         common::record(&s, "dialog", call!("load", dialog, "{}"));
@@ -371,7 +363,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         call!("run", "accept");
         common::record(&s, "dialog-once", call!("heard"));
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let dialog = common::page_url("LocationShareDialog.qml");
         call!("load", dialog.clone(), r#"{"sharing": true}"#);
@@ -405,7 +397,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         call!("tap", "nowSwitch");
         common::record(&s, "dialog-before-lost", call!("own", "canAccept"));
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 40, move |last| {
         let done = call!("get", "locationStatus", "visible") == QString::from("true");
         if done || last {
@@ -418,7 +410,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     });
 
     // Feed: still until a chat shares; then position on, phone awake, positions to core.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         call!(
             "load",
@@ -426,7 +418,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
             r#"{"staleAfter": 300}"#
         );
     });
-    let s2 = s.clone();
+    let s2 = Rc::clone(&s);
     plan.after(1, move || {
         common::record(&s2, "feed-idle", call!("get", "livePosition", "active"));
         common::record(
@@ -456,7 +448,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         done
     });
     // No fresh fix for `staleAfter`: bar's warning.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 40, move |last| {
         let done = call!("own", "stalled") == QString::from("true");
         if done || last {
@@ -465,7 +457,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
         }
         done
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 10, move |last| {
         let done = call!("get", "livePosition", "active").to_string() == "false";
         if done || last {
@@ -476,7 +468,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
                 call!("get", "locationKeepAlive", "enabled"),
             );
             common::record(&s, "feed-off-stalled", call!("own", "stalled"));
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         done
     });
@@ -485,7 +477,7 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     let expect = |label: &str, wanted: &str, why: &str| {
         assert_eq!(value(label), wanted, "{label}: {why} {context}");

@@ -2,6 +2,7 @@ import QtQuick 2.0
 Item {
     property var initialPage
     property var cover
+    property bool _dimScreen: { return false }
     property int allowedOrientations
     property var _defaultPageOrientations
     property int _defaultLabelFormat: Text.AutoText

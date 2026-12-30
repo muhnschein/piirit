@@ -4,8 +4,7 @@
 //! `deltachat-jsonrpc/tests/real_server.rs`. Here: whole text as words; uncut message costs no
 //! second call.
 
-// Qt harness: see chat_actions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -57,17 +56,14 @@ fn the_rest_of_a_cut_message_comes_back_as_words() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -77,13 +73,13 @@ fn the_rest_of_a_cut_message_comes_back_as_words() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -94,23 +90,23 @@ fn the_rest_of_a_cut_message_comes_back_as_words() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // The message the fake seeds as one the sending core cut.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ask", call!("read", 11));
         record!("asking", call!("busy"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("cut", call!("text"));
         record!("cut-styled", call!("styled"));
         record!("cut-done", call!("done"));
@@ -118,16 +114,16 @@ fn the_rest_of_a_cut_message_comes_back_as_words() {
         record!("ask-short", call!("read", 1));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("short", call!("text"));
     });
 
     let page = common::page_url("MessagePage.qml");
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("page", call!("openPage", QString::from(page.clone()), 11));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "page-body",
             call!("shown", QString::from("bodyLabel"), QString::from("text"))
@@ -152,11 +148,12 @@ fn the_rest_of_a_cut_message_comes_back_as_words() {
                 QString::from("visible")
             )
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

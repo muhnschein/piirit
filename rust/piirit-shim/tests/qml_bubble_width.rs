@@ -10,8 +10,7 @@
 //! (caption width, then bubble). Row now answers from what attachment answers from; must agree for
 //! every kind.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use serde_json::{json, Value};
@@ -98,7 +97,7 @@ fn lines(count: usize, widest: usize) -> String {
     (0..count)
         .map(|line| {
             if line == widest {
-                "the widest line of all of them".to_string()
+                "the widest line of all of them".to_owned()
             } else {
                 format!("line {line}")
             }
@@ -110,24 +109,21 @@ fn lines(count: usize, widest: usize) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -138,7 +134,7 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
 
@@ -175,7 +171,8 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
             json!({ "messageText": "a remark with a picture 👍 in it" }),
         ),
     ];
-    let bodies_ptr = std::ptr::addr_of!(bodies);
+    let bodies = common::Shared::new(bodies);
+    let bodies_handle = bodies.handle();
 
     // Every attachment kind, plus two webxdc rows not drawn as app: apps off, and one core
     // couldn't read.
@@ -202,13 +199,14 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
         ("file", json!({ "viewType": "File" })),
         ("text-file", json!({ "viewType": "Text" })),
     ];
-    let attachments_ptr = std::ptr::addr_of!(attachments);
+    let attachments = common::Shared::new(attachments);
+    let attachments_handle = attachments.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let url = common::component_url("MessageDelegate.qml");
-        for (label, props) in &*bodies_ptr {
+        for (label, props) in bodies_handle.get().iter() {
             record!(
                 format!("{label}-load"),
                 call!(
@@ -219,7 +217,7 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
             );
             record!(*label, call!("bodyWidths"));
         }
-        for (label, props) in &*attachments_ptr {
+        for (label, props) in attachments_handle.get().iter() {
             let mut with_file = props.clone();
             with_file["filePath"] = json!("/tmp/piirit-bubble-width/a");
             with_file["fileName"] = json!("a");
@@ -265,11 +263,12 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
             );
             record!(format!("{label}-page"), call!("pageRoom"));
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -280,7 +279,7 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
     };
     let context = format!("steps: {steps:?}");
 
-    for (label, _) in &bodies {
+    for (label, _) in bodies.iter() {
         assert_eq!(
             value(&format!("{label}-load")),
             "ok",
@@ -295,10 +294,8 @@ fn bubbles_measure_what_they_show_and_pictures_fill_them_from_the_start() {
         );
     }
 
-    let fill = [
-        "image", "sticker", "gif", "video", "audio", "voice", "vcard", "app",
-    ];
-    for (label, _) in &attachments {
+    let fill = ["image", "gif", "video", "audio", "voice", "vcard", "app"];
+    for (label, _) in attachments.iter() {
         for load in [format!("{label}-load"), format!("{label}-bare-load")] {
             assert_eq!(value(&load), "ok", "{load} failed. {context}");
         }

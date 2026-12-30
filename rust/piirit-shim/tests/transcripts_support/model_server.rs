@@ -1,9 +1,12 @@
 //! Stand-in model host on loopback: answers each request as scripted, notes its `Range`.
 
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 /// How to answer one request.
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +19,8 @@ pub enum Answer {
     HoldAfter(usize),
     /// 200 whole, one byte changed (same size, wrong hash).
     Corrupt,
+    /// 200 whole, in `n` pieces, a gap before each.
+    Drip(u32, Duration),
 }
 
 struct Shared {
@@ -132,20 +137,37 @@ fn answer(shared: &Shared, mut stream: TcpStream) {
             body[total / 2] ^= 0xff;
             whole(&body)
         }
-        Answer::HoldAfter(count) => {
-            let mut out = whole(&shared.body);
-            out.truncate(out.len() - total + count);
-            let _ = stream.write_all(&out);
-            let _ = stream.flush();
-            let mut released = shared.released.lock().expect("release lock");
-            while !*released {
-                released = shared.wake.wait(released).expect("release wait");
+        Answer::Drip(pieces, gap) => {
+            let out = whole(&shared.body);
+            for piece in out.chunks(out.len().div_ceil(pieces as usize)) {
+                // Gap, cut short by release.
+                drop(shared.wake.wait_timeout_while(
+                    shared.released.lock().expect("release lock"),
+                    gap,
+                    |released| !*released,
+                ));
+                stream.write_all(piece).ok();
+                stream.flush().ok();
             }
             return;
         }
+        Answer::HoldAfter(count) => {
+            let mut out = whole(&shared.body);
+            out.truncate(out.len() - total + count);
+            stream.write_all(&out).ok();
+            stream.flush().ok();
+            drop(
+                shared
+                    .wake
+                    .wait_while(shared.released.lock().expect("release lock"), |released| {
+                        !*released
+                    }),
+            );
+            return;
+        }
     };
-    let _ = stream.write_all(&out);
-    let _ = stream.flush();
+    stream.write_all(&out).ok();
+    stream.flush().ok();
 }
 
 /// SHA-256, hex, by coreutils' `sha256sum`: independent of app's `QCryptographicHash`.

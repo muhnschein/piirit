@@ -3,11 +3,7 @@
 //! makes the chat and opens it; Remove waits out platform's countdown, then asks core. Search
 //! cleared once page gone (model shared with group page).
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher: piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -130,20 +126,17 @@ fn the_members_page_finds_opens_and_removes_members() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Self, Ada (chat 1 with her), member0 and member1 (no chat).
-        std::env::set_var("PIIRIT_FAKE_CROWD", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Self, Ada (chat 1 with her), member0 and member1 (no chat).
+    std::env::set_var("PIIRIT_FAKE_CROWD", "2");
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -155,12 +148,12 @@ fn the_members_page_finds_opens_and_removes_members() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
@@ -171,24 +164,22 @@ fn the_members_page_finds_opens_and_removes_members() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
+    let core_handle = core_box.handle();
+    let stack_handle = stack_box.handle();
     let journal_path = journal.clone();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()`; `engine`, `core_box`, `stack_box`,
-    // `steps` outlive it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("MembersPage.qml")))
         );
     });
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if get!("memberList", "count") != "4" && !last {
             return false;
         }
@@ -234,8 +225,8 @@ fn the_members_page_finds_opens_and_removes_members() {
         record!("tap-ada", call!("click", QString::from("memberRow10")));
         true
     });
-    plan.until(1, 20, move |last| unsafe {
-        let log = (*stack_ptr).pinned().borrow().log.to_string();
+    plan.until(1, 20, move |last| {
+        let log = stack_handle.get().pinned().borrow().log.to_string();
         if !log.contains("ContactPage") && !last {
             return false;
         }
@@ -246,7 +237,7 @@ fn the_members_page_finds_opens_and_removes_members() {
         );
         true
     });
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         let open = get!("memberRow1000", "menuOpen") == "true";
         if !open && !last {
             return false;
@@ -276,12 +267,13 @@ fn the_members_page_finds_opens_and_removes_members() {
         record!("count-while-waiting", get!("memberList", "count"));
         true
     });
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         let removed = common::calls(&journal_path)
             .iter()
             .any(|(name, _)| name == "remove_contact_from_chat");
         let gone = get!("memberList", "count") == "3";
-        let opened = (*stack_ptr)
+        let opened = stack_handle
+            .get()
             .pinned()
             .borrow()
             .log
@@ -301,15 +293,16 @@ fn the_members_page_finds_opens_and_removes_members() {
         record!("filter-before", call!("filter"));
         record!("unload", call!("unload"));
         record!("filter-after", call!("filter"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_members(&steps, &navigation, &common::calls(&journal));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 #[allow(clippy::too_many_lines)]

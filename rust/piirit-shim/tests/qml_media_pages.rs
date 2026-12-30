@@ -5,8 +5,7 @@
 //! which plays and pauses it, Save to device copies into Piirit's folder in Downloads. Seek bar:
 //! viewer's overlay (`qml_gallery_turn.rs`).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -167,17 +166,14 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
     let png_url = format!("file://{}", png.display());
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -190,13 +186,13 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -216,32 +212,32 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
     let row_page = picture_page.clone();
     // Gallery's video slide.
     let video_page = common::component_url("VideoView.qml");
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "conversation",
             call!("loadConversation", QString::from(conversation.clone())),
         ));
         for kind in ["Image", "Gif", "Sticker", "Video", "File", "Vcard"] {
-            (*steps_ptr).push(("routed", call!("route", QString::from(kind))));
+            steps_handle.push(("routed", call!("route", QString::from(kind))));
         }
     });
 
     // Picture page, on a still.
     let still = png_url.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let mut properties = QVariantMap::default();
         properties.insert("fileUrl".into(), QString::from(still.clone()).into());
         properties.insert("fileName".into(), QString::from("dot.png").into());
         properties.insert("viewType".into(), QString::from("Image").into());
-        (*steps_ptr).push((
+        steps_handle.push((
             "picture",
             call!("load", QString::from(picture_page.clone()), properties),
         ));
     });
     let downloads = temp.join("Downloads");
     let downloads_for_probe = downloads.to_string_lossy().into_owned();
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push((
             "picture-shown",
             call!(
                 "flagOf",
@@ -251,9 +247,9 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
         ));
         // Copy kept by reader, in Piirit's Downloads folder.
         call!("setDownloads", QString::from(downloads_for_probe.clone()));
-        (*steps_ptr).push(("save", call!("click", QString::from("saveToDevice"))));
+        steps_handle.push(("save", call!("click", QString::from("saveToDevice"))));
         // Copy off Qt thread: entry waits, notice after.
-        (*steps_ptr).push((
+        steps_handle.push((
             "saving",
             call!(
                 "flagOf",
@@ -261,7 +257,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("enabled")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "animation-shown",
             call!(
                 "flagOf",
@@ -269,12 +265,12 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("visible")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "full-decode-box",
             call!("decodeBoxOf", QString::from("fullPicture")),
         ));
         // Fitted: nothing to pan.
-        (*steps_ptr).push((
+        steps_handle.push((
             "fitted-content",
             call!(
                 "of",
@@ -283,7 +279,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             ),
         ));
         // Fitted: no zoomed copy decoded.
-        (*steps_ptr).push((
+        steps_handle.push((
             "fitted-sharp",
             call!(
                 "flagOf",
@@ -292,12 +288,12 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             ),
         ));
         // Zoomed bottom right, where fingers went.
-        (*steps_ptr).push(("zoomed", call!("zoomAt", 480, 700)));
-        (*steps_ptr).push((
+        steps_handle.push(("zoomed", call!("zoomAt", 480, 700)));
+        steps_handle.push((
             "sharp-decode-box",
             call!("decodeBoxOf", QString::from("sharpPicture")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "full-file",
             call!(
                 "flagOf",
@@ -305,7 +301,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("source")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "zoomed-sharp",
             call!(
                 "flagOf",
@@ -313,7 +309,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("source")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "zoomed-content",
             call!(
                 "of",
@@ -325,9 +321,9 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
 
     // GIF: only kind with animation over still.
     let animated = png_url.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Save answered by now: read before page goes, notice with it.
-        (*steps_ptr).push((
+        steps_handle.push((
             "saved-notice",
             call!(
                 "flagOf",
@@ -335,7 +331,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("shownText")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "saved-again",
             call!(
                 "flagOf",
@@ -346,11 +342,11 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
         let mut properties = QVariantMap::default();
         properties.insert("fileUrl".into(), QString::from(animated.clone()).into());
         properties.insert("viewType".into(), QString::from("Gif").into());
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif",
             call!("load", QString::from(gif_page.clone()), properties),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif-animated",
             call!(
                 "flagOf",
@@ -358,7 +354,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("visible")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif-cache",
             call!(
                 "flagOf",
@@ -370,21 +366,21 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
 
     // Opened from row mid-transition: row decodes at row width; full picture waits for page.
     let from_row = png_url;
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let mut properties = QVariantMap::default();
         properties.insert("fileUrl".into(), QString::from(from_row.clone()).into());
         properties.insert("viewType".into(), QString::from("Image").into());
         properties.insert("previewWidth".into(), 421.into());
         properties.insert("status".into(), 1.into());
-        (*steps_ptr).push((
+        steps_handle.push((
             "arriving",
             call!("load", QString::from(row_page.clone()), properties),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "arriving-preview-width",
             call!("decodeWidthOf", QString::from("previewPicture")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "arriving-preview-source",
             call!(
                 "flagOf",
@@ -392,7 +388,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("source")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "arriving-full-source",
             call!(
                 "flagOf",
@@ -401,8 +397,8 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             ),
         ));
         // Transition ends.
-        (*steps_ptr).push(("arrived", call!("set", QString::from("status"), 2)));
-        (*steps_ptr).push((
+        steps_handle.push(("arrived", call!("set", QString::from("status"), 2)));
+        steps_handle.push((
             "arrived-full-source",
             call!(
                 "flagOf",
@@ -413,19 +409,19 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
     });
 
     // Video page.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let mut properties = QVariantMap::default();
         properties.insert(
             "fileUrl".into(),
             QString::from("file:///tmp/clip.mp4").into(),
         );
         properties.insert("fileName".into(), QString::from("clip.mp4").into());
-        (*steps_ptr).push((
+        steps_handle.push((
             "video",
             call!("load", QString::from(video_page.clone()), properties),
         ));
-        (*steps_ptr).push(("wiring", call!("outputIsWiredToPlayer")));
-        (*steps_ptr).push((
+        steps_handle.push(("wiring", call!("outputIsWiredToPlayer")));
+        steps_handle.push((
             "opened",
             call!(
                 "flagOf",
@@ -435,7 +431,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
         ));
         // Headless app is never "active": say it is in front.
         call!("set", QString::from("appActive"), true);
-        (*steps_ptr).push((
+        steps_handle.push((
             "opened-lit",
             call!(
                 "flagOf",
@@ -443,12 +439,12 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("preventBlanking")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "opened-poster",
             call!("flagOf", QString::from("poster"), QString::from("visible")),
         ));
-        (*steps_ptr).push(("start", call!("call", QString::from("toggle"))));
-        (*steps_ptr).push((
+        steps_handle.push(("start", call!("call", QString::from("toggle"))));
+        steps_handle.push((
             "started",
             call!(
                 "flagOf",
@@ -456,7 +452,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("playbackState")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "started-lit",
             call!(
                 "flagOf",
@@ -464,12 +460,12 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("preventBlanking")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "started-file",
             call!("flagOf", QString::from("player"), QString::from("source")),
         ));
-        (*steps_ptr).push(("pause", call!("call", QString::from("toggle"))));
-        (*steps_ptr).push((
+        steps_handle.push(("pause", call!("call", QString::from("toggle"))));
+        steps_handle.push((
             "paused",
             call!(
                 "flagOf",
@@ -477,7 +473,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("playbackState")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "paused-lit",
             call!(
                 "flagOf",
@@ -485,8 +481,8 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("preventBlanking")
             ),
         ));
-        (*steps_ptr).push(("play", call!("call", QString::from("toggle"))));
-        (*steps_ptr).push((
+        steps_handle.push(("play", call!("call", QString::from("toggle"))));
+        steps_handle.push((
             "playing",
             call!(
                 "flagOf",
@@ -494,7 +490,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("playbackState")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "playing-lit",
             call!(
                 "flagOf",
@@ -503,7 +499,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             ),
         ));
         call!("set", QString::from("appActive"), false);
-        (*steps_ptr).push((
+        steps_handle.push((
             "background-lit",
             call!(
                 "flagOf",
@@ -512,7 +508,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
             ),
         ));
         call!("set", QString::from("appActive"), true);
-        (*steps_ptr).push((
+        steps_handle.push((
             "front-lit",
             call!(
                 "flagOf",
@@ -520,8 +516,8 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("preventBlanking")
             ),
         ));
-        (*steps_ptr).push(("end", call!("stopPlayer")));
-        (*steps_ptr).push((
+        steps_handle.push(("end", call!("stopPlayer")));
+        steps_handle.push((
             "ended-lit",
             call!(
                 "flagOf",
@@ -529,11 +525,12 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
                 QString::from("preventBlanking")
             ),
         ));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_outcome(&steps, &navigation);
@@ -546,7 +543,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
          folder in Downloads: {}",
         copy.display()
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What run must show.

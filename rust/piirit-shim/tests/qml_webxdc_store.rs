@@ -4,14 +4,7 @@
 //! click, sends address as message (`.xdc` downloads, never navigates, so watching address
 //! hears nothing). Faked navigation too: same app not taken twice.
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::needless_pass_by_value
-)]
+#![allow(clippy::expect_used, clippy::needless_pass_by_value)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -38,7 +31,7 @@ impl StackProbe {
     // Pushes file browser: nothing loaded; page checks what came back.
     fn push(&mut self, page: QString, _properties: QVariantMap) -> QVariant {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}push:{name};").into();
         self.log_changed();
@@ -112,19 +105,16 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
     let cache = temp.join("cache");
     std::fs::create_dir_all(&cache).expect("create cache dir");
 
-    // SAFETY: single-threaded test; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", &cache);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -137,14 +127,14 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -155,13 +145,13 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!(
@@ -213,9 +203,12 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picked", call!("picked"));
-        record!("popped", (*stack_ptr).pinned().borrow().log.to_string());
+        record!(
+            "popped",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
         record!(
             "banner",
             call!("get", QString::from("errorBanner"), QString::from("text"))
@@ -232,13 +225,17 @@ fn a_tapped_app_is_fetched_by_the_core_and_reported_as_a_file() {
         record!("tap-phone", call!("tap", QString::from("fromPhoneButton")));
     });
 
-    plan.after(1, move || unsafe {
-        record!("pushed", (*stack_ptr).pinned().borrow().log.to_string());
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        record!(
+            "pushed",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -404,42 +401,41 @@ fn an_app_picked_from_the_phone_lands_back_in_the_chat() {
     let temp = std::env::temp_dir().join(format!("piirit-webxdc-phone-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded test; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PHONE_PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut result = (String::new(), String::new());
-    let result_ptr = std::ptr::addr_of_mut!(result);
+    let engine_handle = engine.handle();
+    let result = common::Shared::cell((String::new(), String::new()));
+    let result_handle = result.handle();
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let call = |name: &str, arg: &str| {
             QString::from_qvariant(
-                (*engine_ptr).invoke_method(name.into(), &[QVariant::from(QString::from(arg))]),
+                engine_handle.invoke_method(name.into(), &[QVariant::from(QString::from(arg))]),
             )
             .map(|value| value.to_string())
             .unwrap_or_default()
         };
-        (*result_ptr).0 = call("load", &common::page_url("WebxdcStorePage.qml"));
-        (*result_ptr).1 = call("pickFromPhone", "/home/user/Downloads/checkers.xdc");
-        (*engine_ptr).quit();
+        result_handle.get().borrow_mut().0 = call("load", &common::page_url("WebxdcStorePage.qml"));
+        result_handle.get().borrow_mut().1 =
+            call("pickFromPhone", "/home/user/Downloads/checkers.xdc");
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    let result = result.take();
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(result.0, "ok", "the store page did not load");
     let (chosen, log) = result.1.split_once('|').unwrap_or_default();

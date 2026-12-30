@@ -3,8 +3,7 @@
 //! puts back on its way in. Loaded from QML copy with `EnterKey` removed
 //! (`common::qml_tree_without_enter_key`).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -106,16 +105,13 @@ fn a_message_a_search_found_is_where_the_chat_opens() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -127,13 +123,13 @@ fn a_message_a_search_found_is_where_the_chat_opens() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -144,13 +140,13 @@ fn a_message_a_search_found_is_where_the_chat_opens() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -165,7 +161,7 @@ fn a_message_a_search_found_is_where_the_chat_opens() {
     });
 
     // Found, lit, flash over: waited on, not timed (core may answer late).
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let cleared = call!(
             "get",
             QString::from("messageList"),
@@ -203,13 +199,14 @@ fn a_message_a_search_found_is_where_the_chat_opens() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("found-on-return", call!("everFoundValue"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

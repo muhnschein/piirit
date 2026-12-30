@@ -2,8 +2,7 @@
 //! Width loop (title/time label) ran long names off edge. Deleted `Avatar` left height 0.
 //! Unresolved ids only warn; zero-height row passes other checks. Hence geometry test.
 
-// Qt harness: see qml_conversation.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -64,25 +63,22 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_long_result_stays_inside_the_screen() {
-    // SAFETY: single-threaded test binary; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("TZ", "UTC");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("TZ", "UTC");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -93,14 +89,14 @@ fn a_long_result_stays_inside_the_screen() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // Too long to fit, with a time label: title must make room.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -129,7 +125,7 @@ fn a_long_result_stays_inside_the_screen() {
         call!("set", QString::from("timestamp"), 1_700_000_000);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "title-overhang",
             call!("overhang", QString::from("resultTitle"))
@@ -153,11 +149,12 @@ fn a_long_result_stays_inside_the_screen() {
             call!("widthOf", QString::from("resultAvatar"))
         );
         record!("title-x", call!("xOf", QString::from("resultTitle")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

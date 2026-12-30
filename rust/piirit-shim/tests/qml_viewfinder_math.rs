@@ -3,8 +3,7 @@
 //! frame, turn-back on turned page, lens ring labels. Run in real QML engine, where it runs.
 //! A JS port would test the port.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use serde_json::Value;
@@ -110,10 +109,7 @@ fn probe(library: &str) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_viewfinder_arithmetic_agrees_with_the_platform_camera() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let library = format!(
         "file://{}",
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -123,20 +119,23 @@ fn the_viewfinder_arithmetic_agrees_with_the_platform_camera() {
 
     let mut plan = common::Plan::default();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.load_data(QByteArray::from(probe(&library).as_str()));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut answer = String::new();
-    let answer_ptr: *mut String = std::ptr::addr_of_mut!(answer);
-    plan.after(0, move || unsafe {
-        let result = (*engine_ptr).invoke_method("run".into(), &[]);
-        *answer_ptr = QString::from_qvariant(result)
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).quit();
+    let engine_handle = engine.handle();
+    let answer = common::Shared::cell(String::new());
+    let answer_handle = answer.handle();
+    plan.after(0, move || {
+        let result = engine_handle.invoke_method("run".into(), &[]);
+        answer_handle.set(
+            QString::from_qvariant(result)
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        );
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let answer = answer.take();
 
     let out: Value = serde_json::from_str(&answer)
         .unwrap_or_else(|err| panic!("the library did not run ({err}): {answer:?}"));

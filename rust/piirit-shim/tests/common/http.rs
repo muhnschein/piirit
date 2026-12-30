@@ -1,5 +1,7 @@
 //! Loopback host as a page talks: tests play page's side over a socket.
 
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
 use std::io::{Read, Write};
 use std::time::Duration;
 
@@ -70,7 +72,7 @@ pub fn body_of(answer: &str) -> &str {
 
 pub fn authority_of(url: &str) -> String {
     let rest = url.strip_prefix("http://").unwrap_or(url);
-    rest.split('/').next().unwrap_or_default().to_string()
+    rest.split('/').next().unwrap_or_default().to_owned()
 }
 
 /// API path from page URL: key lives only in its address.

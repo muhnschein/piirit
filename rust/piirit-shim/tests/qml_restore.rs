@@ -10,12 +10,7 @@
 //! Code is read from pixels it lands in; a viewfinder sharing the page with a
 //! paragraph gave too few to read reliably.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -53,7 +48,7 @@ impl PageStackProbe {
 
     fn name(page: &QString) -> String {
         let page = page.to_string();
-        page.rsplit('/').next().unwrap_or(&page).to_string()
+        page.rsplit('/').next().unwrap_or(&page).to_owned()
     }
 
     fn push(&mut self, page: QString, properties: QVariantMap) {
@@ -170,14 +165,11 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-restore-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Where view writes grabbed frames.
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Where view writes grabbed frames.
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     // Scanner is a `Piirit` type: without this view fails to load and
     // device half shows camera error.
@@ -186,7 +178,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -199,16 +191,13 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: callbacks fire only while `exec()` runs on this thread; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
@@ -218,7 +207,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     let mut plan = common::Plan::default();
 
     // 1s: question, and both answers.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -234,7 +223,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     });
 
     // 2s: file half. Browser offered, camera not; choosing opens browser.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -258,13 +247,13 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     });
 
     // 4s: core answered; page on the profile brought over.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(2, move || {
         common::record(&s, "file-done", call!("pageProperty", "busy"));
     });
 
     // 5s: device half, handed code from newer Delta Chat than this core reads.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -284,10 +273,11 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
 
     // 6s: what camera was given and view was told, read before code handed over:
     // transfer takes viewfinder down.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(&s, "device-foot", call!("bottomOf", "scanArea"));
         common::record(&s, "device-page", call!("pageProperty", "height"));
+        common::record(&s, "device-says", call!("get", "instructions", "text"));
         common::record(&s, "device-link", call!("viewProperty", "offerLink"));
         common::record(&s, "device-typed", call!("get", "typeLinkButton", "text"));
         common::record(
@@ -304,7 +294,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
         );
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(2, move || {
         common::record(&s, "device-busy", call!("pageProperty", "busy"));
         common::record(&s, "device-said", call!("pageProperty", "errorMessage"));
@@ -315,7 +305,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
     });
 
     // 9s: after retry camera back, reading again, not holding code it stopped on.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(&s, "retried-scanner", call!("get", "scanArea", "visible"));
         common::record(&s, "retried-holding", call!("viewProperty", "done"));
@@ -328,8 +318,8 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
         common::record(&s, "back-camera", call!("get", "camera", "running"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
@@ -442,6 +432,14 @@ fn assert_device_half(steps: &[(String, String)], context: &str) {
          is a strip with the page scrolling under it -- which is the \
          view a code cannot be read out of. {context}",
         page - foot
+    );
+
+    let says = common::value_of(steps, "device-says");
+    assert!(
+        says.contains("Settings and tap \"Add second device\"")
+            && says.contains("Profiles")
+            && says.contains("tap \"Add a second device\""),
+        "the way in is told for Delta Chat or for Piirit, not both: {says:?}. {context}"
     );
 
     // Camera that will not read is dead end without this; other device shows same string as

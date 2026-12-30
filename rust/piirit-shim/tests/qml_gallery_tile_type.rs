@@ -5,8 +5,7 @@
 //! `get_messages` so tiles are made as placeholders, then lets the rows in. Stub `Thumbnail`
 //! records the type its request was made with (`requestedMime`). Not proved: that a frame shows.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -58,19 +57,16 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
     let hold = temp.join("hold");
     std::fs::write(&hold, "\"get_messages\"").expect("hold the rows");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -81,12 +77,12 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&'static str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&'static str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -97,17 +93,17 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let page = common::page_url("ChatMediaPage.qml");
     let mut plan = common::Plan::default();
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         record!("load", call!("load", QString::from(page)));
     });
     // Tiles made, rows still placeholders.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let tile = call!(
             "get",
             QString::from("mediaTile15"),
@@ -130,7 +126,7 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
     plan.after_busy(1, move || {
         std::fs::remove_file(&hold).expect("let the rows in");
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let read_as = call!("readAs", QString::from("mediaTile15"));
         let done = !read_as.is_empty();
         if done || last {
@@ -146,12 +142,13 @@ fn a_video_tile_filled_in_late_is_still_read_as_a_video() {
         }
         done
     });
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_steps(&steps);
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Tile made before its row filled in, then asked for a video frame.

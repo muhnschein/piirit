@@ -60,7 +60,7 @@ impl CoreRuntime {
         let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
 
         std::thread::Builder::new()
-            .name("piirit-tokio".to_string())
+            .name("piirit-tokio".to_owned())
             .spawn(move || {
                 // Only place runtime built.
                 let runtime = match Builder::new_multi_thread()

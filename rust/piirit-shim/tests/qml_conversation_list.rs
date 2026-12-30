@@ -1,8 +1,6 @@
 //! Where conversation sits on return; when new message may move it.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -115,7 +113,7 @@ const PROBE_QML: &str = r"
             var row = findIn(loader.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
             var item = findIn(row.menu, 'resendItem')
-            return item ? '' + item.visible : 'missing'
+            return '' + (item !== null)
         }
         // Same question for Pin, in a chat that takes pins.
         function pinVisible() {
@@ -139,8 +137,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var reply = findIn(row.menu, 'replyItem')
             var resend = findIn(row.menu, 'resendItem')
-            return (reply ? '' + reply.visible : 'missing') + ','
-                   + (resend ? '' + resend.visible : 'missing')
+            return (reply !== null) + ',' + (resend !== null)
         }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
@@ -171,8 +168,7 @@ const PROBE_QML: &str = r"
             if (!row.menu) { return 'no-menu' }
             var item = findIn(row.menu, name)
             if (!item) { return 'missing:' + name }
-            // Words even where not offered; a finger never reaches those.
-            if (item.clicked) { item.clicked() } else { row.menu.tap(item) }
+            row.menu.tap(item)
             return 'ok'
         }
         function get(property) { return '' + loader.item[property] }
@@ -234,24 +230,21 @@ const PROBE_QML: &str = r"
 #[allow(clippy::too_many_lines)]
 #[test]
 fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -262,13 +255,13 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // History longer than view, as on reopen.
         record!("filled", call!("append", 40));
         record!(
@@ -280,7 +273,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("opened-at-end", call!("ended"));
         record!(
             "opened-sticky",
@@ -290,7 +283,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 1);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("followed", call!("ended"));
 
         // Reader scrolls up, stops there.
@@ -303,7 +296,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 1);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("stayed-put", call!("ended"));
 
         // Reader scrolls back to newest.
@@ -316,7 +309,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 1);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("resumed", call!("ended"));
 
         // Menu raises what page then acts on.
@@ -327,8 +320,6 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         record!("reply", call!("raisedSignal"));
         call!("pickMenu", QString::from("copyItem"));
         record!("copy", call!("raisedSignal"));
-        call!("pickMenu", QString::from("resendItem"));
-        record!("resend", call!("raisedSignal"));
         // Delete asks kind; page answers.
         call!("pickMenu", QString::from("deleteItem"));
         record!("delete-ask", call!("raisedSignal"));
@@ -341,7 +332,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 2);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("delete", call!("raisedSignal"));
         record!("missed", call!("get", QString::from("missedCount")));
 
@@ -355,7 +346,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("jump");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("jumped", call!("ended"));
         record!("missed-cleared", call!("get", QString::from("missedCount")));
         record!("arrived", call!("arrivedCount"));
@@ -368,7 +359,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 1);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("held-stayed", call!("ended"));
 
         // Away from newest, flick still gliding when jump tapped. Button isn't part of list, so
@@ -379,7 +370,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("jump");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("jumped-mid-flick", call!("ended"));
 
         // Picked, then row destroyed before countdown ends (as reload, reorder, or earlier delete
@@ -391,15 +382,17 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("removeRow", 0);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("delete-after-removal", call!("raisedSignal"));
 
         // Last: replaces model contents.
         call!("resetToState", 24);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("resend-when-failed", call!("resendVisible"));
+        call!("pickMenu", QString::from("resendItem"));
+        record!("resend", call!("raisedSignal"));
         record!("pin-when-failed", call!("pinVisible"));
         // Same row is account's own and encrypted: ask says core would take delete for everyone.
         call!("clearRaised");
@@ -415,13 +408,13 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("setCanSend", false);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("menu-stub", call!("menuShown"));
         call!("setCanSend", true);
         call!("resetToState", 26);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("resend-when-delivered", call!("resendVisible"));
         record!("pin-when-delivered", call!("pinVisible"));
         // Refill: `resetToState` left a handful of rows; list too short to scroll is near bottom by
@@ -432,7 +425,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("settle");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("away", call!("get", QString::from("stickToBottom")));
         call!("beginDrag");
         record!("short-atyend", call!("stopJustShort", 12.0));
@@ -440,25 +433,25 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("settle");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("short-sticks", call!("get", QString::from("stickToBottom")));
         // Empty, not-yet-loaded: as before messages arrive.
         call!("emptyModel");
         call!("setLoaded", false);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("placeholder-while-loading", call!("placeholderOn"));
         call!("setLoaded", true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("placeholder-when-empty", call!("placeholderOn"));
         // Refilled for jumps below.
         call!("append", 40);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Back from a picture, held on a row up in history; jump tapped before hold runs out. Row
         // measured after jump would put reader straight back.
         call!("holdAt", 20);
@@ -466,7 +459,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("append", 1);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("jumped-from-hold", call!("ended"));
         record!(
             "sticky-from-hold",
@@ -481,7 +474,7 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("nudge", 50.0);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("jumped-despite-nudge", call!("ended"));
         record!(
             "sticky-despite-nudge",
@@ -493,14 +486,15 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         call!("growLast");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("grown-end", call!("ended"));
         record!("grown-sticky", call!("get", QString::from("stickToBottom")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
     assert_near_bottom(&steps);

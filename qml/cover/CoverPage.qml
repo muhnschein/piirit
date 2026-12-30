@@ -48,6 +48,7 @@ CoverBackground {
                 account_id: model.is_configured ? model.account_id : 0
                 // Unseen cover reads nothing; app's page list shares the core meanwhile.
                 paused: !cover.gridSeen
+                silent: true
                 onRows_changed: cover.gather()
             }
         }
@@ -630,7 +631,7 @@ CoverBackground {
                 y: callHead.y + callHead.height + callBody.gap
                 spacing: callBody.sized(Theme.paddingSmall)
 
-                // Undoable from here: loud.
+                // Undoable from here (unless mic never opened): loud.
                 CallNote {
                     objectName: "micNote"
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -673,7 +674,7 @@ CoverBackground {
     // Call action: mic toggle; icon shows tap's effect.
     CoverActionList {
         objectName: "callActions"
-        enabled: cover.callUnderWay
+        enabled: cover.callUnderWay && !cover.call.microphone_unavailable
 
         CoverAction {
             objectName: "micAction"

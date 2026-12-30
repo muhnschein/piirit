@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ingen kontakter endnu</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ingen matcher</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1. Over %2 kan afsendelse mislykkes.</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Talebesked</translation>
     </message>
 </context>
 <context>
@@ -374,11 +370,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Blokér kontakt? Du vil ikke modtage beskeder fra denne kontakt mere.</translation>
+        <translation>Bloker denne kontakt?
+
+Direkte beskeder og grupper oprettet af blokerede kontakter vises ikke.
+
+I andre grupper med blokerede kontakter vises deres beskeder stadig.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Fjern blokering af kontakt? Du vil igen kunne modtage beskeder fra denne kontakt.</translation>
+        <translation>Fjern blokering af kontakt?</translation>
     </message>
 </context>
 <context>
@@ -499,6 +499,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Indgående videoopkald</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera ikke tilgængelig</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofonen er ikke tilgængelig. Ring igen.</translation>
     </message>
 </context>
 <context>
@@ -793,6 +803,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Notifikationer</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Forlad og slet</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -985,26 +1000,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Svar</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopiér</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Videresend</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Send igen</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Hent</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Sletter</translation>
@@ -1013,29 +1008,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Nye beskeder</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Åbn</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>Redigér</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>Kopiér transskription</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>Transskribér</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Vis i chatten</translation>
     </message>
 </context>
 <context>
@@ -1082,6 +1054,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Oprindelig besked ikke fundet</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1310,6 +1287,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Dette er ikke en invitationskode eller et invitationslink.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Nogle personer kunne ikke tilføjes.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Filen kunne ikke gemmes.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Filen kunne ikke gemmes, fordi lagerpladsen er fuld.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit er ikke klar. Prøv igen, eller genstart Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Der kom ikke noget svar. Tjek, om det lykkedes, før du prøver igen.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Der blev ikke optaget noget.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Lagerpladsen er fuld.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Der kunne ikke oprettes forbindelse til serveren. Tjek din internetforbindelse.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1369,6 +1388,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Denne telefon kan ikke vise denne video.</translation>
     </message>
 </context>
 <context>
@@ -1431,6 +1455,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>Indstillinger</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Forlad kanal</translation>
     </message>
 </context>
 <context>
@@ -1506,6 +1535,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Vil du deltage i gruppen “%1”?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Vil du deltage i kanalen “%1”?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Samtale med %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Dette er dit eget invitationslink.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1523,6 +1577,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Forlad %1? Kun et medlem kan tilføje dig igen.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Forlad kanal</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Forlad %1? Du skal bruge kanalens invitation for at komme med igen.</translation>
     </message>
 </context>
 <context>
@@ -1886,6 +1949,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Brug &quot;QR-kode&quot; i chatlisten for at tilføje en kontakt.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Ingen matcher</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -1984,6 +2051,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Alle i kanalen ser navnet</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Gruppen blev oprettet uden %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Billedet kunne ikke tilføjes.</translation>
     </message>
 </context>
 <context>
@@ -2276,6 +2353,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Skan for at deltage i gruppen “%1”</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Dette er dit eget invitationslink.</translation>
     </message>
 </context>
 <context>
@@ -2574,6 +2655,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>Overfører…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Hvis den anden enhed kører Piirit, så gå til Profiler, hold fingeren på profilen, og tryk på &quot;Tilføj en anden enhed&quot;.</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2807,9 +2893,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Vis Markdown-formatering</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formaterer *fed*, _kursiv_ og `kode` i beskeder.</translation>
+        <translation>Formaterer **fed**, _kursiv_ og `kode` i beskeder.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3061,7 +3147,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s bekræftet.</translation>
+        <translation>%1$s er introduceret.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3226,7 +3312,7 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s har svaret, venter på at blive tilføjet til gruppen…</translation>
+        <translation>%1$s har svaret. Venter på, at du bliver tilføjet til gruppen…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3431,11 +3517,7 @@ Venter på svar fra %2$s&apos;s enhed…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Skriv første besked, tillader andre at svare i denne gruppe.
-
-• Det er o.k hvis ikke alle medlemmer bruger Delta Chat.
-
-• Levering af første besked kan tage nogen tid.</translation>
+        <translation>Andre ser først denne gruppe, når du har sendt den første besked.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3622,6 +3704,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læses. Brug en almindelig e-mail-app for fortsat at sende og modtage ukrypterede e-mails.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Lokationsstreaming aktiveret.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Lokationsstreaming deaktiveret.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3659,6 +3751,16 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Batteriniveauet skal være mindst 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transskribér på et valgt sprog</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transskribér på %1</translation>
     </message>
 </context>
 <context>
@@ -3747,26 +3849,14 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Optager %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Talebesked</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Denne talebesked transskriberes, når telefonen oplader.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Transskriptionen er sat på pause, mens strømsparetilstand er slået til.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Venter på, at andre talebeskeder bliver transskriberet.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Henter talemodellen… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3787,16 +3877,8 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transskribér</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transskribér nu</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>Transskribér alligevel</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3808,8 +3890,23 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
         <translation>Vis alt</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Batteriniveauet skal være mindst 50 %.</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Transskriberer…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Talemodellen kunne ikke hentes.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Venter…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Henter talemodellen… %1%</translation>
     </message>
 </context>
 <context>
@@ -3827,6 +3924,11 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit kunne ikke blokere denne apps internetadgang.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Appen kunne ikke sende din seneste ændring.</translation>
     </message>
 </context>
 <context>
@@ -3855,6 +3957,18 @@ Hvis du tidligere har brugt ukrypterede chats, er de ikke tabt og kan stadig læ
     <message>
         <source>Set up your profile</source>
         <translation>Opsæt din profil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit blev opdateret</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Genstart Piirit.</translation>
     </message>
 </context>
 </TS>

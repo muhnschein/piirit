@@ -73,8 +73,17 @@ pub enum RpcError {
     },
 }
 
+/// `{}`: for the reader, core's own words or a reason app words. `{:#}`: for the log.
 impl fmt::Display for RpcError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !f.alternate() {
+            match self {
+                Self::Remote(error) => return f.write_str(&error.message),
+                // Server may have done it before dying, or be late.
+                Self::TransportClosed | Self::Timeout { .. } => return f.write_str("no answer"),
+                Self::Decode { .. } | Self::Encode { .. } => {}
+            }
+        }
         match self {
             Self::Remote(error) => write!(
                 f,

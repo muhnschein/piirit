@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cpp::cpp;
+use deltachat_jsonrpc::log_line;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pref {
@@ -96,17 +97,17 @@ fn initialize() {
         return;
     }
     let Some(dir) = profile_dir() else {
-        eprintln!("piirit: web profile: no HOME, engine keeps its default");
+        log_line!("piirit: web profile: no HOME, engine keeps its default");
         return;
     };
     let Some(text) = dir.to_str() else {
-        eprintln!("piirit: web profile: {}: not UTF-8", dir.display());
+        log_line!("piirit: web profile: {}: not UTF-8", dir.display());
         return;
     };
     let path = qmetaobject::QString::from(text);
     let fresh = !dir.exists();
     if let Err(err) = std::fs::create_dir_all(&dir) {
-        eprintln!("piirit: web profile: {}: {err}", dir.display());
+        log_line!("piirit: web profile: {}: {err}", dir.display());
         return;
     }
     // SAFETY: `init` is symbol above, of that signature; `path` lives across call, engine
@@ -180,7 +181,7 @@ async fn read_apps(file: &std::path::Path) -> Option<Vec<(u32, u32)>> {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(err) => {
-            eprintln!("piirit: web profile: {}: {err}", file.display());
+            log_line!("piirit: web profile: {}: {err}", file.display());
             return None;
         }
     };
@@ -211,7 +212,7 @@ async fn write_apps(file: &std::path::Path, apps: &[(u32, u32)]) {
         tokio::fs::rename(&aside, file).await
     };
     if let Err(err) = written.await {
-        eprintln!("piirit: web profile: {}: {err}", file.display());
+        log_line!("piirit: web profile: {}: {err}", file.display());
     }
 }
 
@@ -258,44 +259,11 @@ pub async fn stale_hosts(rpc: &deltachat_jsonrpc::RpcClient) -> Vec<String> {
     if apps.is_empty() {
         return Vec::new();
     }
-    let Ok(accounts) = rpc.call_unit::<Vec<u32>>("get_all_account_ids").await else {
-        return Vec::new();
-    };
-    let mut stale = Vec::new();
-    let mut asked: Vec<u32> = apps.iter().map(|(account, _)| *account).collect();
-    asked.sort_unstable();
-    asked.dedup();
-    for account in asked {
-        let messages: Vec<u32> = apps
-            .iter()
-            .filter(|(of, _)| *of == account)
-            .map(|(_, message)| *message)
-            .collect();
-        let mut existing = Vec::new();
-        if accounts.contains(&account) {
-            let mut answered = true;
-            // Per call, as transcripts sweep (`transcripts/hub.rs`).
-            for some in messages.chunks(500) {
-                match rpc
-                    .call::<_, Vec<u32>>("get_existing_msg_ids", (account, some))
-                    .await
-                {
-                    Ok(found) => existing.extend(found),
-                    Err(_) => answered = false,
-                }
-            }
-            if !answered {
-                continue;
-            }
-        }
-        stale.extend(
-            messages
-                .iter()
-                .filter(|message| !existing.contains(message))
-                .map(|message| host_of(account, *message)),
-        );
-    }
-    stale
+    crate::core::gone_messages(rpc, &apps)
+        .await
+        .into_iter()
+        .map(|(account, message)| host_of(account, message))
+        .collect()
 }
 
 #[cfg(test)]
@@ -333,11 +301,8 @@ mod tests {
     fn the_app_list_survives_a_garbled_line_and_an_unreadable_one_is_left_alone() {
         let data = std::env::temp_dir().join(format!("piirit-web-profile-{}", std::process::id()));
         std::fs::remove_dir_all(&data).ok();
-        // SAFETY: only test reading it; nextest gives it own process.
-        #[allow(unused_unsafe)]
-        unsafe {
-            std::env::set_var("XDG_DATA_HOME", &data);
-        }
+        // Only test reading it; nextest gives it own process.
+        std::env::set_var("XDG_DATA_HOME", &data);
         let file = apps_file().expect("apps file");
         let read = || std::fs::read(&file).unwrap_or_default();
         runtime().block_on(async {

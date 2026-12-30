@@ -4,12 +4,7 @@
 //! from file. Switch brings scanner up from its own file. Link panel link opens a chat
 //! replacing this page above its opener. Nothing pushed: scanner is a side of this page.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params match dispatcher; derive transmutes a QVariant field.
     clippy::needless_pass_by_value,
@@ -42,7 +37,7 @@ struct PageStackProbe {
 impl PageStackProbe {
     fn note(&mut self, action: &str, page: &QString) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}{action}:{name}|").into();
         self.log_changed();
@@ -123,6 +118,8 @@ const TYPED: &str = "https://i.delta.chat/#FEDCBA9876543210&a=typed%40example.or
 /// What the fake core's `check_qr` calls plain text: no invite.
 const REFUSED: &str = "milk, eggs";
 
+const OWN: &str = "https://i.delta.chat/#ABCDEF&a=me%40example.org&n=Me";
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
@@ -130,19 +127,16 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -155,14 +149,14 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -178,20 +172,20 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("QrPage.qml")))
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Code side up first; invite arrived and drawn.
         record!("mode", call!("pageProperty", QString::from("mode")));
         record!("code-side", get!("codeView", "visible"));
@@ -233,13 +227,17 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
         record!("acting", get!("acting", "running"));
     });
 
-    plan.after(3, move || unsafe {
-        record!("navigation", (*stack_ptr).pinned().borrow().log.to_string());
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        record!(
+            "navigation",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_page(&steps, &common::methods(&journal));
 }
@@ -253,19 +251,16 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -278,14 +273,14 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -301,20 +296,20 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("QrPage.qml")))
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("switch", call!("click", QString::from("viewOption1")));
         record!("open", call!("click", QString::from("typeLinkButton")));
         // Not an invite: core's `check_qr` calls it text.
@@ -332,11 +327,11 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
     });
 
     // Core's answer: page has its words.
-    plan.until(1, 30, move |_| unsafe {
+    plan.until(1, 30, move |_| {
         !call!("pageProperty", QString::from("errorMessage")).is_empty()
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "error",
             call!("pageProperty", QString::from("errorMessage"))
@@ -347,12 +342,29 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
         record!("grabbing-after", get!("grabber", "running"));
         record!("panel-after", get!("linkPanel", "visible"));
         record!("field-after", get!("linkField", "text"));
-        record!("navigation", (*stack_ptr).pinned().borrow().log.to_string());
-        (*engine_ptr).quit();
+        // This profile's own invite.
+        call!("setText", QString::from("linkField"), QString::from(OWN));
+        call!("click", QString::from("followButton"));
+    });
+    plan.until(1, 30, move |_| {
+        !call!("pageProperty", QString::from("errorMessage")).is_empty()
+    });
+    plan.after(0, move || {
+        record!("own", call!("pageProperty", QString::from("errorMessage")));
+        record!(
+            "own-joining",
+            call!("pageProperty", QString::from("joining"))
+        );
+        record!(
+            "navigation",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
@@ -388,6 +400,11 @@ fn a_refused_link_leaves_the_scanner_ready_for_another_try() {
         [value("panel-after"), value("field-after")],
         ["true", REFUSED],
         "the refused link is not back in its panel to be corrected. {context}"
+    );
+    assert_eq!(
+        [value("own"), value("own-joining")],
+        ["This is your own invite link.", "false"],
+        "an own invite was not named as such. {context}"
     );
     assert_eq!(
         value("navigation"),

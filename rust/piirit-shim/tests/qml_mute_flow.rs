@@ -6,8 +6,7 @@
 //! back (row's mute mark, row value with time left). Length and end kept before core mutes.
 //! Page itself: `qml_chat_notifications_page.rs`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
 
@@ -273,7 +272,7 @@ struct Run {
 
 impl Run {
     fn value(&self, label: &str) -> String {
-        common::value_of(&self.steps, label).to_string()
+        common::value_of(&self.steps, label).to_owned()
     }
 }
 
@@ -283,18 +282,15 @@ fn run(name: &str, script: &str, channels: &str) -> Run {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", channels);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", channels);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -309,12 +305,13 @@ fn run(name: &str, script: &str, channels: &str) -> Run {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut outcome = (String::new(), String::new());
-    let outcome_ptr: *mut (String, String) = std::ptr::addr_of_mut!(outcome);
-    wait_for_steps(engine_ptr, outcome_ptr, PATIENCE_SECONDS);
+    let engine_handle = engine.handle();
+    let outcome = common::Shared::cell((String::new(), String::new()));
+    let outcome_handle = outcome.handle();
+    wait_for_steps(engine_handle, outcome_handle, PATIENCE_SECONDS);
 
     engine.exec();
+    let outcome = outcome.take();
 
     let (steps_json, reached) = outcome;
     let steps: Vec<(String, String)> = serde_json::from_str(&steps_json).unwrap_or_default();
@@ -354,9 +351,9 @@ fn every_mute_entry_opens_the_notifications_page_and_sends_the_choice() {
                 value(&format!("{entry}-muted")),
             ),
             (
-                "Notifications".to_string(),
-                "ChatNotificationsPage.qml".to_string(),
-                muted.to_string()
+                "Notifications".to_owned(),
+                "ChatNotificationsPage.qml".to_owned(),
+                muted.to_owned()
             ),
             "Notifications in the {entry} menu did not open the notifications page told \
              whether muted. {context}"
@@ -414,7 +411,7 @@ fn every_mute_entry_opens_the_notifications_page_and_sends_the_choice() {
                 value.as_str().map(|kept| {
                     let (length, end) = kept.split_once(':').unwrap_or_default();
                     (
-                        length.to_string(),
+                        length.to_owned(),
                         end.parse::<u64>().unwrap_or_default() > 1_700_000_000,
                     )
                 })
@@ -455,7 +452,7 @@ fn every_mute_entry_opens_the_notifications_page_and_sends_the_choice() {
             "the {page} page did not load. {context}"
         );
         for (prefix, shown, muted) in [
-            (page.to_string(), "On", "false"),
+            (page.to_owned(), "On", "false"),
             (format!("{page}-muted"), left, "true"),
         ] {
             assert_eq!(
@@ -468,12 +465,12 @@ fn every_mute_entry_opens_the_notifications_page_and_sends_the_choice() {
                     value(&format!("{prefix}-note")),
                 ),
                 (
-                    shown.to_string(),
-                    "ok".to_string(),
-                    "ChatNotificationsPage.qml".to_string(),
-                    chat.to_string(),
-                    muted.to_string(),
-                    note.to_string()
+                    shown.to_owned(),
+                    "ok".to_owned(),
+                    "ChatNotificationsPage.qml".to_owned(),
+                    chat.to_owned(),
+                    muted.to_owned(),
+                    note.to_owned()
                 ),
                 "the {page} page's Notifications row ({prefix}) did not show core's state \
                  and time left, and open the page told so. {context}"
@@ -517,10 +514,10 @@ fn a_channel_gets_no_note_on_replies() {
             run.value("channel-page-note"),
         ),
         (
-            "ok".to_string(),
-            "false".to_string(),
-            "ok".to_string(),
-            "false".to_string()
+            "ok".to_owned(),
+            "false".to_owned(),
+            "ok".to_owned(),
+            "false".to_owned()
         ),
         "a channel's notifications page says replies still notify; nobody replies there. \
          {context}"
@@ -528,18 +525,22 @@ fn a_channel_gets_no_note_on_replies() {
 }
 
 /// Steps done, or patience spent: take steps, quit.
-fn wait_for_steps(engine: *mut QmlEngine, outcome: *mut (String, String), patience: u32) {
+fn wait_for_steps(
+    engine: common::Handle<common::Engine>,
+    outcome: common::CellHandle<(String, String)>,
+    patience: u32,
+) {
     let mut plan = common::Plan::default();
-    plan.until(1, patience, move |last| unsafe {
+    plan.until(1, patience, move |last| {
         let read = |method: &str| {
-            QString::from_qvariant((*engine).invoke_method(method.into(), &[]))
+            QString::from_qvariant(engine.invoke_method(method.into(), &[]))
                 .map(|value| value.to_string())
                 .unwrap_or_default()
         };
         let done = read("isFinished") == "true";
         if done || last {
-            *outcome = (read("stepsJson"), read("stepReached"));
-            (*engine).quit();
+            outcome.set((read("stepsJson"), read("stepReached")));
+            engine.quit();
         }
         done
     });

@@ -1,11 +1,9 @@
 //! Message sorting into chat middle lands in place, not appended.
 //!
-//! Core sorts a received message below newest *seen*; while reader is up in history nothing is seen,
-//! so a late or synced message lands among unread. Restarting model would drop rows.
+//! Core sorts a received message by time sent: a late or synced one lands above others. Restarting model would drop rows.
 //! Pinned: arrival = one more row; nothing else moves or empties.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -58,21 +56,18 @@ fn a_message_arriving_mid_chat_is_one_more_row_where_it_belongs() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     // Dropped once chat top is read: message arrives then.
     let arrive = temp.join("arrive");
-    let _ = std::fs::remove_file(&arrive);
+    std::fs::remove_file(&arrive).ok();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-        std::env::set_var("PIIRIT_FAKE_LATE_ARRIVAL", &arrive);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
+    std::env::set_var("PIIRIT_FAKE_LATE_ARRIVAL", &arrive);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -80,13 +75,13 @@ fn a_message_arriving_mid_chat_is_one_more_row_where_it_belongs() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -96,49 +91,50 @@ fn a_message_arriving_mid_chat_is_one_more_row_where_it_belongs() {
         }};
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let last_row = i32::try_from(MESSAGES).unwrap_or(0) - 1;
     let mut plan = common::Plan::default();
 
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != MESSAGES.to_string() && !last {
             return false;
         }
-        (*steps_ptr).push(("opened", call!("count")));
-        (*steps_ptr).push(("opened-edges", call!("edges")));
+        steps_handle.push(("opened", call!("count")));
+        steps_handle.push(("opened-edges", call!("edges")));
         // Up in history, rows filled in.
-        (*steps_ptr).push(("read-top", call!("readTop")));
+        steps_handle.push(("read-top", call!("readTop")));
         true
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("filledAt", 0) != "true" && !last {
             return false;
         }
-        (*steps_ptr).push(("top-filled", call!("filledAt", 0)));
+        steps_handle.push(("top-filled", call!("filledAt", 0)));
         std::fs::write(&arrive, "").expect("drop the arrival file");
         true
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let landed =
             call!("count") == (MESSAGES + 1).to_string() && call!("filledAt", last_row) == "true";
         if !landed && !last {
             return false;
         }
-        (*steps_ptr).push(("arrived", call!("count")));
-        (*steps_ptr).push(("arrived-edges", call!("edges")));
-        (*steps_ptr).push(("late-id", call!("idAt", last_row)));
-        (*steps_ptr).push(("late-filled", call!("filledAt", last_row)));
-        (*steps_ptr).push(("top-still-filled", call!("filledAt", 0)));
-        (*engine_ptr).quit();
+        steps_handle.push(("arrived", call!("count")));
+        steps_handle.push(("arrived-edges", call!("edges")));
+        steps_handle.push(("late-id", call!("idAt", last_row)));
+        steps_handle.push(("late-filled", call!("filledAt", last_row)));
+        steps_handle.push(("top-still-filled", call!("filledAt", 0)));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps, &journal);
 }

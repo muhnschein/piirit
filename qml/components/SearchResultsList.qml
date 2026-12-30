@@ -10,6 +10,8 @@ SilicaListView {
 
     /// Source SearchResults object.
     property QtObject search
+    /// `search` was asked for the words in the field; false while reader still types.
+    property bool asked: true
 
     /// `messageId` 0 = chat; else open at that message.
     signal chatActivated(int chatId, string chatName, int messageId)
@@ -37,7 +39,10 @@ SilicaListView {
     }
 
     delegate: ListItem {
+        objectName: "searchResult"
         contentHeight: resultBody.height
+        // Rows of the query before: not what the words say.
+        enabled: root.asked && root.search.loaded
 
         SearchResultRow {
             id: resultBody
@@ -65,8 +70,8 @@ SilicaListView {
 
     ViewPlaceholder {
         objectName: "noResultsPlaceholder"
-        // `loaded`: hide between keystroke and answer.
-        enabled: root.search && root.search.loaded && root.search.count === 0
+        // Hidden between keystroke and answer: miss of the query before says nothing.
+        enabled: root.asked && root.search && root.search.loaded && root.search.count === 0
         text: qsTr("Nothing found")
     }
 }

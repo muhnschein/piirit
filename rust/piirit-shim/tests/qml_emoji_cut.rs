@@ -4,8 +4,7 @@
 //! a gap left where it belonged. Pinned off the drawn pixels: the picture's colour sits on the
 //! first line only, across body and quote both cut.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -90,36 +89,33 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-emoji-cut-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Window drawn to be grabbed; software scene graph needs no GL.
-        std::env::set_var("QT_QUICK_BACKEND", "software");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Window drawn to be grabbed; software scene graph needs no GL.
+    std::env::set_var("QT_QUICK_BACKEND", "software");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
     // As in the report: heading with the emoji, more lines than a bubble shows.
-    let body: String = std::iter::once("🧠 Context Window\n".to_string())
+    let body: String = std::iter::once("🧠 Context Window\n".to_owned())
         .chain((1..=20).map(|line| format!("\nLine {line} of the report")))
         .collect();
     let quote = "🔥 quoted, long enough to wrap past the two lines a quote shows in its \
                  bubble, and then some more words so it surely does";
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
     let shot = |name: &str| temp.join(format!("{name}.png")).display().to_string();
     let (body_shot, quote_shot) = (shot("messageLabel"), shot("quoteLabel"));
     let (body_path, quote_path) = (body_shot.clone(), quote_shot.clone());
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -130,13 +126,13 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -147,7 +143,7 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         for (name, path) in [("messageLabel", &body_path), ("quoteLabel", &quote_path)] {
             record!(format!("{name}-shape"), call!("shape", QString::from(name)));
             record!(
@@ -156,15 +152,16 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
             );
         }
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("saved", call!("savedShots"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     assert_eq!(value("load"), "ok", "the message did not load. {context}");
     assert_eq!(
@@ -200,5 +197,5 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
             rows[0]
         );
     }
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

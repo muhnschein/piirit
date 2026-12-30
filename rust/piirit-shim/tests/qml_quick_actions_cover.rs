@@ -7,8 +7,7 @@
 //! Actions on: grid fades into their strip (each face told where band crosses it); faces
 //! that matter stay above. Nothing on cover drawn by its own shader meanwhile.
 
-// Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects, clippy::panic)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -149,18 +148,16 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-quick-cover-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start. Two profiles: both faces lit.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: both faces lit.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -172,13 +169,13 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -189,7 +186,7 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! set {
@@ -207,8 +204,7 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // dconf outlives a phone run; stub values don't, but clear anyway: nothing set at start.
         record!("clear-left", set!("left", "", 0, 0, ""));
         record!("clear-right", set!("right", "", 0, 0, ""));
@@ -269,20 +265,21 @@ fn the_cover_offers_the_actions_that_are_set_and_makes_room_for_them() {
     });
 
     // Once lists are in, someone writes under each profile.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("mark-first", call!("markUnread", 0, 1));
         record!("mark-second", call!("markUnread", 1, 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("lit-places", call!("litPlaces"));
         record!("lit-shaders", call!("drawnThrough"));
         record!("final-lists", call!("lists"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -496,15 +493,14 @@ fn own_icon_urls_change_when_the_drawings_do() {
 /// Strings or numbers in the JS array literal a line `var <name> = [` opens.
 fn listed(script: &str, name: &str) -> Vec<String> {
     let start = format!("\nvar {name} = [");
-    let at = script
-        .find(&start)
+    let (_, body) = script
+        .split_once(&start)
         .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
-    script[at + start.len()..]
-        .split(']')
+    body.split(']')
         .next()
         .unwrap_or_default()
         .split(',')
-        .map(|item| item.trim().trim_matches('"').to_string())
+        .map(|item| item.trim().trim_matches('"').to_owned())
         .filter(|item| !item.is_empty())
         .collect()
 }
@@ -512,17 +508,16 @@ fn listed(script: &str, name: &str) -> Vec<String> {
 /// `name: value` string pairs in the JS object literal a line `var <name> = {` opens.
 fn mapped(script: &str, name: &str) -> Vec<(String, String)> {
     let start = format!("\nvar {name} = {{");
-    let at = script
-        .find(&start)
+    let (_, body) = script
+        .split_once(&start)
         .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
-    script[at + start.len()..]
-        .split('}')
+    body.split('}')
         .next()
         .unwrap_or_default()
         .split(',')
         .filter_map(|pair| pair.split_once(':'))
         .map(|(key, value)| {
-            let bare = |text: &str| text.trim().trim_matches('"').to_string();
+            let bare = |text: &str| text.trim().trim_matches('"').to_owned();
             (bare(key), bare(value))
         })
         .collect()
@@ -638,7 +633,7 @@ fn every_quick_action_icon_is_drawn_at_every_size_in_both_inks() {
                 assert_eq!(depth, 8, "qml/art/{file} is not 8 bits per channel");
                 assert_eq!(colour, 6, "qml/art/{file} is not RGBA");
                 assert_eq!(interlace, 0, "qml/art/{file} is interlaced");
-                expected.insert(file.trim_start_matches("cover/").to_string());
+                expected.insert(file.trim_start_matches("cover/").to_owned());
             }
         }
     }

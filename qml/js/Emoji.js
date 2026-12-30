@@ -100,12 +100,13 @@ function firstOf(text) {
 
 /// Message run as StyledText: escaped, breaks and space runs kept.
 function escaped(text, lineStart) {
-    var out = text.replace(/\r/g, "").replace(/\t/g, " ")
+    // Tab: four spaces, ideographic space: two. Qt drops and folds those, no-break space too.
+    var out = text.replace(/\r/g, "").replace(/\t/g, "    ").replace(/\u3000/g, "  ")
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         .replace(/ {2,}/g, function(run) {
             return " " + new Array(run.length).join("&nbsp;")
         })
-        .replace(/\n /g, "\n&nbsp;")
+        .replace(/\n /g, "\n&nbsp;").replace(/\u00a0/g, "&nbsp;")
     if (lineStart && out.charAt(0) === " ") {
         out = "&nbsp;" + out.substring(1)
     }

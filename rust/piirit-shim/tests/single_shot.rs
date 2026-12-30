@@ -2,24 +2,21 @@
 //! `third_party/qmetaobject.patch`). Order asserted, not clock: Qt fires due timers by deadline,
 //! however late the loop gets to them.
 
-// Qt harness: `unsafe` `set_var` pre-Qt; this file tests `single_shot` itself.
-#![allow(unsafe_code, unused_unsafe, clippy::disallowed_methods)]
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
 use qmetaobject::*;
 
-#[test]
-fn a_wait_keeps_its_fraction_and_a_huge_one_saturates() {
-    // SAFETY: single-threaded; platform set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+mod common;
 
-    let engine = QmlEngine::new();
-    let engine_ptr: *const QmlEngine = &engine;
+#[test]
+#[allow(clippy::disallowed_methods)] // `single_shot` itself.
+fn a_wait_keeps_its_fraction_and_a_huge_one_saturates() {
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+
+    let engine = common::engine();
+    let engine_handle = engine.handle();
     let fired: Rc<RefCell<Vec<&str>>> = Rc::default();
 
     // Wraps to 100 ms if cast to `int` unclamped; saturated, ~24 days.
@@ -30,12 +27,11 @@ fn a_wait_keeps_its_fraction_and_a_huge_one_saturates() {
         ("1.5 s", Duration::from_millis(1500)),
         ("1 s", Duration::from_secs(1)),
     ] {
-        let fired = fired.clone();
+        let fired = Rc::clone(&fired);
         single_shot(wait, move || {
             fired.borrow_mut().push(label);
             if label == "1.5 s" {
-                // SAFETY: fires only in `exec()`; `engine` outlives it.
-                unsafe { (*engine_ptr).quit() };
+                engine_handle.quit();
             }
         });
     }

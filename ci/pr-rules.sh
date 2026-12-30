@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# AGENTS.md rules on PR itself (`rules` job, pr.yml): title, changelog entry,
-# CHANGELOG.md left alone. TITLE, NUMBER = the PR's. Exit 1 if a rule is broken.
+# Rules on PR itself (`rules` job, pr.yml): title, changelog entry, CHANGELOG.md
+# left alone, noreply addresses. TITLE, NUMBER = the PR's; FORK = true: from a fork.
+# Exit 1 if a rule is broken.
 # Usage: ci/pr-rules.sh (PR: merge commit vs base) | --check TREE (names on stdin)
 set -euo pipefail
 
@@ -46,6 +47,28 @@ check() {
     return "$status"
 }
 
+# PR's own commits, HEAD = merge commit. git without an identity makes one of login and host
+# name, public for good once merged. Address not repeated in the public log.
+authors() {
+    local commits hash who mail status=0
+    if [[ "$(git rev-parse --is-shallow-repository)" != false ]]; then
+        echo "pr-rules: shallow checkout hides the PR's commits (fetch-depth: 0)"
+        return 1
+    fi
+    commits=$(git log --format='%h author %ae%n%h committer %ce' HEAD^1..HEAD^2) || return 1
+    while read -r hash who mail; do
+        case "$mail" in
+        noreply@anthropic.com | noreply@github.com | ?*@users.noreply.github.com) ;;
+        *)
+            echo "pr-rules: commit $hash: $who address is not a noreply one"
+            status=1
+            ;;
+        esac
+    done <<<"$commits"
+    [[ "$status" -eq 0 ]] || echo "pr-rules: set git user.name and user.email to a noreply address, then rewrite these commits"
+    return "$status"
+}
+
 if [[ "${1:-}" = --check ]]; then
     check "$2"
     exit $?
@@ -55,4 +78,8 @@ fi
 # quotePath off: else `qml/Päge.qml` prints quoted, escaped, matching nothing.
 files=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
 root=$(git rev-parse --show-toplevel)
-check "$root" <<<"$files"
+status=0
+check "$root" <<<"$files" || status=1
+# A contributor's address is their own choice.
+[[ "${FORK:-}" = true ]] || authors || status=1
+exit "$status"

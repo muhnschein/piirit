@@ -4,8 +4,7 @@
 //! quietly delete everywhere a message meant gone here only, or leave it everywhere meant gone.
 //! Which messages get the offer: `qml_delete_choice`. What the wait does: `qml_delete_run`.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -113,14 +112,12 @@ const PROBE_QML: &str = r"
             list.pendingDelay = ms
             return 'ok'
         }
-        /// The row showing this message. A row does not say which message
-        /// it holds, but the menu's reaction strip does.
+        /// The row showing this message.
         function rowFor(messageId) {
             var found = findAll(find('messageList'), 'messageRow', [])
             for (var i = 0; i < found.length; i++) {
-                var menu = found[i].menu
-                var picker = menu ? findIn(menu, 'reactionPicker') : null
-                if (picker && picker.messageId === messageId) {
+                var shown = findIn(found[i], 'messageDelegate')
+                if (shown && shown.messageId === messageId) {
                     return found[i]
                 }
             }
@@ -153,19 +150,16 @@ fn a_message_the_reader_deletes_for_everyone_reaches_the_core_as_that() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt, pre-fork.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Sent from here comes back as own: what core needs to delete for everyone.
-        std::env::set_var("PIIRIT_FAKE_SELF_SENT", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Sent from here comes back as own: what core needs to delete for everyone.
+    std::env::set_var("PIIRIT_FAKE_SELF_SENT", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -180,14 +174,14 @@ fn a_message_the_reader_deletes_for_everyone_reaches_the_core_as_that() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let page = common::page_url_in(&tree, "ConversationPage.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -198,23 +192,23 @@ fn a_message_the_reader_deletes_for_everyone_reaches_the_core_as_that() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("open", call!("open", QString::from(page.clone()), 1, 1));
         record!("hurry", call!("hurry", 300));
         record!("watch", call!("watch"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("send", call!("send", QString::from("on my way")));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count-before", call!("count"));
         record!("delete", call!("deleteRow", SENT_ID));
         // Tap asks; nothing waits until page answers.
@@ -224,18 +218,19 @@ fn a_message_the_reader_deletes_for_everyone_reaches_the_core_as_that() {
         record!("countdown-after-pick", call!("goingOut", SENT_ID));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count-after", call!("count"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count-later", call!("count"));
         record!("ids-later", call!("ids"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -292,7 +287,7 @@ fn a_message_the_reader_deletes_for_everyone_reaches_the_core_as_that() {
 
     assert!(
         calls.contains(&(
-            "delete_messages_for_all".to_string(),
+            "delete_messages_for_all".to_owned(),
             serde_json::json!([1, [SENT_ID]])
         )),
         "deleting for everyone did not reach the core as the call that \

@@ -1,19 +1,5 @@
 //! Find server, `qml/`, translations; run QML.
 
-// Stricter lints for shipped code. See piirit-shim/src/lib.rs.
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
 // qmetaobject macros: glob imports. See piirit-shim/src/lib.rs.
 #![allow(clippy::wildcard_imports)]
 
@@ -24,6 +10,7 @@ use qmetaobject::*;
 
 mod allocator;
 mod memory_log;
+mod thread_slots;
 mod translations;
 
 /// `PIIRIT_QML_DIR`, installed path, source tree.
@@ -52,6 +39,7 @@ fn translations_dir() -> PathBuf {
 
 fn main() {
     allocator::pin_thresholds();
+    thread_slots::keep_filled();
 
     // First, single-threaded: env for engine and H.264 encoder (iPhone calls).
     piirit_shim::prepare_media_plugins();
@@ -88,6 +76,7 @@ fn main() {
     piirit_shim::install_pictures(view.engine());
 
     let main_qml = qml_dir().join("piirit.qml");
+    piirit_shim::remember_installed(&main_qml);
     view.set_source(QString::from(main_qml.to_string_lossy().into_owned()));
     view.show();
     view.engine().exec();

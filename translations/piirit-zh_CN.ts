@@ -87,7 +87,7 @@
     </message>
     <message>
         <source>Relays are used for sending and receiving messages. Having more than one keeps your connection reliable.</source>
-        <translation>中继用于发送和接收消息。拥有多个中继可让您的连接更可靠。</translation>
+        <translation>中继用于发送和接收消息。拥有多个中继可让你的连接更可靠。</translation>
     </message>
     <message>
         <source>Choose a name. Nothing else is needed.</source>
@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>还没有联系人</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>没有匹配的联系人</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1。超过 %2，发送可能失败。</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>语音消息</translation>
     </message>
 </context>
 <context>
@@ -375,9 +371,9 @@ Direct messages or groups created by blocked contacts will not show up.
 Other groups with blocked contacts will still show their messages.</source>
         <translation>屏蔽此联系人？
 
-被屏蔽的联系人所创建的直接消息或群组将不会显示。
+被屏蔽的联系人发送的私信和创建的群组将不会显示。
 
-被屏蔽的联系人所创建的其他群组仍将显示他们的消息。</translation>
+在其他有被屏蔽联系人的群组中，仍会显示他们的消息。</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
@@ -502,6 +498,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>视频通话来电</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>摄像头不可用。</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>麦克风不可用。请重新呼叫。</translation>
     </message>
 </context>
 <context>
@@ -795,6 +801,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>通知</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>退出并删除</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -985,26 +996,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>回复</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>复制</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>转发</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>重新发送</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>下载</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>正在删除</translation>
@@ -1013,29 +1004,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>新消息</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>打开</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>编辑</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>复制转写</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>转写</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>在聊天中显示</translation>
     </message>
 </context>
 <context>
@@ -1081,6 +1049,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>原消息未找到</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>频道</translation>
     </message>
 </context>
 <context>
@@ -1308,6 +1281,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>这不是邀请码，也不是邀请链接。</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>无法添加部分成员。</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>无法保存文件。</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>存储空间已满，无法保存文件。</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit 尚未就绪。请重试，或重新启动 Piirit。</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>没有收到回应。重试之前，请先检查是否已经成功。</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>没有录到任何内容。</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>存储空间已满。</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>无法连接到服务器。请检查你的互联网连接。</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1366,6 +1381,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1，%2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>这台手机无法显示此视频。</translation>
     </message>
 </context>
 <context>
@@ -1427,6 +1447,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>设置</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>退出频道</translation>
     </message>
 </context>
 <context>
@@ -1502,6 +1527,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>是否要加入群组“%1”？</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>是否要加入频道“%1”？</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>与 %1 聊天？</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>这是你自己的邀请链接。</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1520,6 +1570,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>离开 %1？只有成员才能把你加回来。</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>退出频道</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>离开 %1？再次加入需要它的邀请。</translation>
+    </message>
 </context>
 <context>
     <name>LocationShareDialog</name>
@@ -1536,7 +1595,7 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Your location is accurate to %n metre(s).</source>
         <extracomment>%n is how far off, in metres, the phone&apos;s position may be.</extracomment>
         <translation>
-            <numerusform>您的位置精确到 %n 米。</numerusform>
+            <numerusform>你的位置精确到 %n 米。</numerusform>
         </translation>
     </message>
     <message>
@@ -1545,7 +1604,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Finding your location…</source>
-        <translation>正在查找您的位置…</translation>
+        <translation>正在查找你的位置…</translation>
     </message>
     <message>
         <source>Share live location</source>
@@ -1554,7 +1613,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Piirit keeps sending your location while it runs in the background.</source>
-        <translation>Piirit 在后台运行时会继续发送您的位置。</translation>
+        <translation>Piirit 在后台运行时会继续发送你的位置。</translation>
     </message>
     <message>
         <source>For 30 minutes</source>
@@ -1583,7 +1642,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Still looking for your location. Is location turned on in Settings?</source>
         <extracomment>No position for a while: location likely turned off since.</extracomment>
-        <translation>仍在查找您的位置。设置中的定位是否已开启？</translation>
+        <translation>仍在查找你的位置。设置中的定位是否已开启？</translation>
     </message>
 </context>
 <context>
@@ -1878,6 +1937,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>在聊天列表中使用“二维码”来添加联系人。</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>没有匹配的联系人</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -1975,6 +2038,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>频道中的每个人都能看到该名称</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>群组已创建，但未能加入：%1。</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>无法设置图片。</translation>
     </message>
 </context>
 <context>
@@ -2122,7 +2195,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>If read receipts are disabled, you won&apos;t be able to see read receipts from others.</source>
-        <translation>禁用已读回执后，您将无法看到其他人的已读回执。</translation>
+        <translation>禁用已读回执后，你将无法看到其他人的已读回执。</translation>
     </message>
     <message>
         <source>Not connected</source>
@@ -2266,6 +2339,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>扫描即可加入群组“%1”</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>这是你自己的邀请链接。</translation>
     </message>
 </context>
 <context>
@@ -2564,6 +2641,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>传输中…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>如果另一台设备用的是 Piirit，请进入“个人资料”，长按该个人资料，然后点按“添加第二台设备”。</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2797,9 +2879,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>显示 Markdown 格式</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>在消息中显示 *粗体*、_斜体_ 和 `代码` 格式。</translation>
+        <translation>在消息中显示 **粗体**、_斜体_ 和 `代码` 格式。</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3050,7 +3132,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s 已验证。</translation>
+        <translation>%1$s 已介绍。</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3080,7 +3162,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Messages in this chat are generated on your device to inform about app updates and problems during usage.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_explain&quot;.</extracomment>
-        <translation>此聊天中的消息由您的设备生成，用于通知应用更新和使用过程中出现的问题。</translation>
+        <translation>此聊天中的消息由你的设备生成，用于通知应用更新和使用过程中出现的问题。</translation>
     </message>
     <message>
         <source>Get in contact!
@@ -3097,7 +3179,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 如果双方不在同一个房间内，可以通过视频通话进行扫描，或分享“扫描二维码”中的邀请链接。
 
-然后：尽情享受去中心化的即时通讯应用的体验。与其他流行应用不同，我们不会进行中心化控制、追踪，或将您、您的朋友、同事或家人的数据出售给大型组织。</translation>
+然后：尽情享受去中心化的即时通讯应用的体验。与其他流行应用不同，我们不会进行中心化控制、追踪，或将你、你的朋友、同事或家人的数据出售给大型组织。</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3129,9 +3211,9 @@ Adjust your clock ⏰🔧 to ensure your messages are received correctly.</sourc
 This may cause problems because your chat partners use newer versions - and you are missing the latest features 😳
 Please check https://get.delta.chat or your app store for updates.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_update_reminder&quot;.</extracomment>
-        <translation>⚠️您的 Delta Chat 版本可能过时了。
+        <translation>⚠️你的 Delta Chat 版本可能过时了。
 
-这可能会在您的聊天对象使用更新的版本时造成问题。并且您缺失了最新功能😳
+这可能会在你的聊天对象使用更新的版本时造成问题。并且你缺失了最新功能😳
 请浏览 https://get.delta.chat 或应用商店来获取更新。</translation>
     </message>
     <message>
@@ -3144,7 +3226,7 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 ℹ️ To use the &quot;Saved messages&quot; feature again, create a new chat with yourself.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;devicemsg_self_deleted&quot;.</extracomment>
-        <translation>您已删除“保存的消息”聊天。
+        <translation>你已删除“保存的消息”聊天。
 
 ℹ️ 要再次使用“保存的消息”功能，请创建一个与自己的新聊天。</translation>
     </message>
@@ -3208,14 +3290,14 @@ Please check https://get.delta.chat or your app store for updates.</source>
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_started&quot;.</extracomment>
-        <translation>%1$s 邀请您加入此群组。
+        <translation>%1$s 邀请你加入此群组。
 
 正在等待 %2$s 的设备回复…</translation>
     </message>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s 已回复，等待被加入群组…</translation>
+        <translation>%1$s 已回复，等待你被加入群组…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3235,7 +3317,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group name from &quot;%1$s&quot; to &quot;%2$s&quot;.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_name_changed_by_you&quot;.</extracomment>
-        <translation>您已将群组名称从“%1$s”更改为“%2$s”。</translation>
+        <translation>你已将群组名称从“%1$s”更改为“%2$s”。</translation>
     </message>
     <message>
         <source>Group name changed from &quot;%1$s&quot; to &quot;%2$s&quot; by %3$s.</source>
@@ -3245,7 +3327,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_changed_by_you&quot;.</extracomment>
-        <translation>您更改了群组头像。</translation>
+        <translation>你更改了群组头像。</translation>
     </message>
     <message>
         <source>Group image changed by %1$s.</source>
@@ -3255,7 +3337,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You added member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_member_by_you&quot;.</extracomment>
-        <translation>您添加了成员 %1$s。</translation>
+        <translation>你添加了成员 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s added by %2$s.</source>
@@ -3265,7 +3347,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You removed member %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_member_by_you&quot;.</extracomment>
-        <translation>您移除了成员 %1$s。</translation>
+        <translation>你移除了成员 %1$s。</translation>
     </message>
     <message>
         <source>Member %1$s removed by %2$s.</source>
@@ -3275,7 +3357,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You left the group.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_left_by_you&quot;.</extracomment>
-        <translation>您已离开群组。</translation>
+        <translation>你已离开群组。</translation>
     </message>
     <message>
         <source>Group left by %1$s.</source>
@@ -3285,7 +3367,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You deleted the group image.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;group_image_deleted_by_you&quot;.</extracomment>
-        <translation>您删除了群组头像。</translation>
+        <translation>你删除了群组头像。</translation>
     </message>
     <message>
         <source>Group image deleted by %1$s.</source>
@@ -3350,7 +3432,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Disappearing messages timer set to 1 week by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_week_by_other&quot;.</extracomment>
-        <translation>%1$s 将消息定时销毁计时器设为 1 天</translation>
+        <translation>%1$s 将消息定时销毁计时器设为 1 周</translation>
     </message>
     <message>
         <source>You set disappearing messages timer to %1$s minutes.</source>
@@ -3395,12 +3477,12 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You set disappearing messages timer to 1 year.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_you&quot;.</extracomment>
-        <translation>您将消失消息计时器设置为 1 年。</translation>
+        <translation>你将消息定时销毁计时器设为 1 年</translation>
     </message>
     <message>
         <source>Disappearing messages timer set to 1 year by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;ephemeral_timer_1_year_by_other&quot;.</extracomment>
-        <translation>%1$s 将消失消息计时器设置为 1 年。</translation>
+        <translation>%1$s 将消息定时销毁计时器设为 1 年</translation>
     </message>
     <message>
         <source>Scan to set up second device for %1$s</source>
@@ -3410,7 +3492,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>ℹ️ Profile transferred to your second device.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;multidevice_transfer_done_devicemsg&quot;.</extracomment>
-        <translation>ℹ️ 账号已传输到您的第二台设备。</translation>
+        <translation>ℹ️ 账号已传输到你的第二台设备。</translation>
     </message>
     <message>
         <source>Messages are end-to-end encrypted.</source>
@@ -3420,7 +3502,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>在您发出第一条消息后，其他人才会看到此群组。</translation>
+        <translation>在你发出第一条消息后，其他人才会看到此群组。</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3445,22 +3527,22 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You were removed by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;remove_you_by_other&quot;.</extracomment>
-        <translation>%1$s 移除了您。</translation>
+        <translation>%1$s 移除了你。</translation>
     </message>
     <message>
         <source>You were added by %1$s.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;add_you_by_other&quot;.</extracomment>
-        <translation>%1$s 添加了您。</translation>
+        <translation>%1$s 添加了你。</translation>
     </message>
     <message>
         <source>You were removed.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_removed&quot;.</extracomment>
-        <translation>您已被移除。</translation>
+        <translation>你已被移除。</translation>
     </message>
     <message>
         <source>You were added.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;member_you_added&quot;.</extracomment>
-        <translation>您已被添加。</translation>
+        <translation>你已被添加。</translation>
     </message>
     <message>
         <source>Establishing connection, please wait…</source>
@@ -3476,9 +3558,9 @@ While Delta Chat is free to use and open source, development costs money. Help u
 
 https://delta.chat/donate</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;donate_device_msg&quot;.</extracomment>
-        <translation>❤️ 看起来您很喜欢 Delta Chat！
+        <translation>❤️ 看起来你很喜欢 Delta Chat！
 
-恳请您考虑捐款支持，让 Delta Chat 始终保持自由开放。
+恳请你考虑捐款支持，让 Delta Chat 始终保持自由开放。
 
 虽然 Delta Chat 是自由且开源的，但开发仍需资金支持。请帮助我们保持 Delta Chat 的独立性，并在未来让它变得更加出色。
 
@@ -3502,7 +3584,7 @@ https://delta.chat/donate</translation>
     <message>
         <source>You left the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;channel_left_by_you&quot;.</extracomment>
-        <translation>您已离开频道。</translation>
+        <translation>你已离开频道。</translation>
     </message>
     <message>
         <source>Scan to join channel &quot;%1$s&quot;</source>
@@ -3512,14 +3594,14 @@ https://delta.chat/donate</translation>
     <message>
         <source>You joined the channel.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;you_joined_the_channel&quot;.</extracomment>
-        <translation>您已加入频道。</translation>
+        <translation>你已加入频道。</translation>
     </message>
     <message>
         <source>%1$s invited you to join this channel.
 
 Waiting for the device of %2$s to reply…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_channel_started&quot;.</extracomment>
-        <translation>%1$s 邀请您加入此频道。
+        <translation>%1$s 邀请你加入此频道。
 
 正在等待 %2$s 的设备回复…</translation>
     </message>
@@ -3546,7 +3628,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You are using a proxy. If you&apos;re having trouble connecting, try a different proxy.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;proxy_enabled_hint&quot;.</extracomment>
-        <translation>您正在使用代理。如果您在连接时遇到问题，请尝试其他代理。</translation>
+        <translation>你正在使用代理。如果你在连接时遇到问题，请尝试其他代理。</translation>
     </message>
     <message>
         <source>Outgoing audio call</source>
@@ -3571,7 +3653,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>You changed the chat description.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_description_changed_by_you&quot;.</extracomment>
-        <translation>您更改了聊天描述。</translation>
+        <translation>你更改了聊天描述。</translation>
     </message>
     <message>
         <source>Chat description changed by %1$s.</source>
@@ -3605,7 +3687,17 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Written by the core once, as a device message, for profiles that used classic unencrypted email: Delta Chat&apos;s &quot;devicemsg_no_more_unencrypted&quot;.</extracomment>
         <translation>为了进一步提高安全性，Delta Chat 不再支持发送和接收未加密的消息。
 
-如果您以前使用过未加密的聊天，它们并未丢失，仍然可以阅读。如果今后仍要发送和接收未加密的电子邮件，请使用普通的电子邮件应用。</translation>
+如果你以前使用过未加密的聊天，它们并未丢失，仍然可以阅读。如果今后仍要发送和接收未加密的电子邮件，请使用普通的电子邮件应用。</translation>
+    </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>位置流已开启</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>位置流已关闭</translation>
     </message>
 </context>
 <context>
@@ -3644,6 +3736,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>电池电量必须至少为 50%。</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>用所选语言转写</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>用%1转写</translation>
     </message>
 </context>
 <context>
@@ -3732,26 +3834,14 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>正在录音 %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>语音消息</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>这条语音消息会在手机充电时转写。</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>省电模式开启时，转写会暂停。</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>正在等待其他语音消息转写完成。</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>正在下载语音模型… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3772,16 +3862,8 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>转写</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>立即转写</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>仍然转写</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3793,8 +3875,23 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <translation>显示全部</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>电池电量必须至少为 50%。</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>正在转写…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>无法下载语音模型。</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>正在等待…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>正在下载语音模型… %1%</translation>
     </message>
 </context>
 <context>
@@ -3812,6 +3909,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit 无法阻止此应用访问互联网。</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>应用无法发送你的上一次更改。</translation>
     </message>
 </context>
 <context>
@@ -3840,6 +3942,18 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Set up your profile</source>
         <translation>设置你的资料</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit 已更新</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>请重新启动 Piirit。</translation>
     </message>
 </context>
 </TS>

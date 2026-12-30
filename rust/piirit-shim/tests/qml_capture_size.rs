@@ -5,14 +5,11 @@
 //! Via `QtMultimedia` stubs: stub camera is no `QCamera`, so shim lists no sizes and page leaves
 //! camera's own; sizes a phone offers handed to page as camera would.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;
@@ -105,16 +102,13 @@ fn a_video_is_recorded_at_720p_or_less_at_the_largest_size_the_camera_offers() {
     let temp = std::env::temp_dir().join(format!("piirit-capture-size-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -124,14 +118,14 @@ fn a_video_is_recorded_at_720p_or_less_at_the_largest_size_the_camera_offers() {
     let probe = PROBE_QML.replace("__COMPONENTS__", &components.display().to_string());
     engine.load_data(QByteArray::from(probe.as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut answers: Vec<(&str, String)> = Vec::new();
-    let answers_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(answers);
+    let engine_handle = engine.handle();
+    let answers = common::Shared::cell(Vec::<(&str, String)>::new());
+    let answers_handle = answers.handle();
     let url = common::page_url("CapturePage.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -142,32 +136,33 @@ fn a_video_is_recorded_at_720p_or_less_at_the_largest_size_the_camera_offers() {
     }
     macro_rules! record {
         ($label:expr, $name:expr $(, $arg:expr)*) => {
-            (*answers_ptr).push(($label, call!($name $(, $arg)*)))
+            answers_handle.push(($label, call!($name $(, $arg)*)))
         };
     }
 
     // Restart is a zero timer: each step after the event loop ran it.
     let mut plan = common::Plan::default();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("open", "open", QString::from(url.as_str()));
         record!("many", "offerMany");
     });
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("many-restarted", "now");
         record!("modes", "modes");
         record!("worse", "worse");
     });
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("worse-restarted", "now");
         record!("vga", "onlyVga");
     });
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("vga-restarted", "now");
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    let answers = answers.take();
+    std::fs::remove_dir_all(&temp).ok();
 
     let parse = |label: &str| -> Value {
         let text = answers

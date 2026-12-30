@@ -7,6 +7,10 @@ import Sailfish.Silica 1.0
 Rectangle {
     id: reticle
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     /// Tap point, parent coords.
     property point at
     /// Camera has focus.
@@ -19,5 +23,5 @@ Rectangle {
     radius: width / 2
     color: "transparent"
     border.width: 2
-    border.color: locked ? Theme.highlightColor : "white"
+    border.color: locked ? reticle.highlight : "white"
 }

@@ -4,8 +4,7 @@
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key` for why shipped file can't load headlessly.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -61,19 +60,16 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "1");
-        // Chat 2: old classic-email group, nobody in.
-        std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_REQUESTS", "1");
+    // Chat 2: old classic-email group, nobody in.
+    std::env::set_var("PIIRIT_FAKE_UNENCRYPTED", "2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -85,13 +81,13 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -107,7 +103,7 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -115,11 +111,11 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
     let page = common::page_url_in(&tree, "ConversationPage.qml");
     let stub_page = page.clone();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("load", call!("load", QString::from(page.clone()), 1));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("bar", get!("requestBar", "visible"));
         record!("field", get!("inputRow", "visible"));
         record!("field-height", get!("inputRow", "height"));
@@ -127,7 +123,7 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
         record!("accept", call!("tap", QString::from("acceptButton")));
     });
 
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("accepted-bar", get!("requestBar", "visible"));
         record!("accepted-field", get!("inputRow", "visible"));
         // Accepted: reply, react, send again offered.
@@ -139,16 +135,17 @@ fn a_contact_request_opens_with_its_answer_where_the_field_would_be() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("stub-bar", get!("requestBar", "visible"));
         record!("stub-field", get!("inputRow", "visible"));
         record!("stub-field-height", get!("inputRow", "height"));
         record!("stub-list-sends", get!("messageList", "canSend"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

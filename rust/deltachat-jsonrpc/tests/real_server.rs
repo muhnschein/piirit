@@ -6,6 +6,13 @@
 //!
 //! Offline: sender's mail is a stub on 127.0.0.1, IO stopped after. Sends to Saved Messages only.
 
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::print_stderr
+)]
+
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -143,7 +150,7 @@ async fn send_file(
                 chat_id,
                 Option::<String>::None,
                 Some(path.to_string_lossy().into_owned()),
-                Some(name.to_string()),
+                Some(name.to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -277,7 +284,7 @@ fn loopback_mailbox() -> (u16, u16) {
             Some("QUIT") => "221 bye\r\n",
             _ => "250 ok\r\n",
         }
-        .to_string()
+        .to_owned()
     });
     (imap, smtp)
 }
@@ -353,7 +360,7 @@ fn pinned_core_version() -> String {
         .find_map(|line| line.strip_prefix("VERSION=\""))
         .and_then(|rest| rest.strip_suffix('"'))
         .unwrap_or_else(|| panic!("scripts/fetch-rpc-server.sh has no VERSION=\"...\" line"))
-        .to_string()
+        .to_owned()
 }
 
 fn real_server() -> Option<String> {
@@ -481,7 +488,7 @@ async fn offline_round_trip_against_real_core() {
     assert_eq!(name.as_deref(), Some("Piirit Test"));
 
     // Start event stream before anything emits one.
-    let (mut events, handle) = spawn_event_loop(client.clone());
+    let (mut events, handle) = spawn_event_loop(Arc::clone(&client));
 
     // Draft emits MsgsChanged: proves event delivery end to end.
     let contact_id: u32 = client
@@ -611,7 +618,7 @@ async fn offline_round_trip_against_real_core() {
     );
 
     // Reader's language replaces "Draft" via `set_stock_strings` (id 3). Restored after.
-    let stock = |text: &str| std::collections::BTreeMap::from([(3_u32, text.to_string())]);
+    let stock = |text: &str| std::collections::BTreeMap::from([(3_u32, text.to_owned())]);
     client
         .call::<_, ()>("set_stock_strings", (stock("Entwurf"),))
         .await
@@ -730,7 +737,7 @@ async fn offline_round_trip_against_real_core() {
     );
     // Description: stored as typed, less outer whitespace; empty clears.
     let description = |text: &'static str| {
-        let client = client.clone();
+        let client = Arc::clone(&client);
         async move {
             client
                 .call::<_, ()>("set_chat_description", (account_id, group_chat_id, text))
@@ -866,6 +873,23 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("get_first_unread_message_of_chat on a new chat");
     let notice = notice.expect("a new keyless chat has no e2ee notice");
+    // Exit asks both; no IO here.
+    let finished: bool = client
+        .call_unit("is_sending_finished")
+        .await
+        .expect("is_sending_finished");
+    assert!(finished, "nothing sent, yet core has mail to send");
+    let network: u32 = client
+        .call("get_connectivity", (account_id,))
+        .await
+        .expect("get_connectivity");
+    assert!(network < 2000, "no IO, yet connecting: {network}");
+    // Notice isn't fresh: no line for it.
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, chat_id))
+        .await
+        .expect("get_fresh_msg_cnt on a new chat");
+    assert_eq!(fresh, 0, "core counts its own notice as a new message");
     client
         .call::<_, ()>("markseen_msgs", (account_id, vec![notice]))
         .await
@@ -912,6 +936,11 @@ async fn offline_round_trip_against_real_core() {
         Some(device_message),
         "the core did not name the first unseen message of the chat"
     );
+    let fresh: u32 = client
+        .call("get_fresh_msg_cnt", (account_id, device_chat))
+        .await
+        .expect("get_fresh_msg_cnt on an unread chat");
+    assert!(fresh > 0, "a message nobody opened is not counted as fresh");
 
     // Message as conversation reads it. Saved Messages: only chat sending offline.
     //
@@ -978,7 +1007,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Some("a reply"),
                 Some(attachment.to_string_lossy().into_owned()),
-                Some("note.txt".to_string()),
+                Some("note.txt".to_owned()),
                 Option::<(f64, f64)>::None,
                 // Quote first message.
                 Some(first),
@@ -1037,10 +1066,11 @@ async fn offline_round_trip_against_real_core() {
     let mut long_body = String::new();
     for number in 1..=50 {
         use std::fmt::Write as _;
-        let _ = writeln!(
+        writeln!(
             long_body,
             "line {number} of a message nobody would call short"
-        );
+        )
+        .ok();
     }
     let (fourth, _): (u32, Value) = client
         .call(
@@ -1115,7 +1145,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(picture.to_string_lossy().into_owned()),
-                Some("dot.png".to_string()),
+                Some("dot.png".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -1231,7 +1261,7 @@ async fn offline_round_trip_against_real_core() {
         .call::<_, ()>("set_config", (sender_id, "media_quality", Some("0")))
         .await
         .expect("put media_quality back");
-    let _ = std::fs::remove_file(&wide);
+    std::fs::remove_file(&wide).ok();
 
     // Largest attachment for relay; conversation refuses bigger.
     let recommended: Option<String> = client
@@ -1563,7 +1593,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(app_file.to_string_lossy().into_owned()),
-                Some("checkers.xdc".to_string()),
+                Some("checkers.xdc".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -1661,7 +1691,7 @@ async fn offline_round_trip_against_real_core() {
                 saved,
                 Option::<String>::None,
                 Some(broken_file.to_string_lossy().into_owned()),
-                Some("broken.xdc".to_string()),
+                Some("broken.xdc".to_owned()),
                 Option::<(f64, f64)>::None,
                 Option::<u32>::None,
             ),
@@ -2124,7 +2154,7 @@ async fn offline_round_trip_against_real_core() {
         )
         .await
         .expect("set_config selfavatar null clears it");
-    let _ = std::fs::remove_file(&avatar);
+    std::fs::remove_file(&avatar).ok();
 
     // Configured account: name, picture, colour; no address (core 2.61 removed).
     let accounts: Vec<Value> = client
@@ -2272,10 +2302,10 @@ async fn offline_round_trip_against_real_core() {
     channels_against(&client, mailbox).await;
     locations_against(&client, sender_id, saved).await;
 
-    let _ = std::fs::remove_file(&attachment);
+    std::fs::remove_file(&attachment).ok();
     handle.stop();
     client.shutdown().await.expect("shutdown");
-    let _ = std::fs::remove_dir_all(&accounts_dir);
+    std::fs::remove_dir_all(&accounts_dir).ok();
 }
 
 /// Location as shim reads it (`location.rs`, `chat.rs`): one-off point carried and found by
@@ -2555,10 +2585,22 @@ async fn saving_against(client: &RpcClient, account: u32, saved: u32) {
         );
     }
 
+    // Notification's words: message's own, prefix as row's; none once message is deleted.
+    let notice: Value = client
+        .call("get_message_notification_info", (account, original))
+        .await
+        .unwrap_or_else(|err| panic!("get_message_notification_info: {err}"));
+    assert_eq!(
+        ["summaryPrefix", "summaryText"].map(|field| notice.get(field).and_then(Value::as_str)),
+        [Some("Me"), Some("worth keeping")],
+        "{notice:?}"
+    );
+
     client
         .call::<_, ()>("delete_messages", (account, vec![copy]))
         .await
         .unwrap_or_else(|err| panic!("delete_messages on the copy: {err}"));
+    refusal(client, "get_message_notification_info", (account, copy)).await;
     let unsaved = message(original).await;
     assert!(
         unsaved.get("savedMessageId").is_some_and(Value::is_null),
@@ -2576,7 +2618,7 @@ async fn own_address(client: &RpcClient, account: u32) -> String {
         .get("address")
         .and_then(Value::as_str)
         .unwrap_or_else(|| panic!("own contact without an address: {contact:?}"))
-        .to_string()
+        .to_owned()
 }
 
 /// Profile relays, as profile page and duplicate check read them. Three loopback relays.
@@ -2591,7 +2633,7 @@ async fn relays_listed_as_added(client: &RpcClient, account: u32, addrs: &[&str]
                     .get("addr")
                     .and_then(Value::as_str)
                     .unwrap_or_else(|| panic!("a transport without an addr: {transport:?}"))
-                    .to_string()
+                    .to_owned()
             })
             .collect()
     };

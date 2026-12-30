@@ -1,8 +1,7 @@
 //! Search pill gives up its word, keeps magnifier, once worded pills would run past right edge.
 //! Decided from widths, not language or screen: words, text size, page width all count.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::print_stderr)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::log::{install_message_handler, QMessageLogContext, QtMsgType};
@@ -112,19 +111,16 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
     let temp = std::env::temp_dir().join(format!("piirit-search-compact-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Chat 2 a channel: all four pills.
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Chat 2 a channel: all four pills.
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
 
     install_message_handler(Some(catch_loops));
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -136,14 +132,14 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let mut need = 0.0_f64;
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let need = common::Shared::cell(0.0_f64);
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -159,14 +155,14 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
-    let need_ptr: *mut f64 = std::ptr::addr_of_mut!(need);
+    let need_handle = need.handle();
     // Record once `search` says `$want` (last try: as it is), then `$then`.
     macro_rules! once {
         ($label:expr, $want:expr, $then:expr) => {
-            move |last| unsafe {
+            move |last| {
                 let now = call!("search");
                 if now != $want && !last {
                     return false;
@@ -180,7 +176,7 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "loaded",
             call!(
@@ -192,18 +188,18 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
         );
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("channelsFilterButton", "visible") != "true" && !last {
             return false;
         }
-        *need_ptr = call!("need").parse().unwrap_or_default();
-        call!("setWidth", *need_ptr);
+        need_handle.set(call!("need").parse().unwrap_or_default());
+        call!("setWidth", need_handle.read());
         true
     });
     plan.until(
         1,
         30,
-        once!("exact", WORDED, call!("setWidth", *need_ptr - 1.0)),
+        once!("exact", WORDED, call!("setWidth", need_handle.read() - 1.0)),
     );
     plan.until(
         1,
@@ -213,20 +209,19 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
     plan.until(
         1,
         30,
-        once!("wide", WORDED, call!("setWidth", *need_ptr - 1.0)),
+        once!("wide", WORDED, call!("setWidth", need_handle.read() - 1.0)),
     );
     // Last channel gone: three pills fit where five did not, word comes back.
     plan.until(1, 30, once!("narrow", COMPACT, call!("deleteChat", 2u32)));
-    plan.until(1, 30, move |last| unsafe {
-        if get!("channelsFilterButton", "visible") != "false" && !last {
-            return false;
-        }
-        true
+    plan.until(1, 30, move |last| {
+        get!("channelsFilterButton", "visible") == "false" || last
     });
-    plan.until(1, 30, once!("two-pills", WORDED, (*engine_ptr).quit()));
+    plan.until(1, 30, once!("two-pills", WORDED, engine_handle.quit()));
 
     plan.run();
     engine.exec();
+    let need = need.take();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -275,5 +270,5 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
         "Search's width fed back into whether it fits: {loops:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

@@ -3,8 +3,7 @@
 //! three, also when another send is tried or error lands while it is under way; reply begun mid-send stays. Shared
 //! file refused on its own stays on bar, not retried.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::Path;
 
@@ -159,7 +158,7 @@ fn a_caption_sent_with_the_photo_takes_caption_photo_and_reply() {
     assert_eq!(out.sends, vec!["send_msg"], "one photo");
     assert_eq!(
         (out.state, out.photo_left),
-        ("|||0".to_string(), "gone".to_string()),
+        ("|||0".to_owned(), "gone".to_owned()),
         "a sent caption, its photo or its reply stayed, or the sent capture stayed on disk"
     );
 }
@@ -181,7 +180,7 @@ fn another_send_or_error_during_a_send_does_not_keep_what_it_sent() {
     assert_eq!(out.sends, vec!["send_msg"], "one photo");
     assert_eq!(
         (out.state, out.photo_left),
-        ("|||0".to_string(), "gone".to_string()),
+        ("|||0".to_owned(), "gone".to_owned()),
         "a send tried or an error landing while one was under way made the page forget what it \
          took"
     );
@@ -247,18 +246,15 @@ fn run(name: &str, case: Case) -> Outcome {
     if case == Case::SharedFailed {
         std::fs::write(&fail, b"send_msg").expect("write fail-once");
     }
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-        std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+    std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -269,52 +265,52 @@ fn run(name: &str, case: Case) -> Outcome {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
     let photo_path = photo.to_string_lossy().into_owned();
     let voice_path = temp.join("voice.m4a").to_string_lossy().into_owned();
     let shared = match case {
-        Case::SharedRefused => "file://".to_string(),
+        Case::SharedRefused => "file://".to_owned(),
         Case::SharedFailed => photo_path.clone(),
         _ => String::new(),
     };
     let shared_case = matches!(case, Case::SharedRefused | Case::SharedFailed);
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let url = common::page_url_in(&tree, "ConversationPage.qml");
-        (*steps_ptr).push((
+        steps_handle.push((
             "load",
             call!("load", QString::from(url), QString::from(shared.as_str())),
         ));
-        (*steps_ptr).push(("settle", call!("settle")));
-        (*steps_ptr).push(("watch", call!("watchSent")));
+        steps_handle.push(("settle", call!("settle")));
+        steps_handle.push(("watch", call!("watchSent")));
     });
     if !shared_case {
         let attached = photo_path.clone();
-        plan.after(2, move || unsafe {
+        plan.after(2, move || {
             if matches!(
                 case,
                 Case::Voice | Case::Location | Case::Field | Case::FieldPastError
             ) {
-                (*steps_ptr).push(("attach", call!("attach", QString::from(attached.as_str()))));
+                steps_handle.push(("attach", call!("attach", QString::from(attached.as_str()))));
             }
-            (*steps_ptr).push(("type", call!("type", QString::from("look at this"))));
+            steps_handle.push(("type", call!("type", QString::from("look at this"))));
             if case != Case::ReplyMidSend {
-                (*steps_ptr).push(("reply", call!("reply")));
+                steps_handle.push(("reply", call!("reply")));
             }
             let started = match case {
                 Case::Voice => call!("recordVoice", QString::from(voice_path.as_str())),
                 Case::Location => call!("pickPlace"),
                 _ => call!("sendField"),
             };
-            (*steps_ptr).push(("send", started));
+            steps_handle.push(("send", started));
         });
     }
     if matches!(case, Case::FieldPastError | Case::ReplyMidSend) {
@@ -323,28 +319,28 @@ fn run(name: &str, case: Case) -> Outcome {
             .join("voice-meanwhile.m4a")
             .to_string_lossy()
             .into_owned();
-        plan.until(1, 10, move |last| unsafe {
+        plan.until(1, 10, move |last| {
             let asked = common::methods(&held)
                 .iter()
                 .any(|method| method == "send_msg" || method == "misc_send_msg");
             if !asked && !last {
                 return false;
             }
-            (*steps_ptr).push(("sent-at-error", call!("sentCount")));
+            steps_handle.push(("sent-at-error", call!("sentCount")));
             if case == Case::FieldPastError {
-                (*steps_ptr).push((
+                steps_handle.push((
                     "voice-meanwhile",
                     call!("recordVoice", QString::from(voice_meanwhile.as_str())),
                 ));
-                (*steps_ptr).push(("other-error", call!("otherError")));
+                steps_handle.push(("other-error", call!("otherError")));
             } else {
-                (*steps_ptr).push(("reply", call!("reply")));
+                steps_handle.push(("reply", call!("reply")));
             }
             std::fs::remove_file(&gate).expect("open send gate");
             true
         });
     }
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = if shared_case {
             call!("refused") == "true"
         } else {
@@ -353,18 +349,19 @@ fn run(name: &str, case: Case) -> Outcome {
         if !done && !last {
             return false;
         }
-        (*steps_ptr).push(("done", done.to_string()));
+        steps_handle.push(("done", done.to_string()));
         let state = if shared_case {
             call!("sharedState")
         } else {
             call!("state")
         };
-        (*steps_ptr).push(("state", state));
-        (*engine_ptr).quit();
+        steps_handle.push(("state", state));
+        engine_handle.quit();
         true
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -385,7 +382,7 @@ fn run(name: &str, case: Case) -> Outcome {
     let photo_left = if Path::new(&photo_path).exists() {
         photo_path
     } else {
-        "gone".to_string()
+        "gone".to_owned()
     };
     Outcome {
         state: value("state"),

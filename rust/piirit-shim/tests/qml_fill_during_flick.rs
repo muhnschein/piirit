@@ -4,8 +4,7 @@
 //! Pinned: view moving frame by frame for half a second fetches several times mid-flick, once more
 //! at stop.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -90,26 +89,23 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_flicking_view_asks_for_rows_while_it_moves() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -121,35 +117,36 @@ fn a_flicking_view_asks_for_rows_while_it_moves() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
                 QString::from(common::component_url("ConversationList.qml"))
             ),
         ));
-        (*steps_ptr).push(("rows", call!("append", 300)));
+        steps_handle.push(("rows", call!("append", 300)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("end", call!("toEnd")));
+    plan.after(1, move || {
+        steps_handle.push(("end", call!("toEnd")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("flick", call!("startFlick")));
+    plan.after(1, move || {
+        steps_handle.push(("flick", call!("startFlick")));
     });
     // Flick over and its last ask in, however slow the frames came.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("afterCount") == "0" && !last {
             return false;
         }
-        (*steps_ptr).push(("during", call!("duringCount")));
-        (*steps_ptr).push(("after", call!("afterCount")));
-        (*engine_ptr).quit();
+        steps_handle.push(("during", call!("duringCount")));
+        steps_handle.push(("after", call!("afterCount")));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

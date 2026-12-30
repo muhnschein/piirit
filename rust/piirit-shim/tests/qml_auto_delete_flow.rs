@@ -7,8 +7,7 @@
 //! Six periods: Silica lists them on a page of their own, popping as the count lands. Stack refuses
 //! a push mid-transition, so the dialog waits for the page back on screen, stack idle.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -192,17 +191,14 @@ fn a_period_is_counted_confirmed_and_then_written_to_every_account() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -217,34 +213,37 @@ fn a_period_is_counted_confirmed_and_then_written_to_every_account() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps_json = String::new();
-    let steps_ptr: *mut String = std::ptr::addr_of_mut!(steps_json);
+    let engine_handle = engine.handle();
+    let steps_json = common::Shared::cell(String::new());
+    let steps_handle = steps_json.handle();
     // Each second: probe's steps done and last write landed, or patience spent? Then take the
     // steps and quit.
     let mut plan = common::Plan::default();
     let written = journal.clone();
-    plan.until(1, PATIENCE_SECONDS, move |last| unsafe {
+    plan.until(1, PATIENCE_SECONDS, move |last| {
         let finished =
-            QString::from_qvariant((*engine_ptr).invoke_method("isFinished".into(), &[]))
+            QString::from_qvariant(engine_handle.invoke_method("isFinished".into(), &[]))
                 .map(|value| value.to_string())
                 .unwrap_or_default();
         let ready = finished == "true" && second_choice_written(&written);
         if !(ready || last) {
             return false;
         }
-        *steps_ptr = QString::from_qvariant((*engine_ptr).invoke_method("stepsJson".into(), &[]))
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).quit();
+        steps_handle.set(
+            QString::from_qvariant(engine_handle.invoke_method("stepsJson".into(), &[]))
+                .map(|value| value.to_string())
+                .unwrap_or_default(),
+        );
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps_json = steps_json.take();
 
     let steps: Vec<(String, String)> = serde_json::from_str(&steps_json).unwrap_or_default();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let calls = common::calls(&journal);
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
     let context = format!("steps: {steps:?}, calls: {names:?}");
@@ -253,7 +252,7 @@ fn a_period_is_counted_confirmed_and_then_written_to_every_account() {
     assert_eq!(value("pick"), "ok", "the period was not picked. {context}");
     assert_eq!(
         (value("period-on-tap"), value("pushed-on-tap")),
-        ("0".to_string(), String::new()),
+        ("0".to_owned(), String::new()),
         "the tap wrote the setting or opened the dialog before the core had \
          been asked. {context}"
     );
@@ -274,19 +273,19 @@ fn a_period_is_counted_confirmed_and_then_written_to_every_account() {
     );
     assert_eq!(
         (value("period-before-accept"), value("shown-before-accept")),
-        ("0".to_string(), "0".to_string()),
+        ("0".to_owned(), "0".to_owned()),
         "the setting was written, or the choice moved, before the reader \
          had agreed. {context}"
     );
     assert_eq!(
         (value("period-on-accept"), value("shown-on-accept")),
-        ("3600".to_string(), "1".to_string()),
+        ("3600".to_owned(), "1".to_owned()),
         "accepting the dialog did not write the setting and move the \
          choice to it. {context}"
     );
     assert_eq!(
         (value("pick-again"), value("pushed-again-mid-transition")),
-        ("ok".to_string(), String::new()),
+        ("ok".to_owned(), String::new()),
         "picked again, the dialog was pushed while the stack was still \
          moving. {context}"
     );

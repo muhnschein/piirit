@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
@@ -64,8 +64,8 @@ const UPDATE_WAIT: Duration = Duration::from_secs(20);
 /// Max request head; webxdc's own are short.
 const MAX_HEAD: usize = 16 * 1024;
 
-/// Max `POST`ed update. Core soft limit 100 KiB; larger body unread.
-const MAX_BODY: usize = 512 * 1024;
+/// Max body, larger unread. App's update: as much as app was told ([`update_limit`]).
+pub(crate) const MAX_BODY: usize = 512 * 1024;
 
 /// Max refused body drained before answering: closing on a writing client resets it, app
 /// sees unreachable host.
@@ -93,12 +93,17 @@ pub(crate) struct Instance {
 /// Page is on Qt thread (`queued_callback`).
 pub(crate) type HandedOver = Arc<dyn Fn(String, String) + Send + Sync>;
 
+/// App's update refused (core, or too large): page tells reader, app's own form is closed by then.
+pub(crate) type NotSent = Arc<dyn Fn() + Send + Sync>;
+
 /// Shared by all connections.
 struct Shared {
     rpc: Arc<RpcClient>,
     instance: Instance,
     /// Handed-over file sink.
     to_chat: HandedOver,
+    /// Lost update sink.
+    not_sent: NotSent,
     /// `/webxdc-api/<token>`: chat; app files at root.
     api: String,
     /// `/webxdc-start/<key>`: only in view's address; sets [`Shared::cookie`].
@@ -157,6 +162,7 @@ pub(crate) fn start(
     rpc: Arc<RpcClient>,
     instance: Instance,
     to_chat: HandedOver,
+    not_sent: NotSent,
 ) -> Result<Host, String> {
     let (listener, beside) = listen(instance.account_id, instance.message_id)
         .map_err(|err| format!("cannot serve the app: {err}"))?;
@@ -181,6 +187,7 @@ pub(crate) fn start(
         rpc,
         instance,
         to_chat,
+        not_sent,
         api: format!("/webxdc-api/{token}"),
         start,
         cookie: format!("webxdc-{port}={key}"),
@@ -214,7 +221,7 @@ const EAFNOSUPPORT: i32 = 97;
 fn listen(account_id: u32, message_id: u32) -> std::io::Result<(TcpListener, Option<TcpListener>)> {
     let mut result = listen_on(fixed_port(account_id, message_id));
     if let Err(err) = &result {
-        eprintln!("piirit: webxdc: own port taken ({err}), storage for this run only");
+        log_line!("piirit: webxdc: own port taken ({err}), storage for this run only");
     }
     for _ in 0..8 {
         if result.is_ok() {
@@ -302,8 +309,19 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
             let host = head.host.clone();
             let method = head.method.clone();
             let cookie = head.cookie.clone();
-            match read_body(&mut stream, head).await? {
-                None => Response::empty("413 Payload Too Large"),
+            let update = update_asked(&shared, &head);
+            let most = if update {
+                update_limit(shared.instance.send_update_max_size)
+            } else {
+                MAX_BODY
+            };
+            match read_body(&mut stream, head, most).await? {
+                None => {
+                    if update {
+                        (shared.not_sent)();
+                    }
+                    Response::empty("413 Payload Too Large")
+                }
                 Some(body) => {
                     route(
                         &shared,
@@ -353,7 +371,7 @@ impl Response {
     fn new(content_type: &str, body: Vec<u8>) -> Self {
         Self {
             status: "200 OK",
-            content_type: content_type.to_string(),
+            content_type: content_type.to_owned(),
             headers: Vec::new(),
             body,
             after: None,
@@ -364,7 +382,7 @@ impl Response {
     fn empty(status: &'static str) -> Self {
         Self {
             status,
-            content_type: "text/plain; charset=utf-8".to_string(),
+            content_type: "text/plain; charset=utf-8".to_owned(),
             headers: Vec::new(),
             body: status.as_bytes().to_vec(),
             after: None,
@@ -383,7 +401,7 @@ impl Response {
         );
         Self {
             status,
-            content_type: "text/html; charset=utf-8".to_string(),
+            content_type: "text/html; charset=utf-8".to_owned(),
             headers: Vec::new(),
             body: body.into_bytes(),
             after: None,
@@ -451,7 +469,7 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
         };
         let value = value.trim();
         if name.eq_ignore_ascii_case("host") {
-            host = value.to_string();
+            value.clone_into(&mut host);
         } else if name.eq_ignore_ascii_case("cookie") {
             if !cookie.is_empty() {
                 cookie.push_str("; ");
@@ -463,8 +481,8 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
     }
 
     Ok(Some(Head {
-        method: method.to_string(),
-        target: target.to_string(),
+        method: method.to_owned(),
+        target: target.to_owned(),
         host,
         cookie,
         length,
@@ -472,13 +490,14 @@ pub(crate) async fn read_head(stream: &mut TcpStream) -> std::io::Result<Option<
     }))
 }
 
-/// Rest of kept body; `None` past cap (still drained: closing on a writer resets it).
+/// Rest of kept body; `None` past `most` (still drained: closing on a writer resets it).
 pub(crate) async fn read_body(
     stream: &mut TcpStream,
     head: Head,
+    most: usize,
 ) -> std::io::Result<Option<Vec<u8>>> {
     let mut chunk = [0_u8; 2048];
-    if head.length > MAX_BODY {
+    if head.length > most {
         let mut dropped = head.started.len();
         while dropped < head.length.min(MAX_DRAIN) {
             let read = stream.read(&mut chunk).await?;
@@ -710,7 +729,7 @@ fn named_points(updates: &str) -> Option<String> {
             .and_then(serde_json::Value::as_str)
             .is_some_and(only_link);
         if let (true, true, Some(name)) = (independent, link, point.get("name").cloned()) {
-            point.insert("label".to_string(), name);
+            point.insert("label".to_owned(), name);
         }
     }
     serde_json::to_string(&list).ok()
@@ -749,20 +768,36 @@ async fn send(shared: &Shared, body: &[u8]) -> Response {
             ),
         )
         .await;
-    match answer {
-        Ok(_) => Response::empty("204 No Content"),
-        Err(_) => Response::empty("502 Bad Gateway"),
+    if answer.is_err() {
+        (shared.not_sent)();
+        return Response::empty("502 Bad Gateway");
     }
+    Response::empty("204 No Content")
+}
+
+/// App's own `sendUpdate`? From head: decides how much body is read.
+fn update_asked(shared: &Shared, head: &Head) -> bool {
+    api_asked(shared, head, "/send")
+}
+
+/// Body bytes an update may have: what app is told as `sendUpdateMaxSize`.
+fn update_limit(told: u64) -> usize {
+    usize::try_from(told).unwrap_or(MAX_BODY).max(MAX_BODY)
 }
 
 /// Handover request? Decided from head: body never read whole.
 fn handover_asked(shared: &Shared, head: &Head) -> bool {
+    api_asked(shared, head, "/to-chat")
+}
+
+/// `POST` to `call` of this app's chat, from its own page.
+fn api_asked(shared: &Shared, head: &Head, call: &str) -> bool {
     if !shared.running.load(Ordering::SeqCst) || head.host != shared.authority {
         return false;
     }
     let path = head.target.split('?').next().unwrap_or_default();
     head.method == "POST"
-        && path == format!("{}/to-chat", shared.api)
+        && path == format!("{}{call}", shared.api)
         && has_cookie(shared, &head.cookie)
 }
 
@@ -903,7 +938,7 @@ fn outbox_dir(message_id: u32) -> Result<std::path::PathBuf, String> {
     inside
         .parent()
         .map(std::path::Path::to_path_buf)
-        .ok_or_else(|| "the outbox has no directory of its own".to_string())
+        .ok_or_else(|| "the outbox has no directory of its own".to_owned())
 }
 
 /// Delete cached handover once saved. Path from page: must be directly in own outbox.
@@ -954,7 +989,7 @@ fn bridge(shared: &Shared) -> String {
 
 /// Placeholders as JSON literals: quotes in names stay strings.
 fn fill(script: &str, shared: &Shared) -> String {
-    let text = |value: &str| serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_string());
+    let text = |value: &str| serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_owned());
     script
         .replace("__API__", &text(&shared.api))
         .replace("__SELF_ADDR__", &text(&shared.instance.self_addr))
@@ -1029,7 +1064,7 @@ fn percent_decode(text: &str) -> String {
             rest = tail;
         }
     }
-    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+    String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
 /// Content type by extension; rest downloads as bytes.

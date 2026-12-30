@@ -10,8 +10,7 @@
 //! the video it will be; Download's words per state; Text messages read once per process, not per
 //! gallery opened; held ones among gallery's first rows, not after (they popped in late).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -199,18 +198,15 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_PRE_MESSAGES", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_PRE_MESSAGES", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -222,13 +218,13 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -239,7 +235,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! s {
@@ -255,7 +251,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     let mut plan = common::Plan::default();
 
     // Model read; second reader, viewer from chat at picture 10.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("oldest", call!("oldestList"));
         record!("first-ids", call!("first"));
         record!("oldest-said", call!("oldestText", 1));
@@ -264,7 +260,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     });
 
     // Viewer: swipe to not-yet-downloaded picture, Download.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("newest", call!("newestList"));
         record!("gallery-placed", call!("page", s!("placed")));
         record!("gallery-place", call!("place"));
@@ -290,7 +286,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     });
 
     // Fetched: same slide now the picture. Then grid.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("fetched-shown", call!("page", s!("shownId")));
         record!("fetched-place", call!("place"));
         record!("fetched-bar", call!("get", s!("iconBar"), s!("visible")));
@@ -310,7 +306,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     });
 
     // Fetch under way: still the video's slide, saying so. Then grid.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "fetching-state",
             call!("current", s!("heldView"), s!("downloadState"))
@@ -331,7 +327,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
     // Grid tiles; tap opens viewer there. Then Download's words per state.
     let held_url = held;
     let gallery_again = common::page_url("GalleryPage.qml");
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "tile-held",
             call!("onTile", 17, s!("heldMark"), s!("visible"))
@@ -375,7 +371,7 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
         record!("at-held-seed", call!("get", s!("seed"), s!("active")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("at-held-placed", call!("page", s!("placed")));
         record!(
             "at-held-state",
@@ -383,15 +379,16 @@ fn pictures_not_yet_downloaded_are_in_the_gallery_with_download() {
         );
         record!("at-held-place", call!("place"));
         record!("at-held-bar", call!("get", s!("iconBar"), s!("visible")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps.iter().find(|(name, _)| *name == label).map_or_else(
-            || "<step did not run>".to_string(),
+            || "<step did not run>".to_owned(),
             |(_, value)| value.clone(),
         )
     };

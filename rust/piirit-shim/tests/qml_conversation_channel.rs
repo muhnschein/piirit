@@ -4,8 +4,9 @@
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key`. Steps run in probe off page's own `loaded`, not clock.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -111,18 +112,15 @@ fn a_joined_channel_opens_without_a_message_field() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
-        std::env::set_var("PIIRIT_FAKE_OWN_CHANNELS", "3");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
+    std::env::set_var("PIIRIT_FAKE_OWN_CHANNELS", "3");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -134,10 +132,10 @@ fn a_joined_channel_opens_without_a_message_field() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -151,8 +149,8 @@ fn a_joined_channel_opens_without_a_message_field() {
 
     let steps: common::Steps = common::Steps::default();
     let page = common::page_url_in(&tree, "ConversationPage.qml");
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -161,15 +159,15 @@ fn a_joined_channel_opens_without_a_message_field() {
     });
 
     // Once a second: done, or out of time.
-    let done = steps.clone();
-    plan.until(1, PATIENCE, move |last| unsafe {
+    let done = Rc::clone(&steps);
+    plan.until(1, PATIENCE, move |last| {
         if !last && call!("finished") != "yes" {
             return false;
         }
         for label in READINGS {
             common::record(&done, label, call!("reading", QString::from(label)).into());
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
@@ -181,7 +179,7 @@ fn a_joined_channel_opens_without_a_message_field() {
 
 fn assert_readings(steps: &[(String, String)]) {
     let context = format!("steps: {steps:?}");
-    let value = |label: &str| common::value_of(steps, label).to_string();
+    let value = |label: &str| common::value_of(steps, label).to_owned();
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
     assert_eq!(
         value("channel-field"),

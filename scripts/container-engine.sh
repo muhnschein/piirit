@@ -52,15 +52,49 @@ ctr_run() {
     return
 }
 
+# Pull, tried again after a pause: a registry drops a connection now and then.
+pull_image() {
+    wanted=$1
+    for pause in 10 20 40; do
+        "$engine" pull "$wanted" && return 0
+        echo "$prog: could not pull $wanted; again in $pause s" >&2
+        sleep "$pause"
+    done
+    "$engine" pull "$wanted"
+    return
+}
+
+# 0 if user's one range can grow to 1000000 ids where it is: none of another user's inside.
+ids_free() {
+    awk -F: -v me="$(id -un)" '
+        $1 == me { start[FILENAME] = $2; mines[FILENAME]++ }
+        $1 != me && NF == 3 { n++; file[n] = FILENAME; from[n] = $2; to[n] = $2 + $3 }
+        END {
+            for (f = 1; f < ARGC; f++) if (mines[ARGV[f]] != 1) exit 1
+            for (i = 1; i <= n; i++) {
+                mine = start[file[i]]
+                if (from[i] < mine + 1000000 && to[i] > mine) exit 1
+            }
+        }' "$@" 2>/dev/null
+    return
+}
+
 # Pulls unless present. Rootless Podman failing on ids: say what fixes it.
 ctr_pull() {
     ref=$1
     "$engine" image inspect "$ref" >/dev/null 2>&1 && return 0
-    "$engine" pull "$ref" && return 0
+    pull_image "$ref" && return 0
     if [ "$engine" = podman ] && [ "$rootless" = 1 ]; then
         echo "$prog: if Podman said 'insufficient UIDs or GIDs', this image needs more" \
              "subordinate ids than your user has (images before 2026-10 use 100000+):" >&2
-        echo "    sudo usermod --add-subuids 100000-599999 --add-subgids 100000-599999 $(id -un)" >&2
+        # Widen the range there is: Podman refuses a second one overlapping it.
+        if ids_free /etc/subuid /etc/subgid; then
+            printf "    sudo sed -i 's/^%s:\\\\([0-9]*\\\\):.*/%s:\\\\1:1000000/' /etc/subuid /etc/subgid\\n" \
+                "$(id -un)" "$(id -un)" >&2
+        else
+            echo "    give your user 1000000 ids in /etc/subuid and /etc/subgid that no other user" \
+                 "has (ask the administrator; your range can't grow in place), then" >&2
+        fi
         echo "    podman system migrate" >&2
     fi
     return 1

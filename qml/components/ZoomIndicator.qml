@@ -9,6 +9,10 @@ import "../js/Viewfinder.js" as Viewfinder
 Item {
     id: indicator
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     property real zoom: 1
     property real maximumZoom: 1
 
@@ -40,7 +44,7 @@ Item {
             bottom: line.top
             bottomMargin: Theme.paddingSmall
         }
-        color: Theme.highlightColor
+        color: indicator.highlight
         font.pixelSize: Theme.fontSizeSmall
         font.bold: true
         text: Viewfinder.zoomText(indicator.zoom)
@@ -52,7 +56,7 @@ Item {
         width: Screen.width * 0.75
         height: 2
         radius: 1
-        color: Theme.highlightColor
+        color: indicator.highlight
     }
 
     Rectangle {
@@ -64,7 +68,7 @@ Item {
         width: Theme.paddingMedium + Theme.paddingSmall
         height: width
         radius: width / 2
-        color: Theme.highlightColor
+        color: indicator.highlight
     }
 
     Label {
@@ -73,7 +77,7 @@ Item {
             top: line.bottom
             topMargin: Theme.paddingSmall
         }
-        color: Theme.highlightColor
+        color: indicator.highlight
         font.pixelSize: Theme.fontSizeExtraSmall
         font.bold: true
         text: Viewfinder.zoomText(1)
@@ -86,7 +90,7 @@ Item {
             top: line.bottom
             topMargin: Theme.paddingSmall
         }
-        color: Theme.highlightColor
+        color: indicator.highlight
         font.pixelSize: Theme.fontSizeExtraSmall
         font.bold: true
         text: Viewfinder.zoomText(Math.max(1, indicator.maximumZoom))

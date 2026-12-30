@@ -19,3 +19,9 @@ leak:QQuickWindowPrivate::init
 # offset pointers. Not lost, none ours. Only named fontconfig frame, #24 of 30
 # kept (malloc_context_size): one more conf include level pushes it out.
 leak:FcConfigSetDefaultSubstitute
+
+# Software scene graph (tests only, phone draws with GL): its context frees no
+# textures when the window goes, GL's does (`invalidate()`). Texture, and the
+# picture it holds.
+leak:QSGRenderContext::textureForFactory
+leak:QQuickTextureFactory::textureFactoryForImage

@@ -42,7 +42,8 @@ workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 
 # -L follows redirect to Hugging Face's store; both --proto flags keep hops on HTTPS.
-if ! curl -sSfL --proto '=https' --proto-redir '=https' "$url" -o "$workdir/$FILE"; then
+if ! curl -sSfL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors \
+    "$url" -o "$workdir/$FILE"; then
     echo "fetch-silero-vad: FAIL could not fetch $url" >&2
     exit 1
 fi

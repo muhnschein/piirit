@@ -1,8 +1,19 @@
 //! QML rules host Qt can't check: syntax newer than Sailfish Qt 5.6, row heights.
 //! Text scan: host Qt 5.15 accepts newer syntax, only warns. Device handlers never fire.
 
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// `text` between characters: scanners here stop at one.
+fn cut(text: &str, range: impl std::slice::SliceIndex<str, Output = str>) -> &str {
+    text.get(range).expect("cut inside a character")
+}
 
 /// Element declaring `marker`, to next blank line.
 /// Whole-file `contains` can't tell which element a string is from: once two carry it, the
@@ -169,7 +180,7 @@ fn wrapping_list_rows_size_to_their_text() {
         .iter()
         .position(|line| line.trim_start().starts_with("contentHeight:"))
         .expect("ConversationList.qml states a row's contentHeight");
-    let mut height = lines[start].trim().to_string();
+    let mut height = lines[start].trim().to_owned();
     for line in &lines[start + 1..] {
         let trimmed = line.trim();
         if !trimmed.starts_with(['+', '-', '*', '/', '?', ':', '&', '|']) {
@@ -392,6 +403,38 @@ fn every_searchable_list_marks_what_was_found() {
          (`match:`):\n  {}",
         offenders.join("\n  ")
     );
+}
+
+/// Silica's `ValueButton` (`ComboBox` is one) has no height while a page covers its own: page
+/// measured by its column comes back at the top (#113). See components/PageColumn.qml.
+#[test]
+fn a_page_of_value_buttons_keeps_its_place_under_another_page() {
+    let holds = |text: &str| {
+        [
+            "ComboBox {",
+            "ValueButton {",
+            "QuickActionSetting {",
+            "TranscriptionWhen {",
+            "ChatNotifications {",
+            "DisappearingMessages {",
+        ]
+        .iter()
+        .any(|kind| text.lines().any(|line| line.trim() == *kind))
+    };
+    let mut kept = 0;
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read QML");
+        if !holds(&text) {
+            continue;
+        }
+        assert!(
+            !text.contains("contentHeight: column.height"),
+            "{}: use PageColumn and its pageHeight",
+            file.display()
+        );
+        kept += usize::from(text.contains("contentHeight: column.pageHeight"));
+    }
+    assert!(kept >= 9, "rule found only {kept} pages; names changed?");
 }
 
 /// Time label positions off row, not off label its width decides.
@@ -621,8 +664,9 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
 #[test]
 fn text_from_the_other_end_is_pinned_to_plain() {
     // Bindings core fills from message, contact or chat: remote input.
-    const REMOTE: [&str; 30] = [
+    const REMOTE: [&str; 31] = [
         "model.",
+        "root.caption",
         "root.messageText",
         // Search-marked name, preview (Marks.js).
         "root.marked",
@@ -664,7 +708,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
                 let trimmed = line.trim();
                 let name = trimmed.strip_suffix('{')?.trim();
                 (!name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '.'))
-                    .then(|| name.to_string())
+                    .then(|| name.to_owned())
             })
             .unwrap_or_default()
     }
@@ -692,7 +736,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
             }
             // Binding continues while lines indented past `text:`.
             let indent = line.len() - trimmed.len();
-            let mut value = trimmed.to_string();
+            let mut value = trimmed.to_owned();
             for next in &lines[number + 1..] {
                 let next_indent = next.len() - next.trim_start().len();
                 if next.trim().is_empty() || next_indent <= indent {
@@ -733,7 +777,7 @@ fn text_from_the_other_end_is_pinned_to_plain() {
 /// Binding from `lines[at]` on, continuation lines (indented past it) joined.
 fn binding(lines: &[&str], at: usize) -> String {
     let indent = lines[at].len() - lines[at].trim_start().len();
-    let mut value = lines[at].trim().to_string();
+    let mut value = lines[at].trim().to_owned();
     for next in &lines[at + 1..] {
         if next.trim().is_empty() || next.len() - next.trim_start().len() <= indent {
             break;
@@ -766,13 +810,42 @@ fn uncompared(value: &str) -> String {
         .join(" ")
 }
 
+/// Shim's rendering holds `<tt>`, which `StyledText` skips: drawn only with code coloured.
+#[test]
+fn every_rendered_message_marks_its_code() {
+    let mut drawn = 0;
+    let mut offenders = Vec::new();
+    for file in qml_files() {
+        let text = fs::read_to_string(&file).expect("read qml");
+        for (index, line) in text.lines().enumerate() {
+            let line = line.trim();
+            // Property's own definition, hand-over to row, test for empty.
+            if !(line.contains(".styled_text") || line.contains(".styledText"))
+                || line.starts_with("styledText:")
+                || line.contains(".length")
+            {
+                continue;
+            }
+            drawn += 1;
+            if !line.contains("Code.coloured(") {
+                offenders.push(format!("{}:{}: {line}", file.display(), index + 1));
+            }
+        }
+    }
+    assert!(drawn >= 2, "bubble and message page draw it: {drawn}");
+    assert!(
+        offenders.is_empty(),
+        "inline code not marked: {offenders:#?}"
+    );
+}
+
 /// Every label drawing someone's name draws its emoji as Twemoji (Emoji.js `inText` or
 /// `drawn`): Sailfish's font has few, so a name shows boxes on one page, pictures on next.
 /// Label's text binding must name a property its file builds from `Emoji.`.
 #[test]
 fn every_name_draws_its_emoji_as_pictures() {
     // Bindings naming a peer, chat or contact.
-    const NAMES: [&str; 7] = [
+    const NAMES: [&str; 11] = [
         "peer_name",
         "senderName",
         "quoteAuthor",
@@ -780,6 +853,11 @@ fn every_name_draws_its_emoji_as_pictures() {
         "displayName",
         "contactName",
         "vcardName",
+        "sender_name",
+        "groupName",
+        "ownName",
+        // Viewer's top line: sender, day.
+        "caption",
     ];
     let mut names = 0;
     let mut offenders = Vec::new();
@@ -837,7 +915,8 @@ fn every_name_draws_its_emoji_as_pictures() {
                 .filter_map(|above| above.trim().strip_suffix('{').map(str::trim))
                 .find(|name| name.starts_with(char::is_uppercase))
                 .unwrap_or_default();
-            if element != "Label" && element != "Text" {
+            // `NameLabel` takes `name:`; `text:` on it skips its pictures.
+            if !matches!(element, "Label" | "Text" | "NameLabel") {
                 continue;
             }
             names += 1;
@@ -867,7 +946,7 @@ fn only_the_settings_object_names_the_dconf_keys() {
             .lines()
             .filter_map(|line| line.trim().strip_prefix("key: \""))
             .filter_map(|rest| rest.split('"').next())
-            .map(ToString::to_string)
+            .map(str::to_owned)
             .collect();
         if named.is_empty() {
             continue;
@@ -1113,7 +1192,7 @@ fn every_pending_removal_is_emptied_on_the_way_out() {
         let leaving = if file.parent() == Some(pages.as_path()) {
             block_of(&text, "PageStatus.Deactivating")
         } else {
-            text.clone()
+            text
         };
         if !leaving.contains(".flush()") {
             offenders.push(file.display().to_string());
@@ -1351,9 +1430,9 @@ fn the_call_view_holds_its_page_running_only_once_it_has_come_up() {
     );
 }
 
-/// Share methods in desktop file must match `ShareProvider`s in app.
+/// Share methods in desktop file must match app's D-Bus objects.
 ///
-/// Mismatch = dead sheet entry or unreached provider, phone only.
+/// Mismatch = dead sheet entry or unreached object, phone only.
 /// Sheet reads descriptions from desktop file, which no catalogue reaches: repeated in
 /// `ShareTarget.qml` under `qsTr` for `lupdate`, and must match.
 #[test]
@@ -1372,7 +1451,7 @@ fn the_share_methods_and_what_answers_them_agree() {
             value
                 .split(';')
                 .filter(|name| !name.is_empty())
-                .map(str::to_string)
+                .map(str::to_owned)
                 .collect()
         })
         .unwrap_or_default();
@@ -1382,26 +1461,26 @@ fn the_share_methods_and_what_answers_them_agree() {
          the phone's share sheet at all"
     );
 
-    // App side: one provider per method. Names are literals: keep strings.
+    // App side: one object per method. Paths are literals: keep strings.
     let answered: Vec<String> = without_comments(&target)
         .lines()
         .filter_map(|line| {
             line.trim()
-                .strip_prefix("method:")
-                .map(|value| value.trim().trim_matches('"').to_string())
+                .strip_prefix("path: \"/share/")
+                .map(|value| value.trim_end_matches('"').to_owned())
         })
         .collect();
     for name in &offered {
         assert!(
             answered.contains(name),
             "the desktop entry offers the share method {name:?} and no \
-             ShareProvider answers it: {answered:?}"
+             object of that path answers it: {answered:?}"
         );
         let group = format!("[X-Share Method {name}]");
         let description = block_of(&desktop, &group)
             .lines()
             .find_map(|line| line.trim().strip_prefix("Description="))
-            .map(str::to_string)
+            .map(str::to_owned)
             .unwrap_or_default();
         assert!(
             !description.is_empty(),
@@ -1418,7 +1497,7 @@ fn the_share_methods_and_what_answers_them_agree() {
     for name in &answered {
         assert!(
             offered.contains(name),
-            "a ShareProvider answers {name:?}, which the desktop entry does \
+            "an object answers {name:?}, which the desktop entry does \
              not offer, so nothing will ever reach it: {offered:?}"
         );
     }
@@ -1457,11 +1536,11 @@ fn a_share_to_the_closed_app_can_start_it() {
         fs::read_to_string(root.join("harbour-piirit.desktop")).expect("read the desktop entry");
     let exec = block_of(&desktop, "[Desktop Entry]")
         .lines()
-        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_string))
+        .find_map(|line| line.trim().strip_prefix("Exec=").map(str::to_owned))
         .unwrap_or_default();
     let exec_dbus = block_of(&desktop, "[X-Sailjail]")
         .lines()
-        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_string))
+        .find_map(|line| line.trim().strip_prefix("ExecDBus=").map(str::to_owned))
         .unwrap_or_default();
     assert!(!exec.is_empty(), "the desktop entry has no Exec=");
     assert_eq!(
@@ -1472,7 +1551,7 @@ fn a_share_to_the_closed_app_can_start_it() {
 }
 
 /// `Sailfish.Share` only under `qml/share/`: missing module fails file. Those
-/// files only from a `Loader` (window's share target, viewer's share sheet):
+/// files only from a `Loader` (viewer's share sheet):
 /// missing module costs sharing, not app. So no page imports that directory
 /// as types either.
 #[test]
@@ -1538,11 +1617,11 @@ fn the_frame_scripts_the_pages_load_are_there() {
                 file.display(),
                 script.display()
             );
-            loaded.push(path.to_string());
+            loaded.push(path.to_owned());
         }
     }
     assert!(
-        loaded.contains(&"../webxdc/catch.js".to_string()),
+        loaded.contains(&"../webxdc/catch.js".to_owned()),
         "the store no longer loads the frame script that catches a tap on \
          an app; if that moved, this list moves with it: {loaded:?}"
     );
@@ -1735,7 +1814,7 @@ fn the_pages_the_app_pushes_are_there() {
                 file.display(),
                 target.display()
             );
-            pushed.push(path.to_string());
+            pushed.push(path.to_owned());
         }
     }
     assert!(
@@ -1889,7 +1968,7 @@ fn qml_reads_no_name_that_is_not_there() {
         "pinch",
         // MouseEvent to MouseArea handlers.
         "mouse",
-        // Text `linkActivated` argument; message bubble, message page.
+        // Text `linkActivated` argument; message page.
         "link",
         // Delegate scope.
         "model",
@@ -2086,9 +2165,9 @@ fn own_word<'a>(
     code.match_indices(word)
         .map(|(at, _)| at)
         .filter(move |at| {
-            !code[..*at].ends_with(|before: char| before.is_alphanumeric() || before == '_')
+            !cut(code, ..*at).ends_with(|before: char| before.is_alphanumeric() || before == '_')
                 && (next.is_empty()
-                    || code[at + word.len()..]
+                    || cut(code, at + word.len()..)
                         .trim_start()
                         .starts_with(|after: char| next.contains(&after)))
         })
@@ -2096,7 +2175,7 @@ fn own_word<'a>(
 
 /// Line (from 0) of byte `at` in `code`.
 fn line_of(code: &str, at: usize) -> usize {
-    code[..at].matches('\n').count()
+    cut(code, ..at).matches('\n').count()
 }
 
 /// Line number and trimmed source line for each line (from 0), once each, in order.
@@ -2120,16 +2199,16 @@ fn lines_at(source: &str, lines: impl IntoIterator<Item = usize>) -> Vec<(usize,
 fn made_at_run_time(kept: &str) -> Vec<(usize, &str)> {
     own_word(kept, "createQmlObject", &['('])
         .filter_map(|at| {
-            let open = at + kept[at..].find('(')?;
+            let open = at + cut(kept, at..).find('(')?;
             let (mut depth, mut quote, mut escaped) = (0_usize, None, false);
-            for (i, c) in kept[open..].char_indices() {
+            for (i, c) in cut(kept, open..).char_indices() {
                 match (quote, c) {
                     _ if escaped => escaped = false,
                     (Some(_), '\\') => escaped = true,
                     (Some(open), _) if c == open => quote = None,
                     (None, '"' | '\'' | '`') => quote = Some(c),
                     (None, '(') => depth += 1,
-                    (None, ')') if depth == 1 => return Some((open, &kept[open..open + i])),
+                    (None, ')') if depth == 1 => return Some((open, cut(kept, open..open + i))),
                     (None, ')') => depth -= 1,
                     _ => {}
                 }
@@ -2206,7 +2285,7 @@ fn element_around(text: &str, at: usize) -> Option<&str> {
     for (index, byte) in text.as_bytes()[inside..].iter().enumerate() {
         match byte {
             b'{' => depth += 1,
-            b'}' if depth == 0 => return Some(&text[inside..inside + index]),
+            b'}' if depth == 0 => return Some(cut(text, inside..inside + index)),
             b'}' => depth -= 1,
             _ => {}
         }
@@ -2233,7 +2312,7 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
             .and_then(|rest| rest.trim_start().strip_prefix(':'));
         if let (true, Some(value)) = (own, value) {
             let start = value.as_ptr() as usize - element.as_ptr() as usize;
-            let value = binding_value(&element[start..]).trim();
+            let value = binding_value(cut(element, start..)).trim();
             let binds = value.split_once(':').is_some_and(|(name, _)| {
                 name.chars()
                     .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
@@ -2248,8 +2327,8 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
 fn bound_to(text: &str, name: &str, counts: impl Fn(&str) -> bool) -> Vec<usize> {
     text.match_indices(name)
         .filter(|(at, _)| {
-            let before = text[..*at].chars().next_back();
-            let after = text[at + name.len()..].trim_start_matches([' ', '\t']);
+            let before = cut(text, ..*at).chars().next_back();
+            let after = cut(text, at + name.len()..).trim_start_matches([' ', '\t']);
             !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
                 && after
                     .strip_prefix(':')
@@ -2267,8 +2346,8 @@ fn binding_value(bound: &str) -> &str {
     for (at, c) in bound.char_indices() {
         match c {
             '(' | '[' | '{' => depth += 1,
-            '\n' if depth == 0 && carries_on(&bound[..at], &bound[at..]) => {}
-            ';' | ',' | '}' | '\n' if depth == 0 => return &bound[..at],
+            '\n' if depth == 0 && carries_on(cut(bound, ..at), cut(bound, at..)) => {}
+            ';' | ',' | '}' | '\n' if depth == 0 => return cut(bound, ..at),
             ')' | ']' | '}' => depth = depth.saturating_sub(1),
             _ => {}
         }
@@ -2303,13 +2382,16 @@ fn own_handler<'a>(code: &'a str, name: &str) -> Option<&'a str> {
             .saturating_sub(text.matches('}').count())
     };
     let (at, _) = code.match_indices(name).find(|(at, _)| {
-        let before = code[..*at].trim_end_matches([' ', '\t']);
+        let before = cut(code, ..*at).trim_end_matches([' ', '\t']);
         depth(before) == 0
             && (before.is_empty() || before.ends_with(['\n', ';']))
-            && code[at + name.len()..].trim_start().starts_with(':')
+            && cut(code, at + name.len()..).trim_start().starts_with(':')
     })?;
-    let value = code[at + name.len()..].trim_start()[1..].trim_start();
-    Some(&value[..statement_len(value)])
+    let value = cut(code, at + name.len()..)
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start();
+    Some(cut(value, ..statement_len(value)))
 }
 
 /// Length of the JS statement `code` starts with: `if`, `switch`, loops with head,
@@ -2319,43 +2401,45 @@ fn statement_len(code: &str) -> usize {
     let rest = code.trim_start();
     let lead = code.len() - rest.len();
     let after = |end: usize, word: &str| {
-        let tail = rest[end..].trim_start().strip_prefix(word)?;
+        let tail = cut(rest, end..).trim_start().strip_prefix(word)?;
         (!tail.starts_with(is_word)).then_some(rest.len() - tail.len())
     };
     for keyword in ["if", "while", "for", "switch"] {
         let Some(mut end) = after(0, keyword) else {
             continue;
         };
-        end = rest.len() - rest[end..].trim_start().len();
-        if !rest[end..].starts_with('(') {
+        end = rest.len() - cut(rest, end..).trim_start().len();
+        if !cut(rest, end..).starts_with('(') {
             continue;
         }
-        end += group_len(&rest[end..]);
-        end += statement_len(&rest[end..]);
+        end += group_len(cut(rest, end..));
+        end += statement_len(cut(rest, end..));
         if let Some(other) = after(end, "else") {
-            end = other + statement_len(&rest[other..]);
+            end = other + statement_len(cut(rest, other..));
         }
         return lead + end;
     }
     if let Some(mut end) = after(0, "try") {
-        end += statement_len(&rest[end..]);
+        end += statement_len(cut(rest, end..));
         if let Some(caught) = after(end, "catch") {
-            end = caught + statement_len(&rest[caught..]);
+            end = caught + statement_len(cut(rest, caught..));
         }
         if let Some(last) = after(end, "finally") {
-            end = last + statement_len(&rest[last..]);
+            end = last + statement_len(cut(rest, last..));
         }
         return lead + end;
     }
     let mut depth = 0_usize;
     for (at, c) in rest.char_indices() {
         match c {
-            '\n' if depth == 0 && !carries_on(&rest[..at], &rest[at..]) => return lead + at,
+            '\n' if depth == 0 && !carries_on(cut(rest, ..at), cut(rest, at..)) => {
+                return lead + at
+            }
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' if depth == 0 => return lead + at,
             ')' | ']' | '}' => {
                 depth -= 1;
-                if depth == 0 && starts_statement(&rest[at + 1..]) {
+                if depth == 0 && starts_statement(cut(rest, at + 1..)) {
                     return lead + at + 1;
                 }
             }
@@ -2370,7 +2454,7 @@ fn statement_len(code: &str) -> usize {
 /// `x() in y` go on).
 fn starts_statement(code: &str) -> bool {
     let code = code.trim_start_matches([' ', '\t']);
-    let word = &code[..code.find(|c| !is_word(c)).unwrap_or(code.len())];
+    let word = cut(code, ..code.find(|c| !is_word(c)).unwrap_or(code.len()));
     !matches!(word, "" | "while" | "in" | "instanceof")
 }
 
@@ -2411,7 +2495,7 @@ fn stops_itself(element: &str, id: &str) -> bool {
         return false;
     };
     let uses: Vec<&str> = uses_of(handler, id)
-        .map(|at| &handler[at + id.len()..])
+        .map(|at| cut(handler, at + id.len()..))
         .collect();
     uses_of(handler, "with").next().is_none()
         && uses_of(handler, "function").next() != Some(0)
@@ -2424,11 +2508,11 @@ fn uses_of<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a
     code.match_indices(name)
         .map(|(at, _)| at)
         .filter(move |at| {
-            let gap = code[..*at].trim_end();
+            let gap = cut(code, ..*at).trim_end();
             let member = gap.ends_with('.') && !gap.ends_with("..");
-            !code[..*at].ends_with(is_word)
+            !cut(code, ..*at).ends_with(is_word)
                 && !member
-                && !code[at + name.len()..].starts_with(is_word)
+                && !cut(code, at + name.len()..).starts_with(is_word)
         })
 }
 
@@ -2442,7 +2526,7 @@ fn tickers(qml: &str) -> (usize, Vec<usize>) {
     }));
     let mut unstopped = Vec::new();
     for at in &found {
-        let line = text[..*at].matches('\n').count() + 1;
+        let line = cut(&text, ..*at).matches('\n').count() + 1;
         let stops = element_around(&text, *at).is_some_and(|element| {
             let bound = own_binding(element, "running").is_some_and(names_something);
             bound || own_binding(element, "id").is_some_and(|id| stops_itself(element, id))
@@ -2521,13 +2605,18 @@ fn the_tick_rule_reads_an_element_and_not_its_children() {
     );
 
     let others = "Timer { norepeat: true; x.repeat: true; repeat: trueish }";
-    assert!(bound_to(others, "repeat", |value| value == "true").is_empty());
-    assert!(bound_to(
-        "Timer { interval: 5; repeat: later }",
-        "repeat",
-        |value| value == "true"
-    )
-    .is_empty());
+    assert_eq!(
+        bound_to(others, "repeat", |value| value == "true"),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        bound_to(
+            "Timer { interval: 5; repeat: later }",
+            "repeat",
+            |value| value == "true"
+        ),
+        Vec::<usize>::new()
+    );
     assert_eq!(
         own_binding("interval: 5; repeat: true; running: page.active", "running"),
         Some("page.active")
@@ -2743,9 +2832,9 @@ fn regex_flags_are_no_name_read() {
             .filter(|(_, name)| name != "parent")
             .collect::<Vec<_>>(),
         [
-            (2, "i".to_string()),
-            (3, "img".to_string()),
-            (3, "img".to_string())
+            (2, "i".to_owned()),
+            (3, "img".to_owned()),
+            (3, "img".to_owned())
         ]
     );
 }
@@ -3150,10 +3239,10 @@ fn a_binding_wrapped_onto_the_next_line_reads_the_same() {
         own_binding("running:\n    page.active ? a : b", "running"),
         Some("page.active ? a : b")
     );
-    assert!(
+    assert_eq!(
         bound_to("x: on ? repeat\n    : true", "repeat", |value| value
-            == "true")
-        .is_empty()
+            == "true"),
+        Vec::<usize>::new()
     );
     assert_eq!(own_binding("repeat: true\nrunning:\n", "running"), Some(""));
 }
@@ -3189,9 +3278,54 @@ fn qml_and_scripts() -> Vec<PathBuf> {
 fn console_writes(source: &str) -> Vec<(usize, &str)> {
     let code = without_comments_or_strings(source);
     let found = own_word(&code, "console", &['.'])
-        .chain(own_word(&code, "print", &['(']).filter(|at| !code[..*at].trim_end().ends_with('.')))
+        .chain(
+            own_word(&code, "print", &['('])
+                .filter(|at| !cut(&code, ..*at).trim_end().ends_with('.')),
+        )
         .map(|at| line_of(&code, at));
     lines_at(source, found)
+}
+
+/// Time of day comes from Silica's `Format.formatDate(when, Formatter.TimeValue)`: only it
+/// reads phone's 12/24-hour setting (#572). `Format.js` under Silica's name hides it.
+#[test]
+fn a_time_of_day_follows_the_phones_clock_setting() {
+    const OWN_FORMAT: [&str; 6] = [
+        "formatTime(",
+        "formatDateTime(",
+        "toLocaleTimeString(",
+        "toLocaleString(",
+        "h:mm",
+        "getHours(",
+    ];
+    let mut asked = 0;
+    let mut offenders = Vec::new();
+    for file in qml_and_scripts() {
+        let code = without_comments(&fs::read_to_string(&file).expect("read qml"));
+        let silicas = code.contains("Formatter.TimeValue");
+        asked += usize::from(silicas);
+        for (number, line) in code.lines().enumerate() {
+            if OWN_FORMAT.iter().any(|own| line.contains(own))
+                || (silicas && line.trim_end().ends_with("as Format"))
+            {
+                offenders.push(format!(
+                    "{}:{}: {}",
+                    file.display(),
+                    number + 1,
+                    line.trim()
+                ));
+            }
+        }
+    }
+    assert!(
+        asked >= 4,
+        "only {asked} files show a time of day; scan lost them"
+    );
+    assert!(
+        offenders.is_empty(),
+        "these write a time of day their own way, or hide Silica's `Format`:\n  {}",
+        offenders.join("\n  ")
+    );
 }
 
 /// QML logs nothing: `console.*`, `print()` are debugging leftovers (AGENTS.md "Final diff").
@@ -3275,7 +3409,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 7, "not every own icon was checked");
+    assert_eq!(checked, 17, "not every own icon was checked");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)

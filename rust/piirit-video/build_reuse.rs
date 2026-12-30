@@ -1,4 +1,5 @@
-//! Whether FFmpeg or x264 installed in `OUT_DIR` by an earlier run can stay.
+//! Whether FFmpeg or x264 installed in `OUT_DIR` by an earlier run can stay;
+//! where finished libs go (`profile_dir`).
 //!
 //! Cargo reruns build script when any file under `third_party/ffmpeg` is newer
 //! than last run, by mtime. Fresh checkout (every CI run) = every file new, so
@@ -24,6 +25,20 @@ pub const STAMP: &str = "piirit-inputs";
 
 /// Env both configure scripts read on top of their arguments.
 const CONFIGURE_ENV: [&str; 4] = ["CFLAGS", "CPPFLAGS", "LDFLAGS", "ASFLAGS"];
+
+/// Why a build script stops. `Debug` = the text: cargo prints it for an `Err` out of `main`.
+pub struct Failed(pub String);
+
+impl std::fmt::Debug for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// `-Werror` where CI and `make` ask for it; SDK's old GCC warns of other things.
+pub fn strict() -> Option<&'static str> {
+    (std::env::var("PIIRIT_WERROR").as_deref() == Ok("1")).then_some("-Werror")
+}
 
 /// Commit checked out in git checkout `src` (submodule or own clone). Read
 /// from files, not `git`: under scratchbox2 a spawned `git` is the target's.
@@ -54,21 +69,21 @@ pub fn inputs(
 ) -> Option<String> {
     let mut text = format!("commit {}\ncompiler {}\n", commit(src)?, compiler?);
     for step in steps {
-        let _ = writeln!(text, "run {}", step.get_program().to_string_lossy());
+        writeln!(text, "run {}", step.get_program().to_string_lossy()).ok();
         for arg in step.get_args() {
             let arg = arg.to_string_lossy();
             if !arg.starts_with("-j") {
-                let _ = writeln!(text, "  arg {arg}");
+                writeln!(text, "  arg {arg}").ok();
             }
         }
         for (key, value) in step.get_envs() {
             let value = value.map_or_else(|| "(removed)".into(), OsStr::to_string_lossy);
-            let _ = writeln!(text, "  env {}={value}", key.to_string_lossy());
+            writeln!(text, "  env {}={value}", key.to_string_lossy()).ok();
         }
     }
     for key in CONFIGURE_ENV {
         if let Some(value) = env(key) {
-            let _ = writeln!(text, "env {key}={}", value.to_string_lossy());
+            writeln!(text, "env {key}={}", value.to_string_lossy()).ok();
         }
     }
     Some(text)
@@ -80,17 +95,30 @@ pub fn is_current(prefix: &Path, inputs: &str) -> bool {
 }
 
 /// Drops stamp before a build: one cut short leaves none, so next run builds.
-pub fn forget(prefix: &Path) {
-    match std::fs::remove_file(prefix.join(STAMP)) {
+pub fn forget(prefix: &Path) -> Result<(), Failed> {
+    let stamp = prefix.join(STAMP);
+    match std::fs::remove_file(&stamp) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            panic!("remove {}: {err}", prefix.join(STAMP).display())
+            Err(Failed(format!("remove {}: {err}", stamp.display())))
         }
-        _ => {}
+        _ => Ok(()),
     }
 }
 
 /// Records `inputs` after a finished install.
-pub fn record(prefix: &Path, inputs: &str) {
+pub fn record(prefix: &Path, inputs: &str) -> Result<(), Failed> {
     let stamp = prefix.join(STAMP);
-    std::fs::write(&stamp, inputs).unwrap_or_else(|err| panic!("write {}: {err}", stamp.display()));
+    std::fs::write(&stamp, inputs)
+        .map_err(|err| Failed(format!("write {}: {err}", stamp.display())))
+}
+
+/// Cargo profile dir (`target/<triple>/release`), three above `OUT_DIR`
+/// (SDK's cargo 1.75) or four (1.100: `build/<package>/<hash>/out`); spec
+/// installs binary, plugin and speech libs from there.
+pub fn profile_dir(out: &Path) -> Option<&Path> {
+    out.ancestors()
+        .skip(2)
+        .take(2)
+        .find(|dir| dir.ends_with("build"))?
+        .parent()
 }

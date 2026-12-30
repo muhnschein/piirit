@@ -2,8 +2,7 @@
 //! once core's words are back: switched on mid-load (stale read caught), off, on. Chat 1, no voice:
 //! never restated.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -57,6 +56,7 @@ fn done_row(file: &std::path::Path) {
             model: "ggml-small-q5_1.bin".into(),
             text: "hello there".into(),
             error: String::new(),
+            words: String::new(),
             updated: 1_700_000_100,
         })
         .expect("row");
@@ -77,24 +77,21 @@ fn a_voice_chat_restates_its_notification_when_its_preview_changes() {
     let hold = temp.join("hold");
     std::fs::write(&hold, HELD).expect("hold first load");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_VOICE_LAST", "1");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_VOICE_LAST", "1");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
@@ -102,16 +99,15 @@ fn a_voice_chat_restates_its_notification_when_its_preview_changes() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let log: Log = Rc::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let heard = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("heard".into(), &[]))
+    let heard = move || {
+        QString::from_qvariant(engine_handle.invoke_method("heard".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
 
     let mut plan = common::Plan::default();
@@ -125,7 +121,7 @@ fn a_voice_chat_restates_its_notification_when_its_preview_changes() {
         true
     });
     let mut step = |label: &'static str, want: &'static str, next: &'static str| {
-        let log = log.clone();
+        let log = Rc::clone(&log);
         plan.until(1, 30, move |last| {
             let now = heard();
             if !now.ends_with(want) && !last {
@@ -133,7 +129,7 @@ fn a_voice_chat_restates_its_notification_when_its_preview_changes() {
             }
             log.borrow_mut().push((label, now));
             if next == "quit" {
-                unsafe { (*engine_ptr).quit() };
+                engine_handle.quit();
             } else {
                 act(next);
             }

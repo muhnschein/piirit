@@ -207,9 +207,9 @@ fn contact(contacts: &Value) -> Found {
     }
     Found {
         kind: "contact",
-        name: json::str_at(first, "displayName").to_string(),
-        address: json::str_at(first, "addr").to_string(),
-        color: json::str_at(first, "color").to_string(),
+        name: json::str_at(first, "displayName").to_owned(),
+        address: json::str_at(first, "addr").to_owned(),
+        color: json::str_at(first, "color").to_owned(),
     }
 }
 

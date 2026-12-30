@@ -4,8 +4,9 @@
 //!
 //! Steps run in probe off pages' own loads, not clock.
 
-// Qt harness: see qml_new_group.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -180,18 +181,15 @@ fn an_own_channel_offers_the_code_subscribers_join_by() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded test; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_OWN_CHANNELS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_OWN_CHANNELS", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -203,10 +201,10 @@ fn an_own_channel_offers_the_code_subscribers_join_by() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -219,8 +217,8 @@ fn an_own_channel_offers_the_code_subscribers_join_by() {
     let mut plan = common::Plan::default();
 
     let steps: common::Steps = common::Steps::default();
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         let started = call!(
             "start",
             QString::from(common::page_url("GroupPage.qml")),
@@ -231,15 +229,15 @@ fn an_own_channel_offers_the_code_subscribers_join_by() {
     });
 
     // Once a second: done, or out of time.
-    let done = steps.clone();
-    plan.until(1, PATIENCE, move |last| unsafe {
+    let done = Rc::clone(&steps);
+    plan.until(1, PATIENCE, move |last| {
         if !last && call!("finished") != "yes" {
             return false;
         }
         for label in READINGS {
             common::record(&done, label, call!("reading", QString::from(label)).into());
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
@@ -255,7 +253,7 @@ fn an_own_channel_offers_the_code_subscribers_join_by() {
 fn assert_outcome(steps: &[(String, String)], calls: &[(String, Value)]) {
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
     let context = format!("steps: {steps:?}\ncalls: {names:?}");
-    let value = |label: &str| common::value_of(steps, label).to_string();
+    let value = |label: &str| common::value_of(steps, label).to_owned();
 
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
     assert_eq!(
@@ -353,11 +351,11 @@ fn assert_outcome(steps: &[(String, String)], calls: &[(String, Value)]) {
             value("group-intro")
         ),
         (
-            "true".to_string(),
-            "true".to_string(),
+            "true".to_owned(),
+            "true".to_owned(),
             r#"push:QrPage.qml{"accountId":1,"chatId":2,"chatName":"chat 2","isChannel":false}|"#
-                .to_string(),
-            "Scan to join group \"Hikers\"".to_string()
+                .to_owned(),
+            "Scan to join group \"Hikers\"".to_owned()
         ),
         "a group's Invite does not open its code as the group's. {context}"
     );

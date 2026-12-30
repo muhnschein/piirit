@@ -28,6 +28,13 @@ function timeLabel(seconds, now) {
     return Qt.formatDate(when, Qt.DefaultLocaleShortDate)
 }
 
+/// Sent on local day `day` (row's `day_number`)? No where core sorts a message away from its own
+/// date: saved copy, late arrival.
+function sentOnDay(seconds, day) {
+    var when = new Date(seconds * 1000)
+    return Date.UTC(when.getFullYear(), when.getMonth(), when.getDate()) === day * 86400000
+}
+
 /// Human size: decimal units, whole bytes, else one decimal ("1.5 MB").
 function readableSize(bytes) {
     if (bytes <= 0) return ""
@@ -49,4 +56,11 @@ function stateMark(state) {
     if (state === 24) return "✗"
     if (state === 20) return "…"
     return ""
+}
+
+/// Play time, m:ss from ms.
+function clock(milliseconds) {
+    var total = Math.floor(milliseconds / 1000)
+    var seconds = total % 60
+    return Math.floor(total / 60) + ":" + (seconds < 10 ? "0" : "") + seconds
 }

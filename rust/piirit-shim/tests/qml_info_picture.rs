@@ -2,8 +2,7 @@
 //! (`PIIRIT_FAKE_CONTACT_PICTURE`): opens on that file. Group has none: tap opens
 //! nothing until Edit group's pull-down sets one; removing it there waits out a countdown.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -128,23 +127,20 @@ fn a_tap_on_the_picture_shows_it_larger() {
     .expect("write a drawing");
     let (group_picture, drawing) = (blob(GROUP_PICTURE), blob(DRAWING));
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CONTACT_PICTURE", blob(ADA_PICTURE));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_CONTACT_PICTURE", blob(ADA_PICTURE));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.load_data(QByteArray::from(PROBE_QML));
 
     core_box
@@ -152,13 +148,13 @@ fn a_tap_on_the_picture_shows_it_larger() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -174,14 +170,14 @@ fn a_tap_on_the_picture_shows_it_larger() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // Ada: chat 1, one member with picture.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-contact",
             call!(
@@ -193,7 +189,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
     });
 
     // Tap waits for the picture, loaded off main thread.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("identityAvatar", "showsPicture") != "true" && !last {
             return false;
         }
@@ -209,7 +205,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group-loaded", get!("chat", "loaded"));
         record!("group-badge", get!("editBadge", "visible"));
         record!("group-tappable", get!("pictureTap", "enabled"));
@@ -245,7 +241,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
     });
 
     // Tried and not drawn, rather than not there yet.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let given_up = get!("identityAvatar", "picturePath").ends_with(DRAWING)
             && get!("avatarImage", "status") == "3";
         if !given_up && !last {
@@ -258,7 +254,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("identityAvatar", "showsPicture") != "true" && !last {
             return false;
         }
@@ -287,7 +283,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
     });
 
     // Countdown (stub: 50 ms), then core clears it.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group-picture-gone", get!("identityAvatar", "picturePath"));
         // One-to-one chat has nothing to change.
         record!(
@@ -296,7 +292,7 @@ fn a_tap_on_the_picture_shows_it_larger() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("single-loaded", get!("chat", "loaded"));
         record!(
             "load-edit-single",
@@ -313,11 +309,12 @@ fn a_tap_on_the_picture_shows_it_larger() {
                 QString::from("visible")
             )
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_taps(&steps, &temp);
 }
@@ -408,12 +405,12 @@ fn assert_taps(steps: &[(&str, String)], temp: &std::path::Path) {
     // Page behind the tap decodes the file itself, so only what the disc drew is opened.
     assert_eq!(
         (value("drawing"), value("drawing-there")),
-        ("ok".to_string(), temp.join(DRAWING).display().to_string()),
+        ("ok".to_owned(), temp.join(DRAWING).display().to_string()),
         "the drawing did not reach the group. {context}"
     );
     assert_eq!(
         (value("drawing-given-up"), value("drawing-tappable")),
-        ("true".to_string(), "false".to_string()),
+        ("true".to_owned(), "false".to_owned()),
         "what is not drawn as the group's picture opens large. {context}"
     );
 
@@ -443,7 +440,7 @@ fn assert_taps(steps: &[(&str, String)], temp: &std::path::Path) {
             value("counting"),
             value("group-picture-gone")
         ),
-        ("true".to_string(), "true".to_string(), String::new()),
+        ("true".to_owned(), "true".to_owned(), String::new()),
         "Remove picture is not offered once there is one, or does not count \
          down before the core clears it. {context}"
     );

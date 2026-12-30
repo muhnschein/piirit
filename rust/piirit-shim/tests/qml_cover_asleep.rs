@@ -4,8 +4,9 @@
 //!
 //! Must not stay wrong: whatever it missed is there once looked at. Both halves checked.
 
-// Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -56,18 +57,15 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
     let temp = std::env::temp_dir().join(format!("piirit-cover-asleep-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -79,7 +77,7 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let cover = format!(
         "file://{}",
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -89,7 +87,7 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -103,8 +101,8 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
 
     let mut plan = common::Plan::default();
 
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -113,8 +111,8 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
     });
 
     // Everything arrived; nothing looking.
-    let asleep = steps.clone();
-    plan.after(3, move || unsafe {
+    let asleep = Rc::clone(&steps);
+    plan.after(3, move || {
         common::record(&asleep, "lists", call!("lists").into());
         common::record(&asleep, "known", call!("known").into());
         common::record(&asleep, "drawn-asleep", call!("planned").into());
@@ -122,12 +120,12 @@ fn a_cover_nobody_is_looking_at_waits_and_catches_up_when_looked_at() {
         call!("wake");
     });
 
-    let awake = steps.clone();
-    plan.after(1, move || unsafe {
+    let awake = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&awake, "known-awake", call!("known").into());
         common::record(&awake, "drawn-awake", call!("planned").into());
         common::record(&awake, "stale-awake", call!("stale").into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();

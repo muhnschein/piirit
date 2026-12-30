@@ -4,10 +4,12 @@
 //! is gone at none or with transcription off.
 //!
 //! Real page vs stub Silica and fake core (group with a voice message, `PIIRIT_FAKE_MEDIA`);
-//! stand-ins for `Transcriber` and `Transcript` (shim's are stubs until store lands).
+//! stand-ins for `Transcriber` and `Transcript`, checked to have nothing the shim's lack.
+//! Same page with shim's own: `qml_chat_media_transcriber.rs`.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -17,22 +19,20 @@ mod common;
 const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
+    import Piirit 1.0
     Item {
         width: 540
         height: 960
         property string calls: ''
+        // What count_chat answers next.
+        property int untranscribed: 0
 
         QtObject {
             id: transcriber
             property bool enabled: true
             property int model_state: 2
             property int model_permille: 0
-            property bool power_saving: false
-            property bool charging: false
-            property bool charger_ready: false
-            property int mode: 0
-            // What count_chat answers next.
-            property int untranscribed: 0
+            property string languages: 'en,de'
             signal chat_counted(int account_id, int chat_id, int count)
             signal store_changed()
             function count_chat(accountId, chatId) {
@@ -57,8 +57,26 @@ const PROBE_QML: &str = r"
                 function transcribe(anyLanguage) {
                     calls += 'transcribe:' + message_id + ':' + anyLanguage + ';'
                 }
+                function transcribe_selected() { calls += 'selected:' + message_id + ';' }
                 function cancel() {}
             }
+        }
+
+        Transcriber { id: realTranscriber }
+        Transcript { id: realTranscript }
+        // What a stand-in has and the shim's type lacks: page would rely on nothing.
+        function invented() {
+            var pairs = [[transcriber, realTranscriber],
+                         [fakeTranscript.createObject(null), realTranscript]]
+            var names = []
+            for (var i = 0; i < pairs.length; i++) {
+                for (var name in pairs[i][0]) {
+                    // Notify signal QML gives each property: shim's own are named otherwise.
+                    if (/.Changed$/.test(name)) { continue }
+                    if (pairs[i][1][name] === undefined) { names.push(name) }
+                }
+            }
+            return names.join(',')
         }
 
         Loader { id: loader; width: 540; height: 960 }
@@ -110,11 +128,16 @@ const PROBE_QML: &str = r"
             var t = preview.transcript
             return t ? t.account_id + '/' + t.message_id : 'none'
         }
-        function setDone(rowName) {
+        function setDone(rowName, language) {
             var t = findIn(findIn(loader.item, rowName), 'attachment').transcript
             t.state = 3
             t.text = 'See you at eight.'
+            t.language = language
             return 'ok'
+        }
+        function pick(rowName, itemName) {
+            findIn(findIn(loader.item, rowName).menu, itemName).clicked()
+            return findIn(findIn(loader.item, rowName).menu, itemName).text
         }
         function pulley() {
             var menu = findIn(loader.item, 'transcribePulley')
@@ -122,14 +145,16 @@ const PROBE_QML: &str = r"
             if (!menu || !item) { return 'missing' }
             return menu.visible ? item.text : 'hidden'
         }
-        function counts(n) { transcriber.untranscribed = n; transcriber.store_changed(); return 'ok' }
+        // Pulled out: menu stays while it closes, words as they were.
+        function setPulled(on) { findIn(loader.item, 'transcribePulley').active = on; return 'ok' }
+        function counts(n) { untranscribed = n; transcriber.store_changed(); return 'ok' }
         function answerFor(accountId, chatId, n) {
             transcriber.chat_counted(accountId, chatId, n)
             return 'ok'
         }
         // Message arrives or goes: model says so, count not pushed.
         function arrives(n) {
-            transcriber.untranscribed = n
+            untranscribed = n
             var media = findIn(loader.item, 'media')
             if (!media) { return 'no-media' }
             media.rows_changed()
@@ -147,18 +172,15 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -170,12 +192,12 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -190,15 +212,16 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
 
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = q!(common::page_url("ChatMediaPage.qml"));
         common::record(&s, "load", call!("load", url));
+        common::record(&s, "invented", call!("invented"));
     });
 
     // Rows arrive from core.
-    let s = steps.clone();
-    plan.until(1, 20, move |last| unsafe {
+    let s = Rc::clone(&steps);
+    plan.until(1, 20, move |last| {
         let found = call!("transcriptOf", q!("mediaRow13")).to_string();
         if found == "missing" && !last {
             return false;
@@ -207,8 +230,8 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         true
     });
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "none-left", call!("pulley"));
         common::record(
             &s,
@@ -218,7 +241,7 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         common::record(
             &s,
             "voice-button",
-            call!("get", q!("transcriptButton"), q!("text")),
+            call!("get", q!("soundAside"), q!("text")),
         );
         common::record(
             &s,
@@ -249,7 +272,21 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         common::record(&s, "pull", call!("click", q!("transcribeChatItem")));
         common::record(&s, "pulled", call!("heard"));
 
-        common::record(&s, "done", call!("setDone", q!("mediaRow13")));
+        // Read as Spanish, not selected.
+        common::record(&s, "misread", call!("setDone", q!("mediaRow13"), q!("es")));
+        common::record(
+            &s,
+            "misread-transcribe",
+            call!("offered", q!("mediaRow13"), q!("transcribeItem")),
+        );
+        common::record(
+            &s,
+            "misread-pick",
+            call!("pick", q!("mediaRow13"), q!("transcribeItem")),
+        );
+        common::record(&s, "misread-asked", call!("heard"));
+
+        common::record(&s, "done", call!("setDone", q!("mediaRow13"), q!("de")));
         common::record(
             &s,
             "done-copy",
@@ -261,7 +298,10 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
             call!("offered", q!("mediaRow13"), q!("transcribeItem")),
         );
 
+        call!("setPulled", true);
         common::record(&s, "count-none", call!("counts", 0));
+        common::record(&s, "none-closing", call!("pulley"));
+        call!("setPulled", false);
         common::record(&s, "none-again", call!("pulley"));
         common::record(&s, "arrives", call!("arrives", 3));
         common::record(&s, "arrived", call!("pulley"));
@@ -270,21 +310,28 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         common::record(&s, "off", call!("setEnabled", false));
         common::record(&s, "off-pulley", call!("pulley"));
         common::record(&s, "off-for", call!("transcriptOf", q!("mediaRow13")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(
         value("load"),
         "ok",
         "the Audio page did not load. {context}"
+    );
+    // #589: page listened to a signal only the stand-in had.
+    assert_eq!(
+        value("invented"),
+        "",
+        "a stand-in has what the app's own type lacks: this test proves nothing about the app. \
+         {context}"
     );
     assert_eq!(
         value("voice-for"),
@@ -298,19 +345,19 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
     );
     assert_eq!(
         (value("voice-compact"), value("voice-button")),
-        ("true".to_string(), "Transcribe".to_string()),
-        "the Audio list's voice row does not draw a folded transcript with its button. \
+        ("true".to_owned(), "Transcribe".to_owned()),
+        "the Audio list's voice row does not draw a folded transcript, or offer Transcribe. \
          {context}"
     );
     assert_eq!(
         (value("menu-copy"), value("menu-transcribe")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "the row menu should offer Transcribe before there is a transcript. {context}"
     );
     // #297: Open handed voice message to other app, which failed.
     assert_eq!(
         (value("menu-open"), value("menu-save")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "the Audio list offers to open a voice message in another app, or no longer \
          offers to save it. {context}"
     );
@@ -330,9 +377,27 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
         "the pulley did not ask to transcribe this chat. {context}"
     );
     assert_eq!(
+        (
+            value("misread-transcribe"),
+            value("misread-pick"),
+            value("misread-asked")
+        ),
+        (
+            "true".to_owned(),
+            "Transcribe in English, Deutsch".to_owned(),
+            "selected:13;".to_owned()
+        ),
+        "a row read in a language not selected is not offered in the selected ones. {context}"
+    );
+    assert_eq!(
         (value("done-copy"), value("done-transcribe")),
-        ("true".to_string(), "false".to_string()),
+        ("true".to_owned(), "false".to_owned()),
         "a transcribed row does not offer Copy transcript. {context}"
+    );
+    assert_eq!(
+        value("none-closing"),
+        "Transcribe 2 voice message(s)",
+        "the pulley vanishes or changes under the finger, once its messages are queued. {context}"
     );
     assert_eq!(
         value("none-again"),
@@ -341,15 +406,12 @@ fn the_audio_list_transcribes_a_chats_voice_messages() {
     );
     assert_eq!(
         (value("arrives"), value("arrived")),
-        (
-            "ok".to_string(),
-            "Transcribe 3 voice message(s)".to_string()
-        ),
+        ("ok".to_owned(), "Transcribe 3 voice message(s)".to_owned()),
         "a voice message arriving did not count again. {context}"
     );
     assert_eq!(
         (value("off-pulley"), value("off-for")),
-        ("hidden".to_string(), "none".to_string()),
+        ("hidden".to_owned(), "none".to_owned()),
         "with transcription off the Audio list still transcribes. {context}"
     );
 }

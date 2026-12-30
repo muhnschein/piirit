@@ -4,8 +4,9 @@
 //! never announced. Loaded as shipped
 //! vs stub `Nemo.DBus`.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -39,24 +40,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_handover_counts_once_and_only_an_outage_that_lasts_is_called_one() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     common::register_dbus_enum();
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let watch = common::component_url("NetworkWatch.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -72,8 +70,8 @@ fn a_handover_counts_once_and_only_an_outage_that_lasts_is_called_one() {
 
     // One handover: old connection goes, new up, reaches internet. Three announcements,
     // one change.
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -86,8 +84,8 @@ fn a_handover_counts_once_and_only_an_outage_that_lasts_is_called_one() {
         common::record(&loading, "during", call!("count").into());
     });
 
-    let settled = steps.clone();
-    plan.after(2, move || unsafe {
+    let settled = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&settled, "after-handover", call!("count").into());
         // Network goes; connman changes kind of nothing: must not delay announcement.
         call!("say", QString::from("offline"));
@@ -96,29 +94,29 @@ fn a_handover_counts_once_and_only_an_outage_that_lasts_is_called_one() {
         call!("sayOther");
     });
 
-    let lost = steps.clone();
-    plan.after(2, move || unsafe {
+    let lost = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&lost, "after-loss", call!("count").into());
         // Back, then connman repeats itself.
         call!("say", QString::from("online"));
         call!("say", QString::from("online"));
     });
 
-    let back = steps.clone();
-    plan.after(2, move || unsafe {
+    let back = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&back, "after-return", call!("count").into());
         // Blink: gone and back inside wait. Handover looks like this; nothing should follow.
         call!("say", QString::from("offline"));
     });
 
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         call!("say", QString::from("online"));
     });
 
-    let blinked = steps.clone();
-    plan.after(2, move || unsafe {
+    let blinked = Rc::clone(&steps);
+    plan.after(2, move || {
         common::record(&blinked, "after-blink", call!("count").into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();

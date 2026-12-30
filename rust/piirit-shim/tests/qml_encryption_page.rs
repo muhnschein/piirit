@@ -2,8 +2,7 @@
 //! Contact: status, own key and theirs, relays as domains. Group: each member's key, "Key missing"
 //! where core says so. Copy takes names and fingerprints, never an address.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -69,8 +68,10 @@ fn fingerprint(contact: u32) -> String {
         "{:040X}",
         u128::from(contact).wrapping_mul(0x9E37_79B9_7F4A_7C15)
     );
-    let groups: Vec<&str> = (0..10)
-        .map(|group| &hex[group * 4..group * 4 + 4])
+    let groups: Vec<String> = hex
+        .as_bytes()
+        .chunks(4)
+        .map(|group| String::from_utf8_lossy(group).into_owned())
         .collect();
     format!("{}\n{}", groups[..5].join(" "), groups[5..].join(" "))
 }
@@ -82,19 +83,16 @@ fn the_encryption_page_lays_keys_out_to_compare() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Group: Ada and member0; core has no key for the last.
-        std::env::set_var("PIIRIT_FAKE_CROWD", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Group: Ada and member0; core has no key for the last.
+    std::env::set_var("PIIRIT_FAKE_CROWD", "1");
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -105,12 +103,12 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
@@ -131,24 +129,23 @@ fn the_encryption_page_lays_keys_out_to_compare() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let page = common::page_url("EncryptionPage.qml");
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()`; `engine`, `core_box`, `steps` outlive it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     let url = page.clone();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!(
             "load-contact",
             call!("load", QString::from(url.clone()), 10, 0)
         );
     });
     let url = page;
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if get!("info", "loaded") != "true" && !last {
             return false;
         }
@@ -169,7 +166,7 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         );
         true
     });
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if get!("info", "loaded") != "true" && !last {
             return false;
         }
@@ -180,11 +177,12 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         record!("first-fingerprint", get_in!("key0", "fingerprint", "text"));
         record!("last-name", get_in!("key1", "memberName", "name"));
         record!("last-missing", get_in!("key1", "keyMissing", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
@@ -267,5 +265,5 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         clipboard.contains(&ada) && clipboard.contains("ada") && !clipboard.contains('@'),
         "the copy is not names and fingerprints, or carries an address. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

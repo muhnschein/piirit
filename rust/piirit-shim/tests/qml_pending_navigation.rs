@@ -4,8 +4,7 @@
 //! chat made mid-call took the call page. Move waits in `PendingNavigation`; `patience`
 //! bounds only the busy-stack wait, not call length.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -27,6 +26,7 @@ const PROBE_QML: &str = r"
                 log += 'pop:' + target + ':'
                     + (operation === PageStackAction.Immediate ? 'immediate' : 'animated') + ';'
             }
+            function push(page, properties) { log += 'push:' + page + ';' }
             function replace(page, properties) { log += 'replace:' + page + ';' }
             function replaceAbove(target, page, properties) {
                 log += 'replaceAbove:' + target + ':' + page + ';'
@@ -44,6 +44,7 @@ const PROBE_QML: &str = r"
         }
         function pop() { loader.item.pop(); return stack.log }
         function replace() { loader.item.replace('Next.qml', {}); return stack.log }
+        function push() { loader.item.push('Over.qml', {}); return stack.log }
         function popTo() { loader.item.popTo('Chats.qml'); return stack.log }
         function replaceAbove() {
             loader.item.replaceAbove(null, 'Chats.qml', {})
@@ -58,26 +59,23 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_move_waits_for_its_page_to_be_on_screen() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     // `PageStackAction` for pop down.
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let navigation = common::component_url("PendingNavigation.qml");
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -88,14 +86,13 @@ fn a_move_waits_for_its_page_to_be_on_screen() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread; all they point at outlives it.
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("load", call!("load", QString::from(navigation.clone())));
         // Relay added while call page over owner.
         record!("asked", call!("pop"));
@@ -103,7 +100,7 @@ fn a_move_waits_for_its_page_to_be_on_screen() {
     });
 
     // Past `patience`: call still up, nothing moved.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("waited", call!("log"));
         // Call over, page gone: owner on screen.
         record!("on-screen", call!("ready", true));
@@ -114,7 +111,7 @@ fn a_move_waits_for_its_page_to_be_on_screen() {
         record!("replace-asked", call!("replace"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("replace-on-screen", call!("ready", true));
 
         // Stack still animating: the wait `patience` bounds.
@@ -122,13 +119,14 @@ fn a_move_waits_for_its_page_to_be_on_screen() {
         record!("busy-asked", call!("replaceAbove"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("busy-done", call!("log"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -175,26 +173,23 @@ fn a_move_waits_for_its_page_to_be_on_screen() {
 /// Pop down to page under: at once, no slide back over same screen.
 #[test]
 fn a_pop_down_waits_for_its_page_then_goes_at_once() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
     let navigation = common::component_url("PendingNavigation.qml");
-    let call = |engine: &mut QmlEngine, name: &str, args: &[QVariant]| {
+    let call = |engine: &common::Engine, name: &str, args: &[QVariant]| {
         QString::from_qvariant(engine.invoke_method(name.into(), args))
             .map(|value| value.to_string())
             .unwrap_or_default()
     };
 
-    let load = call(&mut engine, "load", &[QString::from(navigation).into()]);
-    let asked = call(&mut engine, "popTo", &[]);
-    let on_screen = call(&mut engine, "ready", &[true.into()]);
+    let load = call(&engine, "load", &[QString::from(navigation).into()]);
+    let asked = call(&engine, "popTo", &[]);
+    let on_screen = call(&engine, "ready", &[true.into()]);
 
     assert_eq!(load, "ok");
     assert_eq!(asked, "", "a pop down was made over a call's page");
@@ -202,4 +197,30 @@ fn a_pop_down_waits_for_its_page_then_goes_at_once() {
         on_screen, "pop:Chats.qml:immediate;",
         "a pop down was not made at once to the page asked for"
     );
+}
+
+/// Page over owner: not while something else is over it.
+#[test]
+fn a_push_waits_for_its_page() {
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+
+    let engine = common::engine();
+    engine.add_import_path(QString::from(
+        common::stubs_dir().to_string_lossy().into_owned(),
+    ));
+    engine.load_data(QByteArray::from(PROBE_QML));
+    let navigation = common::component_url("PendingNavigation.qml");
+    let call = |engine: &common::Engine, name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine.invoke_method(name.into(), args))
+            .map(|value| value.to_string())
+            .unwrap_or_default()
+    };
+
+    let load = call(&engine, "load", &[QString::from(navigation).into()]);
+    let asked = call(&engine, "push", &[]);
+    let on_screen = call(&engine, "ready", &[true.into()]);
+
+    assert_eq!(load, "ok");
+    assert_eq!(asked, "", "a page was pushed over a call's page");
+    assert_eq!(on_screen, "push:Over.qml;");
 }

@@ -4,8 +4,7 @@
 //! Stub thumbnailer draws nothing: only what it is asked is proved. Stored page: real
 //! provider, real zip.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use std::path::{Path, PathBuf};
 
@@ -119,23 +118,20 @@ fn a_document_shows_its_first_page_where_one_can_be_had_and_its_icon_where_not()
     a_zip(&without, "word/document.xml", b"<w:document/>");
     let encoded = |path: &Path| url_of(path).replace(' ', "%20").replace('#', "%23");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -148,47 +144,48 @@ fn a_document_shows_its_first_page_where_one_can_be_had_and_its_icon_where_not()
     let cases: Vec<(&'static str, String, &'static str)> = vec![
         (
             "pdf",
-            "file:///tmp/piirit/a%20b.pdf".to_string(),
+            "file:///tmp/piirit/a%20b.pdf".to_owned(),
             "application/pdf",
         ),
         ("odt", encoded(&with_page), ODT),
         ("docx-bare", encoded(&without), DOCX),
         (
             "odt-gone",
-            "file:///nonexistent/piirit/x.odt".to_string(),
+            "file:///nonexistent/piirit/x.odt".to_owned(),
             ODT,
         ),
         (
             "zip",
-            "file:///tmp/piirit/a.zip".to_string(),
+            "file:///tmp/piirit/a.zip".to_owned(),
             "application/zip",
         ),
         ("unloaded", String::new(), "application/pdf"),
     ];
 
     let mut plan = common::Plan::default();
-    let cases_ptr = std::ptr::addr_of!(cases);
-    plan.after(1, move || unsafe {
+    let cases = common::Shared::new(cases);
+    let cases_handle = cases.handle();
+    plan.after(1, move || {
         let mut files = QVariantList::default();
         let mut mimes = QVariantList::default();
-        for (_, file, mime) in &*cases_ptr {
+        for (_, file, mime) in cases_handle.get().iter() {
             files.push(QString::from(file.as_str()).into());
             mimes.push(QString::from(*mime).into());
         }
-        (*steps_ptr).push((
+        steps_handle.push((
             "load",
             call!("show", QString::from(url.as_str()), files, mimes),
         ));
     });
     // Provider answers off thread.
-    plan.until(1, 30, move |_| unsafe {
-        QVariant::to_bool(&(*engine_ptr).invoke_method("settled".into(), &[]))
+    plan.until(1, 30, move |_| {
+        QVariant::to_bool(&engine_handle.invoke_method("settled".into(), &[]))
     });
-    plan.after(1, move || unsafe {
-        for (at, (label, _, _)) in (0_i32..).zip(&*cases_ptr) {
-            (*steps_ptr).push((label, call!("state", at)));
+    plan.after(1, move || {
+        for (at, (label, _, _)) in (0_i32..).zip(cases_handle.get().iter()) {
+            steps_handle.push((label, call!("state", at)));
         }
-        (*steps_ptr).push((
+        steps_handle.push((
             "pdf-shape",
             format!(
                 "{}x{} clip={} fit={} ask={} wide:{} tall:{}",
@@ -221,7 +218,7 @@ fn a_document_shows_its_first_page_where_one_can_be_had_and_its_icon_where_not()
                 call!("shaped", 0, 100, 200)
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "pdf-source",
             call!(
                 "of",
@@ -231,9 +228,10 @@ fn a_document_shows_its_first_page_where_one_can_be_had_and_its_icon_where_not()
             ),
         ));
     });
-    plan.after(1, move || unsafe { (*engine_ptr).quit() });
+    plan.after(1, move || engine_handle.quit());
     plan.run();
     engine.exec();
+    let steps = steps.take();
     std::fs::remove_dir_all(&temp).expect("remove temp dir");
 
     let value = |label: &str| {

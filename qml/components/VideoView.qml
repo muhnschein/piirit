@@ -41,6 +41,12 @@ Item {
     /// `MediaPlayer.EndOfMedia` value, same reason.
     readonly property int endOfMedia: 7
 
+    /// `MediaPlayer.InvalidMedia` value, same reason.
+    readonly property int invalidMedia: 8
+
+    /// `MediaPlayer.FormatError` value, same reason.
+    readonly property int formatError: 2
+
     readonly property bool playing: player.playbackState === root.playingState
 
     /// App on screen. Headless tests set it (can't change `Qt.application.state`).
@@ -63,8 +69,18 @@ Item {
     /// Seek asked before player knew length: done once it does.
     property int pendingSeek: -1
 
+    /// Playing when app was left: plays on once back, as Jolla's.
+    property bool leftPlaying: false
+    /// App left with video open, not back yet.
+    property bool away: false
+
+    /// [[refused]] said for this file.
+    property bool refusalSaid: false
+
     /// Single tap (no second follows): page shows or hides its controls.
     signal tapped()
+    /// Phone can't show this file's picture: no decoder, or damaged. Page says so.
+    signal refused()
 
     /// m:ss from ms.
     function clock(milliseconds) {
@@ -112,6 +128,8 @@ Item {
     /// Back to poster: stopped, file out.
     function reset() {
         root.pendingSeek = -1
+        root.leftPlaying = false
+        root.refusalSaid = false
         player.stop()
         player.source = ""
     }
@@ -130,14 +148,57 @@ Item {
                 root.pendingSeek = -1
             }
         }
-        // Played out: stopped player draws black over poster.
-        onStatusChanged: if (player.status === root.endOfMedia) root.reset()
+        // Played out or refused: stopped player draws black over poster.
+        onStatusChanged: {
+            if (player.status === root.endOfMedia) {
+                root.reset()
+            } else if (player.status === root.invalidMedia) {
+                root.reset()
+                root.refused()
+            }
+        }
+        // Decoder for sound only: sound over black. Streams known once it runs. playbin3
+        // (SFOS 5.2) counts undecodable picture in `hasVideo`; no frame then, and an error.
+        onPositionChanged: {
+            var pictured = player.hasVideo && (player.error !== root.formatError
+                                               || videoOutput.sourceRect.width > 0)
+            if (root.playing && player.position > 0 && !pictured && !root.refusalSaid) {
+                root.refusalSaid = true
+                root.refused()
+            }
+        }
     }
 
     // Lit while playing (no touch while watching), app in front.
     DisplayBlanking {
         objectName: "videoDisplay"
         preventBlanking: root.playing && root.appActive
+    }
+
+    onAppActiveChanged: {
+        root.away = !root.appActive
+        if (root.away) {
+            root.leftPlaying = root.playing
+            if (root.playing) {
+                player.pause()
+            }
+        } else if (root.leftPlaying) {
+            root.leftPlaying = false
+            if (root.active) {
+                player.play()
+            }
+        } else if (String(player.source).length > 0) {
+            // Paused player lost its frame while away: draw again. Seek to same place is none.
+            player.seek(player.position > 0 ? player.position - 1 : 1)
+        }
+    }
+
+    // Call over while app is away: Qt plays on by itself.
+    onPlayingChanged: {
+        if (root.playing && root.away) {
+            root.leftPlaying = true
+            player.pause()
+        }
     }
 
     onActiveChanged: if (!root.active && root.playing) player.pause()
@@ -164,6 +225,7 @@ Item {
     // Item turned, as CapturePage's viewfinder: Nemo's backend reads `orientation` against
     // stream's own turn. Not `autoOrientation`: page turns with screen already.
     VideoOutput {
+        id: videoOutput
         objectName: "videoOutput"
         readonly property bool across: root.turn % 180 !== 0
         anchors.centerIn: parent

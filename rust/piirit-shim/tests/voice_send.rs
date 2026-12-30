@@ -1,8 +1,7 @@
 //! Voice message goes out as one: `send_msg` with Voice view type (the one kind core
 //! must be told); row shown is the one core holds.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -53,17 +52,14 @@ fn a_recording_is_sent_as_a_voice_message() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -71,13 +67,13 @@ fn a_recording_is_sent_as_a_voice_message() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -89,26 +85,27 @@ fn a_recording_is_sent_as_a_voice_message() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Recorder's path as handed over: plain path in captures dir.
         call!(
             "send",
             QString::from("/tmp/piirit-fake/captures/voice-20260904-151212.mp3")
         );
     });
-    plan.after(3, move || unsafe {
-        (*steps_ptr).push(("sent", call!("sent")));
-        (*steps_ptr).push(("error", call!("error")));
+    plan.after(3, move || {
+        steps_handle.push(("sent", call!("sent")));
+        steps_handle.push(("error", call!("error")));
         let sent = call!("sent").parse::<i32>().unwrap_or(0);
-        (*steps_ptr).push(("type", call!("typeOf", sent)));
-        (*engine_ptr).quit();
+        steps_handle.push(("type", call!("typeOf", sent)));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -136,7 +133,7 @@ fn a_recording_is_sent_as_a_voice_message() {
     assert_eq!(
         sends,
         vec![(
-            "send_msg".to_string(),
+            "send_msg".to_owned(),
             serde_json::json!([
                 1,
                 1,

@@ -3,8 +3,7 @@
 //! text ©); sender markup never becomes markup. Tables prebuilt in EmojiPictures.js
 //! must match picker list. Plain text skipped fast.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -109,24 +108,21 @@ fn img(base: &str, picture: &str) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn messages_draw_their_emoji_as_the_reactions_do() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -137,7 +133,7 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
 
@@ -163,7 +159,8 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
         ("styled", "<b>bold</b> 🔥<br>&lt;i&gt;", true),
         ("styled-none", "<b>bold</b>", true),
     ];
-    let texts_ptr = std::ptr::addr_of!(texts);
+    let texts = common::Shared::new(texts);
+    let texts_handle = texts.handle();
 
     // Plain text, no char of any emoji: not read char by char. Digit, #, * among them: they start
     // keycaps, but are in far more text than any keycap is.
@@ -172,20 +169,21 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
         "Täällä on lunta -- 3 cm, ja \"pakkasta\" (10°C) <b>&amp;</b>\n  OK?",
         "Встретимся в 19:30 у входа №2.",
     ];
-    let plain_ptr = std::ptr::addr_of!(unmarked);
+    let unmarked = common::Shared::new(unmarked);
+    let plain_handle = unmarked.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("every", call!("everyEmoji"));
-        for text in &*plain_ptr {
+        for text in plain_handle.get().iter() {
             record!(
                 format!("plain:{text}"),
                 call!("mayHold", QString::from(*text))
             );
         }
         record!("base", call!("artBase"));
-        for (label, text, styled) in &*texts_ptr {
+        for (label, text, styled) in texts_handle.get().iter() {
             record!(*label, call!("inText", QString::from(*text), *styled));
         }
         record!(
@@ -204,7 +202,7 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
         );
     });
     // Glyph's picture loaded off main thread: read once in, however slow the load.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("glyphPixels").starts_with("status:") && !last {
             return false;
         }
@@ -212,12 +210,13 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
         record!("quote-on", call!("label", QString::from("quoteLabel")));
         record!("glyph-on", call!("glyphText"));
         record!("glyph-pixels", call!("glyphPixels"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -237,7 +236,7 @@ fn messages_draw_their_emoji_as_the_reactions_do() {
          EmojiPictures.js is built from EmojiData.js by \
          scripts/fetch-emoji.py --pictures. {context}"
     );
-    for text in &unmarked {
+    for text in unmarked.iter() {
         assert_eq!(
             value(&format!("plain:{text}")),
             "false",

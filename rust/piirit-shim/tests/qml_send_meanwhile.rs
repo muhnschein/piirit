@@ -2,8 +2,7 @@
 //! them; text typed or file put on bar meanwhile stays, and the file the send has out stays on
 //! disk till core answered, also when bar or an unrelated error moves on.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::print_stderr)]
 
 use std::path::Path;
 
@@ -308,18 +307,15 @@ fn run(case: Case) -> Outcome {
     if matches!(case, Case::ReplacedRefused | Case::VoiceRefused) {
         std::fs::write(&fail, b"send_msg").expect("write fail-once");
     }
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-        std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+    std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &fail);
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -330,46 +326,46 @@ fn run(case: Case) -> Outcome {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let url = common::page_url_in(&tree, "ConversationPage.qml");
-        (*steps_ptr).push(("load", call!("load", QString::from(url))));
-        (*steps_ptr).push(("settle", call!("settle")));
-        (*steps_ptr).push(("watch", call!("watchSent")));
+        steps_handle.push(("load", call!("load", QString::from(url))));
+        steps_handle.push(("settle", call!("settle")));
+        steps_handle.push(("watch", call!("watchSent")));
     });
     let sent_file = first.clone();
     let second_bar = second.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         match case {
             Case::VoiceBarCancelled => {
-                (*steps_ptr).push((
+                steps_handle.push((
                     "attach",
                     call!("attach", QString::from(second_bar.as_str())),
                 ));
-                (*steps_ptr).push((
+                steps_handle.push((
                     "send",
                     call!("recordVoice", QString::from(sent_file.as_str())),
                 ));
             }
             Case::VoiceOtherError | Case::VoiceRefused => {
-                (*steps_ptr).push((
+                steps_handle.push((
                     "send",
                     call!("recordVoice", QString::from(sent_file.as_str())),
                 ));
             }
             Case::Replaced | Case::Cancelled | Case::ReplacedRefused => {
-                (*steps_ptr).push(("attach", call!("attach", QString::from(sent_file.as_str()))));
-                (*steps_ptr).push(("type", call!("type", QString::from("look at this"))));
-                (*steps_ptr).push(("send", call!("sendField")));
+                steps_handle.push(("attach", call!("attach", QString::from(sent_file.as_str()))));
+                steps_handle.push(("type", call!("type", QString::from("look at this"))));
+                steps_handle.push(("send", call!("sendField")));
             }
             _ => {
                 // Keyboard leaves a space after a picked word.
@@ -378,24 +374,24 @@ fn run(case: Case) -> Outcome {
                 } else {
                     "look at this"
                 };
-                (*steps_ptr).push(("type", call!("type", QString::from(typed))));
-                (*steps_ptr).push(("send", call!("sendField")));
+                steps_handle.push(("type", call!("type", QString::from(typed))));
+                steps_handle.push(("send", call!("sendField")));
             }
         }
     });
     let held = journal;
     let meanwhile = second.clone();
     let first_held = first.clone();
-    let mut first_while_held = None;
-    let first_while_held_ptr: *mut Option<bool> = std::ptr::addr_of_mut!(first_while_held);
-    plan.until(1, 10, move |last| unsafe {
+    let first_while_held = common::Shared::cell(None);
+    let first_while_held_handle = first_while_held.handle();
+    plan.until(1, 10, move |last| {
         let asked = common::methods(&held)
             .iter()
             .any(|m| m == "misc_send_msg" || m == "send_msg");
         if !asked && !last {
             return false;
         }
-        (*steps_ptr).push(("sent-while-held", call!("sentCount")));
+        steps_handle.push(("sent-while-held", call!("sentCount")));
         let step = match case {
             Case::Typed => call!("type", QString::from("typed meanwhile")),
             Case::TypedOn => call!("type", QString::from("look at this and this too")),
@@ -416,14 +412,14 @@ fn run(case: Case) -> Outcome {
             }
             Case::Cancelled => call!("cancelBar"),
             Case::VoiceOtherError => call!("otherError"),
-            Case::VoiceRefused => "ok".to_string(),
+            Case::VoiceRefused => "ok".to_owned(),
         };
-        (*steps_ptr).push(("meanwhile", step));
-        *first_while_held_ptr = Some(Path::new(&first_held).exists());
+        steps_handle.push(("meanwhile", step));
+        first_while_held_handle.set(Some(Path::new(&first_held).exists()));
         std::fs::remove_file(&gate).expect("open send gate");
         true
     });
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = if matches!(case, Case::ReplacedRefused | Case::VoiceRefused) {
             call!("refused") == "true"
         } else {
@@ -432,17 +428,19 @@ fn run(case: Case) -> Outcome {
         if !done && !last {
             return false;
         }
-        (*steps_ptr).push(("state", call!("state")));
-        (*steps_ptr).push(("draft", call!("draft")));
+        steps_handle.push(("state", call!("state")));
+        steps_handle.push(("draft", call!("draft")));
         if matches!(case, Case::EditBegun | Case::EditCleared) {
-            (*steps_ptr).push(("cancel-edit", call!("cancelEdit")));
-            (*steps_ptr).push(("after-edit", call!("state")));
+            steps_handle.push(("cancel-edit", call!("cancelEdit")));
+            steps_handle.push(("after-edit", call!("state")));
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();
     engine.exec();
+    let first_while_held = first_while_held.take();
+    let steps = steps.take();
     eprintln!("steps: {steps:?}");
     let held_sent = steps
         .iter()
@@ -457,7 +455,7 @@ fn run(case: Case) -> Outcome {
             .unwrap_or_default()
     };
     let after_edit = value("after-edit");
-    let after_edit = after_edit.split('|').next().unwrap_or_default().to_string();
+    let after_edit = after_edit.split('|').next().unwrap_or_default().to_owned();
     Outcome {
         state: value("state"),
         draft: value("draft"),

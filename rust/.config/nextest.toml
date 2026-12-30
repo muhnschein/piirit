@@ -36,12 +36,12 @@ speech-engine = { max-threads = 1 }
 webxdc-host = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "binary_id(piirit-speech::engine) | binary_id(piirit-shim::transcripts_engine)"
+filter = "binary_id(piirit-speech::engine) | binary_id(piirit-shim::transcripts_engine) | binary_id(piirit-shim::transcripts_reading) | binary_id(piirit-shim::transcripts_stop)"
 test-group = "speech-engine"
 
 # Same app (acc 1, msg 5) in each: one stopping, other starting would answer its probe.
 [[profile.default.overrides]]
-filter = "binary_id(piirit-shim::webxdc_app) | binary_id(piirit-shim::webxdc_map) | binary_id(piirit-shim::qml_webxdc_page)"
+filter = "binary_id(piirit-shim::webxdc_app) | binary_id(piirit-shim::webxdc_big_update) | binary_id(piirit-shim::webxdc_map) | binary_id(piirit-shim::qml_webxdc_page)"
 test-group = "webxdc-host"
 
 [profile.ci]
@@ -57,5 +57,7 @@ test-threads = "num-cpus"
 fail-fast = false
 failure-output = "immediate-final"
 slow-timeout = { period = "60s", terminate-after = 4 }
-# ASan brings own malloc: glibc's limits, which this test reads, don't exist there.
-default-filter = "not test(=allocator::tests::freed_memory_goes_back_after_a_big_block_was_freed)"
+# ASan brings own malloc: glibc's limits and trimming, which these read, don't exist there.
+default-filter = """
+    not test(=allocator::tests::freed_memory_goes_back_after_a_big_block_was_freed) \
+    and not test(=a_dropped_engine_hands_freed_memory_back_to_the_system)"""

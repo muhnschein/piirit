@@ -7,12 +7,12 @@
 //! Real pages vs stub Silica; page stack here builds pages it is asked for, as Silica does.
 //! Phone language German (`LC_ALL`).
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 mod common;
 
@@ -173,16 +173,13 @@ fn probe_qml() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("LC_ALL", "de_DE.UTF-8");
-        std::env::set_var("LANG", "de_DE.UTF-8");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("LC_ALL", "de_DE.UTF-8");
+    std::env::set_var("LANG", "de_DE.UTF-8");
 
     // Settings page's deletion count asks core; unstarted, it answers nothing.
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -191,12 +188,12 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     let stack = engine.invoke_method("stackObject".into(), &[]);
     engine.set_property("pageStack".into(), stack);
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -211,8 +208,8 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
 
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = q!(common::page_url("SettingsExperimentalPage.qml"));
         common::record(&s, "load", call!("load", url, q!("{}")));
         common::record(&s, "codes", call!("codes"));
@@ -447,8 +444,8 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     });
 
     // Set up already, opened afresh.
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         call!("appWrites", q!("transcriptionEnabled"), true);
         let url = q!(common::page_url("SettingsExperimentalPage.qml"));
         common::record(&s, "page-load", call!("load", url, q!("{}")));
@@ -494,8 +491,8 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
         call!("reject");
     });
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         call!("failModel");
         common::record(
             &s,
@@ -509,14 +506,14 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
             call!("click", q!("page"), q!("modelRetry")),
         );
         common::record(&s, "page-retried", call!("heard"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(
@@ -531,22 +528,22 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     );
     assert_eq!(
         (value("off-switch"), value("off-entry")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a fresh phone has transcription on, or shows its entry. {context}"
     );
     assert_eq!(
         (value("asked"), value("asked-title")),
         (
-            "push:ExperimentalFeatureDialog.qml;".to_string(),
-            "Transcribe voice messages".to_string()
+            "push:ExperimentalFeatureDialog.qml;".to_owned(),
+            "Transcribe voice messages".to_owned()
         ),
         "turning transcription on did not first ask the experimental question. {context}"
     );
     assert_eq!(
         (value("to-languages"), value("languages-setup")),
         (
-            "replace:TranscriptionLanguagesDialog.qml;".to_string(),
-            "true".to_string()
+            "replace:TranscriptionLanguagesDialog.qml;".to_owned(),
+            "true".to_owned()
         ),
         "accepting the question did not lead on to the languages. {context}"
     );
@@ -559,7 +556,7 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     assert_eq!(
         (value("note-fr"), value("note-de")),
         (
-            "Transcripts in this language are likely to contain more mistakes.".to_string(),
+            "Transcripts in this language are likely to contain more mistakes.".to_owned(),
             String::new()
         ),
         "a rough language is not noted, or a good one is. {context}"
@@ -593,7 +590,7 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
             value("switch-after-cancel"),
             value("depth-after-cancel")
         ),
-        ("false".to_string(), "false".to_string(), "0".to_string()),
+        ("false".to_owned(), "false".to_owned(), "0".to_owned()),
         "cancelling the languages did not leave transcription off. {context}"
     );
     assert_eq!(
@@ -613,9 +610,9 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
             value("languages-stored")
         ),
         (
-            "push:TranscriptionWhenDialog.qml;".to_string(),
-            "true".to_string(),
-            "de,en".to_string()
+            "push:TranscriptionWhenDialog.qml;".to_owned(),
+            "true".to_owned(),
+            "de,en".to_owned()
         ),
         "Next did not store the languages, turn transcription on and ask when. {context}"
     );
@@ -632,24 +629,24 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     assert_eq!(
         (value("when-mode"), value("when-mode-says")),
         (
-            "1".to_string(),
+            "1".to_owned(),
             "New voice messages are transcribed while the phone is charging. \
              The battery level must be at least 50%."
-                .to_string()
+                .to_owned()
         ),
         "a fresh phone does not start on While charging, said with its battery floor. {context}"
     );
     assert_eq!(
         (value("mode-stored"), value("when-mode-now")),
         (
-            "0".to_string(),
-            "Tap Transcribe on a voice message to turn it into text.".to_string()
+            "0".to_owned(),
+            "Tap Transcribe on a voice message to turn it into text.".to_owned()
         ),
         "Never was not stored, or the line under it did not follow. {context}"
     );
     assert_eq!(
         (value("older-at-first"), value("older-stored")),
-        ("true".to_string(), "false".to_string()),
+        ("true".to_owned(), "false".to_owned()),
         "older voice messages are not on at first, or the switch stored nothing. {context}"
     );
     assert_eq!(
@@ -660,12 +657,12 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     );
     assert_eq!(
         (value("back-to-settings"), value("depth-after-done")),
-        ("pop;".to_string(), "0".to_string()),
+        ("pop;".to_owned(), "0".to_owned()),
         "Done did not return to Settings. {context}"
     );
     assert_eq!(
         (value("on-switch"), value("on-entry")),
-        ("true".to_string(), "true".to_string()),
+        ("true".to_owned(), "true".to_owned()),
         "after setup the switch is off, or its settings missing. {context}"
     );
     assert_eq!(
@@ -687,9 +684,9 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
         ),
         (
             String::new(),
-            "false".to_string(),
-            "de,en".to_string(),
-            "false".to_string()
+            "false".to_owned(),
+            "de,en".to_owned(),
+            "false".to_owned()
         ),
         "turning off asked something, did not turn off, or lost the languages. {context}"
     );
@@ -712,9 +709,9 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
     assert_eq!(
         (value("page-mode"), value("page-mode-says")),
         (
-            "2".to_string(),
+            "2".to_owned(),
             "New voice messages are transcribed once they have downloaded. This uses battery."
-                .to_string()
+                .to_owned()
         ),
         "the shown timing does not follow the setting. {context}"
     );
@@ -725,8 +722,8 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
             value("page-languages-kept")
         ),
         (
-            "push:TranscriptionLanguagesDialog.qml;".to_string(),
-            "false".to_string(),
+            "push:TranscriptionLanguagesDialog.qml;".to_owned(),
+            "false".to_owned(),
             languages.replacen("de+,en,", "de+,en+,", 1)
         ),
         "Languages did not reopen the list with the stored picks. {context}"
@@ -738,9 +735,9 @@ fn the_switch_leads_through_languages_and_timing_and_cancel_leaves_it_off() {
             value("page-retried")
         ),
         (
-            "true".to_string(),
-            "ok".to_string(),
-            "download_model;".to_string()
+            "true".to_owned(),
+            "ok".to_owned(),
+            "download_model;".to_owned()
         ),
         "a failed download is not said, or Try again does not fetch again. {context}"
     );

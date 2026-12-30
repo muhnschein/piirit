@@ -3,8 +3,7 @@
 //!
 //! Also: bar coming or going resizes view; one at newest stays at newest.
 
-// Qt harness: see qml_chat_info_attached.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -170,19 +169,16 @@ fn saved_messages_pin_without_a_question() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
+    std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -194,40 +190,43 @@ fn saved_messages_pin_without_a_question() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut loaded = String::new();
-    let loaded_ptr: *mut String = std::ptr::addr_of_mut!(loaded);
-    let mut steps = String::new();
-    let steps_ptr: *mut String = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let loaded = common::Shared::cell(String::new());
+    let loaded_handle = loaded.handle();
+    let steps = common::Shared::cell(String::new());
+    let steps_handle = steps.handle();
 
     let mut plan = common::Plan::default();
 
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
-        *loaded_ptr = QString::from_qvariant(
-            (*engine_ptr)
-                .invoke_method("load".into(), &[QVariant::from(QString::from(url.clone()))]),
-        )
-        .map(|value| value.to_string())
-        .unwrap_or_default();
+    plan.after(1, move || {
+        loaded_handle.set(
+            QString::from_qvariant(
+                engine_handle.invoke_method("load".into(), &[QVariant::from(QString::from(url))]),
+            )
+            .map(|value| value.to_string())
+            .unwrap_or_default(),
+        );
     });
 
-    plan.until(1, 60, move |last| unsafe {
+    plan.until(1, 60, move |last| {
         let ask = |method: &str| {
-            QString::from_qvariant((*engine_ptr).invoke_method(method.into(), &[]))
+            QString::from_qvariant(engine_handle.invoke_method(method.into(), &[]))
                 .map(|value| value.to_string())
                 .unwrap_or_default()
         };
         if ask("isFinished") != "true" && !last {
             return false;
         }
-        *steps_ptr = ask("stepsJson");
-        (*engine_ptr).quit();
+        steps_handle.set(ask("stepsJson"));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
+    let loaded = loaded.take();
 
     assert_eq!(loaded, "ok", "the conversation page did not load");
     let steps: serde_json::Value = serde_json::from_str(&steps).unwrap_or_default();
@@ -236,7 +235,7 @@ fn saved_messages_pin_without_a_question() {
             .get(label)
             .and_then(serde_json::Value::as_str)
             .unwrap_or("<step did not run>")
-            .to_string()
+            .to_owned()
     };
     let context = format!("steps: {steps}");
 

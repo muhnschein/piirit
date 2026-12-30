@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Ancora nessun contatto</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nessuno corrisponde</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1. Oltre %2 l’invio potrebbe non riuscire.</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Messaggio vocale</translation>
     </message>
 </context>
 <context>
@@ -503,6 +499,16 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Incoming video call</source>
         <translation>Videochiamata in arrivo</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Fotocamera non disponibile.</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Microfono non disponibile. Chiama di nuovo.</translation>
     </message>
 </context>
 <context>
@@ -797,6 +803,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Notifiche</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Abbandona ed elimina</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -989,26 +1000,6 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Rispondi</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Copia</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Inoltra</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Invia di nuovo</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Scarica</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Eliminazione</translation>
@@ -1017,29 +1008,6 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Nuovi messaggi</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Apri</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>Modifica</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>Copia trascrizione</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>Trascrivi</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Mostra nella chat</translation>
     </message>
 </context>
 <context>
@@ -1086,6 +1054,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Messaggio originale non trovato</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Canale</translation>
     </message>
 </context>
 <context>
@@ -1314,6 +1287,48 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Questo non è un codice né un link di invito.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Non è stato possibile aggiungere alcune persone.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Non è stato possibile salvare il file.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Non è stato possibile salvare il file perché la memoria è piena.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit non è pronto. Riprova o riavvia Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Non c&apos;è stata risposta. Controlla se ha funzionato prima di riprovare.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Non è stato registrato nulla.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>La memoria è piena.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Impossibile raggiungere il server. Controlla la tua connessione a Internet.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1373,6 +1388,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Questo telefono non può mostrare questo video.</translation>
     </message>
 </context>
 <context>
@@ -1435,6 +1455,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Settings</source>
         <translation>Impostazioni</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Abbandona il canale</translation>
     </message>
 </context>
 <context>
@@ -1510,6 +1535,31 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Vuoi entrare nel gruppo «%1»?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Vuoi unirti al canale «%1»?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Chattare con %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Questo è il tuo link di invito.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1527,6 +1577,15 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Uscire da %1? Solo un membro può riaggiungerti.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Abbandona il canale</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Uscire da %1? Per rientrare ti servirà il suo invito.</translation>
     </message>
 </context>
 <context>
@@ -1890,6 +1949,10 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Usa «Codice QR» nella lista chat per aggiungere un contatto.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Nessuno corrisponde</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -1988,6 +2051,16 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Tutti nel canale vedono il nome</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Il gruppo è stato creato senza %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Non è stato possibile impostare l&apos;immagine.</translation>
     </message>
 </context>
 <context>
@@ -2280,6 +2353,10 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Scansiona per entrare nel gruppo «%1»</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Questo è il tuo link di invito.</translation>
     </message>
 </context>
 <context>
@@ -2578,6 +2655,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Transferring…</source>
         <translation>Trasferimento…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Se l&apos;altro dispositivo usa Piirit, vai in Profili, tieni premuto il profilo e tocca «Aggiungi un secondo dispositivo».</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2811,9 +2893,9 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <translation>Mostra la formattazione Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Formatta *grassetto*, _corsivo_ e `codice` nei messaggi.</translation>
+        <translation>Formatta **grassetto**, _corsivo_ e `codice` nei messaggi.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3112,7 +3194,7 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
 
 🌍 Se non siete nella stessa stanza, esegui la scansione tramite videochiamata o condividi un collegamento di invito da &quot;Scansiona codice QR&quot;
 
-Quindi: goditi la ​​tua esperienza di messaggistica sulla più grande rete decentralizzata mai esistita: l&apos;E-mail. E a differenza di altre app popolari, senza controllo centrale né monitoraggio o vendita dei tuoi dati, ne dei tuoi amici, colleghi o familiari a grandi organizzazioni.</translation>
+Quindi: goditi la tua esperienza di messaggistica decentralizzata. A differenza di altre app popolari, senza controllo centrale, senza tracciamento e senza vendere te, i tuoi amici, i colleghi o la famiglia a grandi organizzazioni.</translation>
     </message>
     <message>
         <source>Message from %1$s</source>
@@ -3230,7 +3312,7 @@ In attesa che il dispositivo di %2$s risponda…</translation>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s ha risposto, in attesa di essere aggiunto al gruppo…</translation>
+        <translation>%1$s ha risposto. In attesa che ti aggiungano al gruppo…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3480,7 +3562,7 @@ In attesa che il dispositivo di %2$s risponda…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Impostazione della crittografia end-to-end, attendere...</translation>
+        <translation>Connessione in corso, attendere…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3551,7 +3633,7 @@ In attesa del dispositivo di %2$s che risponda…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>L&apos;allegato contiene statistiche di utilizzo anonime, che ci aiutano a migliorare Delta Chat. Grazie!</translation>
+        <translation>L&apos;allegato contiene statistiche di utilizzo anonime, che ci aiutano a migliorare Delta Chat. Per maggiori informazioni vedi https://delta.chat/help#statssending. Grazie!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3622,6 +3704,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Se in passato usavi chat non crittografate, non sono andate perse e restano leggibili. Per continuare a inviare e ricevere email non crittografate, usa una normale app di posta.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Trasmissione della posizione abilitata.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Trasmissione della posizione disabilitata.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3659,6 +3751,16 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Il livello della batteria deve essere almeno del 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Trascrivi in una lingua selezionata</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Trascrivi in %1</translation>
     </message>
 </context>
 <context>
@@ -3747,26 +3849,14 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Registrazione %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Messaggio vocale</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Questo messaggio vocale viene trascritto quando il telefono è in carica.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>La trascrizione è in pausa mentre la modalità risparmio energetico è attiva.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>In attesa che altri messaggi vocali vengano trascritti.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Download del modello vocale… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3787,16 +3877,8 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Trascrivi</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Trascrivi ora</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>Trascrivi comunque</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3808,8 +3890,23 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <translation>Mostra tutto</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Il livello della batteria deve essere almeno del 50%.</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Trascrizione…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Non è stato possibile scaricare il modello vocale.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>In attesa…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Download del modello vocale… %1%</translation>
     </message>
 </context>
 <context>
@@ -3827,6 +3924,11 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit non è riuscito a bloccare l’accesso a internet di questa app.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>L’app non è riuscita a inviare la tua ultima modifica.</translation>
     </message>
 </context>
 <context>
@@ -3855,6 +3957,18 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
     <message>
         <source>Set up your profile</source>
         <translation>Configura il tuo profilo</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit è stato aggiornato</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Riavvia Piirit.</translation>
     </message>
 </context>
 </TS>

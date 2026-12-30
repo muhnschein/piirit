@@ -3,8 +3,7 @@
 //! One fetch at a time was too few: a fling outruns the round trip, and passed rows' fetch blocked
 //! rows ahead (blank screen on fast scroll). Pinned: second ask goes out while first is in air; both land.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -42,19 +41,18 @@ fn a_second_ask_goes_out_while_the_first_is_still_in_the_air() {
     // Dropped once chat is open: holds both asks' answers till test lets go.
     let hold = temp.join("hold");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    // Else looking for unread ones fetches too.
+    std::env::set_var("PIIRIT_FAKE_READ_UP_TO", MESSAGES.to_string());
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -62,13 +60,13 @@ fn a_second_ask_goes_out_while_the_first_is_still_in_the_air() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -78,55 +76,56 @@ fn a_second_ask_goes_out_while_the_first_is_still_in_the_air() {
         }};
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
 
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     // Open: every row there, newest page filled.
     let dropped = hold.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let open = call!("count") == MESSAGES.to_string()
             && call!("filledAt", i32::try_from(MESSAGES - 1).unwrap_or(0)) == "true";
         if !open && !last {
             return false;
         }
-        (*steps_ptr).push(("opened", call!("count")));
+        steps_handle.push(("opened", call!("count")));
         std::fs::write(&dropped, r#""get_messages""#).expect("write the hold file");
         // Chat top, then a page further down; neither answered yet.
-        (*steps_ptr).push(("ask-top", call!("ask", 0, 10)));
-        (*steps_ptr).push(("ask-far", call!("ask", 70, 80)));
+        steps_handle.push(("ask-top", call!("ask", 0, 10)));
+        steps_handle.push(("ask-far", call!("ask", 70, 80)));
         true
     });
     // Second ask reaches core while first is held: two in the air at once.
     let asked = journal.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let fetches = fetches(&asked);
         if fetches < 3 && !last {
             return false;
         }
-        (*steps_ptr).push(("in-air", fetches.to_string()));
-        (*steps_ptr).push(("busy", call!("busy")));
-        let _ = std::fs::remove_file(&hold);
+        steps_handle.push(("in-air", fetches.to_string()));
+        steps_handle.push(("busy", call!("busy")));
+        std::fs::remove_file(&hold).ok();
         true
     });
     // Both answers in.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("busy") == "yes" && !last {
             return false;
         }
-        (*steps_ptr).push(("top-filled", call!("filledAt", 0)));
-        (*steps_ptr).push(("far-filled", call!("filledAt", 70)));
-        (*steps_ptr).push(("idle", call!("busy")));
-        (*steps_ptr).push(("still-whole", call!("count")));
-        (*engine_ptr).quit();
+        steps_handle.push(("top-filled", call!("filledAt", 0)));
+        steps_handle.push(("far-filled", call!("filledAt", 70)));
+        steps_handle.push(("idle", call!("busy")));
+        steps_handle.push(("still-whole", call!("count")));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps, &journal);
 }

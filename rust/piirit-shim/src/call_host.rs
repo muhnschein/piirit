@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
@@ -31,7 +31,7 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use crate::json;
-use crate::webxdc_host::{content_type, read_body, read_head, token};
+use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
 
 /// Upstream release build, verbatim; pinned by `scripts/fetch-calls-webapp.sh`. Compiled in:
 /// file package could lose = call failing on phone only.
@@ -116,6 +116,8 @@ pub(crate) struct Video {
     pub(crate) failed: bool,
     /// Engine error name and message; empty if none.
     pub(crate) error: String,
+    /// Mic would not open: page sends nothing, for good.
+    pub(crate) microphone_failed: bool,
 }
 
 impl Video {
@@ -130,6 +132,7 @@ impl Video {
             front: json::flag(&value, "front"),
             failed: json::flag(&value, "failed"),
             error: json::str_at(&value, "error").to_owned(),
+            microphone_failed: json::flag(&value, "microphoneFailed"),
         })
     }
 }
@@ -194,7 +197,7 @@ impl Shared {
             .call("end_call", (self.account_id, message_id))
             .await;
         if let Err(err) = ended {
-            eprintln!("piirit: end_call: {err}");
+            log_line!("piirit: end_call: {err:#}");
         }
     }
 }
@@ -386,7 +389,7 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<(
         Some(head) => {
             let (method, target, host) =
                 (head.method.clone(), head.target.clone(), head.host.clone());
-            match read_body(&mut stream, head).await? {
+            match read_body(&mut stream, head, MAX_BODY).await? {
                 None => Response::empty("413 Payload Too Large"),
                 Some(body) => route(&shared, &method, &target, &host, body).await,
             }
@@ -406,7 +409,7 @@ const LOG_FILE: &str = "call.log";
 /// Gecko encodes H264 only via plugin (Sailfish: gmp-droid); `iPhone` takes nothing else.
 fn media_plugins(path: Option<&str>) -> String {
     let Some(path) = path.filter(|path| !path.is_empty()) else {
-        return "media plugins: MOZ_GMP_PATH is not set".to_string();
+        return "media plugins: MOZ_GMP_PATH is not set".to_owned();
     };
     let found: Vec<String> = path
         .split(':')
@@ -432,7 +435,7 @@ fn plugin_apis(dir: &Path) -> Option<String> {
         .find_map(|info| {
             info.lines()
                 .find_map(|line| line.strip_prefix("APIs:"))
-                .map(|apis| apis.trim().to_string())
+                .map(|apis| apis.trim().to_owned())
         })
 }
 
@@ -598,7 +601,7 @@ impl CallLog {
     /// Log page text as one line.
     fn write(&self, text: &str) {
         let line = log_line(text);
-        eprintln!("piirit: call: {line}");
+        log_line!("piirit: call: {line}");
         let Some(path) = &self.path else { return };
         let seconds = self.started.elapsed().as_secs_f64();
         let appended = std::fs::OpenOptions::new()
@@ -643,7 +646,7 @@ async fn route(
             ("POST", "/accept") => accept_call(shared, text).await,
             ("POST", "/end") => end(shared).await,
             ("POST", "/state") => {
-                (shared.report)(Report::Connection(text.trim().to_string()));
+                (shared.report)(Report::Connection(text.trim().to_owned()));
                 Response::empty("204 No Content")
             }
             ("POST", "/video") => match Video::from_json(&text) {
@@ -795,12 +798,12 @@ pub(crate) fn command(name: &str, sdp: &str) -> String {
 
 /// Mic off/on: bridge (`calls.js`) presses page's switch.
 pub(crate) fn mute_command(on: bool) -> String {
-    (if on { "mute" } else { "unmute" }).to_string()
+    (if on { "mute" } else { "unmute" }).to_owned()
 }
 
 /// Bridge (`call_video.js`) commands: camera on/off, facing.
 pub(crate) fn camera_command(on: bool) -> String {
-    (if on { "camera-on" } else { "camera-off" }).to_string()
+    (if on { "camera-on" } else { "camera-off" }).to_owned()
 }
 
 /// See [`camera_command`].
@@ -810,7 +813,7 @@ pub(crate) fn facing_command(front: bool) -> String {
     } else {
         "facing-environment"
     })
-    .to_string()
+    .to_owned()
 }
 
 /// Bridge (`call_video.js`): mic shut and held, or reopened, around moving call sound, which
@@ -821,7 +824,7 @@ pub(crate) fn microphone_command(on: bool) -> String {
     } else {
         "microphone-off"
     })
-    .to_string()
+    .to_owned()
 }
 
 /// Bridge: back camera index to open (main lens; engine would take first listed).
@@ -831,7 +834,7 @@ pub(crate) fn back_camera_command(place: usize) -> String {
 
 /// Bridge: stop drawing (background), or resume.
 pub(crate) fn shown_command(shown: bool) -> String {
-    (if shown { "shown" } else { "hidden" }).to_string()
+    (if shown { "shown" } else { "hidden" }).to_owned()
 }
 
 /// Standard base64, padded, for `atob`.
@@ -1012,6 +1015,13 @@ mod tests {
                 local: true,
                 remote: true,
                 local_painted: true,
+                ..Video::default()
+            })
+        );
+        assert_eq!(
+            Video::from_json(r#"{"microphoneFailed":true}"#),
+            Some(Video {
+                microphone_failed: true,
                 ..Video::default()
             })
         );
@@ -1244,8 +1254,9 @@ mod tests {
         assert_eq!(lines.len(), 2, "{kept:?}");
         // Seconds since call began, right-aligned, one decimal; never back in time.
         let seconds = |line: &str| -> f64 {
-            assert_eq!(line.as_bytes()[7], b' ', "{kept:?}");
-            line[..7].trim_start().parse().unwrap()
+            let (seconds, rest) = line.split_at(7);
+            assert!(rest.starts_with(' '), "{kept:?}");
+            seconds.trim_start().parse().unwrap()
         };
         assert!(seconds(lines[0]) >= 0.0, "{kept:?}");
         assert!(seconds(lines[1]) >= seconds(lines[0]), "{kept:?}");

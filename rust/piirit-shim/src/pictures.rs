@@ -1,5 +1,5 @@
 //! Screen-ready pictures (avatar circle, tinted face, intro drawing, blurred backdrop, grey
-//! emoji, office file's stored page), drawn by QML as plain `Image` (or `StyledText` `<img>`) of
+//! emoji, office file's stored page, waveform), drawn by QML as plain `Image` (or `StyledText` `<img>`) of
 //! `image://piirit/<kind>?<recipe>` ([`Recipe`]).
 //!
 //! Not `ShaderEffect`: Sailfish Qt 5.6 (fixed 5.15) hiding a persistent-scene-graph window
@@ -19,6 +19,7 @@ use qmetaobject::{QByteArray, QString};
 
 cpp! {{
     #include <QtCore/QBuffer>
+    #include <QtCore/QCryptographicHash>
     #include <QtCore/QList>
     #include <QtCore/QUrl>
     #include <QtGui/QImage>
@@ -70,8 +71,37 @@ cpp! {{
                      .scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
 
+    // Drawn from nothing: no file.
+    static QImage piirit_wave(const QString &query, const QSize &size) {
+        if (size.width() > 4096 || size.height() > 1024) {
+            return QImage();
+        }
+        QImage out(size, QImage::Format_ARGB32);
+        out.fill(0);
+        int width = out.width();
+        int height = out.height();
+        int stride = out.bytesPerLine() / 4;
+        uint *bits = reinterpret_cast<uint *>(out.bits());
+        bool done = rust!(PiiritPictures_wave [query: &QString as "const QString &", bits: *mut u32 as "uint *", width: i32 as "int", height: i32 as "int", stride: i32 as "int"] -> bool as "bool" {
+            let (Ok(width), Ok(height), Ok(stride)) =
+                (usize::try_from(width), usize::try_from(height), usize::try_from(stride)) else {
+                return false;
+            };
+            let (false, Some(length)) = (bits.is_null(), stride.checked_mul(height)) else {
+                return false;
+            };
+            // SAFETY: as `PiiritPictures_bake`.
+            let pixels = unsafe { std::slice::from_raw_parts_mut(bits, length) };
+            crate::sounds::drawing::draw(&query.to_string(), pixels, width, stride)
+        });
+        return done ? out : QImage();
+    }
+
     // Decode, scale, crop per recipe; pixels to Rust. Null: fallback.
     static QImage piirit_picture(const QString &id, const QSize &requested) {
+        if (id.startsWith(QLatin1String("wave?"))) {
+            return piirit_wave(id.mid(5), requested);
+        }
         QString file;
         bool own = false;
         int kind = rust!(PiiritPictures_kind [id: &QString as "const QString &", file: &mut QString as "QString &", own: &mut bool as "bool &"] -> i32 as "int" {
@@ -200,6 +230,7 @@ cpp! {{
 /// picture test add it; without, avatars show initial.
 pub fn install(engine: &qmetaobject::QmlEngine) {
     let engine = engine.cpp_ptr();
+    // SAFETY: `engine` is alive (borrowed); Qt owns provider from here.
     cpp!(unsafe [engine as "QQmlEngine *"] {
         if (engine) {
             engine->addImageProvider(QStringLiteral("piirit"), new PiiritPictures);
@@ -215,6 +246,7 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
     let mut size = (0_usize, 0_usize);
     let out = std::ptr::addr_of_mut!(pixels);
     let dims = std::ptr::addr_of_mut!(size);
+    // SAFETY: `out`, `dims` point to locals above, alive and used by nothing else till this ends.
     let found = cpp!(unsafe [id as "QString", width as "int", height as "int", out as "void *", dims as "void *"] -> bool as "bool" {
         QImage image = piirit_picture(id, QSize(width, height));
         if (image.isNull()) {
@@ -242,6 +274,16 @@ pub fn render(id: &str, width: i32, height: i32) -> Option<(Vec<u32>, usize, usi
     found.then_some((pixels, size.0, size.1))
 }
 
+/// SHA-1 of `text`, hex: how platform names a file's thumbnails (`thumbnails.rs`).
+pub(crate) fn sha1_hex(text: &str) -> String {
+    let text = QByteArray::from(text);
+    // SAFETY: takes and gives Qt values, keeps no pointer.
+    cpp!(unsafe [text as "QByteArray"] -> QByteArray as "QByteArray" {
+        return QCryptographicHash::hash(text, QCryptographicHash::Sha1).toHex();
+    })
+    .to_string()
+}
+
 /// Round copy of picture `file` for the platform's notification, `size` pixels square, as a
 /// PNG in the cache; its path, or `None` if there is no picture. Lipstick reads it from outside
 /// the app and crops square without a mask, so the circle must be in the file. Named by
@@ -262,6 +304,7 @@ pub fn round_copy(file: &str, size: i32) -> Option<String> {
         "face?file={}",
         crate::call_host::percent_encode(file)
     ));
+    // SAFETY: takes Qt values and a number, keeps no pointer.
     let saved = cpp!(unsafe [id as "QString", size as "int", path as "QString"] -> bool as "bool" {
         QImage image = piirit_picture(id, QSize(size, size));
         return !image.isNull() && image.save(path, "PNG");
@@ -299,7 +342,7 @@ pub struct Colour {
 
 impl Colour {
     /// Alpha of `aarrggbb` or `#aarrggbb`, 0 to 1; `rrggbb` opaque.
-    fn alpha(text: &str) -> Option<f64> {
+    pub(crate) fn alpha(text: &str) -> Option<f64> {
         let hex = text.trim_start_matches('#');
         match hex.len() {
             6 => Self::parse(text).map(|_| 1.0),
@@ -311,7 +354,7 @@ impl Colour {
     }
 
     /// `rrggbb` or `#rrggbb`; `aarrggbb` drops its alpha.
-    fn parse(text: &str) -> Option<Self> {
+    pub(crate) fn parse(text: &str) -> Option<Self> {
         let hex = text.trim_start_matches('#');
         let hex = match hex.len() {
             6 => hex,
@@ -393,7 +436,7 @@ impl Recipe {
                 .map(|(_, value)| value.as_str())
         };
         let number = |name: &str| get(name).and_then(|value| value.parse::<f64>().ok());
-        let file = get("file").filter(|file| !file.is_empty())?.to_string();
+        let file = get("file").filter(|file| !file.is_empty())?.to_owned();
         let tint = get("tint")
             .and_then(Colour::parse)
             .map(|colour| (colour, number("strength").unwrap_or(1.0).clamp(0.0, 1.0)));
@@ -617,7 +660,7 @@ fn unpack(pixel: u32) -> [f64; 4] {
 }
 
 /// Channels to pixel, rounding and clamping.
-fn pack(channels: [f64; 4]) -> u32 {
+pub(crate) fn pack(channels: [f64; 4]) -> u32 {
     u32::from_be_bytes(channels.map(|channel| {
         let scaled = (channel.clamp(0.0, 1.0) * 255.0).round();
         // In 0..=255 by the clamp.
@@ -629,12 +672,12 @@ fn pack(channels: [f64; 4]) -> u32 {
 
 /// Pixel count as coordinate; pictures far below 2^52 pixels.
 #[allow(clippy::cast_precision_loss)]
-fn to_f64(count: usize) -> f64 {
+pub(crate) fn to_f64(count: usize) -> f64 {
     count as f64
 }
 
 /// `encodeURIComponent` undone. `None` on broken escape or non-UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let mut rest = text.as_bytes();
     let mut out = Vec::with_capacity(rest.len());
     while let Some((&byte, after)) = rest.split_first() {
@@ -655,6 +698,8 @@ fn percent_decode(text: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::*;
 
     fn grey_square(side: usize, level: u8) -> Vec<u32> {

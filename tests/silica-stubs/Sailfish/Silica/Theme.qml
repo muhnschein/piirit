@@ -5,6 +5,12 @@ import QtQuick 2.0
 QtObject {
     // `palette.colorScheme` values. QML `enum`: host Qt 5.15 only.
     enum ColorScheme { LightOnDark, DarkOnLight }
+    // Light ambience: tells pages that ask for light on dark.
+    property int colorScheme: 1
+    /// Real one shifts lightness for scheme; here scheme's own colour, so tests see it was asked.
+    function highlightFromColor(color, scheme) {
+        return scheme === Theme.LightOnDark ? "#00ff00" : color
+    }
     property int paddingSmall: 4
     property int paddingMedium: 8
     property int paddingLarge: 16
@@ -30,6 +36,7 @@ QtObject {
     property color highlightColor: "#80c0ff"
     property color secondaryHighlightColor: "#6090c0"
     property color highlightBackgroundColor: "#2060a0"
+    property color overlayBackgroundColor: "#102030"
     property color highlightDimmerColor: "#404040"
     property color errorColor: "#ff4040"
     property real opacityLow: 0.4

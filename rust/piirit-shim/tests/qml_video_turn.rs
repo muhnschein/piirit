@@ -2,8 +2,7 @@
 //! sideways, #363), unless platform's player does it itself (hybris: Nemo's video backend).
 //! Stub `VideoOutput` draws nothing: checks turn and box, not picture (phone only).
 
-// Qt harness: see qml_components.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::Path;
 
@@ -61,10 +60,7 @@ fn a_video_plays_the_way_its_file_says_up_is() {
         ));
     }
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
@@ -131,5 +127,5 @@ fn a_video_plays_the_way_its_file_says_up_is() {
         "the player's own turn is not told by the platform's droid sink"
     );
 
-    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::remove_dir_all(&dir).ok();
 }

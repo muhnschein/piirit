@@ -3,8 +3,7 @@
 //! `account_id` and `archived` set in different event-loop turns each start a fetch (same turn:
 //! one); slower answer must not win. Fake holds first fetch's listing to make order certain.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -34,18 +33,15 @@ fn the_archived_list_is_not_overwritten_by_a_slow_ordinary_one() {
     std::fs::write(&hold, r#""get_chatlist_entries","params":[1,null"#)
         .expect("write the hold file");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", temp.join("journal.ndjson"));
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", temp.join("journal.ndjson"));
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -55,33 +51,33 @@ fn the_archived_list_is_not_overwritten_by_a_slow_ordinary_one() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
         }};
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let journal = temp.join("journal.ndjson");
     let mut plan = common::Plan::default();
 
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
-        (*engine_ptr).invoke_method("open".into(), &[]);
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
+        engine_handle.invoke_method("open".into(), &[]);
     });
 
     // First listing caught: hold nothing more (caught one waits for file to go), then archive.
     let asked = journal.clone();
     let caught = hold.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let listed = common::methods(&asked)
             .iter()
             .any(|name| name == "get_chatlist_entries");
@@ -89,17 +85,17 @@ fn the_archived_list_is_not_overwritten_by_a_slow_ordinary_one() {
             return false;
         }
         std::fs::write(&caught, "nothing").expect("rewrite the hold file");
-        (*engine_ptr).invoke_method("archive".into(), &[]);
+        engine_handle.invoke_method("archive".into(), &[]);
         true
     });
 
     // Archived fetch back; first one held.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != "1" && !last {
             return false;
         }
-        (*steps_ptr).push(("early", call!("count")));
-        let _ = std::fs::remove_file(&hold);
+        steps_handle.push(("early", call!("count")));
+        std::fs::remove_file(&hold).ok();
         true
     });
 
@@ -112,18 +108,19 @@ fn the_archived_list_is_not_overwritten_by_a_slow_ordinary_one() {
             >= 2
     });
     // A late count of none is the bug: watch a while for it.
-    plan.until(1, 3, move |last| unsafe {
+    plan.until(1, 3, move |last| {
         let count = call!("count");
         if count == "1" && !last {
             return false;
         }
-        (*steps_ptr).push(("late", count));
-        (*engine_ptr).quit();
+        steps_handle.push(("late", count));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

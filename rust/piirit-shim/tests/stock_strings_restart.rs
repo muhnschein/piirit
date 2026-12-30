@@ -3,8 +3,7 @@
 //! Core keeps stock strings only while running. Shim respawns after death; new
 //! server starts in English, so the table goes first, as to the first one.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -29,19 +28,16 @@ fn every_server_is_handed_the_stock_strings_before_anything_else() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Servers die soon after start; respawn after 1s, then 2s.
-        std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Servers die soon after start; respawn after 1s, then 2s.
+    std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -52,15 +48,14 @@ fn every_server_is_handed_the_stock_strings_before_anything_else() {
 
     let mut plan = common::Plan::default();
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: fires only while `exec()` runs.
+    let engine_handle = engine.handle();
     // Second server handed its table.
     let asked = journal.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if common::calls(&asked).len() < 2 && !last {
             return false;
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();

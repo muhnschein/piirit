@@ -7,12 +7,11 @@
 //! Rest is parla's profile dialog: relays and address (`relays.rs`; own-address relay
 //! first), relay and phone status: space on device, per-relay connection, mailbox quota.
 //! Name is a field under picture, nothing under it.
+//!
+//! Slow core: fields closed till profile is in (load fills them); edits sent one after another
+//! reach core in that order, and page shows newest throughout.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params match dispatcher; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -130,6 +129,10 @@ const PROBE_QML: &str = r"
             profile.clear_picture()
             return 'ok'
         }
+        function reload() {
+            findIn(loader.item, 'profile').reload()
+            return 'ok'
+        }
         // What the profiles page under this one does when it opens, so
         // its rows are there to go stale.
         function listProfiles() { core.refresh_accounts(); return 'ok' }
@@ -142,21 +145,23 @@ fn the_profile_page_round_trips_the_profile() {
     let temp = std::env::temp_dir().join(format!("piirit-profile-page-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    // First load's name read held; later the first of two saves.
+    let hold = temp.join("hold");
+    std::fs::write(&hold, "\"get_config\",\"params\":[1,\"displayname\"]")
+        .expect("write the hold file");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Profile core lists, so profiles page row for it exists to watch.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Profile core lists, so profiles page row for it exists to watch.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -169,14 +174,14 @@ fn the_profile_page_round_trips_the_profile() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr: *const QObjectBox<DeltaChatCore> = std::ptr::addr_of!(core_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -192,19 +197,19 @@ fn the_profile_page_round_trips_the_profile() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     // Row profiles page draws: name and picture as core's account list has them.
     macro_rules! listed {
         () => {
-            listed_row(&(*core_ptr).pinned().borrow(), 1)
+            listed_row(&core_handle.get().pinned().borrow(), 1)
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -216,7 +221,25 @@ fn the_profile_page_round_trips_the_profile() {
         record!("listed", call!("listProfiles"));
     });
 
-    plan.after(2, move || unsafe {
+    let (asked, lifted) = (journal.clone(), hold.clone());
+    plan.until(1, 30, move |last| {
+        let reading = common::calls(&asked).iter().any(|(method, params)| {
+            method == "get_config"
+                && params.pointer("/1").and_then(Value::as_str) == Some("displayname")
+        });
+        if !reading && !last {
+            return false;
+        }
+        record!("loaded-early", get!("profile", "loaded"));
+        record!("name-early", get!("profileNameField", "readOnly"));
+        record!("bio-early", get!("profileBioField", "readOnly"));
+        std::fs::remove_file(&lifted).ok();
+        true
+    });
+
+    plan.after(2, move || {
+        record!("name-loaded", get!("profileNameField", "readOnly"));
+        record!("bio-loaded", get!("profileBioField", "readOnly"));
         // Row before anything typed.
         record!("listed-before", listed!());
         // Relay and phone status, as parla's dialog shows. Address: first relay row's.
@@ -258,13 +281,13 @@ fn the_profile_page_round_trips_the_profile() {
     });
 
     // Pause after typing is the mechanism: wait it out, nothing tapped.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("autosaved", call!("pageProperty", QString::from("edited")));
         record!("receipts-before", get!("profile", "read_receipts"));
         record!("toggled", call!("toggleReceipts"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("saved-name", get!("profile", "display_name"));
         record!("saved-bio", get!("profile", "status"));
         // Profiles page under this one: its row, not reopened.
@@ -282,7 +305,7 @@ fn the_profile_page_round_trips_the_profile() {
     });
 
     // Picker hands URL; core wants path.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("receipts-after", get!("profile", "read_receipts"));
         record!("refilled", get!("profileNameField", "text"));
         // Reopened page holds saved name.
@@ -298,20 +321,84 @@ fn the_profile_page_round_trips_the_profile() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picture", get!("profile", "avatar_path"));
         record!("listed-picture", listed!());
         record!("unpicked", call!("unpick"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("picture-gone", get!("profile", "avatar_path"));
         record!("listed-picture-gone", listed!());
-        (*engine_ptr).quit();
+    });
+
+    // Name and bio typed, page left: saved at once.
+    let retype = move |name: &str, bio: &str| {
+        call!(
+            "setText",
+            QString::from("profileNameField"),
+            QString::from(name)
+        );
+        call!(
+            "setText",
+            QString::from("profileBioField"),
+            QString::from(bio)
+        );
+        call!("leave");
+    };
+    let slow = hold.clone();
+    plan.after(1, move || {
+        std::fs::write(&slow, "Slow Name").expect("write the hold file");
+        // Read under way as save is asked: it knows the old name.
+        call!("reload");
+        retype("Slow Name", "slow bio");
+    });
+    // Save's name is held; the read is not, and comes back meanwhile.
+    let written = journal.clone();
+    plan.until(1, 30, move |last| {
+        last || written_names(&written)
+            .iter()
+            .any(|name| name == "Slow Name")
+    });
+    // Nothing says a read was dropped, or a write kept back: bounded wait for the wrong thing.
+    plan.until(1, 2, move |last| {
+        let shown = get!("profileNameField", "text");
+        if shown == "Slow Name" && !last {
+            return false;
+        }
+        record!("shown-while-saving", shown);
+        retype("New Name", "new bio");
+        true
+    });
+    let written = journal.clone();
+    plan.until(1, 2, move |last| {
+        if !written_names(&written).iter().any(|name| name == "new bio") && !last {
+            return false;
+        }
+        // Page opened anew before either save is through.
+        call!(
+            "load",
+            QString::from(common::page_url("ProfilePage.qml")),
+            1
+        );
+        true
+    });
+    plan.until(1, 2, move |last| {
+        if get!("profile", "loaded") != "true" && !last {
+            return false;
+        }
+        std::fs::remove_file(&hold).ok();
+        true
+    });
+    plan.after(1, move || {
+        record!("last-name", get!("profileNameField", "text"));
+        record!("last-bio", get!("profileBioField", "text"));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -329,7 +416,36 @@ fn the_profile_page_round_trips_the_profile() {
         "ok",
         "the profile page did not load. {context}"
     );
+    assert_eq!(
+        [
+            "loaded-early",
+            "name-early",
+            "bio-early",
+            "name-loaded",
+            "bio-loaded"
+        ]
+        .map(value),
+        ["false", "true", "true", "false", "false"],
+        "name and bio should take typing once the profile is in, not before: the load \
+         writes over it. {context}"
+    );
     assert_page_says_what_the_relay_said(&steps, &context);
+    assert_eq!(
+        value("shown-while-saving"),
+        "Slow Name",
+        "a read asked before the save put the old name back in the field. {context}"
+    );
+    let written = written_names(&journal);
+    assert_eq!(
+        written[written.len().saturating_sub(4)..],
+        ["Slow Name", "slow bio", "New Name", "new bio"],
+        "a slow save wrote over the one after it. {context}"
+    );
+    assert_eq!(
+        [value("last-name"), value("last-bio")],
+        ["New Name", "new bio"],
+        "the page opened before the save was through shows the old profile. {context}"
+    );
     assert_eq!(
         value("disc"),
         "#00875a",
@@ -430,6 +546,21 @@ fn the_profile_page_round_trips_the_profile() {
     assert_profiles_row_follows(&steps, &context);
 }
 
+/// Names and bios written, in order core got them.
+fn written_names(journal: &std::path::Path) -> Vec<String> {
+    common::calls(journal)
+        .iter()
+        .filter(|(method, params)| {
+            method == "set_config"
+                && matches!(
+                    params.pointer("/1").and_then(Value::as_str),
+                    Some("displayname" | "selfstatus")
+                )
+        })
+        .filter_map(|(_, params)| Some(params.pointer("/2").and_then(Value::as_str)?.to_owned()))
+        .collect()
+}
+
 /// Profiles page row for profile: `name|picture`, or note that list has no such row.
 fn listed_row(core: &DeltaChatCore, account_id: u32) -> String {
     core.account_list
@@ -437,7 +568,7 @@ fn listed_row(core: &DeltaChatCore, account_id: u32) -> String {
         .iter()
         .find(|row| row.account_id == account_id)
         .map_or_else(
-            || "<not listed>".to_string(),
+            || "<not listed>".to_owned(),
             |row| format!("{}|{}", row.display_name, row.avatar_path),
         )
 }

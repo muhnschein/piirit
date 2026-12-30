@@ -3,8 +3,7 @@
 //! starts over when the host ignores the range, refuses a damaged file, and switching off
 //! deletes the model.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,6 +11,7 @@ use std::rc::Rc;
 use qmetaobject::*;
 
 mod common;
+#[allow(dead_code)]
 #[path = "transcripts_support/model_server.rs"]
 mod model_server;
 
@@ -29,6 +29,7 @@ const PROBE_QML: &str = r"
         function act(what) {
             if (what === 'cancel') transcriber.cancel_download()
             else if (what === 'download') transcriber.download_model()
+            else if (what === 'network') transcriber.network_returned()
             else if (what === 'off') transcriber.enabled = false
             else if (what === 'on') transcriber.enabled = true
         }
@@ -63,38 +64,34 @@ fn the_model_downloads_resumes_and_is_checked() {
         ],
     );
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", &server.url);
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", sha256_hex(&body));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", SIZE.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", &server.url);
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", sha256_hex(&body));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", SIZE.to_string());
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine = common::engine();
+    let engine_handle = engine.handle();
     let log: Log = Rc::default();
     let server = Rc::new(server);
 
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let report = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("report".into(), &[]))
+    let report = move || {
+        QString::from_qvariant(engine_handle.invoke_method("report".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
     let state = move || report().split('|').next().unwrap_or_default().to_owned();
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     // Switched on, none on phone: fetch starts by itself; host stops halfway.
     {
-        let (log, server, part) = (log.clone(), server.clone(), part.clone());
+        let (log, server, part) = (Rc::clone(&log), Rc::clone(&server), part.clone());
         plan.until(1, 30, move |last| {
             let now = report();
             if !now.starts_with("1|500|") && !last {
@@ -111,7 +108,7 @@ fn the_model_downloads_resumes_and_is_checked() {
     }
     // Rest fetched with Range after part re-hashed.
     {
-        let (log, model, part) = (log.clone(), model.clone(), part.clone());
+        let (log, model, part) = (Rc::clone(&log), model.clone(), part.clone());
         plan.until(1, 30, move |last| {
             if state() != "2" && !last {
                 return false;
@@ -129,7 +126,7 @@ fn the_model_downloads_resumes_and_is_checked() {
     }
     // Switched on again: fetch starts again; host sends a damaged copy.
     {
-        let log = log.clone();
+        let log = Rc::clone(&log);
         plan.until(1, 30, move |last| {
             if state() != "3" && !last {
                 return false;
@@ -137,6 +134,8 @@ fn the_model_downloads_resumes_and_is_checked() {
             log.borrow_mut().push(("damaged", report()));
             log.borrow_mut()
                 .push(("part after damaged", size_of(&part)));
+            act("network");
+            log.borrow_mut().push(("network returned", report()));
             // Part left by an older run; host will ignore the range.
             std::fs::write(&part, vec![7_u8; STALE_PART]).expect("write stale part");
             act("download");
@@ -144,7 +143,7 @@ fn the_model_downloads_resumes_and_is_checked() {
         });
     }
     {
-        let log = log.clone();
+        let log = Rc::clone(&log);
         plan.until(1, 30, move |last| {
             if state() != "2" && !last {
                 return false;
@@ -153,7 +152,7 @@ fn the_model_downloads_resumes_and_is_checked() {
             let whole = std::fs::read(&model).unwrap_or_default();
             log.borrow_mut()
                 .push(("model hash after restart", sha256_hex(&whole)));
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
             true
         });
     }
@@ -162,9 +161,10 @@ fn the_model_downloads_resumes_and_is_checked() {
 
     let log = log.borrow();
     let get = |label: &str| {
-        log.iter()
-            .find(|(name, _)| *name == label)
-            .map_or("<step did not run>".to_owned(), |(_, value)| value.clone())
+        log.iter().find(|(name, _)| *name == label).map_or_else(
+            || "<step did not run>".to_owned(),
+            |(_, value)| value.clone(),
+        )
     };
     let context = format!("log: {log:?}\nranges: {:?}", server.ranges());
     let expected = sha256_hex(&body);
@@ -198,6 +198,11 @@ fn the_model_downloads_resumes_and_is_checked() {
         get("part after damaged"),
         "none",
         "a damaged part is not resumed. {context}"
+    );
+    assert_eq!(
+        get("network returned"),
+        damaged,
+        "network's return loads a damaged file over and over. {context}"
     );
     assert_eq!(get("restarted"), "2|1000|", "{context}");
     assert_eq!(get("model hash after restart"), expected, "{context}");

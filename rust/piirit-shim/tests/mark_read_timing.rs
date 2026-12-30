@@ -4,8 +4,7 @@
 //! page transition ends; a local fetch can finish first. Checked once at load, chat was never
 //! marked read: badge stayed, as later code marks only arriving messages.
 
-// Qt harness: see chat_actions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -36,49 +35,47 @@ fn a_chat_opened_before_its_page_settles_is_still_marked_read() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // The load has finished by now, and nothing should have been marked:
     // as far as the app knows nobody is looking yet.
-    let mut during_load = Vec::new();
-    let during_ptr: *mut Vec<String> = std::ptr::addr_of_mut!(during_load);
-    plan.after(2, move || unsafe {
-        *during_ptr = common::methods(std::path::Path::new(
+    let during_load = common::Shared::cell(Vec::new());
+    let during_handle = during_load.handle();
+    plan.after(2, move || {
+        during_handle.set(common::methods(std::path::Path::new(
             &std::env::var("PIIRIT_FAKE_JOURNAL").unwrap_or_default(),
-        ));
+        )));
         // Page finishes transition: reader now looking.
-        (*engine_ptr).invoke_method("arrive".into(), &[]);
+        engine_handle.invoke_method("arrive".into(), &[]);
     });
 
-    plan.after(3, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let during_load = during_load.take();
 
     let calls = common::calls(&journal);
     assert_outcome(&calls, &during_load);

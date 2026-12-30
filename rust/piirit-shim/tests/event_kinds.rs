@@ -5,6 +5,12 @@
 //!
 //! Unlisted kind a page reads: silent miss. Test checks list vs reading code, both ways.
 
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
+
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -25,12 +31,14 @@ fn qml_dir() -> PathBuf {
 fn handle_event_bodies(source: &str) -> Vec<String> {
     let mut bodies = Vec::new();
     let bytes: Vec<char> = source.chars().collect();
-    let mut from = 0usize;
-    while let Some(found) = source[from..].find("fn handle_event") {
-        let at = from + found;
-        from = at + "fn handle_event".len();
-        // Char offset of signature, then its opening brace.
-        let head = source[..at].chars().count();
+    // Char offset past the marker, then of the opening brace.
+    let mut head = 0;
+    let mut pieces = source.split_inclusive("fn handle_event").peekable();
+    while let Some(piece) = pieces.next() {
+        head += piece.chars().count();
+        if pieces.peek().is_none() {
+            break;
+        }
         let Some(open) = (head..bytes.len()).find(|&i| bytes[i] == '{') else {
             continue;
         };
@@ -82,13 +90,13 @@ fn looks_like_a_kind(literal: &str) -> bool {
 fn camel_case_literals(text: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     let mut rest = text;
-    while let Some(open) = rest.find('"') {
-        let after = &rest[open + 1..];
-        let Some(close) = after.find('"') else { break };
-        let literal = &after[..close];
-        rest = &after[close + 1..];
+    while let Some((_, after)) = rest.split_once('"') {
+        let Some((literal, left)) = after.split_once('"') else {
+            break;
+        };
+        rest = left;
         if looks_like_a_kind(literal) {
-            found.insert(literal.to_string());
+            found.insert(literal.to_owned());
         }
     }
     found
@@ -99,14 +107,16 @@ fn qml_kinds(text: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for marker in ["kind ===", "kind !=="] {
         let mut rest = text;
-        while let Some(at) = rest.find(marker) {
-            rest = &rest[at + marker.len()..];
-            let Some(open) = rest.find('"') else { break };
-            let after = &rest[open + 1..];
-            let Some(close) = after.find('"') else { break };
-            let literal = &after[..close];
+        while let Some((_, after)) = rest.split_once(marker) {
+            rest = after;
+            let Some((literal, _)) = rest
+                .split_once('"')
+                .and_then(|(_, text)| text.split_once('"'))
+            else {
+                break;
+            };
             if looks_like_a_kind(literal) {
-                found.insert(literal.to_string());
+                found.insert(literal.to_owned());
             }
         }
     }
@@ -190,7 +200,7 @@ fn the_list_is_sorted_and_says_each_kind_once() {
 #[test]
 fn every_kind_the_app_reads_is_one_the_core_is_allowed_to_send_it() {
     let read = kinds_read();
-    let allowed: BTreeSet<String> = HANDLED_EVENT_KINDS.iter().map(|&s| s.to_string()).collect();
+    let allowed: BTreeSet<String> = HANDLED_EVENT_KINDS.iter().map(|&s| s.to_owned()).collect();
 
     let unreachable: Vec<&String> = read.difference(&allowed).collect();
     assert!(

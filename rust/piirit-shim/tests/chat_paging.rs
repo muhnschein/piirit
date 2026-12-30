@@ -2,8 +2,7 @@
 //!
 //! First message is row 0 always: going to start is a scroll, not a fetch.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -83,18 +82,15 @@ fn every_message_has_a_row_and_only_what_is_looked_at_is_fetched() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -102,13 +98,13 @@ fn every_message_has_a_row_and_only_what_is_looked_at_is_fetched() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -120,41 +116,42 @@ fn every_message_has_a_row_and_only_what_is_looked_at_is_fetched() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("opened", call!("count")));
-        (*steps_ptr).push(("opened-edges", call!("edges")));
-        (*steps_ptr).push(("opened-filled", call!("filled")));
+    plan.after(2, move || {
+        steps_handle.push(("opened", call!("count")));
+        steps_handle.push(("opened-edges", call!("edges")));
+        steps_handle.push(("opened-filled", call!("filled")));
         // Row 0 from start: no fetch to find the beginning.
-        (*steps_ptr).push(("first-empty", call!("filledAt", 0)));
+        steps_handle.push(("first-empty", call!("filledAt", 0)));
         // Knows its day before anything else.
-        (*steps_ptr).push(("epoch-rows", call!("epochRows")));
-        (*steps_ptr).push(("day-empty", call!("dayAt", 0)));
+        steps_handle.push(("epoch-rows", call!("epochRows")));
+        steps_handle.push(("day-empty", call!("dayAt", 0)));
         // Search result: lookup, not fetch.
-        (*steps_ptr).push(("reveal", call!("reveal", 3)));
+        steps_handle.push(("reveal", call!("reveal", 3)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("revealed", call!("revealed")));
+    plan.after(1, move || {
+        steps_handle.push(("revealed", call!("revealed")));
         // Scrolled to top: fill in what is there.
-        (*steps_ptr).push(("scrolled", call!("hydrate", 0, 20)));
+        steps_handle.push(("scrolled", call!("hydrate", 0, 20)));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("first-filled", call!("filledAt", 0)));
-        (*steps_ptr).push(("day-filled", call!("dayAt", 0)));
-        (*steps_ptr).push(("still-whole", call!("count")));
-        (*steps_ptr).push(("still-edges", call!("edges")));
-        (*steps_ptr).push(("arrive", call!("arrive")));
+    plan.after(2, move || {
+        steps_handle.push(("first-filled", call!("filledAt", 0)));
+        steps_handle.push(("day-filled", call!("dayAt", 0)));
+        steps_handle.push(("still-whole", call!("count")));
+        steps_handle.push(("still-edges", call!("edges")));
+        steps_handle.push(("arrive", call!("arrive")));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("arrived", call!("count")));
-        (*steps_ptr).push(("arrived-edges", call!("edges")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("arrived", call!("count")));
+        steps_handle.push(("arrived-edges", call!("edges")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps, &journal);
 }

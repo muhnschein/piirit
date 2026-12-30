@@ -10,7 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::call_host::{self, Host, Report, Setup};
@@ -34,10 +34,10 @@ impl Summary {
     /// Read `CallInfo`: state tagged `kind`; only `Completed` carries more.
     pub(crate) fn from_json(info: &serde_json::Value) -> Self {
         Self {
-            state: json::str_at(info, "/state/kind").to_string(),
+            state: json::str_at(info, "/state/kind").to_owned(),
             has_video: json::flag(info, "hasVideo"),
             duration: json::i32_at(info, "/state/duration"),
-            sdp_offer: json::str_at(info, "sdpOffer").to_string(),
+            sdp_offer: json::str_at(info, "sdpOffer").to_owned(),
         }
     }
 }
@@ -159,6 +159,8 @@ pub struct Call {
 
     /// Mic off; reset each call.
     pub muted: qt_property!(bool; NOTIFY muted_changed),
+    /// Mic would not open: [`Self::muted`] for rest of call.
+    pub microphone_unavailable: qt_property!(bool; NOTIFY muted_changed),
     /// Emitted on mic change.
     pub muted_changed: qt_signal!(),
 
@@ -190,6 +192,9 @@ pub struct Call {
     pub ringing: qt_signal!(),
     /// Call over; `end_reason` says why.
     pub ended: qt_signal!(reason: QString),
+    /// Peer's call went unanswered, rung here or not. `name`: chat's. `told`: core said
+    /// `IncomingMsg` for it.
+    pub missed: qt_signal!(account_id: u32, chat_id: u32, name: QString, muted: bool, told: bool),
     /// Failed, with core's message.
     pub error: qt_signal!(message: QString),
 
@@ -252,7 +257,10 @@ fn talking(state: &str) -> bool {
     !matches!(state, "" | "ringing" | "ended")
 }
 
-/// Ring time without core's word. Core rings 120 s, then sends `CallEnded` once, only from
+/// Core's `RINGING_SECONDS`.
+const CORE_RINGS: i64 = 120;
+
+/// Ring time without core's word. Core rings that long, then sends `CallEnded` once, only from
 /// server that heard call; lost on channel overflow or restart, rings until declined. Over
 /// 120 s so core's word wins.
 const RING_LIMIT: std::time::Duration = std::time::Duration::from_secs(125);
@@ -301,6 +309,7 @@ impl Call {
         self.local_painted = false;
         self.remote_painted = false;
         self.video_changed();
+        self.microphone_unavailable = false;
         if self.muted {
             self.muted = false;
             self.muted_changed();
@@ -320,7 +329,7 @@ impl Call {
         self.camera = video;
         self.video_changed();
         self.set_state("starting");
-        self.serve("startCall".to_string());
+        self.serve("startCall".to_owned());
         true
     }
 
@@ -381,7 +390,7 @@ impl Call {
 
     /// Page owns mic state and tells peer, so press its switch. Page not up: told in `serve`.
     pub fn mute(&mut self, on: bool) {
-        if !self.busy() || self.muted == on {
+        if !self.busy() || self.muted == on || self.microphone_unavailable {
             return;
         }
         self.muted = on;
@@ -474,10 +483,15 @@ impl Call {
         self.remote_painted = video.remote_painted;
         // Page's facing: it turns back if other camera won't open.
         self.rear_camera = !video.front;
+        if video.microphone_failed && !self.microphone_unavailable {
+            self.microphone_unavailable = true;
+            self.muted = true;
+            self.muted_changed();
+        }
         // Won't open: switch off visibly; not if let go for background.
         if video.failed && self.camera_live() {
             // Phone-only: written where log is read.
-            eprintln!(
+            log_line!(
                 "piirit: the camera would not open: {}",
                 if video.error.is_empty() {
                     "no reason given"
@@ -594,9 +608,9 @@ impl Call {
                 .ok();
             done(info.map(|chat| {
                 (
-                    json::str_at(&chat, "name").to_string(),
-                    json::str_at(&chat, "profileImage").to_string(),
-                    json::str_at(&chat, "color").to_string(),
+                    json::str_at(&chat, "name").to_owned(),
+                    json::str_at(&chat, "profileImage").to_owned(),
+                    json::str_at(&chat, "color").to_owned(),
                 )
             }));
         });
@@ -787,7 +801,7 @@ impl Call {
                 let chat_id = json::u32_at(&payload, "chat_id");
                 self.begin(context_id, chat_id, message_id, true);
                 self.has_video = json::flag(&payload, "has_video");
-                self.offer = json::str_at(&payload, "place_call_info").to_string();
+                json::str_at(&payload, "place_call_info").clone_into(&mut self.offer);
                 self.call_changed();
                 self.camera = self.has_video;
                 self.video_changed();
@@ -823,8 +837,30 @@ impl Call {
                     self.finish("remote");
                 }
             }
+            "CallEnded" if !ours => {
+                let chat_id = json::u32_at(&payload, "chat_id");
+                self.look_at_unrung(context_id, chat_id, message_id);
+            }
             _ => {}
         }
+    }
+
+    /// Call over that is not this one: came during it, or ringing is off. Missed: said so, core
+    /// leaves that to app.
+    fn look_at_unrung(&self, account_id: u32, chat_id: u32, message_id: u32) {
+        let Some((rpc, runtime)) = connection() else {
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(self);
+        let done = queued_callback(move |found: Option<(Caller, bool)>| {
+            if let (Some(this), Some((chat, told))) = (ptr.as_pinned(), found) {
+                this.borrow()
+                    .missed(account_id, chat_id, chat.name.into(), chat.muted, told);
+            }
+        });
+        runtime.spawn(async move {
+            done(unrung(&rpc, account_id, chat_id, message_id).await);
+        });
     }
 
     /// Stop ringing past [`RING_LIMIT`] without core's word. Core counts it stale 120 s after
@@ -858,37 +894,99 @@ impl Call {
     /// Ended unanswered: missed or declined elsewhere; core knows which (matters for
     /// notification). Ringing stops now; reason waits on core.
     fn finish_unanswered(&mut self) {
-        let (account_id, message_id) = (self.account_id, self.message_id);
+        let (account_id, chat_id, message_id) = (self.account_id, self.chat_id, self.message_id);
+        let known = self.peer_name.clone();
         if !self.close() {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
             self.say_ended("missed");
+            self.missed(account_id, chat_id, known, false, false);
             return;
         };
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let generation = self.generation;
-        let done = queued_callback(move |state: String| {
+        let done = queued_callback(move |(state, chat): (String, Option<Caller>)| {
             let Some(this) = ptr.as_pinned() else { return };
-            // Newer call: reason moot.
-            if this.borrow().generation != generation {
-                return;
+            let missed = state != "Declined";
+            if missed {
+                let (name, muted) = chat.map_or_else(
+                    || (known.clone(), false),
+                    |chat| (chat.name.into(), chat.muted),
+                );
+                this.borrow()
+                    .missed(account_id, chat_id, name, muted, false);
             }
-            let reason = if state == "Declined" {
-                "declined"
-            } else {
-                "missed"
-            };
-            this.borrow_mut().say_ended(reason);
+            // Newer call: reason moot.
+            if this.borrow().generation == generation {
+                let reason = if missed { "missed" } else { "declined" };
+                this.borrow_mut().say_ended(reason);
+            }
         });
         runtime.spawn(async move {
             let state = summary(&rpc, account_id, message_id)
                 .await
                 .map(|call| call.state)
                 .unwrap_or_default();
-            done(state);
+            done((state, caller(&rpc, account_id, chat_id).await));
         });
     }
+}
+
+/// Chat a call came from, as its missed-call notification needs it.
+struct Caller {
+    name: String,
+    muted: bool,
+    /// Contact request.
+    request: bool,
+}
+
+async fn caller(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Option<Caller> {
+    let chat: serde_json::Value = rpc
+        .call("get_basic_chat_info", (account_id, chat_id))
+        .await
+        .ok()?;
+    Some(Caller {
+        name: json::str_at(&chat, "name").to_owned(),
+        muted: json::flag(&chat, "isMuted"),
+        request: json::flag(&chat, "isContactRequest"),
+    })
+}
+
+/// Chat of call `message_id` that never rang here, if missed; and whether core said so already.
+/// Requests, blocked contacts: none, as they don't ring.
+async fn unrung(
+    rpc: &RpcClient,
+    account_id: u32,
+    chat_id: u32,
+    message_id: u32,
+) -> Option<(Caller, bool)> {
+    let call = summary(rpc, account_id, message_id).await.ok()?;
+    if call.state != "Missed" {
+        return None;
+    }
+    let message: serde_json::Value = rpc
+        .call("get_message", (account_id, message_id))
+        .await
+        .ok()?;
+    if json::flag(&message, "/sender/isBlocked") {
+        return None;
+    }
+    let chat = caller(rpc, account_id, chat_id).await?;
+    if chat.request {
+        return None;
+    }
+    // Got too late to ring (phone was offline): `IncomingMsg`, unless nobody may call.
+    let sent = json::i64_at(&message, "timestamp");
+    let late = json::i64_at(&message, "receivedTimestamp") >= sent.saturating_add(CORE_RINGS);
+    let told = late && {
+        let ringing: Option<String> = rpc
+            .call("get_config", (account_id, "who_can_call_me"))
+            .await
+            .ok()?;
+        ringing.as_deref() != Some("2")
+    };
+    Some((chat, told))
 }
 
 /// Host's needs from core: ICE servers, peer picture. Neither fails call: no answer, empty.
@@ -896,7 +994,7 @@ async fn prepare(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Prepared {
     let ice_servers: String = rpc
         .call("ice_servers", (account_id,))
         .await
-        .unwrap_or_else(|_| "[]".to_string());
+        .unwrap_or_else(|_| "[]".to_owned());
     let chat: Option<serde_json::Value> = rpc
         .call("get_basic_chat_info", (account_id, chat_id))
         .await
@@ -904,7 +1002,7 @@ async fn prepare(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Prepared {
     Prepared {
         ice_servers,
         avatar_path: chat
-            .map(|chat| json::str_at(&chat, "profileImage").to_string())
+            .map(|chat| json::str_at(&chat, "profileImage").to_owned())
             .unwrap_or_default(),
     }
 }

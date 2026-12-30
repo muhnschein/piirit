@@ -7,8 +7,7 @@
 //! in core's words. No row says which relay mail leaves through: core picks per connect,
 //! unsaid.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -168,20 +167,17 @@ fn the_relays_are_listed_removed_and_added() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        // Two relays: first set up (holds address, core 2.66+), and one added since.
-        std::env::set_var("PIIRIT_FAKE_OLDER_RELAY", "ada@old.example.net");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    // Two relays: first set up (holds address, core 2.66+), and one added since.
+    std::env::set_var("PIIRIT_FAKE_OLDER_RELAY", "ada@old.example.net");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -193,13 +189,13 @@ fn the_relays_are_listed_removed_and_added() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -225,13 +221,13 @@ fn the_relays_are_listed_removed_and_added() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -245,7 +241,7 @@ fn the_relays_are_listed_removed_and_added() {
 
     // List as core has it: address holder first, own mailbox each. No row
     // claims mail leaves through it.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count", get!("transports", "count"));
         record!("first", get!("relayRow0", "addr"));
         record!("first-detail", get!("relayDetail", "objectName"));
@@ -294,7 +290,7 @@ fn the_relays_are_listed_removed_and_added() {
     });
 
     // Refusal shown. Address holder asked to go; reader thinks better.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "refused",
             call!("pageProperty", QString::from("errorMessage"))
@@ -314,7 +310,7 @@ fn the_relays_are_listed_removed_and_added() {
     });
 
     // Still two; asked again, let go.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("spared-count", get!("transports", "count"));
         record!(
             "remove-again",
@@ -328,7 +324,7 @@ fn the_relays_are_listed_removed_and_added() {
 
     // One relay, can't go. Address moved with its relay to the one left; page
     // and report follow.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("removed-count", get!("transports", "count"));
         record!("remaining", get!("relayRow0", "addr"));
         record!("moved-address", get!("profile", "address"));
@@ -347,7 +343,7 @@ fn the_relays_are_listed_removed_and_added() {
     });
 
     // Plus: nothing to add until a relay is picked, then core is asked.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("plus", call!("click", QString::from("addRelayButton")));
         record!(
             "sub-load",
@@ -385,7 +381,7 @@ fn the_relays_are_listed_removed_and_added() {
     });
 
     // Relay on profile: add page gone; list has new row with new relay's mailbox.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("sub-busy", call!("subProperty", QString::from("busy")));
         record!("added-count", get!("transports", "count"));
         record!("added-first", get!("relayRow0", "addr"));
@@ -405,19 +401,20 @@ fn the_relays_are_listed_removed_and_added() {
 
     // Offline: core's report has no relay. Read until it says so or out of time; loaded runner
     // may take seconds.
-    plan.until(1, PATIENCE, move |last| unsafe {
+    plan.until(1, PATIENCE, move |last| {
         let status = get_in!("relayReport0", "reportStatus", "text");
         if !last && status != "Not connected" {
             return false;
         }
         record!("offline-status", status);
         record!("offline-dot", get_in!("relayReport1", "reportDot", "color"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

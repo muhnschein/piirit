@@ -3,8 +3,8 @@ import Sailfish.Silica 1.0
 import "../js/Emoji.js" as Emoji
 
 /*
- * Someone's chosen name, as written: emoji as Twemoji (Emoji.js), as chat list draws
- * names; else plain text.
+ * Someone's chosen name, or line with one in it, as written: emoji as Twemoji (Emoji.js), as
+ * chat list draws names; else plain text.
  */
 Label {
     id: root

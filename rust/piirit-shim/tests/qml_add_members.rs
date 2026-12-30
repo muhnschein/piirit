@@ -1,51 +1,16 @@
 //! Adding to an existing group.
 //!
-//! Picker greys members already in, narrows list to search, adds ticked people to the group it was
-//! handed, returns to its page. Says nobody to add only once core has said so.
+//! Picker is a dialog, so its header says how to add. Greys members already in,
+//! narrows list to search, adds ticked people on accept only, to the group it was handed. Says
+//! nobody to add only once core has said so.
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    // `qt_method!` decls must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
-    clippy::needless_pass_by_value
-)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
-
-/// Silica's `pageStack`, recorded not performed.
-#[derive(QObject, Default)]
-struct PageStackProbe {
-    base: qt_base_class!(trait QObject),
-    /// `push:Foo.qml|pop|...`
-    log: qt_property!(QString; NOTIFY log_changed),
-    log_changed: qt_signal!(),
-
-    push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap)),
-    pop: qt_method!(fn(&mut self)),
-}
-
-impl PageStackProbe {
-    fn push(&mut self, page: QString, _properties: QVariantMap) {
-        let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
-        let current = self.log.to_string();
-        self.log = format!("{current}push:{name}|").into();
-        self.log_changed();
-    }
-
-    fn pop(&mut self) {
-        let current = self.log.to_string();
-        self.log = format!("{current}pop|").into();
-        self.log_changed();
-    }
-}
 
 // Group is the opening page's; here, the probe's.
 const PROBE_QML: &str = r"
@@ -93,6 +58,14 @@ const PROBE_QML: &str = r"
             item.text = value
             return 'ok'
         }
+        // Dialog's header, and what a swipe forward or back does.
+        function header() {
+            var header = findIn(loader.item, 'addHeader')
+            return header.title + '|' + header.acceptText
+        }
+        function canAdd() { return '' + loader.item.canAccept }
+        function accept() { loader.item.accept(); return 'ok' }
+        function cancel() { loader.item.reject(); return 'ok' }
         function groupLoaded() { return '' + group.loaded }
         function get(name, property) {
             var item = findIn(loader.item, name)
@@ -102,12 +75,12 @@ const PROBE_QML: &str = r"
     }
 ";
 
-/// Fake core, `pageStack` probe, engine with probe loaded; core started.
+/// Fake core, engine with probe loaded; core started.
 struct Harness {
     journal: std::path::PathBuf,
-    core: QObjectBox<DeltaChatCore>,
-    stack: QObjectBox<PageStackProbe>,
-    engine: QmlEngine,
+    // Dropped before core, which QML still reads as it goes.
+    engine: common::Shared<common::Engine>,
+    core: common::Shared<QObjectBox<DeltaChatCore>>,
 }
 
 /// `hold`: `PIIRIT_FAKE_HOLD` file, answers held while it is there.
@@ -116,26 +89,21 @@ fn start(name: &str, hold: Option<&std::path::Path>) -> Harness {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        if let Some(hold) = hold {
-            std::env::set_var("PIIRIT_FAKE_HOLD", hold);
-        }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    if let Some(hold) = hold {
+        std::env::set_var("PIIRIT_FAKE_HOLD", hold);
     }
 
     piirit_shim::register_qml_types();
 
-    let core = QObjectBox::new(DeltaChatCore::default());
-    let stack = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let core = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core.pinned());
-    engine.set_object_property("pageStack".into(), stack.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
     core.pinned()
@@ -144,15 +112,14 @@ fn start(name: &str, hold: Option<&std::path::Path>) -> Harness {
 
     Harness {
         journal,
-        core,
-        stack,
         engine,
+        core,
     }
 }
 
 macro_rules! call {
     ($engine:expr, $name:expr $(, $arg:expr)*) => {{
-        let result = (*$engine).invoke_method(
+        let result = $engine.invoke_method(
             $name.into(),
             &[$(QVariant::from($arg)),*],
         );
@@ -164,16 +131,16 @@ macro_rules! call {
 
 #[test]
 fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
-    let mut harness = start("add-members", None);
-    let engine_ptr = std::ptr::addr_of_mut!(harness.engine);
-    let core_ptr = std::ptr::addr_of!(harness.core);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let harness = start("add-members", None);
+    let engine_handle = harness.engine.handle();
+    let core_handle = harness.core.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! get {
         ($name:expr, $property:expr) => {
             call!(
-                engine_ptr,
+                engine_handle,
                 "get",
                 QString::from($name),
                 QString::from($property)
@@ -182,22 +149,22 @@ fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // Opened from a group page that shows its members: group loaded first.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.until(1, 30, move |_| unsafe {
-        call!(engine_ptr, "groupLoaded") == "true"
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.until(1, 30, move |_| {
+        call!(engine_handle, "groupLoaded") == "true"
     });
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!(
             "load",
             call!(
-                engine_ptr,
+                engine_handle,
                 "load",
                 QString::from(common::page_url("AddMembersPage.qml"))
             )
@@ -206,25 +173,26 @@ fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
         record!("placeholder-fresh", get!("contactsPlaceholder", "enabled"));
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("memberRow11", "enabled").starts_with("missing:") && !last {
             return false;
         }
         // Ada already in; Grace not.
         record!("in-greyed", get!("memberRow10", "enabled"));
         record!("out-offered", get!("memberRow11", "enabled"));
-        record!("nothing-picked", get!("addButton", "enabled"));
+        call!(engine_handle, "accept");
+        record!("nothing-picked", call!(engine_handle, "canAdd"));
         // Tapping someone in does nothing.
         record!(
             "tap-in",
-            call!(engine_ptr, "click", QString::from("memberRow10"))
+            call!(engine_handle, "click", QString::from("memberRow10"))
         );
-        record!("still-nothing", get!("addButton", "enabled"));
+        record!("still-nothing", call!(engine_handle, "canAdd"));
         // Search narrows to Grace, found by address.
         record!(
             "search",
             call!(
-                engine_ptr,
+                engine_handle,
                 "setText",
                 QString::from("searchField"),
                 QString::from("grace")
@@ -233,7 +201,7 @@ fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if !get!("memberRow10", "enabled").starts_with("missing:") && !last {
             return false;
         }
@@ -241,18 +209,19 @@ fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
         record!("grace-found", get!("memberRow11", "enabled"));
         record!(
             "tap-out",
-            call!(engine_ptr, "click", QString::from("memberRow11"))
+            call!(engine_handle, "click", QString::from("memberRow11"))
         );
-        record!("picked", get!("addButton", "enabled"));
-        record!(
-            "add",
-            call!(engine_ptr, "click", QString::from("addButton"))
-        );
+        record!("picked", call!(engine_handle, "canAdd"));
+        record!("header", call!(engine_handle, "header"));
+        // Twice: adding on cancel instead of accept shows as two calls.
+        call!(engine_handle, "cancel");
+        call!(engine_handle, "cancel");
+        record!("add", call!(engine_handle, "accept"));
         // Search no contact answers: list really empty.
         record!(
             "search-nobody",
             call!(
-                engine_ptr,
+                engine_handle,
                 "setText",
                 QString::from("searchField"),
                 QString::from("zzqq-nobody-is-called-this")
@@ -262,23 +231,20 @@ fn the_picker_adds_who_was_ticked_and_greys_who_is_in() {
     });
 
     // Core answered, nobody to show: placeholder is the only thing on list.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("contactsPlaceholder", "enabled") != "true" && !last {
             return false;
         }
         record!("placeholder-empty", get!("contactsPlaceholder", "enabled"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     harness.engine.exec();
+    let steps = steps.take();
 
-    assert_outcome(
-        &steps,
-        &harness.stack.pinned().borrow().log.to_string(),
-        &common::calls(&harness.journal),
-    );
+    assert_outcome(&steps, &common::calls(&harness.journal));
 }
 
 #[test]
@@ -286,27 +252,27 @@ fn members_heard_after_the_picker_opened_grey_out() {
     let temp = common::temp_tree("add-members-hold");
     let hold = temp.join("hold");
     std::fs::write(&hold, r#""get_full_chat_by_id""#).expect("write the hold file");
-    let mut harness = start("add-members-late", Some(&hold));
-    let engine_ptr = std::ptr::addr_of_mut!(harness.engine);
-    let core_ptr = std::ptr::addr_of!(harness.core);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let harness = start("add-members-late", Some(&hold));
+    let engine_handle = harness.engine.handle();
+    let core_handle = harness.core.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     // Group's read held: core not settled.
-    plan.after_busy(0, move || unsafe {
+    plan.after_busy(0, move || {
         call!(
-            engine_ptr,
+            engine_handle,
             "load",
             QString::from(common::page_url("AddMembersPage.qml"))
         );
     });
     // Rows up, group's members not yet: then they land.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let ada = call!(
-            engine_ptr,
+            engine_handle,
             "get",
             QString::from("memberRow10"),
             QString::from("enabled")
@@ -314,27 +280,28 @@ fn members_heard_after_the_picker_opened_grey_out() {
         if ada.starts_with("missing:") && !last {
             return false;
         }
-        (*steps_ptr).push(("group-unheard", call!(engine_ptr, "groupLoaded")));
-        let _ = std::fs::remove_file(&hold);
+        steps_handle.push(("group-unheard", call!(engine_handle, "groupLoaded")));
+        std::fs::remove_file(&hold).ok();
         true
     });
-    plan.until(1, 30, move |last| unsafe {
-        if call!(engine_ptr, "groupLoaded") != "true" && !last {
+    plan.until(1, 30, move |last| {
+        if call!(engine_handle, "groupLoaded") != "true" && !last {
             return false;
         }
         let ada = call!(
-            engine_ptr,
+            engine_handle,
             "get",
             QString::from("memberRow10"),
             QString::from("enabled")
         );
-        (*steps_ptr).push(("in-greyed", ada));
-        (*engine_ptr).quit();
+        steps_handle.push(("in-greyed", ada));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     harness.engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
@@ -356,10 +323,10 @@ fn members_heard_after_the_picker_opened_grey_out() {
     );
 }
 
-/// Only the one not in could be picked; picking added them and went back.
-fn assert_outcome(steps: &[(&str, String)], navigation: &str, calls: &[(String, Value)]) {
+/// Only the one not in could be picked; accept alone added them, once.
+fn assert_outcome(steps: &[(&str, String)], calls: &[(String, Value)]) {
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
-    let context = format!("steps: {steps:?}\nnavigation: {navigation}\ncalls: {names:?}");
+    let context = format!("steps: {steps:?}\ncalls: {names:?}");
     let value = |label: &str| {
         steps
             .iter()
@@ -442,8 +409,9 @@ fn assert_outcome(steps: &[(&str, String)], navigation: &str, calls: &[(String, 
         vec![serde_json::json!([1, 2, 11])],
         "the picked contact was not the one added, or not the only one. {context}"
     );
-    assert!(
-        navigation.ends_with("pop|"),
-        "adding did not go back to the group. {context}"
+    assert_eq!(
+        value("header"),
+        "Add members|Add to group",
+        "the page does not say on it how to add who was ticked. {context}"
     );
 }

@@ -2,12 +2,12 @@
 //! core is up), the versions copied for a report, the intro slides opened as a tour (no way on
 //! into setup). Vs fake core.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 mod common;
 
@@ -83,27 +83,24 @@ fn probe_qml() -> String {
 
 #[test]
 fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(probe_qml()));
     let stack = engine.invoke_method("stackObject".into(), &[]);
     engine.set_property("pageStack".into(), stack);
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -114,16 +111,16 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     let mut plan = common::Plan::default();
 
     // Opened before core is up: core's line waits for it, Piirit's does not.
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "load", call!("load", common::page_url("AboutPage.qml")));
         common::record(&s, "icon", call!("drawing", "appIcon"));
         common::record(&s, "app-early", call!("get", "appVersion", "text"));
         common::record(&s, "core-early", call!("get", "coreVersion", "text"));
     });
     // Made off main thread.
-    let s = steps.clone();
-    plan.until(1, 50, move |last| unsafe {
+    let s = Rc::clone(&steps);
+    plan.until(1, 50, move |last| {
         let ready = call!("get", "appIcon", "ready");
         if ready.to_string() != "true" && !last {
             return false;
@@ -131,15 +128,16 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         common::record(&s, "icon-ready", ready);
         true
     });
-    let core_ptr: *const QObjectBox<DeltaChatCore> = std::ptr::addr_of!(core_box);
-    plan.after(1, move || unsafe {
-        (*core_ptr)
+    let core_handle = core_box.handle();
+    plan.after(1, move || {
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
     });
-    let s = steps.clone();
-    plan.until(1, 50, move |last| unsafe {
+    let s = Rc::clone(&steps);
+    plan.until(1, 50, move |last| {
         let line = call!("get", "coreVersion", "text");
         if line.to_string().is_empty() && !last {
             return false;
@@ -151,15 +149,15 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
         common::record(&s, "intro-pushed", call!("pushed"));
         true
     });
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     let app_line = format!("Piirit {}", env!("CARGO_PKG_VERSION"));
@@ -184,7 +182,7 @@ fn the_about_page_names_both_versions_and_copies_them_for_a_report() {
     assert_eq!(
         (value("report"), value("copied")),
         (
-            "ok".to_string(),
+            "ok".to_owned(),
             format!("{app_line}\nDelta Chat core {pin}")
         ),
         "Report a problem did not copy both versions. {context}"
@@ -224,5 +222,5 @@ fn pinned_core_version() -> String {
         .find_map(|line| line.strip_prefix("VERSION=\""))
         .and_then(|rest| rest.strip_suffix('"'))
         .expect("scripts/fetch-rpc-server.sh has a VERSION=\"...\" line")
-        .to_string()
+        .to_owned()
 }

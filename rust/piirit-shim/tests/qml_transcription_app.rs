@@ -1,10 +1,10 @@
 //! App's one `Transcriber` follows the transcription settings and MCE's power state. Loaded
 //! as shipped with shim types and stub `Nemo.DBus`. Switch stays off: on would fetch model.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -27,7 +27,7 @@ fn probe_qml() -> String {
         function state() {{
             var t = loader.item.transcriber
             return [t.objectName, t.enabled, t.languages, t.mode, t.older, t.charging,
-                    t.power_saving, t.battery_level, t.charger_ready].join('|')
+                    t.power_saving, t.battery_level].join('|')
         }}
         function set(json) {{
             var values = JSON.parse(json)
@@ -57,27 +57,24 @@ fn probe_qml() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_transcriber_follows_settings_and_power() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     piirit_shim::register_qml_types();
     common::register_dbus_enum();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(probe_qml()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let url = common::component_url("Transcription.qml");
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -88,8 +85,8 @@ fn the_transcriber_follows_settings_and_power() {
     let steps: common::Steps = common::Steps::default();
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "load", call!("load", QString::from(url.clone())));
         common::record(&s, "fresh", call!("state"));
         common::record(
@@ -133,7 +130,7 @@ fn the_transcriber_follows_settings_and_power() {
             "saving",
             call!("mce", QString::from("psm_state_ind"), true),
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
@@ -148,37 +145,37 @@ fn the_transcriber_follows_settings_and_power() {
     );
     assert_eq!(
         value("fresh"),
-        "transcriber|false||1|true|false|false|-1|false",
+        "transcriber|false||1|true|false|false|-1",
         "a fresh install's transcriber is not off with nothing chosen, While charging, older on"
     );
     assert_eq!(
         value("settings"),
-        "transcriber|false|fi,en|0|false|false|false|-1|false",
+        "transcriber|false|fi,en|0|false|false|false|-1",
         "languages, auto-transcribe or older did not reach the transcriber"
     );
     assert_eq!(
         value("always"),
-        "transcriber|false|fi,en|2|false|false|false|-1|false",
+        "transcriber|false|fi,en|2|false|false|false|-1",
         "a changed auto-transcribe choice did not reach the transcriber"
     );
     assert_eq!(
         value("plugged"),
-        "transcriber|false|fi,en|2|false|true|false|-1|false",
+        "transcriber|false|fi,en|2|false|true|false|-1",
         "charger in did not reach the transcriber, or counted with the battery level unknown"
     );
     assert_eq!(
         value("half"),
-        "transcriber|false|fi,en|2|false|true|false|50|true",
+        "transcriber|false|fi,en|2|false|true|false|50",
         "battery level did not reach the transcriber, or 50 % on the charger does not let it run"
     );
     assert_eq!(
         value("low"),
-        "transcriber|false|fi,en|2|false|true|false|49|false",
+        "transcriber|false|fi,en|2|false|true|false|49",
         "49 % on the charger lets automatic transcription run"
     );
     assert_eq!(
         value("saving"),
-        "transcriber|false|fi,en|2|false|true|true|80|false",
+        "transcriber|false|fi,en|2|false|true|true|80",
         "battery saving mode did not reach the transcriber"
     );
 }

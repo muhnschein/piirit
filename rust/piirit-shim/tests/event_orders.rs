@@ -3,8 +3,12 @@
 //! chat equal fresh load, notifications match rows (`broken_rule`). Replay: BUILDING.md.
 //! Not played: change landing while chat opens (`plan_step`), same chat id in two profiles.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -516,31 +520,28 @@ impl World {
 fn trace(steps: &[Step], last: usize) -> String {
     let mut out = String::new();
     for (index, step) in steps.iter().enumerate().take(last.saturating_add(1)) {
-        let _ = write!(out, "\n  step {index}:");
+        write!(out, "\n  step {index}:").ok();
         for phase in &step.phases {
             let reader = phase
                 .reader
                 .map_or_else(String::new, |reader| format!("{reader:?}"));
-            let _ = write!(out, " [{reader} | {}]", phase.script.join(", "));
+            write!(out, " [{reader} | {}]", phase.script.join(", ")).ok();
         }
     }
     out
 }
 
-/// Probe handle for plan steps. SAFETY: steps fire only inside `exec()`; engine outlives it.
+/// Probe handle for plan steps.
 #[derive(Clone, Copy)]
 struct Probe {
-    engine: *mut QmlEngine,
+    engine: common::Handle<common::Engine>,
 }
 
 impl Probe {
     fn call(self, name: &str, args: &[QVariant]) -> String {
-        // SAFETY: see struct.
-        unsafe {
-            QString::from_qvariant((*self.engine).invoke_method(name.into(), args))
-                .map(|text| text.to_string())
-                .unwrap_or_default()
-        }
+        QString::from_qvariant(self.engine.invoke_method(name.into(), args))
+            .map(|text| text.to_string())
+            .unwrap_or_default()
     }
 
     /// Probe's number property.
@@ -563,7 +564,7 @@ fn text(value: &Value, key: &str) -> String {
         .get(key)
         .and_then(Value::as_str)
         .unwrap_or_default()
-        .to_string()
+        .to_owned()
 }
 
 fn number(value: &Value, key: &str) -> u64 {
@@ -683,7 +684,7 @@ fn pace(rng: &mut Rng) -> Vec<(&'static str, usize)> {
 /// Hand fake its next lines, whole: written beside, then moved in.
 fn drop_script(script: &Path, lines: &[String], mark: u32) {
     let mut text = lines.join("\n");
-    let _ = write!(text, "\nmark {mark}\n");
+    write!(text, "\nmark {mark}\n").ok();
     let beside = script.with_extension("next");
     std::fs::write(&beside, text).expect("write the script");
     std::fs::rename(&beside, script).expect("hand the script over");
@@ -838,23 +839,20 @@ fn play(seed: u64, count: usize) {
 
     let (pace, steps) = order(seed, count);
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        for (knob, millis) in &pace {
-            if *millis > 0 {
-                std::env::set_var(knob, millis.to_string());
-            }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    for (knob, millis) in &pace {
+        if *millis > 0 {
+            std::env::set_var(knob, millis.to_string());
         }
     }
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -866,13 +864,12 @@ fn play(seed: u64, count: usize) {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     let probe = Probe {
-        engine: std::ptr::addr_of_mut!(engine),
+        engine: engine.handle(),
     };
     let run = Rc::new(RefCell::new(Run::default()));
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY: fires inside `exec()`; `core_box` outlives it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     let going = Rc::clone(&run);
     plan.after(0, move || {
         let loaded = probe.call(
@@ -895,8 +892,7 @@ fn play(seed: u64, count: usize) {
         plan_step(&mut plan, probe, &run, &script, index, step, &mut mark);
     }
     plan.after(0, move || {
-        // SAFETY: see `Probe`.
-        unsafe { (*probe.engine).quit() };
+        probe.engine.quit();
     });
     plan.run();
     engine.exec();

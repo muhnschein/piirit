@@ -14,8 +14,9 @@ updates:
       codeql:
         patterns:
           - github/codeql-action*
-  # FFmpeg, x264 (third_party/, built in by piirit-video): fix-only branches
-  # (release/7.1, stable), so bumps = security/bug fixes for the video reader.
+  # FFmpeg (third_party/, built in by piirit-video): fix-only branch
+  # (release/7.1), so bumps = security/bug fixes for the video reader.
+  # x264: by hand; Dependabot can't reach code.videolan.org, job goes red.
   # whisper.cpp: no fix-only branch; moved by hand, speed and accuracy measured
   # on phone (docs/BUILDING.md "Turning voice into text").
   - package-ecosystem: gitsubmodule
@@ -26,3 +27,4 @@ updates:
       prefix: build(video)
     ignore:
       - dependency-name: third_party/whisper.cpp
+      - dependency-name: third_party/x264

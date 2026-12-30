@@ -4,8 +4,7 @@
 //! chat while that re-read is out: next refresh must not bring pre-mark badge back. Fake
 //! answers listing slowly so event comes mid-flight.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -41,33 +40,30 @@ fn a_chat_marked_read_stays_read_when_another_chat_changes() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        // Longer than mark-read-to-other-change gap, so first answer is still in flight at the
-        // second question; short enough both land first. `Plan` waits whole seconds.
-        std::env::set_var("PIIRIT_FAKE_CHATLIST_DELAY_MS", "1500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    // Longer than mark-read-to-other-change gap, so first answer is still in flight at the
+    // second question; short enough both land first. `Plan` waits whole seconds.
+    std::env::set_var("PIIRIT_FAKE_CHATLIST_DELAY_MS", "1500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -76,31 +72,32 @@ fn a_chat_marked_read_stays_read_when_another_chat_changes() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call!("makeUnread");
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("unread", call!("unread")));
+    plan.after(2, move || {
+        steps_handle.push(("unread", call!("unread")));
         call!("markRead");
     });
 
     // While re-read of marked chat is still out.
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         call!("otherChatChanged");
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("after", call!("unread")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("after", call!("unread")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -117,7 +114,7 @@ fn a_chat_marked_read_stays_read_when_another_chat_changes() {
         call.get("method")
             .and_then(Value::as_str)
             .unwrap_or_default()
-            .to_string()
+            .to_owned()
     };
     let marked = records
         .iter()

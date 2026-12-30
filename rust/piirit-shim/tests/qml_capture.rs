@@ -4,14 +4,11 @@
 //! video finalised after stop and only then has a location. Recorder ignoring stop (a phone's did)
 //! is finished by stopping camera.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;
@@ -124,29 +121,27 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     let temp = std::env::temp_dir().join(format!("piirit-capture-video-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single thread. Captures under this test's cache dir.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Captures under this test's cache dir.
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -157,7 +152,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! probe {
@@ -195,7 +190,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("CapturePage.qml")))
@@ -226,10 +221,11 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
             MATROSKA
         );
         film!("mp4-asked", "mp4-picked", "mp4-left", "mp4-held", MP4);
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -241,9 +237,9 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     let context = format!("steps: {steps:?}");
     let (matroska_asked, matroska_picked) = (value("matroska-asked"), value("matroska-picked"));
     let (mp4_asked, mp4_picked) = (value("mp4-asked"), value("mp4-picked"));
-    let matroska_asked = matroska_asked.trim_start_matches("file://").to_string();
-    let mp4_asked = mp4_asked.trim_start_matches("file://").to_string();
-    let _ = std::fs::remove_dir_all(&temp);
+    let matroska_asked = matroska_asked.trim_start_matches("file://").to_owned();
+    let mp4_asked = mp4_asked.trim_start_matches("file://").to_owned();
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(
         value("load"),
@@ -300,7 +296,7 @@ fn a_video_is_asked_for_as_mp4_named_for_what_it_holds_and_a_refusal_is_said_pla
     );
     assert_eq!(
         [mp4_picked, value("mp4-left"), value("mp4-held")],
-        [mp4_asked, "true".to_string(), "true".to_string()],
+        [mp4_asked, "true".to_owned(), "true".to_owned()],
         "an MP4 recording does not keep its name. {context}"
     );
 }
@@ -313,30 +309,28 @@ fn an_empty_recording_is_said_and_not_handed_on() {
     let temp = std::env::temp_dir().join(format!("piirit-capture-empty-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single thread. Captures under this test's cache dir.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Captures under this test's cache dir.
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -347,7 +341,7 @@ fn an_empty_recording_is_said_and_not_handed_on() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! probe {
@@ -378,7 +372,7 @@ fn an_empty_recording_is_said_and_not_handed_on() {
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("CapturePage.qml")))
@@ -391,14 +385,18 @@ fn an_empty_recording_is_said_and_not_handed_on() {
         record!("running-after", call!("running"));
         record!(
             "empty-pops",
-            (*stack_ptr).pinned().borrow().pops.to_string()
+            stack_handle.get().pinned().borrow().pops.to_string()
         );
         film!("next-asked", "next-kept", "next-picked", MP4);
-        record!("next-pops", (*stack_ptr).pinned().borrow().pops.to_string());
-        (*engine_ptr).quit();
+        record!(
+            "next-pops",
+            stack_handle.get().pinned().borrow().pops.to_string()
+        );
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -408,7 +406,7 @@ fn an_empty_recording_is_said_and_not_handed_on() {
             .unwrap_or_default()
     };
     let context = format!("steps: {steps:?}");
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     assert_eq!(
         value("load"),
@@ -434,16 +432,16 @@ fn an_empty_recording_is_said_and_not_handed_on() {
         ],
         [
             String::new(),
-            "false".to_string(),
-            "0".to_string(),
-            "true".to_string()
+            "false".to_owned(),
+            "0".to_owned(),
+            "true".to_owned()
         ],
         "an empty recording is handed on or kept, or the page left or its camera stopped. \
          {context}"
     );
     assert_eq!(
         [value("next-picked"), value("next-pops")],
-        [value("next-asked"), "1".to_string()],
+        [value("next-asked"), "1".to_owned()],
         "after an empty recording the next one is not handed on. {context}"
     );
 }
@@ -454,30 +452,28 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
     let temp = std::env::temp_dir().join(format!("piirit-capture-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single thread. Captures under this test's cache dir.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Captures under this test's cache dir.
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -488,7 +484,7 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! probe {
@@ -502,7 +498,7 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!("load", QString::from(common::page_url("CapturePage.qml")))
@@ -534,12 +530,12 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
         record!("still-picked", call!("pickedPath"));
         record!(
             "still-pops",
-            (*stack_ptr).pinned().borrow().pops.to_string()
+            stack_handle.get().pinned().borrow().pops.to_string()
         );
         record!("still-stopped", call!("running"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "reload",
             call!("load", QString::from(common::page_url("CapturePage.qml")))
@@ -567,11 +563,11 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
         record!("video-picked", call!("pickedPath"));
         record!(
             "video-pops",
-            (*stack_ptr).pinned().borrow().pops.to_string()
+            stack_handle.get().pinned().borrow().pops.to_string()
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Recorder ignoring stop: camera stop finishes file.
         record!(
             "reload-stubborn",
@@ -586,11 +582,11 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
         record!("stubborn-early", call!("pickedPath"));
     });
 
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("stubborn-picked", call!("pickedPath"));
         record!(
             "stubborn-pops",
-            (*stack_ptr).pinned().borrow().pops.to_string()
+            stack_handle.get().pinned().borrow().pops.to_string()
         );
         // Leaving page stops camera.
         record!(
@@ -617,12 +613,15 @@ fn a_still_and_a_video_are_reported_once_written_and_the_page_leaves() {
         call!("background", false);
         record!("back-recording", call!("recorderState"));
         call!("leave");
+        // Camera goes with its file.
+        call!("videoFinished");
         record!("after-leaving", call!("running"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

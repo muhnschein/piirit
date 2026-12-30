@@ -3,26 +3,10 @@
 //!
 //! Needs Qt5 dev headers to build.
 
-// Phone code: panic silently ends Qt callback or tokio task; release overflow wraps. Not
-// Cargo.toml lints: can't exempt tests (other crates or `cfg(test)`, as build scripts, src/bin).
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
 // Forced by qmetaobject macros: wildcard imports, generated QObject impl, by-value QString.
 #![allow(
     clippy::wildcard_imports,
     clippy::useless_transmute,
-    clippy::type_complexity,
     clippy::needless_pass_by_value
 )]
 // cpp! macro recursion: default 128 too low for pictures.rs; mic_watch.rs needs >1024.
@@ -54,6 +38,7 @@ mod media;
 mod mic_watch;
 mod models;
 mod mute;
+mod notification_hints;
 mod page_preview;
 #[cfg(test)]
 mod parser_checks;
@@ -62,20 +47,80 @@ mod pinned;
 mod prefetch;
 mod profile;
 mod qr;
+mod reasons;
 mod recorder;
 mod runtime;
 mod saver;
 mod search;
 mod second_device;
 mod signup;
+mod sounds;
+mod thumbnails;
 mod transcripts;
 mod transports;
+mod unread;
+mod update;
 mod video;
 mod video_sizes;
 mod voice;
 mod web_profile;
+mod webp;
 mod webxdc;
 mod webxdc_host;
+
+/// `Debug` by name only: fields hold what people wrote, and Qt's base has none.
+macro_rules! debug_by_name {
+    ($($name:ident),* $(,)?) => {
+        $(impl std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_struct(stringify!($name)).finish_non_exhaustive()
+            }
+        })*
+    };
+}
+debug_by_name!(
+    AccountItem,
+    AttachedFile,
+    Backup,
+    Call,
+    Captures,
+    ChatInfo,
+    ChatList,
+    ChatListItem,
+    ChatMedia,
+    ChatMessages,
+    ChatPrefetch,
+    ContactCard,
+    ContactItem,
+    ContactList,
+    DeltaChatCore,
+    EncryptionInfo,
+    FileSaver,
+    FullText,
+    LiveLocation,
+    LocationMap,
+    MessageListItem,
+    MicWatch,
+    MicWatcher,
+    MuteState,
+    NotificationHints,
+    PinnedMessages,
+    Profile,
+    QrCode,
+    QrScanner,
+    SearchItem,
+    SearchResults,
+    SecondDevice,
+    SoundFacts,
+    Transcriber,
+    Transcript,
+    TransportItem,
+    Transports,
+    VideoTurn,
+    VoiceRecorder,
+    WebxdcApp,
+    WebxdcStore,
+);
 
 pub use crate::attached_file::AttachedFile;
 pub use crate::backup::Backup;
@@ -98,6 +143,7 @@ pub use crate::location::LiveLocation;
 pub use crate::maps::LocationMap;
 pub use crate::mic_watch::{MicState, MicWatch, MicWatcher};
 pub use crate::mute::MuteState;
+pub use crate::notification_hints::NotificationHints;
 pub use crate::pictures::{install as install_pictures, render as render_picture};
 pub use crate::pinned::PinnedMessages;
 pub use crate::prefetch::ChatPrefetch;
@@ -107,18 +153,22 @@ pub use crate::recorder::VoiceRecorder;
 pub use crate::saver::FileSaver;
 pub use crate::search::SearchResults;
 pub use crate::second_device::SecondDevice;
+pub use crate::sounds::SoundFacts;
 pub use crate::transcripts::{
     Transcriber, Transcript, MODEL_ABSENT, MODEL_DOWNLOADING, MODEL_FAILED, MODEL_READY,
     STATE_DONE, STATE_FAILED, STATE_NONE, STATE_NO_SPEECH, STATE_OTHER_LANGUAGE, STATE_QUEUED,
     STATE_RUNNING,
 };
 pub use crate::transports::Transports;
+pub use crate::update::remember as remember_installed;
 pub use crate::video::{recodes_running, VideoTurn};
 pub use crate::web_profile::{prepare as prepare_web_engine, prepared as web_engine_prepared};
 pub use crate::webxdc::{WebxdcApp, WebxdcStore};
 
 /// Register shim's QML types; app and tests.
+#[allow(clippy::too_many_lines)] // One line per type.
 pub fn register_qml_types() {
+    webp::install();
     // `c"..."` literals need Rust 1.77; Sailfish floor is 1.75.
     let (Ok(uri), Ok(messages), Ok(list)) = (
         std::ffi::CStr::from_bytes_with_nul(b"Piirit\0"),
@@ -135,17 +185,19 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(info), Ok(media), Ok(full)) = (
+    let (Ok(info), Ok(media), Ok(full), Ok(sounds)) = (
         std::ffi::CStr::from_bytes_with_nul(b"ChatInfo\0"),
         std::ffi::CStr::from_bytes_with_nul(b"ChatMedia\0"),
         std::ffi::CStr::from_bytes_with_nul(b"FullText\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"SoundFacts\0"),
     ) else {
         return;
     };
-    let (Ok(qr_code), Ok(qr_scanner), Ok(saver)) = (
+    let (Ok(qr_code), Ok(qr_scanner), Ok(saver), Ok(attached_file)) = (
         std::ffi::CStr::from_bytes_with_nul(b"QrCode\0"),
         std::ffi::CStr::from_bytes_with_nul(b"QrScanner\0"),
         std::ffi::CStr::from_bytes_with_nul(b"FileSaver\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0"),
     ) else {
         return;
     };
@@ -183,7 +235,7 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let Ok(attached_file) = std::ffi::CStr::from_bytes_with_nul(b"AttachedFile\0") else {
+    let Ok(notification_hints) = std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0") else {
         return;
     };
     qmetaobject::qml_register_type::<ChatMessages>(uri, 1, 0, messages);
@@ -217,7 +269,10 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<VideoTurn>(uri, 1, 0, video_turn);
     qmetaobject::qml_register_type::<ContactCard>(uri, 1, 0, contact_card);
     qmetaobject::qml_register_type::<AttachedFile>(uri, 1, 0, attached_file);
+    qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
+    qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
 }
+pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
     MessageListModel, SearchItem, SearchListModel, TransportItem, TransportListModel,

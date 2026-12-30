@@ -190,7 +190,7 @@
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Nepavyko pasiekti retransliatoriaus. Pabandyk kitą.</translation>
+        <translation>Nepavyko pasiekti retransliatoriaus. Pabandykite kitą.</translation>
     </message>
     <message>
         <source>Adds another address for this profile on a second relay.</source>
@@ -216,6 +216,10 @@
     <message>
         <source>No contacts yet</source>
         <translation>Kontaktų dar nėra</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Niekas neatitinka</translation>
     </message>
 </context>
 <context>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1. Viršijus %2, išsiųsti gali nepavykti.</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Balso žinutė</translation>
     </message>
 </context>
 <context>
@@ -352,7 +348,7 @@
     </message>
     <message>
         <source>Saves your messages, contacts and end-to-end encryption setup to a backup file. Keep this file in a safe place.</source>
-        <translation>Išsaugo tavo žinutes, kontaktus ir ištisinio šifravimo nustatymus į atsarginės kopijos failą. Laikyk šį failą saugioje vietoje.</translation>
+        <translation>Išsaugo jūsų žinutes, kontaktus ir ištisinio šifravimo nustatymus į atsarginės kopijos failą. Laikykite šį failą saugioje vietoje.</translation>
     </message>
 </context>
 <context>
@@ -375,11 +371,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Užblokuoti šį adresatą? Jūs daugiau nebegausite žinučių nuo šio adresato.</translation>
+        <translation>Užblokuoti šį adresatą?
+
+Užblokuotų adresatų tiesioginės žinutės ir jų sukurtos grupės nebus rodomos.
+
+Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Atblokuoti šį adresatą? Jūs ir vėl galėsite gauti žinutes nuo šio adresato.</translation>
+        <translation>Atblokuoti šį adresatą?</translation>
     </message>
 </context>
 <context>
@@ -500,6 +500,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Gaunamasis vaizdo skambutis</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kamera neprieinama.</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofonas neprieinamas. Paskambinkite dar kartą.</translation>
     </message>
 </context>
 <context>
@@ -795,6 +805,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Pranešimai</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Palikti ir ištrinti</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -989,26 +1004,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Atsakyti</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopijuoti</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Persiųsti</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Siųsti dar kartą</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Atsisiųsti</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Trinama</translation>
@@ -1017,29 +1012,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Naujos žinutės</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Atverti</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>Redaguoti</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>Kopijuoti transkripciją</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>Transkribuoti</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Rodyti pokalbyje</translation>
     </message>
 </context>
 <context>
@@ -1087,6 +1059,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Pradinė žinutė nerasta</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanalas</translation>
     </message>
 </context>
 <context>
@@ -1150,11 +1127,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Only an encrypted message you sent yourself can be deleted for everyone.</source>
-        <translation>Visiems galima ištrinti tik tavo paties išsiųstą šifruotą žinutę.</translation>
+        <translation>Visiems galima ištrinti tik jūsų pačių išsiųstą šifruotą žinutę.</translation>
     </message>
     <message>
         <source>How do you want to delete this message? This cannot be undone.</source>
-        <translation>Kaip nori ištrinti šią žinutę? To nebus galima atšaukti.</translation>
+        <translation>Kaip norite ištrinti šią žinutę? To nebus galima atšaukti.</translation>
     </message>
 </context>
 <context>
@@ -1316,6 +1293,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Tai ne kvietimo kodas ir ne kvietimo nuoroda.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Kai kurių žmonių nepavyko pridėti.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Nepavyko išsaugoti failo.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Nepavyko išsaugoti failo, nes saugykla pilna.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit neparengta. Pabandykite dar kartą arba paleiskite Piirit iš naujo.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Atsakymo negauta. Prieš bandydami dar kartą patikrinkite, ar pavyko.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Nieko neįrašyta.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Saugykla pilna.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Nepavyko prisijungti prie serverio. Patikrinkite interneto ryšį.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1376,6 +1395,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Šis telefonas negali parodyti šio vaizdo įrašo.</translation>
     </message>
 </context>
 <context>
@@ -1440,6 +1464,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Settings</source>
         <translation>Nustatymai</translation>
     </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Palikti kanalą</translation>
+    </message>
 </context>
 <context>
     <name>HeldBackView</name>
@@ -1482,11 +1511,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Your profile is created on this phone. No phone number and no sign-up are needed.</source>
-        <translation>Tavo profilis sukuriamas šiame telefone. Nereikia nei telefono numerio, nei registracijos.</translation>
+        <translation>Jūsų profilis sukuriamas šiame telefone. Nereikia nei telefono numerio, nei registracijos.</translation>
     </message>
     <message>
         <source>There is no public directory. People reach you by scanning your invite code or opening your invite link.</source>
-        <translation>Viešo katalogo nėra. Kiti tave pasiekia nuskaitydami tavo kvietimo kodą arba atidarydami tavo kvietimo nuorodą.</translation>
+        <translation>Viešo katalogo nėra. Kiti jus pasiekia nuskaitydami jūsų kvietimo kodą arba atidarydami jūsų kvietimo nuorodą.</translation>
     </message>
     <message>
         <source>Any member can add people, rename the group or leave it.</source>
@@ -1514,6 +1543,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Ar norite prisijungti prie grupės „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Ar norite prisijungti prie kanalo „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Pradėti pokalbį su %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tai jūsų pačių kvietimo nuoroda.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1530,7 +1584,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
-        <translation>Išeiti iš %1? Tik narys gali tave vėl pridėti.</translation>
+        <translation>Išeiti iš %1? Tik narys gali jus vėl pridėti.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Palikti kanalą</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Išeiti iš kanalo %1? Norint vėl prisijungti, reikės jo kvietimo.</translation>
     </message>
 </context>
 <context>
@@ -1896,7 +1959,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
-        <translation>Kontaktui pridėti naudok „QR kodas“ pokalbių sąraše.</translation>
+        <translation>Kontaktui pridėti naudokite „QR kodas“ pokalbių sąraše.</translation>
+    </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Niekas neatitinka</translation>
     </message>
 </context>
 <context>
@@ -1997,6 +2064,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Pavadinimą mato visi kanale</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Grupė sukurta, bet nepavyko pridėti: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Nepavyko nustatyti paveikslėlio.</translation>
     </message>
 </context>
 <context>
@@ -2177,7 +2254,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Could not reach the relay. Try another one.</source>
-        <translation>Nepavyko pasiekti retransliatoriaus. Pabandyk kitą.</translation>
+        <translation>Nepavyko pasiekti retransliatoriaus. Pabandykite kitą.</translation>
     </message>
     <message>
         <source>No relay answered within %1 seconds.</source>
@@ -2200,7 +2277,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nustatyk savo profilį</translation>
+        <translation>Nustatykite savo profilį</translation>
     </message>
 </context>
 <context>
@@ -2291,6 +2368,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Nuskenuokite, kad prisijungtumėte prie grupės „%1“</translation>
     </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Tai jūsų pačių kvietimo nuoroda.</translation>
+    </message>
 </context>
 <context>
     <name>QuickActionSetting</name>
@@ -2322,7 +2403,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Choose a chat</source>
         <extracomment>Over the list of chats, when picking the one a quick action on the cover opens.</extracomment>
-        <translation>Pasirink pokalbį</translation>
+        <translation>Pasirinkite pokalbį</translation>
     </message>
     <message>
         <source>No chats yet</source>
@@ -2554,11 +2635,11 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Make a backup on the other device, copy the file here, then choose it.</source>
-        <translation>Padaryk atsarginę kopiją kitame įrenginyje, nukopijuok failą čia ir tada jį pasirink.</translation>
+        <translation>Padarykite atsarginę kopiją kitame įrenginyje, nukopijuokite failą čia ir tada jį pasirinkite.</translation>
     </message>
     <message>
         <source>That profile is already on this phone. Open it from the profiles list.</source>
-        <translation>Šis profilis jau yra šiame telefone. Atverk jį profilių sąraše.</translation>
+        <translation>Šis profilis jau yra šiame telefone. Atverkite jį profilių sąraše.</translation>
     </message>
     <message>
         <source>The profile is from a newer Delta Chat version than this app can read.</source>
@@ -2570,7 +2651,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>This is not a second-device code. Use the code shown by the other device.</source>
-        <translation>Tai ne antrojo įrenginio kodas. Naudok kodą, kurį rodo kitas įrenginys.</translation>
+        <translation>Tai ne antrojo įrenginio kodas. Naudokite kodą, kurį rodo kitas įrenginys.</translation>
     </message>
     <message>
         <source>Copy the profile</source>
@@ -2578,15 +2659,20 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>No camera on this device. You can restore from a backup file instead.</source>
-        <translation>Šiame įrenginyje nėra kameros. Vietoj to gali atkurti iš atsarginės kopijos failo.</translation>
+        <translation>Šiame įrenginyje nėra kameros. Vietoj to galite atkurti iš atsarginės kopijos failo.</translation>
     </message>
     <message>
         <source>On the other device, go to Settings and tap &quot;Add second device&quot;. Both devices must be on the same network.</source>
-        <translation>Kitame įrenginyje eik į Nustatymus ir bakstelėk „Pridėti antrą įrenginį“. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
+        <translation>Kitame įrenginyje eikite į Nustatymus ir bakstelėkite „Pridėti antrą įrenginį“. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
     </message>
     <message>
         <source>Transferring…</source>
         <translation>Perduodama…</translation>
+    </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Jei kitame įrenginyje veikia Piirit, atverkite „Profiliai“, palaikykite pirštą ant profilio ir bakstelėkite „Pridėti antrą įrenginį“.</translation>
     </message>
 </context>
 <context>
@@ -2668,15 +2754,15 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>The profile was transferred to your second device. Both devices now receive all new messages.</source>
-        <translation>Profilis perkeltas į tavo antrą įrenginį. Abu įrenginiai dabar gauna visas naujas žinutes.</translation>
+        <translation>Profilis perkeltas į jūsų antrą įrenginį. Abu įrenginiai dabar gauna visas naujas žinutes.</translation>
     </message>
     <message>
         <source>On the other device, choose &quot;Add as second device&quot; and scan this code. Both devices must be on the same network.</source>
-        <translation>Kitame įrenginyje pasirink „Pridėti kaip antrą įrenginį“ ir nuskaityk šį kodą. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
+        <translation>Kitame įrenginyje pasirinkite „Pridėti kaip antrą įrenginį“ ir nuskaitykite šį kodą. Abu įrenginiai turi būti tame pačiame tinkle.</translation>
     </message>
     <message>
         <source>Make sure no unwanted observer or camera can see this code. This profile does not receive messages while the code is shown.</source>
-        <translation>Pasirūpink, kad šio kodo nematytų joks nepageidaujamas stebėtojas ar kamera. Šis profilis negauna žinučių tol, kol kodas rodomas.</translation>
+        <translation>Pasirūpinkite, kad šio kodo nematytų joks nepageidaujamas stebėtojas ar kamera. Šis profilis negauna žinučių tol, kol kodas rodomas.</translation>
     </message>
 </context>
 <context>
@@ -2821,9 +2907,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Rodyti Markdown formatavimą</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Žinutėse formatuoja *paryškintą*, _pasvirąjį_ tekstą ir `kodą`.</translation>
+        <translation>Žinutėse formatuoja **paryškintą**, _pasvirąjį_ tekstą ir `kodą`.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -2844,12 +2930,12 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Show your profile in the chat list</source>
-        <translation>Rodyti tavo profilį pokalbių sąraše</translation>
+        <translation>Rodyti jūsų profilį pokalbių sąraše</translation>
     </message>
     <message>
         <source>Shows your profile picture and name at the top of the chat list.</source>
         <extracomment>Under &quot;Show your profile in the chat list&quot;.</extracomment>
-        <translation>Rodo tavo profilio nuotrauką ir vardą pokalbių sąrašo viršuje.</translation>
+        <translation>Rodo jūsų profilio nuotrauką ir vardą pokalbių sąrašo viršuje.</translation>
     </message>
 </context>
 <context>
@@ -2955,7 +3041,7 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Removes click IDs and campaign tags from links you send.</source>
-        <translation>Pašalina paspaudimų identifikatorius ir kampanijų žymas iš tavo siunčiamų nuorodų.</translation>
+        <translation>Pašalina paspaudimų identifikatorius ir kampanijų žymas iš jūsų siunčiamų nuorodų.</translation>
     </message>
     <message>
         <source>Profile: %1</source>
@@ -3076,7 +3162,7 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>%1$s introduced.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;contact_verified&quot;.</extracomment>
-        <translation>%1$s patvirtintas.</translation>
+        <translation>%1$s pristatytas.</translation>
     </message>
     <message>
         <source>Archived</source>
@@ -3119,9 +3205,9 @@ Then: Enjoy your decentralized messenger experience. In contrast to other popula
         <extracomment>Written by the core: Delta Chat&apos;s &quot;device_talk_welcome_message2&quot;.</extracomment>
         <translation>Užmegzkite ryšį!
 
-🙌 Abiejų įrenginių pagrindiniame ekrane bakstelėkite „QR kodas“. Viename įrenginyje pasirinkite „Nuskenuoti QR kodą“ ir nukreipkite jį į kitą
+🙌 Abiejų įrenginių pagrindiniame ekrane bakstelėkite „QR kodas“. Viename įrenginyje pasirinkite „Nuskaityti QR kodą“ ir nukreipkite jį į kitą
 
-🌍 Jei nesate toje pačioje patalpoje, nuskenuokite per vaizdo skambutį arba bendrinkite pakvietimo nuorodą iš „Nuskenuoti QR kodą“
+🌍 Jei nesate toje pačioje patalpoje, nuskenuokite per vaizdo skambutį arba bendrinkite pakvietimo nuorodą iš „Nuskaityti QR kodą“
 
 Tada: mėgaukitės decentralizuota susirašinėjimo patirtimi. Skirtingai nei kitos populiarios programėlės, be centrinės kontrolės, be sekimo ir be jūsų, jūsų draugų, kolegų ar šeimos pardavimo didelėms organizacijoms.</translation>
     </message>
@@ -3446,11 +3532,7 @@ Laukiama, kol atsakys naudotojo %2$s įrenginys…</translation>
     <message>
         <source>Others will only see this group after you sent a first message.</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;chat_new_group_hint&quot;.</extracomment>
-        <translation>Rašykite pirmąją žinutę, taip leisdami kitiems atsakyti šioje grupėje..
-
-• Nieko tokio, jei ne visi dalyviai naudoja Delta Chat.
-
-• Pirmosios žinutės pristatymas gali šiek tiek užtrukti.</translation>
+        <translation>Kiti matys šią grupę tik tada, kai išsiųsite pirmąją žinutę.</translation>
     </message>
     <message>
         <source>Member %1$s added.</source>
@@ -3637,6 +3719,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi. Norėdami ir toliau siųsti bei gauti nešifruotus el. laiškus, naudokite įprastą el. pašto programėlę.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Buvimo vietos transliavimas įjungtas.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Buvimo vietos transliavimas išjungtas.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3674,6 +3766,16 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Akumuliatoriaus įkrova turi būti bent 50 %.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transkribuoti pasirinkta kalba</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transkribuoti (%1)</translation>
     </message>
 </context>
 <context>
@@ -3762,26 +3864,14 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Įrašoma %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Balso žinutė</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Ši balso žinutė bus transkribuota, kai telefonas bus kraunamas.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Transkribavimas pristabdytas, kol įjungtas energijos taupymo režimas.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Laukiama, kol bus transkribuotos kitos balso žinutės.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Atsisiunčiamas kalbos modelis… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3802,16 +3892,8 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transkribuoti</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transkribuoti dabar</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>Vis tiek transkribuoti</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3823,8 +3905,23 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <translation>Rodyti viską</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Akumuliatoriaus įkrova turi būti bent 50 %.</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Transkribuojama…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Nepavyko atsisiųsti kalbos modelio.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Laukiama…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Atsisiunčiamas kalbos modelis… %1%</translation>
     </message>
 </context>
 <context>
@@ -3842,6 +3939,11 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit nepavyko užblokuoti šios programėlės prieigos prie interneto.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Programėlei nepavyko išsiųsti paskutinio jūsų pakeitimo.</translation>
     </message>
 </context>
 <context>
@@ -3869,7 +3971,19 @@ Jei anksčiau naudojote nešifruotus pokalbius, jie neprarasti ir lieka skaitomi
     </message>
     <message>
         <source>Set up your profile</source>
-        <translation>Nustatyk savo profilį</translation>
+        <translation>Nustatykite savo profilį</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit atnaujinta</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Paleiskite Piirit iš naujo.</translation>
     </message>
 </context>
 </TS>

@@ -4,8 +4,12 @@
 //! `ChatlistChanged` if order moved). Announcement riding first refresh goes stale:
 //! reader sees nothing. Fake sends pair.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -61,12 +65,9 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
     let temp = std::env::temp_dir().join(format!("piirit-list-announces-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     // Opaque square picture: corners that come back see-through were cut.
     let picture = temp.join("chat-2.bmp");
     std::fs::write(&picture, common::bmp(64, 64, |_, _| (200, 40, 40))).expect("write the picture");
@@ -75,7 +76,7 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -87,13 +88,13 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -102,14 +103,14 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("loaded", call!("loaded")));
-        (*steps_ptr).push(("quiet", call!("heard")));
-        let set = (*engine_ptr).invoke_method(
+    plan.after(2, move || {
+        steps_handle.push(("loaded", call!("loaded")));
+        steps_handle.push(("quiet", call!("heard")));
+        let set = engine_handle.invoke_method(
             "picture".into(),
             &[QVariant::from(QString::from(picture.as_str()))],
         );
-        (*steps_ptr).push((
+        steps_handle.push((
             "picture",
             QString::from_qvariant(set)
                 .map(|value| value.to_string())
@@ -117,17 +118,18 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("land", call!("land")));
+    plan.after(1, move || {
+        steps_handle.push(("land", call!("land")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("heard", call!("heard")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("heard", call!("heard")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -150,14 +152,14 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
     );
     assert_eq!(value("land"), "ok", "sending failed. {context}");
     assert_eq!(value("picture"), "ok", "{context}");
-    // Fake row summary is "last in <chat>"; real core's is message text. Picture: round copy
-    // in the cache, as the platform crops square.
+    // Message's own words, not row's ("last in <chat>" here). Picture: round copy in the cache,
+    // as the platform crops square.
     let round = temp.join("cache/piirit/piirit/notify/chat-2-128.png");
     assert_eq!(
         value("heard"),
-        format!("2:chat 2::last in 2:{}|", round.display()),
+        format!("2:chat 2:Ada Lovelace:message 101:{}|", round.display()),
         "the arrival was not announced exactly once, with the chat's name, \
-         its row's preview and its round picture, after the list event that \
+         its sender, its words and its round picture, after the list event that \
          follows it. {context}"
     );
     let (width, height, alpha) = png_alpha(&round);
@@ -177,7 +179,7 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         (255, 255, 255),
         "the picture's circle is not whole, edge to edge"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Width, height and alpha per pixel of an 8-bit RGBA PNG (as Qt writes one), no image crate.

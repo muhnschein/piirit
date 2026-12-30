@@ -15,7 +15,7 @@
  *
  * Capture: VGA 24 fps, max 700 kbit/s; software encode, so less = battery kept.
  *
- * Page controls hidden (app draws own); own picture (page: square, mirrored either facing)
+ * Page controls hidden (app draws own); own picture (page: small, mirrored either facing)
  * where call screen leaves room, full screen while no remote picture.
  */
 var piiritVideo = (function () {
@@ -34,6 +34,7 @@ var piiritVideo = (function () {
     /* Page camera switch label. */
     var START_LABEL = "Start camera";
     var STOP_LABEL = "Stop camera";
+    var MUTE_LABEL = "Mute microphone";
     /* Ms between unpainted-picture looks; looks before giving up. */
     var AGAIN = 250;
     var LOOKS = 40;
@@ -47,13 +48,15 @@ var piiritVideo = (function () {
     var FIRST_LOOK = 500;
     var PUT_BACK_MOST = 3;
     /* Own picture with remote drawn: top-right under call screen's top line, 4% from right,
-     * 10% from top (as reference clients). */
+     * 10% from top (as reference clients). `fixed`: page's own box floats in one of no height. */
     var CORNER = {
+        position: "fixed", margin: "0",
         top: "10vh", right: "4vw", bottom: "auto", left: "auto",
         width: "27vw", height: "36vw", borderRadius: "2vw"
     };
     /* Full screen while no remote picture. */
     var WHOLE = {
+        position: "fixed", margin: "0",
         top: "0", right: "0", bottom: "0", left: "0",
         width: "100%", height: "100%", borderRadius: "0"
     };
@@ -100,11 +103,17 @@ var piiritVideo = (function () {
     /* Page's mic stream (`stream` if camera asked too), and mic request. */
     var voice = null;
     var voiceAsked = true;
+    /* Page asked camera too: once refused it asks again for mic alone. */
+    var videoAsked = false;
     /* Mic shut while call sound moves: open mic crashes sound server (CallAudio.qml). Page
      * asks wait; stopped tracks kept until reopen. */
     var micShut = false;
     var micWaits = [];
     var micStopped = [];
+    /* Why mic would not open: page goes on with empty stream, draws no camera switch. */
+    var micRefused = null;
+    /* Mic shut for sound to move, would not open again: rest of call silent. */
+    var micLost = false;
     /* Mic reopen retries: count, 1 s apart. */
     var MIC_TRIES = 3;
     /* Other end's stream and last camera report. */
@@ -159,7 +168,7 @@ var piiritVideo = (function () {
         if (labelled(wanted ? STOP_LABEL : START_LABEL) || lookingAgain) {
             return;
         }
-        if (stream?.getVideoTracks().length === 0) {
+        if (micRefused || stream?.getVideoTracks().length === 0) {
             return;
         }
         lookingAgain = true;
@@ -244,7 +253,7 @@ var piiritVideo = (function () {
         });
     }
 
-    /* Open camera facing `which`; `avoid` = one open before turn. */
+    /* Open camera facing `facing`; `avoid` = one open before turn. */
     function capture(avoid) {
         if (!ask) {
             return Promise.reject(new Error("no camera"));
@@ -275,6 +284,31 @@ var piiritVideo = (function () {
                 }
             });
             return track;
+        });
+    }
+
+    /* Open wanted camera; refused: other way once, facing follows (dead front camera, #328).
+     * Turn not here: it falls back to camera it had. */
+    function captureAny() {
+        return capture().catch(function (err) {
+            if (!media.enumerateDevices) {
+                throw err;
+            }
+            var first = facing;
+            return cameraList().then(function (cameras) {
+                if (cameras.length < 2) {
+                    throw err;
+                }
+                note("camera would not open: " + (describe(err) || "no reason given")
+                    + "; trying the other camera");
+                facing = first === "user" ? "environment" : "user";
+                return capture();
+            }, function () {
+                throw err;
+            }).catch(function () {
+                facing = first;
+                throw err;
+            });
         });
     }
 
@@ -329,6 +363,14 @@ var piiritVideo = (function () {
         });
     }
 
+    function sendersOf(track) {
+        return connections.flatMap(function (connection) {
+            return connection.getSenders().filter(function (sender) {
+                return sender.track === track;
+            });
+        });
+    }
+
     /* Shut mic: stop tracks, off senders (device released); kept on stream for switch. */
     function micOff() {
         micShut = true;
@@ -339,17 +381,12 @@ var piiritVideo = (function () {
             if (track.readyState === "ended") {
                 return;
             }
-            var senders = [];
-            connections.forEach(function (connection) {
-                connection.getSenders().forEach(function (sender) {
-                    if (sender.track === track) {
-                        senders.push(sender);
-                        var done = sender.replaceTrack(null);
-                        if (done?.catch) {
-                            done.catch(noop);
-                        }
-                    }
-                });
+            var senders = sendersOf(track);
+            senders.forEach(function (sender) {
+                var done = sender.replaceTrack(null);
+                if (done?.catch) {
+                    done.catch(noop);
+                }
             });
             track.stop();
             micStopped.push({ track: track, senders: senders });
@@ -391,7 +428,8 @@ var piiritVideo = (function () {
             });
             voice.addTrack(track);
             stopped.forEach(function (one) {
-                one.senders.forEach(function (sender) {
+                /* Page may have sent stopped track since. */
+                one.senders.concat(sendersOf(one.track)).forEach(function (sender) {
                     var done = sender.replaceTrack(track);
                     if (done?.catch) {
                         done.catch(noop);
@@ -411,6 +449,11 @@ var piiritVideo = (function () {
                         reopen(stopped, tries - 1);
                     }
                 }, 1000);
+            } else {
+                micLost = true;
+                /* Other end told. */
+                labelled(MUTE_LABEL)?.click();
+                report();
             }
         });
     }
@@ -486,10 +529,7 @@ var piiritVideo = (function () {
             return;
         }
         box.style.display = "block";
-        /* Own picture from start (page waits for call up). */
-        if (box.parentElement) {
-            box.parentElement.style.setProperty("display", "block", "important");
-        }
+        place(picture, { height: "100%", objectFit: "cover" });
         var whole = !remoteShown();
         place(box, whole ? WHOLE : CORNER);
         box.style.boxShadow = whole ? "none" : "";
@@ -718,6 +758,18 @@ var piiritVideo = (function () {
         lookAgain("it never played");
     }
 
+    /* Their camera on, their box still hidden: page hears their word after us, shows it then.
+     * Looked for again, `left` times. */
+    function waitForBox(left) {
+        if (left === 0 || !remoteShown() || !hidden(theirs())) {
+            paintSoon();
+            return;
+        }
+        window.setTimeout(function () {
+            waitForBox(left - 1);
+        }, AGAIN);
+    }
+
     /* Report picture state on change. */
     function report() {
         layout();
@@ -733,6 +785,9 @@ var piiritVideo = (function () {
         };
         if (failed) {
             state.error = failure;
+        }
+        if (micRefused || micLost) {
+            state.microphoneFailed = true;
         }
         var now = JSON.stringify(state);
         if (now === lastReport) {
@@ -770,10 +825,11 @@ var piiritVideo = (function () {
         report();
     }
 
-    /* Open camera, put in place; `otherwise` on failure. Switched off meanwhile: let go. */
-    function open(otherwise, avoid) {
+    /* Open camera by `opener`, put in place; `otherwise` on failure. Switched off meanwhile:
+     * let go. */
+    function open(otherwise, opener) {
         opening = true;
-        capture(avoid).then(function (track) {
+        opener().then(function (track) {
             opening = false;
             if (!wanted || !stream) {
                 turned = 0;
@@ -803,11 +859,15 @@ var piiritVideo = (function () {
             failed = false;
             report();
         }
+        if (micRefused) {
+            giveUp(micRefused);
+            return;
+        }
         syncSwitch();
         if (camera || opening || !stream) {
             return;
         }
-        open(giveUp);
+        open(giveUp, captureAny);
     }
 
     function cameraOff() {
@@ -843,8 +903,10 @@ var piiritVideo = (function () {
         open(function (err) {
             note("camera would not turn: " + describe(err));
             facing = before;
-            open(giveUp);
-        }, was);
+            open(giveUp, capture);
+        }, function () {
+            return capture(was);
+        });
     }
 
     /* Log turned camera's first picture; rest is startup (`camera open`). */
@@ -1027,6 +1089,7 @@ var piiritVideo = (function () {
                 track.addEventListener("unmute", function () {
                     note("their picture: frames");
                     report();
+                    waitForBox(LOOKS);
                 });
                 track.addEventListener("ended", report);
             }
@@ -1056,6 +1119,7 @@ var piiritVideo = (function () {
                                 + ", they say");
                             remoteEnabled = said.videoEnabled;
                             report();
+                            waitForBox(LOOKS);
                         }
                     } catch (err) {
                         /* Page says what's wrong. */
@@ -1107,22 +1171,37 @@ var piiritVideo = (function () {
         }
     }
 
-    /* Page asks camera+mic once. Camera only if wanted, else blank track (switch drawn, call
-     * can become video); failed camera doesn't stop call. Mic shut: waits for reopen. */
-    function askFor(asked) {
-        if (!asked?.video) {
-            return ask(asked).then(function (given) {
-                if (asked?.audio) {
-                    voice = given;
-                    voiceAsked = asked.audio;
-                }
-                return given;
-            });
+    /* Mic refused for good: page goes on with empty stream. */
+    function micGone(err) {
+        micRefused = err;
+        note("microphone would not open: " + (describe(err) || "no reason given"));
+        /* Before page has its empty stream: later the switch is dead, and other end is
+         * told mic is on. */
+        labelled(MUTE_LABEL)?.click();
+        if (wanted) {
+            giveUp(err);
+        } else {
+            report();
         }
-        voiceAsked = asked.audio === undefined ? true : asked.audio;
-        return ask({ audio: voiceAsked }).then(function (given) {
-            stream = given;
+    }
+
+    /* Page asks camera+mic once; mic refused: again, mic alone, and gets the same. Camera only if
+     * wanted, else blank track (switch drawn, call can become video); failed camera doesn't stop
+     * call. Mic shut: waits for reopen. */
+    function askFor(asked) {
+        var last = !asked?.video;
+        videoAsked = videoAsked || !last;
+        voiceAsked = asked?.audio === undefined ? true : asked.audio;
+        return ask(videoAsked ? { audio: voiceAsked } : asked).then(function (given) {
             voice = given;
+            /* Shut while it opened. */
+            if (micShut) {
+                micOff();
+            }
+            if (!videoAsked) {
+                return given;
+            }
+            stream = given;
             if (!wanted) {
                 var stand = placeholder();
                 if (stand) {
@@ -1132,7 +1211,7 @@ var piiritVideo = (function () {
                 return given;
             }
             opening = true;
-            return capture().then(function (track) {
+            return captureAny().then(function (track) {
                 opening = false;
                 if (!wanted) {
                     track.stop();
@@ -1154,6 +1233,11 @@ var piiritVideo = (function () {
                 giveUp(err);
                 return given;
             });
+        }, function (err) {
+            if (last) {
+                micGone(err);
+            }
+            throw err;
         });
     }
 

@@ -4,8 +4,7 @@
 //! between it and page: load camera on/off, what page is told on switch/turn/away, and reports.
 //! Page side played over real socket.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -19,9 +18,11 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         property int videoChanges: 0
+        property string micSaid: ''
         Call {
             id: call
             onVideo_changed: videoChanges += 1
+            onMuted_changed: micSaid = mic()
         }
         Connections {
             target: core
@@ -41,6 +42,9 @@ const PROBE_QML: &str = r"
         function answer() { call.answer(); return call.state }
         function changes() { return '' + videoChanges }
         function unavailable() { return '' + call.camera_unavailable }
+        function mic() { return 'muted=' + call.muted + ' unavailable=' + call.microphone_unavailable }
+        function micTold() { return micSaid }
+        function mute(on) { call.mute(on); return mic() }
         function ring(messageId, hasVideo) {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
                 kind: 'IncomingCall', msg_id: messageId, chat_id: 1,
@@ -54,13 +58,13 @@ const PROBE_QML: &str = r"
 /// Commands queued for page.
 fn commands(url: &str) -> String {
     let answer = get(&authority_of(url), &format!("{}/commands", api_of(url)));
-    body_of(&answer).to_string()
+    body_of(&answer).to_owned()
 }
 
 /// `/video` report, answered.
 fn report(url: &str, body: &str) -> String {
     let answer = post(&authority_of(url), &format!("{}/video", api_of(url)), body);
-    status_of(&answer).to_string()
+    status_of(&answer).to_owned()
 }
 
 #[test]
@@ -70,17 +74,14 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -89,15 +90,15 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-    let mut page_url = String::new();
-    let url_ptr: *mut String = std::ptr::addr_of_mut!(page_url);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
+    let page_url = common::Shared::cell(String::new());
+    let url_handle = page_url.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -108,24 +109,23 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     // Each step waits for last: host's ask reaches call before next looks.
     let script: Vec<Box<dyn FnMut()>> = vec![
-        // SAFETY for every step: fire only inside `exec()`.
-        Box::new(move || unsafe {
+        Box::new(move || {
             // No call, nothing to switch.
             record!("idle", call!("camera", true));
             record!("place", call!("place", true));
             record!("placing", call!("video"));
         }),
         // Video call starts camera on.
-        Box::new(move || unsafe {
+        Box::new(move || {
             let url = call!("url");
             record!("url", url.clone());
-            *url_ptr = url.clone();
+            url_handle.set(url.clone());
             record!("before", call!("changes"));
             record!(
                 "report",
@@ -137,8 +137,8 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("not-json", report(&url, "camera, please"));
             record!("not-object", report(&url, "[true]"));
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             record!("reported", call!("video"));
             record!("changed", call!("changes"));
             // Off, turned, on: each told.
@@ -162,8 +162,8 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
                 report(&url, r#"{"local":true,"remote":true,"front":true}"#)
             );
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             record!("theirs-shown", call!("video"));
             record!("unavailable-before", call!("unavailable"));
             // Camera won't open.
@@ -172,7 +172,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
                 r#"{"local":false,"remote":true,"front":true,"failed":true}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("failed", call!("video"));
             record!("unavailable", call!("unavailable"));
             record!("hang-up", call!("hangUp"));
@@ -182,19 +182,32 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("voice", call!("video"));
             record!("unavailable-next", call!("unavailable"));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             let url = call!("url");
-            record!("voice-url", url);
+            record!("voice-url", url.clone());
+            record!("mic-before", call!("mic"));
+            // Mic won't open, camera never asked for.
+            report(
+                &url,
+                r#"{"local":false,"remote":false,"front":true,"failed":false,"microphoneFailed":true}"#,
+            );
+        }),
+        Box::new(move || {
+            record!("mic-failed", call!("micTold"));
+            record!("mic-failed-camera", call!("unavailable"));
+            // Nothing to switch on.
+            record!("mic-unmute", call!("mute", false));
             call!("hangUp");
             call!("reset");
             // Video call rings, camera on until switched off; turned and sent away before answer.
             record!("ring", call!("ring", 9100, true));
+            record!("mic-next", call!("mic"));
             record!("ring-off", call!("camera", false));
             record!("ring-flip", call!("flip"));
             record!("ring-away", call!("away", true));
             record!("answer", call!("answer"));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             let url = call!("url");
             record!("answer-url", url.clone());
             record!("answer-told", commands(&url));
@@ -206,10 +219,10 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("ring-on", call!("camera", true));
             record!("answer-on", call!("answer"));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("answer-on-url", call!("url"));
             call!("hangUp");
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }),
     ];
     // The core first has to come up.
@@ -217,7 +230,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     for (at, mut step) in script.into_iter().enumerate() {
         if at > 0 {
             // Each later step runs in a call whose host starts off Qt thread: once its page is up.
-            plan.until(1, 30, move |last| unsafe {
+            plan.until(1, 30, move |last| {
                 if call!("url").is_empty() && !last {
                     return false;
                 }
@@ -231,6 +244,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     plan.run();
 
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -343,6 +357,19 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
     assert!(
         voice_url.contains("/index.html?noOutgoingVideoInitially&key="),
         "a voice call's page was loaded with its camera on: {voice_url}. {context}"
+    );
+
+    assert_eq!(value("mic-before"), "muted=false unavailable=false");
+    assert_eq!(
+        [value("mic-failed"), value("mic-unmute")],
+        ["muted=true unavailable=true", "muted=true unavailable=true"],
+        "a voice call whose microphone would not open looks heard, or does not say so. {context}"
+    );
+    assert_eq!(value("mic-failed-camera"), "false", "{context}");
+    assert_eq!(
+        value("mic-next"),
+        "muted=false unavailable=false",
+        "one call's dead microphone is carried to the next. {context}"
     );
 
     assert_eq!(

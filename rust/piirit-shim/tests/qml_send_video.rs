@@ -8,8 +8,11 @@
 //! Clip made by `piirit_video::synth`. Fake core ceiling sits between clip size and planned
 //! size, so bar warns nothing about a file that fits once shrunk.
 
-// Qt harness: see qml_send_file.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -92,19 +95,16 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
     );
     let cache = temp.join("cache");
 
-    // SAFETY: single-threaded test; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1000000");
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_MSGSIZE_MAX", "1000000");
+    std::env::set_var("XDG_CACHE_HOME", &cache);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -116,13 +116,13 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -134,7 +134,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
 
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
@@ -160,8 +160,8 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -170,11 +170,11 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
                 1
             ),
         ));
-        (*steps_ptr).push(("settle", call!("settle")));
+        steps_handle.push(("settle", call!("settle")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("attach", call!("attach", QString::from(clip_path.as_str()))));
+    plan.after(2, move || {
+        steps_handle.push(("attach", call!("attach", QString::from(clip_path.as_str()))));
         // Shrink started on pick.
         probe!("preparing", "messages", "preparing");
         probe!("label-preparing", "pendingAttachmentLabel", "text");
@@ -184,12 +184,12 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         probe!("fill-preparing", "preparingProgress", "visible");
         probe!("send-enabled-preparing", "sendButton", "enabled");
         // Caption typed meanwhile; send does nothing.
-        (*steps_ptr).push(("type", call!("type", QString::from("ice on the lake"))));
-        (*steps_ptr).push(("send-early", call!("send")));
+        steps_handle.push(("type", call!("type", QString::from("ice on the lake"))));
+        steps_handle.push(("send-early", call!("send")));
     });
 
     // Shrunk: read once done, however slow the recode (CPU-bound: a minute, under load).
-    plan.until(1, 60, move |last| unsafe {
+    plan.until(1, 60, move |last| {
         let preparing = call!("get", QString::from("messages"), QString::from("preparing"));
         if preparing != "false" && !last {
             return false;
@@ -202,7 +202,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         probe!("sizes-done", "attachmentDetailLabel", "text");
         probe!("label-done", "pendingAttachmentLabel", "text");
         probe!("fill-done", "preparingProgress", "visible");
-        (*steps_ptr).push(("sends-before-tap", sends_in(&journal_mid).to_string()));
+        steps_handle.push(("sends-before-tap", sends_in(&journal_mid).to_string()));
         let made: Vec<u64> = std::fs::read_dir(&recoded_mid)
             .map(|dir| {
                 dir.flatten()
@@ -211,22 +211,22 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
                     .collect()
             })
             .unwrap_or_default();
-        (*steps_ptr).push(("made-on-disk", format!("{made:?}")));
+        steps_handle.push(("made-on-disk", format!("{made:?}")));
         // Only now does reader send.
-        (*steps_ptr).push(("send", call!("send")));
+        steps_handle.push(("send", call!("send")));
         true
     });
 
-    plan.after(6, move || unsafe {
+    plan.after(6, move || {
         probe!("bar-after", "attachmentBar", "visible");
         // Picked again; bar's button pressed straight away.
-        (*steps_ptr).push((
+        steps_handle.push((
             "attach-again",
             call!("attach", QString::from(again.as_str())),
         ));
         probe!("preparing-again", "messages", "preparing");
         // Stopped: sends as-is; new quality won't restart.
-        (*steps_ptr).push((
+        steps_handle.push((
             "stop-bar",
             call!("click", QString::from("cancelAttachmentButton")),
         ));
@@ -235,46 +235,46 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         probe!("bar-kept", "attachmentBar", "visible");
         probe!("label-kept", "pendingAttachmentLabel", "text");
         probe!("large-kept", "attachmentDetailLabel", "text");
-        (*steps_ptr).push(("quality-kept", call!("quality", 1)));
+        steps_handle.push(("quality-kept", call!("quality", 1)));
         probe!("preparing-kept", "messages", "preparing");
-        (*steps_ptr).push(("type-kept", call!("type", QString::from("as it was"))));
-        (*steps_ptr).push(("send-kept", call!("send")));
+        steps_handle.push(("type-kept", call!("type", QString::from("as it was"))));
+        steps_handle.push(("send-kept", call!("send")));
     });
 
-    plan.after(6, move || unsafe {
+    plan.after(6, move || {
         probe!("bar-sent-kept", "attachmentBar", "visible");
         // Video not on bar: model shrinks it, sends nothing; stopped, puts work away.
-        (*steps_ptr).push((
+        steps_handle.push((
             "send-file",
             call!("sendFile", QString::from(direct.as_str())),
         ));
         probe!("preparing-direct", "messages", "preparing");
-        (*steps_ptr).push(("stop", call!("stopPreparing")));
+        steps_handle.push(("stop", call!("stopPreparing")));
         probe!("preparing-stopped", "messages", "preparing");
         // Picked again, quality moved under it: work put away, redone to new plan.
-        (*steps_ptr).push((
+        steps_handle.push((
             "attach-switch",
             call!("attach", QString::from(switched.as_str())),
         ));
-        (*steps_ptr).push(("quality", call!("quality", 0)));
+        steps_handle.push(("quality", call!("quality", 0)));
         probe!("preparing-switched", "messages", "preparing");
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Stopped, then dropped: same button, twice.
         for step in ["stop-switched", "drop-switched"] {
-            (*steps_ptr).push((
+            steps_handle.push((
                 step,
                 call!("click", QString::from("cancelAttachmentButton")),
             ));
         }
         // Too long even shrunk: warned.
-        (*steps_ptr).push(("attach-long", call!("attach", QString::from(long.as_str()))));
+        steps_handle.push(("attach-long", call!("attach", QString::from(long.as_str()))));
         probe!("preparing-long", "messages", "preparing");
         probe!("large-long", "attachmentDetailLabel", "text");
         probe!("bytes-long", "messages", "attachment_bytes");
         for step in ["stop-long", "drop-long"] {
-            (*steps_ptr).push((
+            steps_handle.push((
                 step,
                 call!("click", QString::from("cancelAttachmentButton")),
             ));
@@ -283,19 +283,20 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
 
     // Stopped recode removes its file on its own thread as it ends; a late one queued after.
     let recoded_end = recoded_dir.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let busy = piirit_shim::recodes_running() != 0 || mp4s_in(&recoded_end) != 0;
         if busy && !last {
             return false;
         }
         probe!("preparing-end", "messages", "preparing");
         probe!("bar-end", "attachmentBar", "visible");
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -530,7 +531,7 @@ fn a_picked_video_is_made_smaller_and_waits_for_the_reader() {
         "a dropped or sent video left its file behind"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Recoded videos in `dir`.

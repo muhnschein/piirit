@@ -31,7 +31,7 @@ pub(crate) fn next_older(ids: &[u32], shown: u32) -> u32 {
         .position(|id| *id == shown)
         .and_then(|index| index.checked_sub(1))
         .and_then(|index| ids.get(index));
-    older.or(ids.last()).copied().unwrap_or(0)
+    older.or_else(|| ids.last()).copied().unwrap_or(0)
 }
 
 /// Pinned messages of one chat.
@@ -194,10 +194,10 @@ impl PinnedMessages {
             // Dropped events: list may be wrong.
             "PinnedMessagesChanged" | "EventChannelOverflow" => self.reload(),
             // Shown message edited.
-            "MsgsChanged" => {
-                if self.shown != 0 && json::u32_opt(&payload, "msgId") == Some(self.shown) {
-                    self.load_text();
-                }
+            "MsgsChanged"
+                if self.shown != 0 && json::u32_opt(&payload, "msgId") == Some(self.shown) =>
+            {
+                self.load_text();
             }
             _ => {}
         }

@@ -6,8 +6,7 @@
 //! moment -- ringing while it rings and not after, mic granted to call's own page and taken back,
 //! phone kept awake exactly while a call is up, rung-out call left as a missed one.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -97,6 +96,10 @@ const PROBE_QML: &str = r"
         function findIn(node, name) {
             if (!node) { return null }
             if (node.objectName === name) { return node }
+            // One per chat, made as they come.
+            if (name === 'missedNote' && node.objectName === 'missedCalls') {
+                return node.notes[Object.keys(node.notes)[0]]
+            }
             var kids = node.data !== undefined ? node.data : node.children
             for (var i = 0; kids && i < kids.length; i++) {
                 var hit = findIn(kids[i], name)
@@ -133,6 +136,7 @@ const PROBE_QML: &str = r"
             return names.join(',')
         }
         function pushes() { return '' + stack.pushes }
+        function quiet() { return '' + pageHolder.item.needsQuiet }
         function saidOnPush(index) {
             return index < stack.said.length ? stack.said[index] : 'not pushed'
         }
@@ -180,19 +184,16 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "2000");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "2000");
 
     piirit_shim::register_qml_types();
     common::register_dbus_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -204,13 +205,13 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -221,7 +222,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! get {
@@ -230,10 +231,8 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         };
     }
 
-    // SAFETY for every step: runs only while `exec()` runs on this thread; all it points at
-    // outlives it.
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -248,7 +247,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     // Rings when fake core's timer fires: wait for its page and caller's name (core's later
     // answer), not the clock.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let up = call!("pushes") != "0" && !get!("ringNote", "summary").is_empty();
         if !up && !last {
             return false;
@@ -272,13 +271,14 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         );
         record!("ringing-lit", get!("callDisplay", "preventBlanking"));
         record!("clock", get!("callClock", "text"));
+        record!("ringing-quiet", call!("quiet"));
         record!("mute-ringing", get!("muteSwitch", "visible"));
         record!("answer", call!("tap", QString::from("answerButton")));
         true
     });
 
     // Answered: page up, mic granted, nothing rings. Call host starts off core: waited on.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let up = get!("callView", "url").starts_with("http")
             && call!("engine").contains("embedui:perms");
         if !up && !last {
@@ -306,15 +306,16 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         true
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ended", call!("endedThere"));
+        record!("ended-quiet", call!("quiet"));
         record!("ended-status", get!("callStatus", "text"));
         record!("ended-view", get!("callViewLoader", "status"));
         record!("revoked", call!("engine"));
     });
 
     // Said for a moment, then gone: page's own timer, started once core said how call ended.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let gone = call!("popped").matches("pop;").count() >= 1 && piirit_shim::core_settled();
         if !gone && !last {
             return false;
@@ -328,16 +329,16 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     });
 
     // Rings out after last page gone.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ring-again", call!("ring", 9100));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("pushes-again", call!("pushes"));
         record!("rang-out", call!("endRinging", 9100));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("missed", call!("callState"));
         record!("missed-published", get!("missedNote", "isPublished"));
         record!("missed-category", get!("missedNote", "category"));
@@ -354,13 +355,13 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     // Rings out too; page pops itself -- recorded, so still there, as while stack animates it
     // away.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("pushes-third", call!("pushes"));
         call!("endRinging", 9200);
     });
 
     // Fourth rings while that page leaves: that page goes, not fourth's, which gets its own.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let gone = call!("popped").matches("pop;").count() >= 2 && piirit_shim::core_settled();
         if !gone && !last {
             return false;
@@ -372,7 +373,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         true
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("pushes-fourth", call!("pushes"));
         record!("fourth-ringing", get!("ringingButtons", "visible"));
         record!(
@@ -381,7 +382,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         );
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let gone = call!("popped").matches("pop;").count() >= 3 && piirit_shim::core_settled();
         if !gone && !last {
             return false;
@@ -393,19 +394,19 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     // Fifth declined from notification before page up, stack still busy: page still comes, says
     // so, goes.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("ring", 9400);
         record!("declined-fifth", call!("decline"));
     });
 
     // Read a second late: page's own push can lag on loaded machine. What page said is what it
     // said as it came up.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("pushes-fifth", call!("pushes"));
         record!("fifth-status", call!("saidOnPush", 4));
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let gone = call!("popped").matches("pop;").count() >= 4 && piirit_shim::core_settled();
         if !gone && !last {
             return false;
@@ -422,12 +423,12 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     });
 
     // Its page comes once old one gone, says so, goes.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("pushes-sixth", call!("pushes"));
         record!("sixth-status", call!("saidOnPush", 5));
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let gone = call!("popped").matches("pop;").count() >= 5 && piirit_shim::core_settled();
         if !gone && !last {
             return false;
@@ -440,7 +441,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     // Seventh, ngfd not answering (#98, #99): mce told it rings only once ngfd picked ringtone
     // or had 1 s to; told first, ngfd plays call-waiting beep instead.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("ngfdReplies", QString::from("none"));
         call!("mark");
         record!("ring-seventh", call!("ring", 9600));
@@ -450,7 +451,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     // Told by now (3 s; timers loose). Screen coming on lifts lock screen once, brings app
     // forward.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("seventh-mce-late", get!("mce", "called"));
         let before: i32 = call!("raised").parse().unwrap_or(-1);
         record!("display-on", call!("displayOn"));
@@ -465,12 +466,12 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("declined-seventh-mce", get!("mce", "called"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call!("dropPage");
     });
 
     // Eighth: VoIP ringtone failed: phone's own, once.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("ngfdReplies", QString::from("77"));
         call!("mark");
         record!("ring-eighth", call!("ring", 9700));
@@ -481,13 +482,14 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("eighth-stopped", get!("feedback", "called"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call!("dropPage");
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -552,6 +554,11 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     assert_eq!(value("ringing-engine"), "false", "{context}");
     assert_eq!(value("answered-engine"), "true", "{context}");
     assert_eq!(value("ringing-lit"), "true", "{context}");
+    assert_eq!(
+        [value("ringing-quiet"), value("ended-quiet")],
+        ["true", "false"],
+        "voice messages play into a call, or not after it. {context}"
+    );
     assert!(
         value("clock").len() == 5 && value("clock").as_bytes()[2] == b':',
         "the time of day is not on the call screen: {}. {context}",
@@ -578,7 +585,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         .strip_prefix("http://")
         .and_then(|rest| rest.split('/').next())
         .unwrap_or_default()
-        .to_string();
+        .to_owned();
     let engine_said = value("engine");
     assert!(
         engine_said.contains("embedui:perms")

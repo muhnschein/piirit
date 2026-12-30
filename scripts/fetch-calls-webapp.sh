@@ -17,8 +17,8 @@
 
 set -eu
 
-VERSION="v0.12.1"
-SHA256="e4a94065a848be0b52f75c9ad53fd5a674e4e66cedc1d75c8a92baf74681e951"
+VERSION="v1.0.0"
+SHA256="1153419f1f555d62ff3a851a47fb9afe2bb5385dfb452e30613d03ce8fdf18f2"
 
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 target="$repo_root/vendor/calls-webapp/index.html"
@@ -44,7 +44,8 @@ workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 
 # -L follows redirect to GitHub's store; both --proto flags keep hops on HTTPS.
-if ! curl -sSfL --proto '=https' --proto-redir '=https' "$url" -o "$workdir/index.html"; then
+if ! curl -sSfL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors \
+    "$url" -o "$workdir/index.html"; then
     echo "fetch-calls-webapp: FAIL could not fetch $url" >&2
     exit 1
 fi

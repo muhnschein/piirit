@@ -2,10 +2,13 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "."
 import "../js/Media.js" as Media
-import "../js/Format.js" as Format
+// Not `Format`: Silica's, which knows phone's 12/24-hour setting.
+import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
+import "../js/Code.js" as Code
 import "../js/Emoji.js" as Emoji
 import "../js/Icons.js" as Icons
+import "../js/Links.js" as Links
 
 /*
  * One message: loads and measures alone, no page.
@@ -26,6 +29,8 @@ Item {
                          real previewWidth)
     /// Read message on own page.
     signal fullTextRequested()
+    /// Invite link tapped; page asks, follows.
+    signal inviteRequested(string link)
     /// Fetch rest of header-only message.
     signal downloadRequested()
     /// Webxdc app tapped; page runs it.
@@ -41,8 +46,14 @@ Item {
     /// Location tapped: page shows map.
     signal locationRequested()
 
-    /// One surface: tap opens, long press menu. Attachments take no tap of own.
-    function tapped() {
+    /// One surface: tap opens, long press menu. Attachments and links take no tap of own: Text
+    /// with a link handler keeps the press on a link, so holding it opened no menu.
+    function tapped(x, y) {
+        var link = root.linkAt(x, y)
+        if (link.length > 0) {
+            root.followLink(link)
+            return
+        }
         if (root.isCall) {
             root.callRequested()
             return
@@ -54,11 +65,34 @@ Item {
             root.appRequested()
         } else if (preview && preview.openable) {
             root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
-                               preview.contentWidth)
+                               preview.pictureWidth)
         } else if (root.showsLocation) {
             root.locationRequested()
         } else if (root.canDownload) {
             root.downloadRequested()
+        }
+    }
+
+    /// Link of body at point of this item; "" none.
+    function linkAt(x, y) {
+        // Core notice: label laid out unseen, name in it may hold a URL.
+        if (root.isInfo || !messageLabel.shown || !root.bodyStyled) {
+            return ""
+        }
+        var at = root.mapToItem(messageLabel, x, y)
+        return messageLabel.linkAt(at.x, at.y)
+    }
+
+    /// Labelled link shows its address first (OpenLinkDialog).
+    function followLink(link) {
+        var asks = link.indexOf("piirit-ask:") === 0
+        var address = asks ? link.substring("piirit-ask:".length) : link
+        if (Links.isInvite(address)) {
+            root.inviteRequested(address)
+        } else if (asks) {
+            pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"), { url: address })
+        } else {
+            Qt.openUrlExternally(link)
         }
     }
 
@@ -86,13 +120,17 @@ Item {
     property bool isPinned: false
     /// Search led here: flash.
     property bool isFound: false
+    /// Its menu is open: marked, as rest of chat stays bright.
+    property bool isHeld: false
     // DC_STATE_*: 20 pending, 24 failed, 26 delivered, 28 read.
     property int deliveryState: 0
     // Unix seconds.
     property double sentAt: 0
+    /// Heading above isn't day it was sent: footer has date too.
+    property bool sentOtherDay: false
     property string senderName: ""
     property string senderColor: ""
-    // Only groups name speaker.
+    // Groups and Saved Messages name speaker.
     property bool showSender: false
     property string quoteText: ""
     property string quoteAuthor: ""
@@ -153,6 +191,9 @@ Item {
     property int messageId: 0
     /// App-wide `Transcriber`; see AttachmentPreview.
     property QtObject transcriber: null
+    /// See AttachmentPreview.
+    property QtObject sounds: null
+    property Item soundOwner: null
     property Component transcriptMaker: null
     /// Voice message's `Transcript`, or null (row menu reads it).
     readonly property QtObject transcript: attachment.item ? attachment.item.transcript : null
@@ -177,7 +218,8 @@ Item {
                                         && root.styledText.length > 0
     /// Body per setting.
     readonly property string shownText: root.drawsStyled
-                                        ? root.styledText
+                                        ? Code.coloured(root.styledText,
+                                                        Theme.secondaryHighlightColor)
                                         : root.messageText
 
     /// Few emoji, nothing else: drawn big, own layout (Emoji.js `bigLayout`). Not a file's
@@ -217,16 +259,19 @@ Item {
     /// Footer: pinned, edited, time, progress. Built once.
     readonly property string footerText: (root.isPinned ? "📌 " : "")
                                          + (root.isEdited ? qsTr("Edited") + " · " : "")
-                                         + Qt.formatTime(new Date(root.sentAt * 1000), "hh:mm")
+                                         + (root.sentOtherDay
+                                            ? Qt.formatDate(new Date(root.sentAt * 1000),
+                                                            Qt.DefaultLocaleShortDate) + " " : "")
+                                         + Format.formatDate(new Date(root.sentAt * 1000),
+                                                             Formatter.TimeValue)
                                          + (root.isOutgoing
-                                            ? " " + Format.stateMark(root.deliveryState) : "")
+                                            ? " " + AppFormat.stateMark(root.deliveryState) : "")
 
     /// Body lines before page takes over (a paragraph). Not lifted in place: open body made row
     /// taller than view, unscrollable.
     property int collapsedLines: 12
-    /// Long bodies only; not captionless pictures nor held-back messages.
-    readonly property bool hasBody: root.showsText && !root.heldBack
-                                    && !root.isCall
+    /// Not captionless pictures. Held-back message has its whole caption (core 2.73).
+    readonly property bool hasBody: root.showsText && !root.isCall
     /// Core cut message: rest in HTML part, off phone. `hasHtml` alone too broad: core sets it
     /// for most mail (HTML alternative/only, stripped quote, forward). Only real cut ends in
     /// core's `[...]` marker: rest missing, not a second rendering.
@@ -235,6 +280,14 @@ Item {
     /// Offer page: anything not shown whole, every cut message.
     readonly property bool showsFull: root.hasBody
                                       && (root.wasCut || messageLabel.truncated)
+
+    /// Kind (or name, brackets and all) and size of held-back file, which core puts at text's end
+    /// ("[Video – 3.00 MiB]"), when that end is cut off here.
+    readonly property string heldNote: {
+        var note = root.heldBack && messageLabel.truncated
+                   ? /\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]$/.exec(root.messageText) : null
+        return note ? note[1] : ""
+    }
 
     /// Bookmark's side, a footer line high.
     readonly property real savedMarkSize: Theme.fontSizeExtraSmall
@@ -257,11 +310,13 @@ Item {
                  reactionRow.wantedWidth,
                  footerMetric.implicitWidth + root.savedMarkWidth,
                  root.attachmentFillsBubble ? root.maxWidth : 0,
+                 // As AttachmentPreview's `stickerSide`.
+                 root.isSticker ? 2 * Theme.itemSizeExtraLarge : 0,
                  Theme.itemSizeSmall))
     /// Attachment fills bubble: preview's `wantsFullWidth`, computed here (preview null while
     /// loading; asking it decoded a picture twice). Keep in step; qml_bubble_width.rs checks.
     readonly property bool attachmentFillsBubble: root.hasFile
-        && (root.viewType === "Image" || root.viewType === "Sticker"
+        && (root.viewType === "Image"
             || root.viewType === "Gif" || root.viewType === "Video"
             || root.viewType === "Audio" || root.viewType === "Voice"
             || root.viewType === "Vcard"
@@ -391,7 +446,9 @@ Item {
         height: bubble.shown ? footerLabel.y + footerLabel.height + Theme.paddingMedium : 0
         radius: Theme.paddingMedium
         // Found message lit, not outlined: border would resize, move rows.
-        color: root.isFound
+        color: root.isHeld
+               ? Theme.rgba(Theme.highlightBackgroundColor, 0.6)
+               : root.isFound
                ? Theme.rgba(Theme.highlightColor, 0.5)
                // Sticker on conversation, no bubble.
                : root.isSticker ? "transparent"
@@ -591,7 +648,11 @@ Item {
                 accountId: root.accountId
                 messageId: root.messageId
                 transcriber: root.transcriber
+                sounds: root.sounds
+                soundOwner: root.soundOwner
                 transcriptMaker: root.transcriptMaker
+                isOutgoing: root.isOutgoing
+                sentAt: root.sentAt
                 // Long press on own control: row menu.
                 onMenuRequested: root.menuRequested()
             }
@@ -750,15 +811,6 @@ Item {
             // Plain unless shim rendered: see top.
             textFormat: root.bodyStyled ? Text.StyledText : Text.PlainText
             text: root.bodyText
-            // Link followed on tap only; labelled one shows its address first (OpenLinkDialog).
-            onLinkActivated: {
-                if (link.indexOf("piirit-ask:") === 0) {
-                    pageStack.push(Qt.resolvedUrl("../pages/OpenLinkDialog.qml"),
-                                   { url: link.substring("piirit-ask:".length) })
-                } else {
-                    Qt.openUrlExternally(link)
-                }
-            }
 
             // Big emoji in place of text.
             Repeater {
@@ -835,7 +887,8 @@ Item {
                     : root.downloadState === "Undecipherable"
                       ? qsTr("Cannot be decrypted")
                       //: Fetches a message the auto-download limit held back.
-                      : qsTr("⬇ Download")
+                      : qsTr("⬇ Download") + (root.heldNote.length > 0
+                                              ? " · " + root.heldNote : "")
 
             MouseArea {
                 anchors.fill: parent
@@ -857,6 +910,18 @@ Item {
             color: Theme.secondaryColor
             textFormat: Text.PlainText
             text: root.footerText
+        }
+
+        // Sound's length and Transcribe, left of the time.
+        Loader {
+            id: soundLine
+            objectName: "soundLine"
+            active: attachment.item !== null && attachment.item.sound !== null
+            x: footerLabel.x
+            y: footerLabel.y
+            width: root.contentWidth - footerLabel.contentWidth - root.savedMarkWidth
+                   - Theme.paddingMedium
+            sourceComponent: SoundLine { sound: attachment.item ? attachment.item.sound : null }
         }
 
         // Before footer text, which is right-aligned in bubble.

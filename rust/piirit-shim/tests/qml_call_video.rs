@@ -6,8 +6,7 @@
 //! reader sees: camera switch where video call can be answered without camera, pictures shown only
 //! while there are any, lines over them put away by a tap, screen lit and ear shield off while up.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -170,7 +169,7 @@ const PROBE_QML: &str = r"
 
 fn report(url: &str, route: &str, body: &str) -> String {
     let answer = post(&authority_of(url), &format!("{}{route}", api_of(url)), body);
-    status_of(&answer).to_string()
+    status_of(&answer).to_owned()
 }
 
 #[test]
@@ -180,18 +179,15 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
     common::register_dbus_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -209,15 +205,15 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
-    let mut page_url = String::new();
-    let url_ptr: *mut String = std::ptr::addr_of_mut!(page_url);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
+    let page_url = common::Shared::cell(String::new());
+    let url_handle = page_url.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -228,7 +224,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! get {
@@ -243,9 +239,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     }
 
     let script: Vec<Box<dyn FnMut()>> = vec![
-        // SAFETY for every step: fire only while `exec()` runs on this thread; all they
-        // point at outlives it.
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!(
                 "load",
                 call!(
@@ -257,7 +251,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("ring", call!("ring", 9200, true));
         }),
         // Rings: camera switchable before answer.
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("status", get!("callStatus", "text"));
             record!("ring-body", get!("ringNote", "body"));
             record!("switches-ringing", get!("callSwitches", "visible"));
@@ -277,9 +271,9 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("answer", tap!("answerButton"));
         }),
         // Answered with camera: granted, live.
-        Box::new(move || unsafe {
+        Box::new(move || {
             let url = call!("url");
-            *url_ptr = url.clone();
+            url_handle.set(url.clone());
             record!("url", url);
             // Sound held before page up (mic could open early).
             record!("audio-answered", call!("audioSaid"));
@@ -288,8 +282,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             call!("audioHolds", false);
             call!("audioAnswers");
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             record!("audio-had", call!("audioSaid"));
             record!("engine", call!("engine"));
             record!("view", call!("viewTarget"));
@@ -306,18 +300,18 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
         }),
         // Camera open, picture black.
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("our-spinner-black", get!("ourSpinner", "running"));
             record!("their-spinner-none", get!("theirSpinner", "running"));
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":true,"remote":false,"localPainted":true,"front":true}"#,
             );
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             record!("our-spinner-shown", get!("ourSpinner", "running"));
             record!("own-picture-whole", get!("ownPicture", "visible"));
             record!("shown", get!("callViewLoader", "opacity"));
@@ -337,18 +331,18 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
                 r#"{"local":true,"remote":true,"localPainted":true,"front":true}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("their-spinner-black", get!("theirSpinner", "running"));
             record!("our-spinner-corner", get!("ourSpinner", "running"));
             // Corner not told: page has it.
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             record!(
                 "told-corner",
                 body_of(&get(
                     &authority_of(&url),
                     &format!("{}/commands", api_of(&url))
                 ))
-                .to_string()
+                .to_owned()
             );
             record!("own-picture-corner", get!("ownPicture", "visible"));
             record!(
@@ -400,13 +394,13 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
                     &authority_of(&url),
                     &format!("{}/commands", api_of(&url))
                 ))
-                .to_string()
+                .to_owned()
             );
             // Shut, as PulseAudio says.
             call!("micOpen", false);
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             // Sound moved with mic shut, page told to reopen it; once it has, switch is done.
             record!("audio-earpiece", call!("audioSaid"));
             record!(
@@ -415,7 +409,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
                     &authority_of(&url),
                     &format!("{}/commands", api_of(&url))
                 ))
-                .to_string()
+                .to_owned()
             );
             call!("micOpen", true);
             record!(
@@ -445,8 +439,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("who-back", get!("callWho", "visible"));
             record!("hang-up-back", get!("hangUpButton", "visible"));
         }),
-        Box::new(move || unsafe {
-            let url = (*url_ptr).clone();
+        Box::new(move || {
+            let url = url_handle.read();
             // Turned on picture: button dimmed from press on, until other camera's picture shows.
             record!("turn", tap!("pictureFlipButton"));
             record!("our-spinner-turning", get!("ourSpinner", "running"));
@@ -461,7 +455,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
                 r#"{"local":true,"remote":true,"localPainted":false,"remotePainted":true,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("their-spinner-shown", get!("theirSpinner", "running"));
             record!("flip-on-picture-turning", get!("pictureFlip", "visible"));
             record!("turning-black", call!("turning"));
@@ -476,48 +470,48 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
             record!("our-spinner-size", get!("ourSpinner", "size"));
             // Other camera's picture shows: turned.
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":true,"remote":true,"localPainted":true,"remotePainted":true,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("turned", call!("turning"));
             record!("flip-turned-dim", get!("pictureFlip", "opacity"));
             record!("flip-turned-enabled", get!("pictureFlipButton", "enabled"));
             // Black, no turn: nothing to turn.
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":true,"remote":true,"localPainted":false,"remotePainted":true,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("flip-on-picture-black", get!("pictureFlip", "visible"));
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":true,"remote":true,"localPainted":true,"remotePainted":true,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             // Turned back, off: no turn to wait for.
             record!("flip", tap!("pictureFlipButton"));
             record!("camera-off", tap!("cameraSwitch"));
             record!("turning-off", call!("turning"));
             record!("after-switches", call!("call"));
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             record!(
                 "told",
                 body_of(&get(
                     &authority_of(&url),
                     &format!("{}/commands", api_of(&url))
                 ))
-                .to_string()
+                .to_owned()
             );
             // Only their picture.
             report(
@@ -526,24 +520,24 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
                 r#"{"local":false,"remote":true,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             // Switched on again, camera will not open: switch off again, and greyed.
             record!("usable-before", get!("cameraSwitch", "enabled"));
             record!("camera-again", tap!("cameraSwitch"));
             record!("switch-again", get!("cameraSwitch", "checked"));
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":false,"remote":true,"front":false,"failed":true,"error":"AbortError: Starting videoinput failed"}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("switch-failed", get!("cameraSwitch", "checked"));
             record!("usable-failed", get!("cameraSwitch", "enabled"));
             record!("notice-failed", get!("cameraNotice", "visible"));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             // Camera off: still not held to ear.
             record!("ear-watching", get!("proximity", "active"));
             // Their picture keeps screen lit, but not from background, where nothing draws it.
@@ -557,14 +551,14 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("lit-back", get!("callDisplay", "preventBlanking"));
             record!("ticking-back", get!("clock", "running"));
             // No pictures: page unseen.
-            let url = (*url_ptr).clone();
+            let url = url_handle.read();
             report(
                 &url,
                 "/video",
                 r#"{"local":false,"remote":false,"front":false}"#,
             );
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("unseen", get!("callViewLoader", "opacity"));
             record!("unlit", get!("callDisplay", "preventBlanking"));
             record!("shade-gone", get!("topShade", "visible"));
@@ -577,21 +571,21 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("audio-talking-over", get!("callAudio", "talking"));
             call!("micOpen", false);
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("audio-given-back", call!("audioSaid"));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             call!("dropPage");
             call!("reset");
             // Voice call: no camera to switch.
             record!("ring-voice", call!("ring", 9201, false));
         }),
-        Box::new(move || unsafe {
+        Box::new(move || {
             record!("status-voice", get!("callStatus", "text"));
             record!("ring-body-voice", get!("ringNote", "body"));
             record!("switches-voice", get!("callSwitches", "visible"));
             call!("hangUp");
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }),
     ];
     let mut plan = common::Plan::default();
@@ -601,6 +595,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     plan.run();
 
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -1010,8 +1005,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
     );
     assert_eq!(
         value("audio-given-back"),
-        "release,unregister,release,unregister",
-        "once the microphone shut, the call's set and its naming set were not given back. {context}"
+        "release,unregister,audio",
+        "once the microphone shut, the call's set was not given back and the streams not named anew. {context}"
     );
     assert_eq!(
         value("audio-talking-over"),

@@ -4,6 +4,7 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 #[path = "../build_reuse.rs"]
+#[allow(dead_code)] // `strict`: build scripts' own.
 mod reuse;
 
 use std::ffi::OsString;
@@ -20,7 +21,7 @@ impl Scratch {
     fn new(name: &str) -> Self {
         let dir =
             std::env::temp_dir().join(format!("piirit-build-reuse-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -28,7 +29,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 
@@ -88,7 +89,7 @@ fn no_commit_when_it_cant_be_read() {
     let src = submodule(&scratch.0, "ref: refs/heads/release/7.1\n");
     assert_eq!(reuse::commit(&src), None);
     // Cut short.
-    std::fs::write(scratch.0.join("modules/src/HEAD"), &COMMIT[..39]).unwrap();
+    std::fs::write(scratch.0.join("modules/src/HEAD"), COMMIT.split_at(39).0).unwrap();
     assert_eq!(reuse::commit(&src), None);
     // Not hex.
     std::fs::write(scratch.0.join("modules/src/HEAD"), "z".repeat(40)).unwrap();
@@ -179,14 +180,25 @@ fn an_install_is_kept_only_once_recorded_and_for_its_own_inputs() {
     let scratch = Scratch::new("record");
     let prefix = &scratch.0;
     assert!(!reuse::is_current(prefix, "inputs a"));
-    reuse::record(prefix, "inputs a");
+    reuse::record(prefix, "inputs a").unwrap();
     assert!(reuse::is_current(prefix, "inputs a"));
     assert!(!reuse::is_current(prefix, "inputs b"));
     // A build starting forgets it, so one cut short is built again.
-    reuse::forget(prefix);
+    reuse::forget(prefix).unwrap();
     assert!(!reuse::is_current(prefix, "inputs a"));
     // Nothing to forget: fine.
-    reuse::forget(prefix);
+    reuse::forget(prefix).unwrap();
+}
+
+#[test]
+fn the_profile_dir_is_found_in_old_and_new_cargo_layouts() {
+    for (out, profile) in [
+        ("/t/release/build/piirit-video-1a2b/out", Some("/t/release")),
+        ("/t/debug/build/piirit-video/1a2b/out", Some("/t/debug")),
+        ("/build/t/release/other/piirit-video/1a2b/out", None),
+    ] {
+        assert_eq!(reuse::profile_dir(Path::new(out)), profile.map(Path::new));
+    }
 }
 
 /// This build's own install: stamped with the submodule's commit when the

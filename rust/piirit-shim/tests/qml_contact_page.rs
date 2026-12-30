@@ -3,8 +3,7 @@
 //! blank goes back to theirs), delete chat, block contact, keys. Chat gone: conversation
 //! under the page goes too.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -27,6 +26,11 @@ const PROBE_QML: &str = r"
                 return name(page) === 'BlockContactDialog.qml' ? probe.dialog : null
             }
             function completeAnimation() {}
+            function find(matches) {
+                return [loader.item, probe.conversation, probe.list].filter(function (page) {
+                    return matches(page)
+                })[0] || null
+            }
             function previousPage(page) {
                 return page === loader.item ? probe.conversation
                      : page === probe.conversation ? probe.list : null
@@ -143,17 +147,14 @@ fn the_contact_page_names_the_contact_and_no_address() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -165,13 +166,13 @@ fn the_contact_page_names_the_contact_and_no_address() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -187,7 +188,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -197,12 +198,12 @@ fn the_contact_page_names_the_contact_and_no_address() {
 
     // Chat 1 is with Ada, who has written an about line.
     let url = page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load", call!("load", QString::from(url.clone()), 1));
     });
 
     let edit_first = edit.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("loaded", get!("chat", "loaded"));
         record!("name", get!("nameLabel", "name"));
         record!("own-name-shown", get!("ownNameLabel", "visible"));
@@ -295,7 +296,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
     });
 
     let edit_again = edit.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("renamed", get!("nameLabel", "name"));
         record!("own-name-after", get!("ownNameLabel", "text"));
         record!("own-name-after-shown", get!("ownNameLabel", "visible"));
@@ -313,7 +314,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
     });
 
     let edit_last = edit;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("own-name-same-shown", get!("ownNameLabel", "visible"));
         record!(
             "load-edit-last",
@@ -323,7 +324,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
         record!("leave-again", call!("leaveEdit"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("theirs-again", get!("nameLabel", "name"));
         record!("own-name-gone", get!("ownNameLabel", "visible"));
         record!("delete", call!("tap", QString::from("deleteChat")));
@@ -331,7 +332,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
 
     // Countdown (stub: 50 ms), then core's delete.
     let url = page;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after-delete", call!("stackLog"));
         record!(
             "load-blocking",
@@ -339,19 +340,20 @@ fn the_contact_page_names_the_contact_and_no_address() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("tap-block", call!("tap", QString::from("blockContact")));
         record!("asked-block", call!("stackLog"));
         record!("block", call!("block"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after-block", call!("stackLog"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let calls = common::calls(&journal);
     assert_page(&steps);

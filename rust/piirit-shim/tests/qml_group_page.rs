@@ -3,11 +3,7 @@
 //! core empty. Leaving group asked on own page; once left, Delete chat stands in its place.
 //! Non-group chat: no edits.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher: piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -27,6 +23,7 @@ struct PageStackProbe {
     log: qt_property!(QString; NOTIFY log_changed),
     log_changed: qt_signal!(),
     push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
+    find: qt_method!(fn(&self, matches: QJSValue) -> QVariant),
 }
 
 impl PageStackProbe {
@@ -36,6 +33,12 @@ impl PageStackProbe {
         let current = self.log.to_string();
         self.log = format!("{current}push:{name}|").into();
         self.log_changed();
+        QVariant::default()
+    }
+
+    /// Page being left is off the stack already.
+    #[allow(clippy::unused_self)]
+    fn find(&self, _matches: QJSValue) -> QVariant {
         QVariant::default()
     }
 }
@@ -141,19 +144,16 @@ fn the_group_page_shows_the_group_and_renames_it() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\nBring boots");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\nBring boots");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -166,13 +166,13 @@ fn the_group_page_shows_the_group_and_renames_it() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -188,7 +188,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -198,12 +198,12 @@ fn the_group_page_shows_the_group_and_renames_it() {
 
     // Group: chat 2, account and one contact.
     let url = page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load", call!("load", QString::from(url.clone()), 2));
     });
 
     let edit_url = edit.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("loaded", get!("chat", "loaded"));
         record!("name", get!("nameLabel", "name"));
         record!("members", get!("memberCount", "text"));
@@ -307,7 +307,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
     });
 
     let edit_url = edit.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Sent value comes back trimmed; page shows that.
         record!("desc-saved", get!("descriptionLabel", "text"));
         record!("renamed", get!("nameLabel", "name"));
@@ -341,7 +341,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
     });
 
     let edit_url = edit.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("refilled", get!("nameLabel", "name"));
         record!("blank-error", get!("errorBanner", "text"));
         record!("empty-visible", get!("descriptionLabel", "visible"));
@@ -369,7 +369,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
         record!("leave-again", call!("leaveEdit"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "leave-group",
             call!("ask", QString::from("chat"), QString::from("leave"))
@@ -377,7 +377,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
     });
 
     let url = page;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // After leaving: description readable; edits gone, Delete chat instead of Leave.
         record!("left-visible", get!("descriptionLabel", "visible"));
         record!("left-text", get!("descriptionLabel", "text"));
@@ -390,7 +390,7 @@ fn the_group_page_shows_the_group_and_renames_it() {
         record!("load-single", call!("load", QString::from(url.clone()), 1));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("single-loaded", get!("chat", "loaded"));
         record!("single-leave", get!("leaveButton", "visible"));
         record!("single-edit", get!("editGroup", "visible"));
@@ -423,11 +423,12 @@ fn the_group_page_shows_the_group_and_renames_it() {
                 QString::from("visible")
             )
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_page(&steps, &navigation, &common::calls(&journal));
@@ -472,19 +473,19 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
     assert_eq!(value("loaded"), "true", "the group never loaded. {context}");
     assert_eq!(
         (value("name"), value("members")),
-        ("chat 2".to_string(), "2 member(s)".to_string()),
+        ("chat 2".to_owned(), "2 member(s)".to_owned()),
         "the page does not name the group and count its two members. {context}"
     );
     assert_eq!(
         (value("members-row"), value("member-names")),
-        ("true".to_string(), "ada".to_string()),
+        ("true".to_owned(), "ada".to_owned()),
         "the members row does not name the other member, without the reader. {context}"
     );
     assert_eq!(
         (value("add-row"), value("invite-row")),
         (
-            "missing:addMembersRow".to_string(),
-            "missing:inviteRow".to_string()
+            "missing:addMembersRow".to_owned(),
+            "missing:inviteRow".to_owned()
         ),
         "Add members or Invite still a row on the group page. {context}"
     );
@@ -520,7 +521,7 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
     }
     assert_eq!(
         (value("delete-offered"), value("remove-picture")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a group the account is in offers Delete chat, or one with no picture \
          offers to remove it. {context}"
     );
@@ -549,17 +550,17 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
     // and came back; read-only after leaving.
     assert_eq!(
         (value("desc-visible"), value("desc-text")),
-        ("true".to_string(), "Walks\nBring boots".to_string()),
+        ("true".to_owned(), "Walks\nBring boots".to_owned()),
         "the description is not the core's, line break and all. {context}"
     );
     assert_eq!(
         (value("edit-name"), value("edit-desc")),
-        ("chat 2".to_string(), "Walks\nBring boots".to_string()),
+        ("chat 2".to_owned(), "Walks\nBring boots".to_owned()),
         "the edit page does not start from the core's name and description. {context}"
     );
     assert_eq!(
         (value("desc-saved"), value("renamed")),
-        ("Bring water\nand boots".to_string(), "Hikers".to_string()),
+        ("Bring water\nand boots".to_owned(), "Hikers".to_owned()),
         "the saved name and description did not come back. {context}"
     );
     assert_eq!(
@@ -583,7 +584,7 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
     );
     assert_eq!(
         (value("empty-visible"), value("empty-field")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "an empty description is drawn, or the edit page gives no field to \
          write one. {context}"
     );
@@ -608,7 +609,7 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
     );
     assert_eq!(
         (value("left-visible"), value("left-text")),
-        ("true".to_string(), "Back soon".to_string()),
+        ("true".to_owned(), "Back soon".to_owned()),
         "a description is hidden once the group is left. {context}"
     );
     assert_eq!(
@@ -617,7 +618,7 @@ fn assert_page(steps: &[(&str, String)], navigation: &str, calls: &[(String, Val
             value("left-leave"),
             value("left-delete")
         ),
-        ("false".to_string(), "false".to_string(), "true".to_string()),
+        ("false".to_owned(), "false".to_owned(), "true".to_owned()),
         "a group the account has left still offers edits, or no Delete chat. {context}"
     );
     assert_eq!(

@@ -35,6 +35,7 @@ fn error_backoff(failures: u32) -> Duration {
 }
 
 /// Polling handle. Cancels on drop or [`EventLoopHandle::stop`].
+#[derive(Debug)]
 pub struct EventLoopHandle {
     task: JoinHandle<()>,
 }

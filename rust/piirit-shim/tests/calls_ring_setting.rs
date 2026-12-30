@@ -4,8 +4,11 @@
 //! whole. Window once wrote "nobody" for every profile while calls were off: Delta Chat from
 //! Piirit profile never rang. Ringing is a setting; calls are not (#119).
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -55,11 +58,8 @@ const PLAN: &[(&str, Option<&str>)] = &[
 type Steps = Vec<(&'static str, Vec<String>)>;
 
 /// Probe method's answer as text.
-///
-/// # Safety
-/// `engine` live; called inside `exec()`.
-unsafe fn call(engine: *mut QmlEngine, name: &str, args: &[QVariant]) -> String {
-    let result = (*engine).invoke_method(name.into(), args);
+fn call(engine: common::Handle<common::Engine>, name: &str, args: &[QVariant]) -> String {
+    let result = engine.invoke_method(name.into(), args);
     QString::from_qvariant(result)
         .map(|value| value.to_string())
         .unwrap_or_default()
@@ -67,12 +67,9 @@ unsafe fn call(engine: *mut QmlEngine, name: &str, args: &[QVariant]) -> String 
 
 /// Once one write per profile past `told` lands: record first step of `plan`, set its
 /// ringing, go on to rest.
-///
-/// # Safety
-/// `engine`, `steps` live till `exec()` returns.
-unsafe fn step(
-    engine: *mut QmlEngine,
-    steps: *mut Steps,
+fn step(
+    engine: common::Handle<common::Engine>,
+    steps: common::CellHandle<Steps>,
     journal: PathBuf,
     plan: &'static [(&'static str, Option<&'static str>)],
     told: usize,
@@ -81,19 +78,19 @@ unsafe fn step(
     when(
         move || written(&probe).len() >= told + PROFILES,
         PATIENCE,
-        move || unsafe {
+        move || {
             let Some(((label, ring), rest)) = plan.split_first() else {
                 return;
             };
             let seen = written(&journal);
             let told = seen.len();
-            (*steps).push((label, seen));
+            steps.push((label, seen));
             match ring {
                 Some(on) => {
                     call(engine, "ring", &[QString::from(*on).into()]);
                     step(engine, steps, journal, rest, told);
                 }
-                None => (*engine).quit(),
+                None => engine.quit(),
             }
         },
     );
@@ -130,7 +127,7 @@ fn written(journal: &std::path::Path) -> Vec<String> {
     common::calls(journal)
         .into_iter()
         .filter(|(name, params)| name == "set_config" && params[1] == json!("who_can_call_me"))
-        .map(|(_, params)| params[2].as_str().unwrap_or_default().to_string())
+        .map(|(_, params)| params[2].as_str().unwrap_or_default().to_owned())
         .collect()
 }
 
@@ -142,20 +139,17 @@ fn the_core_rings_for_contacts_until_the_reader_says_nobody() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Two profiles, each told.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2"); // `PROFILES`
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles, each told.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2"); // `PROFILES`
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -170,31 +164,31 @@ fn the_core_rings_for_contacts_until_the_reader_says_nobody() {
         probe_qml(&tree.join("components")).as_str(),
     ));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let window = format!("file://{}", tree.join("piirit.qml").display());
-    let mut steps: Steps = Vec::new();
-    let steps_ptr: *mut Steps = std::ptr::addr_of_mut!(steps);
+    let steps = common::Shared::cell(Steps::new());
+    let steps_handle = steps.handle();
 
     let mut plan = common::Plan::default();
 
     // Each step waits on what it needs, not clock: under coverage, core answers seconds late.
-    // SAFETY for every block: fire only inside `exec()`; pointees outlive it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let window = QString::from(window.clone());
-        assert_eq!(call(engine_ptr, "loadWindow", &[window.into()]), "ok");
+        assert_eq!(call(engine_handle, "loadWindow", &[window.into()]), "ok");
         let journal = journal.clone();
         when(
-            move || unsafe { call(engine_ptr, "status", &[]) == "ready" },
+            move || call(engine_handle, "status", &[]) == "ready",
             PATIENCE,
-            move || unsafe {
-                call(engine_ptr, "refresh", &[]);
-                step(engine_ptr, steps_ptr, journal, PLAN, 0);
+            move || {
+                call(engine_handle, "refresh", &[]);
+                step(engine_handle, steps_handle, journal, PLAN, 0);
             },
         );
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

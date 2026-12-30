@@ -65,6 +65,7 @@ Page {
             page.creating = false
             page.errorMessage = message
         }
+        onPartly_made: page.madeWithout = page.wordsFor(refused, picture_refused)
         onChat_ready: {
             page.creating = false
             // Over chat list, not over dialog: back from chat skips both.
@@ -72,9 +73,30 @@ Page {
                                     Qt.resolvedUrl("ConversationPage.qml"), {
                 accountId: page.accountId,
                 chatId: chat_id,
-                chatName: nameField.text.trim()
+                chatName: nameField.text.trim(),
+                madeWithout: page.madeWithout
             })
         }
+    }
+
+    /// What core refused while making it, for the chat's page to say.
+    property string madeWithout: ""
+
+    function wordsFor(refused, pictureRefused) {
+        var words = []
+        if (refused.length > 0) {
+            var names = contacts.picked_rows(refused).filter(function(row) {
+                return !row.is_self
+            }).map(function(row) { return row.display_name })
+            //: Over a new group's messages. %1 is the names of the people the core
+            //: refused to add.
+            words.push(qsTr("The group was created without %1.").arg(names.join(", ")))
+        }
+        if (pictureRefused) {
+            //: Over a new group's or channel's messages: the core refused the chosen picture.
+            words.push(qsTr("The picture could not be set."))
+        }
+        return words.join(" ")
     }
 
     function isMember(contactId) {

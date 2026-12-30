@@ -12,22 +12,24 @@
 #
 # qml-module-qtquick2: QtQuick runtime (-dev omits it). -window2: QtQuick.Window
 # (tests). qttools5-dev-tools: lupdate/lrelease. libqt5svg5: SVG image plugin
-# (emoji pictures). libsqlite3-dev: transcript store. fonts-noto-core: Indian scripts
+# (emoji pictures). libsqlite3-dev: transcript, sound stores. fonts-noto-core: Indian scripts
 # (width test). Rest: multimedia, pulse (mic, test server).
 
 .PHONY: check test lint fmt qml-lint packaging-lint lockfile-lint doc-lint \
         msrv deny workflow-lint leak-check fuzz fuzz-check integration harbour vendor-check fetch-server \
-        sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test sonar-reports translations \
+        sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test downloads-test sonar-reports translations \
         cover-icons clean
 
 CARGO ?= cargo
 # Shim tests need a Qt event-loop platform plugin.
 export QT_QPA_PLATFORM = offscreen
+# Warnings in our own C and C++ are errors, as in CI.
+export PIIRIT_WERROR = 1
 
 ## CI's steps, same order; keep in step with ci.yml. `msrv` fetches toolchain
 ## first time, `deny` needs advisory DB.
 check: fmt lint test fuzz-check integration doc-lint msrv qml-lint lockfile-lint packaging-lint \
-       harbour sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test vendor-check \
+       harbour sonar-report-test apt-install-test changes-test changelog-test pr-rules-test core-backtraces-test downloads-test vendor-check \
        deny workflow-lint
 
 ## Unit, integration, Qt event-loop tests.
@@ -76,7 +78,8 @@ doc-lint:
 ## std methods/syntax: only a real 1.75 build proves device builds.
 msrv:
 	rustup toolchain install 1.75.0 --profile minimal
-	cd rust && $(CARGO) +1.75.0 check --workspace --all-targets
+	cd rust && RUSTC_WORKSPACE_WRAPPER="$(CURDIR)/ci/deny-warnings.sh" \
+		$(CARGO) +1.75.0 check --workspace --all-targets
 
 ## Harbour rejects, from sources (authority: `sfdk check -s harbour`,
 ## docs/HARBOUR.md).
@@ -164,6 +167,10 @@ pr-rules-test:
 core-backtraces-test:
 	./ci/core-backtraces-selftest.sh
 
+## Every download and image pull is tried again; wrong = one dropped connection turns a check red.
+downloads-test:
+	./ci/downloads-selftest.sh
+
 # sonar-reports: workspace minus third_party/, vendor/
 # (sonar-project.properties).
 SONAR_COV_ARGS = --workspace \
@@ -177,7 +184,8 @@ SONAR_COV_ARGS = --workspace \
 ## a time). Profile `ci` via env: llvm-cov's `--profile` is cargo's. No `--doc`:
 ## cargo-llvm-cov skips doctests. `test` runs them.
 ##
-## Also joins compile DBs (piirit-video, piirit-speech build.rs) for scanner's C analysis.
+## Also joins compile DBs (piirit-video, piirit-speech build.rs) for scanner's C analysis;
+## cargo 1.100 keeps them in `build/<package>/<hash>/`, older in `build/<package>-<hash>/`.
 ##
 ## Clippy not handed over: `make lint` already denies warnings, and gathering
 ## costs `cargo clean` + full rebuild. Sonar's own clippy off for another
@@ -205,8 +213,8 @@ sonar-reports:
 		cd rust && $(CARGO) llvm-cov $(SONAR_COV_ARGS); \
 	fi
 	@echo "== wrote rust/target/sonar/lcov.info =="
-	@video=$$(find rust/target -path '*/build/piirit-video-*/out/compile_commands.json' | head -n 1); \
-	speech=$$(find rust/target -path '*/build/piirit-speech-*/out/compile_commands.json' | head -n 1); \
+	@video=$$(find rust/target -path '*/build/piirit-video[-/]*/out/compile_commands.json' | head -n 1); \
+	speech=$$(find rust/target -path '*/build/piirit-speech[-/]*/out/compile_commands.json' | head -n 1); \
 	if [ -z "$$video" ] || [ -z "$$speech" ]; then \
 		echo "sonar-reports: piirit-video or piirit-speech wrote no compile_commands.json" >&2; exit 1; \
 	fi; \

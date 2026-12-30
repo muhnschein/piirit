@@ -5,8 +5,7 @@
 //! Server dies 300ms after every spawn, so app is mostly between attempts; backoff widens 1s, 2s,
 //! 4s, making the window reads below land in wide, not a race.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -47,19 +46,16 @@ fn a_core_being_restarted_says_so_on_every_page_that_opens() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-core-gone-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Every server incl. replacements. After third failure app waits 4 s; reads below fall
-        // inside that.
-        std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "300");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Every server incl. replacements. After third failure app waits 4 s; reads below fall
+    // inside that.
+    std::env::set_var("PIIRIT_FAKE_EXIT_AFTER_MS", "300");
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -71,13 +67,13 @@ fn a_core_being_restarted_says_so_on_every_page_that_opens() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -89,18 +85,18 @@ fn a_core_being_restarted_says_so_on_every_page_that_opens() {
 
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
         };
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -111,16 +107,15 @@ fn a_core_being_restarted_says_so_on_every_page_that_opens() {
     });
 
     // Read while core is away: between attempts, not mid-spawn or in a server's short life.
-    let away =
-        move || unsafe { (*core_ptr).pinned().borrow().status.to_string() == "reconnecting" };
-    plan.until(1, 30, move |last| unsafe {
+    let away = move || core_handle.get().pinned().borrow().status.to_string() == "reconnecting";
+    plan.until(1, 30, move |last| {
         if !away() && !last {
             return false;
         }
         probe!("away-shown", "errorLabel", "text");
         probe!("away-timeout", "errorBanner", "timeout");
         // Page opened while core away never saw it go.
-        (*steps_ptr).push((
+        steps_handle.push((
             "reopen",
             call!(
                 "load",
@@ -131,17 +126,18 @@ fn a_core_being_restarted_says_so_on_every_page_that_opens() {
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if !away() && !last {
             return false;
         }
         probe!("reopened-shown", "errorLabel", "text");
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

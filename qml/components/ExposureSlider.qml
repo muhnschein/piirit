@@ -10,6 +10,10 @@ import "../js/Viewfinder.js" as Viewfinder
 Item {
     id: slider
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     /// EV, one of Viewfinder.exposureSteps.
     property real value: 0
     /// Value label side.
@@ -64,7 +68,7 @@ Item {
         Image {
             anchors.centerIn: parent
             source: "image://theme/icon-camera-exposure-compensation"
-                    + (area.pressed ? "?" + Theme.highlightColor : "")
+                    + (area.pressed ? "?" + slider.highlight : "")
         }
     }
 
@@ -72,7 +76,7 @@ Item {
         objectName: "exposureValue"
         anchors.verticalCenter: handle.verticalCenter
         x: slider.labelOnLeft ? -width - Theme.paddingSmall : slider.width + Theme.paddingSmall
-        color: Theme.highlightColor
+        color: slider.highlight
         font.bold: true
         text: Viewfinder.exposureText(slider.value)
         opacity: area.pressed || shown.running ? 1 : 0

@@ -35,9 +35,9 @@ Page {
 
     SilicaFlickable {
         anchors.fill: parent
-        contentHeight: column.height + Theme.paddingLarge
+        contentHeight: column.pageHeight + Theme.paddingLarge
 
-        Column {
+        PageColumn {
             id: column
             width: parent.width
             spacing: Theme.paddingMedium
@@ -58,12 +58,11 @@ Page {
 
             // Profile's own name, drawn plain: SectionHeader can't be told (as ConversationHeader).
             Repeater {
-                id: profiles
                 model: core.account_list
 
                 Label {
                     objectName: "blockedProfileLabel"
-                    visible: profiles.count > 1 && model.account_id === page.accountId
+                    visible: core.profile_count > 1 && model.account_id === page.accountId
                     x: Theme.horizontalPageMargin
                     width: column.width - 2 * Theme.horizontalPageMargin
                     height: visible ? Theme.itemSizeExtraSmall : 0

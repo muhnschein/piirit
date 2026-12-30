@@ -2,9 +2,7 @@
 //! words; same height side by side; off choice off; tap says which. Placement tested per page
 //! (`qml_pages.rs`, `qml_restore.rs`).
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use std::cell::RefCell;
@@ -112,38 +110,32 @@ type Steps = Rc<RefCell<Vec<(String, String)>>>;
 #[allow(clippy::too_many_lines)]
 #[test]
 fn a_row_of_tiles_is_named_drawn_and_answered_for() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: runs only in `exec()`; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
 
     let steps: Steps = Rc::new(RefCell::new(Vec::new()));
     let record = {
-        let steps = steps.clone();
+        let steps = Rc::clone(&steps);
         move |label: &str, value: QString| {
             steps
                 .borrow_mut()
-                .push((label.to_string(), value.to_string()));
+                .push((label.to_owned(), value.to_string()));
         }
     };
 
@@ -246,8 +238,8 @@ fn a_row_of_tiles_is_named_drawn_and_answered_for() {
         );
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
@@ -418,16 +410,16 @@ fn assert_row_layout(steps: &[(String, String)]) {
             .split(',')
             .nth(index)
             .unwrap_or_default()
-            .to_string()
+            .to_owned()
     };
     assert_eq!(
         (part("about-box", 0), part("about-box", 2)),
-        ("24".to_string(), "516".to_string()),
+        ("24".to_owned(), "516".to_owned()),
         "the first tile does not start inside the margin at half the row. {context}"
     );
     assert_eq!(
         (part("setup-box", 0), part("setup-box", 2)),
-        ("540".to_string(), "516".to_string()),
+        ("540".to_owned(), "516".to_owned()),
         "the second tile does not stand beside the first. {context}"
     );
     let height = |label: &str| -> f64 { part(label, 3).parse().unwrap_or_default() };

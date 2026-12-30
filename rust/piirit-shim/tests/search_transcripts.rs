@@ -2,8 +2,7 @@
 //! when core found them too. Not when switched off, in chats core lists not, or from blocked
 //! senders.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -72,6 +71,7 @@ fn row(account: u32, msg: u32, chat: u32, state: u32, text: &str) -> store::Row 
         model: "ggml-small-q5_1.bin".into(),
         text: text.into(),
         error: String::new(),
+        words: String::new(),
         updated: 1_700_000_100,
     }
 }
@@ -113,45 +113,43 @@ fn voice_messages_are_found_by_their_transcript() {
             .put(&row(2, 12, 2, DONE, "café of profile two"))
             .expect("row");
     }
+    let transcripts = speech.join("transcripts.sqlite");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
-        // Model on phone already at this size; refetch (after off) goes nowhere.
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "2");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
+    // Model on phone already at this size; refetch (after off) goes nowhere.
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let log: Log = Rc::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let invoke = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[]))
+    let invoke = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Each step: act, then wait for the answer after it (counter past `start`).
@@ -162,8 +160,8 @@ fn voice_messages_are_found_by_their_transcript() {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0)
     };
-    let mut step = |label: &'static str, what: &'static str| {
-        let log = log.clone();
+    let step = |plan: &mut common::Plan, label: &'static str, what: &'static str| {
+        let log = Rc::clone(&log);
         let before = Rc::new(RefCell::new(None::<u32>));
         plan.until(1, 30, move |last| {
             let mut before = before.borrow_mut();
@@ -179,13 +177,24 @@ fn voice_messages_are_found_by_their_transcript() {
             true
         });
     };
-    step("any case", "CAFÉ");
-    step("merged", "message 1");
-    step("off", "off");
-    step("on", "on");
-    step("block", "block");
-    step("blocked", "Café");
-    plan.after(1, move || unsafe { (*engine_ptr).quit() });
+    step(&mut plan, "any case", "CAFÉ");
+    step(&mut plan, "merged", "message 1");
+    step(&mut plan, "off", "off");
+    step(&mut plan, "on", "on");
+    step(&mut plan, "block", "block");
+    step(&mut plan, "blocked", "Café");
+    // More than a page of newer ones by blocked sender. Written now: fake core holds no such
+    // messages, and connecting drops transcripts of messages gone.
+    plan.after(1, move || {
+        let store = store::Store::open(&transcripts).expect("open store");
+        for msg in 200..251 {
+            store
+                .put(&row(1, msg, 2, DONE, "message 2 said aloud"))
+                .expect("row");
+        }
+    });
+    step(&mut plan, "crowded", "message 2");
+    plan.after(1, move || engine_handle.quit());
     plan.run();
     engine.exec();
 
@@ -221,6 +230,8 @@ fn voice_messages_are_found_by_their_transcript() {
     // Switched off: transcripts hidden, here too.
     assert_eq!(shown("off"), "0/0:", "{log:?}");
     assert_eq!(shown("on"), shown("any case"), "{log:?}");
-    // Every seeded message is from contact 10.
+    // Every seeded message but own 2 is from contact 10.
     assert_eq!(shown("blocked"), "0/0:", "{log:?}");
+    // Blocked ones take no place in the page, nor in total.
+    assert_eq!(shown("crowded"), "1/1:2@1=message 2;", "{log:?}");
 }

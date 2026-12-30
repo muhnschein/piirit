@@ -4,8 +4,7 @@
 //! deleted since, it is "gone", not opened empty. Chat in another profile replaces the
 //! whole stack with that profile's list, then opens from it.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -42,6 +41,8 @@ const PROBE_QML: &str = r"
                 log += 'replaceAbove:' + name(page) + ':' + JSON.stringify(properties) + '|'
             }
             function pop() { log += 'pop|' }
+            // No chat open.
+            function find(test) { return null }
         }
         property QtObject appWindow: QtObject {
             property int accountId: 0
@@ -163,17 +164,15 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-quick-land-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start. Two profiles: chat can be in other.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: chat can be in other.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -185,13 +184,13 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -202,7 +201,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! act {
@@ -216,8 +215,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -269,28 +267,28 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         record!("chat", act!("chat", 1, 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("chat-stack", call!("stackLog"));
         // Notification of this profile's chat; then one an older version posted, no profile.
         record!("tapped-here", call!("tapped", 1, 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("tapped-here-stack", call!("stackLog"));
         record!("tapped-old", call!("tapped", 0, 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("tapped-old-stack", call!("stackLog"));
         record!("delete", call!("deleteChat", 1));
     });
 
     // Chat deleted since: said, not opened.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("gone", act!("chat", 1, 1));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("gone-stack", call!("stackLog"));
         record!(
             "gone-notice",
@@ -304,13 +302,13 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         record!("elsewhere", act!("chat", 2, 2));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("elsewhere-stack", call!("stackLog"));
         // Notification of the other profile's chat: same way there.
         record!("tapped-elsewhere", call!("tapped", 2, 2));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tapped-elsewhere-stack", call!("stackLog"));
         // List that replaced stack, arriving with chat to open.
         record!(
@@ -327,7 +325,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         record!("arrived", call!("arrive"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("arrived-stack", call!("stackLog"));
 
         // Page up mid-work (backup being written) under a tap: app comes forward; nothing popped.
@@ -352,7 +350,7 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
         call!("detach");
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("detached-registered", call!("registered"));
 
         // replaceAbove sets the open chat, as openChatAbove does.
@@ -397,11 +395,12 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             )
         );
         record!("on-screen", call!("onScreen", 8, 9));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -538,11 +537,11 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
             value("above-viewing")
         ),
         (
-            "ok".to_string(),
+            "ok".to_owned(),
             r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":5,"chatName":"chat 5"}|"#
-                .to_string(),
-            "list".to_string(),
-            "5".to_string()
+                .to_owned(),
+            "list".to_owned(),
+            "5".to_owned()
         ),
         "a chat in common does not open in place of the pages over the list, \
          or the list does not count it as the open chat. {context}"
@@ -550,19 +549,16 @@ fn a_quick_action_lands_on_the_chat_list_and_does_what_it_says() {
     assert_eq!(
         (value("shared-file-stack"), value("shared-text-stack")),
         (
-            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedFile":"/tmp/contact.vcf"}|"#
-                .to_string(),
-            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedText":"ada@example.org"}|"#
-                .to_string()
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedFile":"/tmp/contact.vcf"}|"#.to_owned(),
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":6,"chatName":"chat 6","sharedText":"ada@example.org"}|"#.to_owned()
         ),
         "a contact shared from its page does not reach the picked chat's bar or field. {context}"
     );
     assert_eq!(
         (value("at-message-stack"), value("at-message-viewing")),
         (
-            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":7,"chatName":"","findMessageId":15}|"#
-                .to_string(),
-            "7".to_string()
+            r#"replaceAbove:ConversationPage.qml:{"accountId":2,"chatId":7,"chatName":"","findMessageId":15}|"#.to_owned(),
+            "7".to_owned()
         ),
         "Show in chat from a media page with no conversation below does not open that chat \
          at the message, or the list does not count it as the open chat. {context}"
@@ -591,31 +587,29 @@ fn a_chat_tapped_before_the_core_is_up_opens_once_it_is() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-quick-cold-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: chat can be in other.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -628,9 +622,8 @@ fn a_chat_tapped_before_the_core_is_up_opens_once_it_is() {
     let list = common::page_url("ChatListPage.qml");
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread; all they point at outlives it.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -641,25 +634,27 @@ fn a_chat_tapped_before_the_core_is_up_opens_once_it_is() {
         call!("onTop", QString::from("true"));
         call!("stackLog");
         call!("tapped", 2, 2);
-        (*steps_ptr).push(("before-core", call!("stackLog")));
-        (*core_ptr)
+        steps_handle.push(("before-core", call!("stackLog")));
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
     });
 
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         let log = call!("stackLog");
         if log.is_empty() && !last {
             return false;
         }
-        (*steps_ptr).push(("after-core", log));
-        (*engine_ptr).quit();
+        steps_handle.push(("after-core", log));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

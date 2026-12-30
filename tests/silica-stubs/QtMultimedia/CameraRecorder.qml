@@ -20,6 +20,8 @@ QtObject {
     property string audioCodec: ""
     /// Whether `stop` acts; ignored: page's fallback.
     property bool stopsOnRequest: true
+    /// File done within `stop`, not later at `finish`.
+    property bool finishesAtOnce: false
     /// Backend error on record or stop failure.
     signal error(int errorCode, string errorString)
     function record() {
@@ -29,7 +31,8 @@ QtObject {
     }
     /// Stops, not finished: file done at `finish`.
     function stop() {
-        if (!stopsOnRequest) { return }
+        if (!stopsOnRequest || recorderState !== 1) { return }
+        if (finishesAtOnce) { finish(); return }
         recorderStatus = 7
         recorderState = 0
     }

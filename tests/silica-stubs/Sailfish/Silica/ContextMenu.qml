@@ -2,12 +2,20 @@ import QtQuick 2.0
 Item {
     id: menu
     default property alias contents: holder.data
+    property color backgroundColor
     property color highlightColor
+    property bool closeOnActivation: true
+    property bool active: false
     width: parent ? parent.width : 540
+    // Unfolds after `active`, as Silica's.
+    height: 0
     Item { id: holder; width: parent.width }
-    // Silica closes menu on MenuItem tap; other calls must ask. Nothing to
-    // close here, but call must resolve or handler stops at that line.
-    function close() {}
+    function close() {
+        active = false
+        height = 0
+        _parentMouseArea = null
+        _setHighlightedItem(null)
+    }
 
     // Finger, as Silica's ContextMenu (5.1) follows it. Moves reach the area pressed first:
     // `_parentMouseArea` while hold that opened menu lasts, else menu. Entry at finger's
@@ -27,21 +35,29 @@ Item {
         while (entry.parent !== holder) { entry = entry.parent }
         return entry
     }
-    function highlight(entry) {
+    function _setHighlightedItem(entry) {
         if (entry === _highlightedItem) { return }
         if (_highlightedItem) { _highlightedItem.down = false }
         _highlightedItem = entry
         if (entry) { entry.down = true }
     }
     /// `area` held since before menu opened.
-    function hold(area) { _parentMouseArea = area }
+    function hold(area) {
+        _parentMouseArea = area
+        unfold()
+    }
+    function unfold() {
+        active = true
+        height = holder.childrenRect.height
+    }
     /// Press on open menu, on `target` (entry, or cell within one).
     function press(target) {
+        unfold()
         _flickableMoved = false
         mouseX = menu.mapFromItem(target, target.width / 2, 0).x
         pressed = true
         var entry = entryOf(target)
-        highlight(entry.visible && entry.enabled ? entry : null)
+        _setHighlightedItem(entry.visible && entry.enabled ? entry : null)
     }
     /// Finger to middle of `target`.
     function moveTo(target) {
@@ -51,10 +67,10 @@ Item {
         // Order of Silica's handler and ours is not ours to pick: ours may come first.
         area.positionChanged({ x: at.x, y: at.y })
         var entry = entryOf(target)
-        if (!_flickableMoved) { highlight(entry.visible && entry.enabled ? entry : null) }
+        if (!_flickableMoved) { _setHighlightedItem(entry.visible && entry.enabled ? entry : null) }
     }
     /// Off every entry.
-    function leave() { highlight(null) }
+    function leave() { _setHighlightedItem(null) }
     function letGo() {
         pressed = false
         // Unheeded: entry under finger stays lit.
@@ -62,7 +78,8 @@ Item {
             _flickableMoved = false
         } else if (_highlightedItem) {
             _highlightedItem.clicked()
-            highlight(null)
+            // Closing after it; else entry stays lit unless it asks.
+            if (closeOnActivation) { close() }
         }
     }
     function tap(target) {

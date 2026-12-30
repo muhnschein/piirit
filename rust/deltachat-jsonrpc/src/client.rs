@@ -13,6 +13,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::error::{RpcError, SpawnError};
+use crate::log_line;
 use crate::protocol::{RequestEnvelope, ResponseEnvelope};
 
 /// Waiters by request id; `None` once transport gone, so later calls fail instead of waiting on
@@ -44,6 +45,13 @@ pub struct RpcClient {
     in_flight: AtomicUsize,
     /// Last request sent or line read.
     last_traffic: Arc<Mutex<Instant>>,
+}
+
+// No fields: requests under way carry what people wrote.
+impl std::fmt::Debug for RpcClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RpcClient").finish_non_exhaustive()
+    }
 }
 
 /// Counts one timed call in flight; drop (answer, timeout, cancel) ends it.
@@ -164,9 +172,8 @@ impl RpcClient {
     /// # Errors
     ///
     /// Same as [`RpcClient::spawn`].
-    // Async with no await: `Command::spawn` needs active reactor. Clippy 1.99 also flags
-    // `unused_async_trait_impl`; `unknown_lints` for pinned 1.94.1, which lacks it.
-    #[allow(unknown_lints, clippy::unused_async, clippy::unused_async_trait_impl)]
+    // Async with no await: `Command::spawn` needs active reactor.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn spawn_with_env<S, I, A, E, K, V>(
         program: S,
         args: I,
@@ -199,13 +206,13 @@ impl RpcClient {
         let (stdin_tx, stdin_rx) = mpsc::unbounded_channel::<String>();
         let writer_task = tokio::spawn(write_requests(stdin, stdin_rx));
 
-        let reader_pending = pending.clone();
+        let reader_pending = Arc::clone(&pending);
         let last_traffic = Arc::new(Mutex::new(Instant::now()));
-        let heard = last_traffic.clone();
+        let heard = Arc::clone(&last_traffic);
         let reader_task =
             tokio::spawn(async move { read_responses(stdout, &reader_pending, &heard).await });
 
-        let stderr_capture = stderr_tail.clone();
+        let stderr_capture = Arc::clone(&stderr_tail);
         tokio::spawn(async move { keep_stderr_tail(stderr, &stderr_capture).await });
 
         Ok(Self {
@@ -237,7 +244,7 @@ impl RpcClient {
         let limit = Duration::from_millis(CALL_TIMEOUT_MS.load(Ordering::SeqCst));
         let value = self.call_raw(method, &params, Some(limit)).await?;
         serde_json::from_value(value).map_err(|source| RpcError::Decode {
-            method: method.to_string(),
+            method: method.to_owned(),
             source,
         })
     }
@@ -279,7 +286,7 @@ impl RpcClient {
     {
         let value = self.call_raw(method, &params, None).await?;
         serde_json::from_value(value).map_err(|source| RpcError::Decode {
-            method: method.to_string(),
+            method: method.to_owned(),
             source,
         })
     }
@@ -291,7 +298,7 @@ impl RpcClient {
         timeout: Option<Duration>,
     ) -> Result<serde_json::Value, RpcError> {
         let params = serde_json::to_value(params).map_err(|source| RpcError::Encode {
-            method: method.to_string(),
+            method: method.to_owned(),
             source,
         })?;
         let _counted = timeout.map(|_| {
@@ -312,7 +319,7 @@ impl RpcClient {
             params,
         };
         let line = serde_json::to_string(&request).map_err(|source| RpcError::Encode {
-            method: method.to_string(),
+            method: method.to_owned(),
             source,
         })?;
 
@@ -327,10 +334,13 @@ impl RpcClient {
         let Ok(answer) = tokio::time::timeout(limit, rx).await else {
             // Nobody reads it now; drop sender.
             self.forget(id);
-            return Err(RpcError::Timeout {
-                method: method.to_string(),
+            let err = RpcError::Timeout {
+                method: method.to_owned(),
                 seconds: limit.as_secs(),
-            });
+            };
+            // Reader is told no method: log is only place.
+            log_line!("piirit: {err:#}");
+            return Err(err);
         };
         answer.unwrap_or(Err(RpcError::TransportClosed))
     }

@@ -43,7 +43,8 @@ workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 
 # Both --proto flags keep every hop on HTTPS.
-if ! curl -sSfL --proto '=https' --proto-redir '=https' "$url" -o "$workdir/maps.xdc"; then
+if ! curl -sSfL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors \
+    "$url" -o "$workdir/maps.xdc"; then
     echo "fetch-maps-xdc: FAIL could not fetch $url" >&2
     exit 1
 fi

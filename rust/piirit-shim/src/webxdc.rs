@@ -63,12 +63,12 @@ async fn fetch_info(rpc: &RpcClient, account_id: u32, message_id: u32) -> Result
         .await
         .map_err(|err| err.to_string())?;
     Ok(Info {
-        name: json::str_at(&answer, "name").to_string(),
-        icon: json::str_at(&answer, "icon").to_string(),
-        document: json::str_at(&answer, "document").to_string(),
-        summary: json::str_at(&answer, "summary").to_string(),
-        source_code_url: json::str_at(&answer, "sourceCodeUrl").to_string(),
-        self_addr: json::str_at(&answer, "selfAddr").to_string(),
+        name: json::str_at(&answer, "name").to_owned(),
+        icon: json::str_at(&answer, "icon").to_owned(),
+        document: json::str_at(&answer, "document").to_owned(),
+        summary: json::str_at(&answer, "summary").to_owned(),
+        source_code_url: json::str_at(&answer, "sourceCodeUrl").to_owned(),
+        self_addr: json::str_at(&answer, "selfAddr").to_owned(),
         // Absent in older core; 0 = no limit.
         send_update_interval: json::i64_at(&answer, "sendUpdateInterval")
             .try_into()
@@ -184,6 +184,9 @@ pub struct WebxdcApp {
     /// chat, but app's download button means phone; page asks reader. See
     /// `webxdc_host::HandedOver`.
     pub handed_over: qt_signal!(file_path: QString, text: QString),
+
+    /// App's update did not go out; app itself says nothing.
+    pub not_sent: qt_signal!(),
 
     /// Reload core's info.
     pub reload: qt_method!(fn(&mut self)),
@@ -308,6 +311,13 @@ impl WebxdcApp {
         });
         let to_chat: crate::webxdc_host::HandedOver =
             Arc::new(move |path, text| raise((path, text)));
+        let of_app: QPointer<Self> = QPointer::from(&*self);
+        let lost = queued_callback(move |()| {
+            if let Some(this) = of_app.as_pinned() {
+                this.borrow().not_sent();
+            }
+        });
+        let not_sent: crate::webxdc_host::NotSent = Arc::new(move || lost(()));
 
         let done = queued_callback(move |result: Result<(Host, Vec<String>), String>| {
             let Some(this) = ptr.as_pinned() else { return };
@@ -329,7 +339,7 @@ impl WebxdcApp {
         });
 
         runtime.spawn(async move {
-            done(host_for(&rpc, account_id, message_id, to_chat).await);
+            done(host_for(&rpc, account_id, message_id, to_chat, not_sent).await);
         });
     }
 
@@ -462,14 +472,14 @@ async fn download(rpc: &RpcClient, account_id: u32, url: &str) -> Result<String,
         .await
         .map_err(|err| err.to_string())?;
     let bytes = decode_base64(json::str_at(&answer, "blob"))
-        .ok_or_else(|| "the app came back as something unreadable".to_string())?;
+        .ok_or_else(|| "the app came back as something unreadable".to_owned())?;
     if bytes.is_empty() {
-        return Err("the app came back empty".to_string());
+        return Err("the app came back empty".to_owned());
     }
     let path = cache_file(&format!("{STORE_DIR}/{}", app_file_name(url)))?;
     tokio::fs::write(&path, bytes)
         .await
-        .map_err(|err| format!("cannot save the app: {err}"))?;
+        .map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -489,7 +499,7 @@ fn app_file_name(url: &str) -> String {
         .collect();
     let stem = name.strip_suffix(".xdc").unwrap_or(&name).trim_matches('.');
     if stem.is_empty() {
-        "app.xdc".to_string()
+        "app.xdc".to_owned()
     } else {
         format!("{stem}.xdc")
     }
@@ -501,6 +511,7 @@ async fn host_for(
     account_id: u32,
     message_id: u32,
     to_chat: crate::webxdc_host::HandedOver,
+    not_sent: crate::webxdc_host::NotSent,
 ) -> Result<(Host, Vec<String>), String> {
     let info = fetch_info(rpc, account_id, message_id).await?;
     // Name beside app's updates: profile name, else address.
@@ -533,6 +544,7 @@ async fn host_for(
             internet_access: info.internet_access,
         },
         to_chat,
+        not_sent,
     )?;
     Ok((host, stale))
 }

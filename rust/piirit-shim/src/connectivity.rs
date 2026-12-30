@@ -51,10 +51,10 @@ pub(crate) fn transport_reports(html: &str) -> Vec<TransportReport> {
     transport_blocks(html)
         .into_iter()
         .filter_map(|block| {
-            let domain = block_domain(block)?.to_string();
+            let domain = block_domain(block)?.to_owned();
             Some(TransportReport {
                 domain,
-                dot: dot_in(block).to_string(),
+                dot: dot_in(block).to_owned(),
                 status: status_in(block),
                 quota: quota_in(block),
             })
@@ -231,7 +231,7 @@ mod tests {
             quota_from_report(REPORT, "ada@nine.testrun.org"),
             Some(Quota {
                 percent: 67,
-                text: "1.34 GiB of 2 GiB used".to_string(),
+                text: "1.34 GiB of 2 GiB used".to_owned(),
                 used_bytes: 1_438_814_044,
                 limit_bytes: 2_147_483_648,
             })
@@ -258,7 +258,7 @@ mod tests {
             quota_from_report(TWO, "ada@chat.example.org"),
             Some(Quota {
                 percent: 2,
-                text: "12 MiB of 1 GiB used".to_string(),
+                text: "12 MiB of 1 GiB used".to_owned(),
                 used_bytes: 12_582_912,
                 limit_bytes: 1_073_741_824,
             })
@@ -307,15 +307,15 @@ mod tests {
             listed,
             vec![
                 (
-                    "nine.testrun.org".to_string(),
-                    "green".to_string(),
-                    "Connected".to_string(),
+                    "nine.testrun.org".to_owned(),
+                    "green".to_owned(),
+                    "Connected".to_owned(),
                     Some(67)
                 ),
                 (
-                    "chat.example.org".to_string(),
-                    "green".to_string(),
-                    "Connected".to_string(),
+                    "chat.example.org".to_owned(),
+                    "green".to_owned(),
+                    "Connected".to_owned(),
                     Some(2)
                 ),
             ]
@@ -326,7 +326,7 @@ mod tests {
                 .filter_map(|report| report.quota)
                 .map(|quota| quota.text)
                 .collect::<Vec<_>>(),
-            vec!["1.34 GiB of 2 GiB used".to_string()]
+            vec!["1.34 GiB of 2 GiB used".to_owned()]
         );
     }
 
@@ -341,9 +341,9 @@ mod tests {
         assert_eq!(
             transport_reports(report),
             vec![TransportReport {
-                domain: "example.invalid".to_string(),
-                dot: "red".to_string(),
-                status: "Error: No IMAP connection candidates provided".to_string(),
+                domain: "example.invalid".to_owned(),
+                dot: "red".to_owned(),
+                status: "Error: No IMAP connection candidates provided".to_owned(),
                 quota: None,
             }]
         );
@@ -365,8 +365,8 @@ mod tests {
         assert_eq!(
             listed,
             vec![
-                ("nine.testrun.org".to_string(), true),
-                ("chat.example.org".to_string(), false)
+                ("nine.testrun.org".to_owned(), true),
+                ("chat.example.org".to_owned(), false)
             ]
         );
         let undotted = REPORT.replace("<span class=\"dot green\"></span> ", "");
@@ -375,7 +375,7 @@ mod tests {
                 .into_iter()
                 .map(|report| (report.dot, report.status))
                 .collect::<Vec<_>>(),
-            vec![(String::new(), "Connected".to_string())]
+            vec![(String::new(), "Connected".to_owned())]
         );
         assert_eq!(
             transport_reports("<html><body><h3>Not connected</h3></body></html>"),
@@ -452,7 +452,7 @@ mod tests {
         );
         assert_eq!(
             quota_from_report(&report, "ada@nine.testrun.org").map(|quota| quota.text),
-            Some("Storage: 1.34 GiB of 2 GiB used & counting".to_string())
+            Some("Storage: 1.34 GiB of 2 GiB used & counting".to_owned())
         );
     }
 }

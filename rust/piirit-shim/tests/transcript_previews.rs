@@ -1,8 +1,7 @@
 //! Chat-list row of a voice message previews its done transcript, else core's words: switched on
-//! mid-load (stale read caught), off, on, and a new row written (re-read). Only voice rows re-read.
+//! mid-load (stale read caught), off, on, and once a run has ended (re-read). Only voice rows re-read.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -51,7 +50,7 @@ const PROBE_QML: &str = r"
 type Log = Rc<RefCell<Vec<(&'static str, String)>>>;
 
 /// Done transcript of voice message 13, written beside the app's own connection.
-fn done_row(file: &std::path::Path) {
+fn done_row(file: &std::path::Path, text: &str) {
     let store = store::Store::open(file).expect("open store");
     store
         .put(&store::Row {
@@ -62,9 +61,9 @@ fn done_row(file: &std::path::Path) {
             state: 3,
             language: "en".into(),
             model: "ggml-small-q5_1.bin".into(),
-            // Preview is one line.
-            text: "hello  there\nfriend".into(),
+            text: text.into(),
             error: String::new(),
+            words: String::new(),
             updated: 1_700_000_100,
         })
         .expect("row");
@@ -72,6 +71,7 @@ fn done_row(file: &std::path::Path) {
 
 const HELD: &str = "get_chatlist_items_by_entries";
 const SAID: &str = "1=last in 1|2=🎤 hello there friend";
+const AGAIN: &str = "1=last in 1|2=🎤 hello again";
 const CORE: &str = "1=last in 1|2=🎤 Voice message";
 
 #[test]
@@ -83,29 +83,27 @@ fn a_voice_row_previews_its_transcript_while_switched_on() {
     std::fs::create_dir_all(&speech).expect("create speech dir");
     std::fs::write(speech.join("ggml-small-q5_1.bin"), [0_u8; 16]).expect("place model");
     let file = speech.join("transcripts.sqlite");
-    done_row(&file);
+    // Preview is one line.
+    done_row(&file, "hello  there\nfriend");
     let hold = temp.join("hold");
     std::fs::write(&hold, HELD).expect("hold first load");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_VOICE_LAST", "1");
-        // Startup sweep keeps rows of listed profiles only.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_VOICE_LAST", "1");
+    // Startup sweep keeps rows of listed profiles only.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
@@ -113,16 +111,15 @@ fn a_voice_row_previews_its_transcript_while_switched_on() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let log: Log = Rc::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let report = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("report".into(), &[]))
+    let report = move || {
+        QString::from_qvariant(engine_handle.invoke_method("report".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
 
     let mut plan = common::Plan::default();
@@ -139,7 +136,7 @@ fn a_voice_row_previews_its_transcript_while_switched_on() {
         });
     }
     let mut step = |label: &'static str, want: &'static str, next: &'static str| {
-        let (log, file) = (log.clone(), file.clone());
+        let (log, file) = (Rc::clone(&log), file.clone());
         plan.until(1, 30, move |last| {
             let now = report();
             if !now.starts_with(want) && !last {
@@ -147,22 +144,22 @@ fn a_voice_row_previews_its_transcript_while_switched_on() {
             }
             log.borrow_mut().push((label, now));
             if next == "quit" {
-                unsafe { (*engine_ptr).quit() };
-            } else if next == "restore, off" {
-                done_row(&file);
-                act("off");
+                engine_handle.quit();
+            } else if next == "new words, tap" {
+                done_row(&file, "hello again");
+                act("tap");
             } else {
                 act(next);
             }
             true
         });
     };
-    // No engine here: tap ends failed, row replaced, list reads it again.
-    step("on during load", SAID, "tap");
-    // Off deletes the model: switch tested last, done row back first.
-    step("failed", "1=last in 1|2=🎤 Voice message#6", "restore, off");
+    // No engine here: tap ends failed, earlier transcript stays, list reads it again.
+    step("on during load", SAID, "new words, tap");
+    // Off deletes the model: switch tested last.
+    step("run ended", AGAIN, "off");
     step("off", CORE, "on");
-    step("on", SAID, "quit");
+    step("on", AGAIN, "quit");
     plan.run();
     engine.exec();
 
@@ -186,13 +183,13 @@ fn a_voice_row_previews_its_transcript_while_switched_on() {
     );
     assert_eq!(
         at("on").as_deref(),
-        Some(SAID),
+        Some(AGAIN),
         "switched on: transcript again\n{context}"
     );
     assert_eq!(
-        at("failed").as_deref(),
-        Some(CORE),
-        "new row without text: list reads it, core's words\n{context}"
+        at("run ended").as_deref(),
+        Some(AGAIN),
+        "run ended: list reads transcript again\n{context}"
     );
     // Chat 1's last message isn't voice: read once, at load.
     let chat_one = calls

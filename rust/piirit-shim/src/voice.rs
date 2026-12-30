@@ -12,6 +12,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
+use deltachat_jsonrpc::log_line;
 use mp3lame_encoder::{Bitrate, Builder, Encoder, FlushGap, Mode, MonoPcm, Quality, VbrMode};
 
 /// Recorder and MP3 rate: voice band, native MPEG-2, no resample.
@@ -90,7 +91,7 @@ impl WavFormat {
 
 /// Read WAV header off `bytes`. `Ok(None)`: too little yet; `Err`: not WAV.
 fn parse_header(bytes: &[u8]) -> Result<Option<WavFormat>, String> {
-    let not_wav = || "the recording is not a WAV file".to_string();
+    let not_wav = || "the recording is not a WAV file".to_owned();
     if bytes.len() < 12 {
         return Ok(None);
     }
@@ -234,7 +235,7 @@ fn lame(input_rate: u32, bits_per_second: u32) -> Result<Encoder, String> {
     let refused =
         |err: mp3lame_encoder::BuildError| format!("the MP3 encoder refused its settings: {err}");
     let mut builder =
-        Builder::new().ok_or_else(|| "the MP3 encoder could not be made".to_string())?;
+        Builder::new().ok_or_else(|| "the MP3 encoder could not be made".to_owned())?;
     builder.set_num_channels(1).map_err(refused)?;
     builder.set_sample_rate(input_rate).map_err(refused)?;
     builder
@@ -314,7 +315,7 @@ impl Stream {
 
 /// Write error text.
 fn write_failed(err: std::io::Error) -> String {
-    format!("the voice message could not be written: {err}")
+    crate::reasons::not_saved(&err).to_owned()
 }
 
 /// Read error text.
@@ -498,7 +499,7 @@ impl Transcoder {
 fn remove_scratch(path: &Path) {
     match std::fs::remove_file(path) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            eprintln!("piirit: cannot remove {}: {err}", path.display());
+            log_line!("piirit: cannot remove {}: {err}", path.display());
         }
         _ => {}
     }
@@ -536,6 +537,8 @@ fn final_data_len(wav: &mut File, format: &WavFormat) -> Result<Option<u64>, Str
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use std::io::Write;
     use std::path::{Path, PathBuf};
 
@@ -605,7 +608,7 @@ mod tests {
     /// Test scratch dir.
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("piirit-voice-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).expect("make the scratch directory");
         dir
     }
@@ -798,7 +801,7 @@ mod tests {
                 bytes.len(),
                 found.len() * 72 * kbps as usize * 1000 / 16_000
             );
-            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::remove_dir_all(&dir).ok();
         }
     }
 
@@ -822,7 +825,7 @@ mod tests {
         );
         let size = std::fs::metadata(&mp3).unwrap().len();
         assert!(size <= limit, "{size} bytes against a limit of {limit}");
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -839,7 +842,7 @@ mod tests {
         assert_eq!(transcoder.limit_ms(), 1000);
         append(&wav, &tone(SAMPLE_RATE, 2000));
         assert_eq!(transcoder.finish().unwrap(), Some(u64::from(SAMPLE_RATE)));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -860,7 +863,7 @@ mod tests {
         drop(file);
         append(&wav, b"LIST\x08\0\0\0INFOjunk");
         assert_eq!(transcoder.finish().unwrap(), Some(u64::from(SAMPLE_RATE)));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -888,7 +891,7 @@ mod tests {
             transcoder.finish().unwrap(),
             Some(u64::from(SAMPLE_RATE) / 2)
         );
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -905,7 +908,7 @@ mod tests {
             found.iter().all(|frame| *frame == (32, SAMPLE_RATE, true)),
             "{found:?}"
         );
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -939,6 +942,6 @@ mod tests {
         transcoder.pump().unwrap();
         transcoder.discard();
         assert!(!mp3.exists() && !wav.exists());
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

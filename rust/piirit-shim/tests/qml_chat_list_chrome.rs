@@ -2,8 +2,7 @@
 //! map, QR, new (chat, group, channel). Row menu: mark read or unread, never both. Hiding profiles
 //! with one profile would remove the only route to making one.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -92,16 +91,13 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
     let temp = std::env::temp_dir().join(format!("piirit-chrome-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -120,13 +116,13 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -142,13 +138,13 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "ordinary",
             call!(
@@ -160,7 +156,7 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("profiles", get!("profilesMenuItem", "visible"));
         record!("settings", get!("settingsMenuItem", "visible"));
         record!("new", get!("newMenuItem", "visible"));
@@ -180,17 +176,18 @@ fn the_list_offers_profiles_and_hides_a_search_with_nothing_to_search() {
     });
 
     // Map: core readies app, page follows.
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = call!("navigation").contains("WebxdcPage");
         if done || last {
             record!("map-opens", call!("navigation"));
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

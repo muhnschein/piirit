@@ -1,8 +1,7 @@
 //! Ambience band behind a page's top block: hard-edged, from page's top to block's last line
 //! plus header-to-picture gap (same gap above picture and below last line), none if unset.
 
-// Qt harness: see qml_components.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -30,10 +29,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_band_leaves_the_same_gap_below_the_block_as_above_the_picture() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),

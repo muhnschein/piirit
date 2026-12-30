@@ -3,8 +3,7 @@
 //! Page loaded from QML tree copy with `EnterKey` taken out; see
 //! `common::qml_tree_without_enter_key`. Steps wait on what they need, not on time.
 
-// Qt harness: see qml_chat_info_attached.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -81,19 +80,16 @@ fn a_location_row_opens_the_chats_map_where_it_points() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -111,14 +107,14 @@ fn a_location_row_opens_the_chats_map_where_it_points() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
             QString::from_qvariant(
-                (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]),
+                engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]),
             )
             .map(|value| value.to_string())
             .unwrap_or_default()
@@ -127,44 +123,42 @@ fn a_location_row_opens_the_chats_map_where_it_points() {
 
     let mut plan = common::Plan::default();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = call!("ready") == "true";
         if done || last {
-            (*steps_ptr).push((
-                "load".to_string(),
-                call!("load", QString::from(url.clone())),
-            ));
+            steps_handle.push(("load".to_owned(), call!("load", QString::from(url.clone()))));
             // Location streaming off (experimental, as in Delta Chat), then on.
-            (*steps_ptr).push(("gates-off".to_string(), call!("gates")));
+            steps_handle.push(("gates-off".to_owned(), call!("gates")));
             call!("setLocations", true);
-            (*steps_ptr).push(("gates-on".to_string(), call!("gates")));
+            steps_handle.push(("gates-on".to_owned(), call!("gates")));
             // Ada's one-off point.
-            (*steps_ptr).push(("tap-point".to_string(), call!("tap", 30, 10)));
+            steps_handle.push(("tap-point".to_owned(), call!("tap", 30, 10)));
         }
         done
     });
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = call!("pushes").contains("WebxdcPage");
         if done || last {
-            (*steps_ptr).push(("point".to_string(), call!("pushes")));
+            steps_handle.push(("point".to_owned(), call!("pushes")));
             // Her live sharing's start notice.
-            (*steps_ptr).push(("tap-notice".to_string(), call!("tap", 31, 10)));
+            steps_handle.push(("tap-notice".to_owned(), call!("tap", 31, 10)));
         }
         done
     });
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let done = call!("pushes").matches("WebxdcPage").count() == 2;
         if done || last {
-            (*steps_ptr).push(("notice".to_string(), call!("pushes")));
-            (*engine_ptr).quit();
+            steps_handle.push(("notice".to_owned(), call!("pushes")));
+            engine_handle.quit();
         }
         done
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
     assert_eq!(
         value("load"),

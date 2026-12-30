@@ -5,8 +5,7 @@
 //! Here: write held by gate file, page reopened meanwhile, gate lifted; text must be back. Then
 //! the other way: field emptied while a write is held; the older write must not land last.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -74,18 +73,15 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
     let gate = temp.join("draft-gate");
     std::fs::write(&gate, b"").expect("drop the gate file");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_DRAFT_GATE", &gate);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_DRAFT_GATE", &gate);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -97,9 +93,9 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let page = common::page_url_in(&tree, "ConversationPage.qml");
     let reopen = page.clone();
     let asked = journal.clone();
@@ -112,7 +108,7 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -130,39 +126,39 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("open", call!("open", QString::from(page.clone()), 1, 1)));
+    plan.after(1, move || {
+        steps_handle.push(("open", call!("open", QString::from(page.clone()), 1, 1)));
     });
     // Leave and reopen in one turn: fastest a reader could be.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("typed", call!("type", QString::from(DRAFT))));
-        (*steps_ptr).push(("left", call!("leave")));
-        (*steps_ptr).push(("reopen", call!("open", QString::from(reopen.clone()), 1, 1)));
+    plan.after(1, move || {
+        steps_handle.push(("typed", call!("type", QString::from(DRAFT))));
+        steps_handle.push(("left", call!("leave")));
+        steps_handle.push(("reopen", call!("open", QString::from(reopen.clone()), 1, 1)));
     });
     // Write reached core and is held there.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if count(&asked, "misc_set_draft") == 0 && !last {
             return false;
         }
-        (*steps_ptr).push(("writes", count(&asked, "misc_set_draft").to_string()));
+        steps_handle.push(("writes", count(&asked, "misc_set_draft").to_string()));
         true
     });
     // A read not waiting for the write would be answered (empty) by now.
-    plan.after_busy(1, move || unsafe {
-        (*steps_ptr).push(("early-reads", count(&early, "get_draft").to_string()));
-        (*steps_ptr).push(("held", call!("typed")));
+    plan.after_busy(1, move || {
+        steps_handle.push(("early-reads", count(&early, "get_draft").to_string()));
+        steps_handle.push(("held", call!("typed")));
         std::fs::remove_file(&lifted).expect("lift the gate");
     });
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let back = call!("typed");
         if back != DRAFT && !last {
             return false;
         }
-        (*steps_ptr).push(("back", back));
+        steps_handle.push(("back", back));
         true
     });
     // Other words written (held), then field emptied: two calls, core free to answer second first.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         std::fs::write(&dropped, b"").expect("drop the gate file again");
         call!("type", QString::from("something else"));
         call!("leave");
@@ -176,16 +172,17 @@ fn a_chat_reopened_before_its_draft_is_written_still_shows_it() {
     plan.after_busy(1, move || {
         std::fs::remove_file(&lifted_again).expect("lift the gate again");
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("again", call!("open", QString::from(again.clone()), 1, 1)));
+    plan.after(1, move || {
+        steps_handle.push(("again", call!("open", QString::from(again.clone()), 1, 1)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("emptied", call!("typed")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("emptied", call!("typed")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

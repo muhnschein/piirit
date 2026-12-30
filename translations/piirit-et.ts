@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Kontakte pole veel</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Keegi ei sobi</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1. Üle %2 võib saatmine ebaõnnestuda.</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Häälsõnum</translation>
     </message>
 </context>
 <context>
@@ -503,6 +499,16 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Incoming video call</source>
         <translation>Saabuv videokõne</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Kaamera pole saadaval.</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Mikrofon pole saadaval. Palun helista uuesti.</translation>
     </message>
 </context>
 <context>
@@ -797,6 +803,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Teavitused</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Lahku ja kustuta</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -989,26 +1000,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Vasta</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopeeri</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Edasta</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Saada uuesti</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Laadi alla</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Kustutan</translation>
@@ -1017,29 +1008,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Uued sõnumid</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Ava</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>Muuda</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>Kopeeri transkriptsioon</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>Transkribeeri</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Näita vestluses</translation>
     </message>
 </context>
 <context>
@@ -1086,6 +1054,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Algset sõnumit ei leidu</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kanal</translation>
     </message>
 </context>
 <context>
@@ -1314,6 +1287,48 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>See ei ole kutsekood ega kutselink.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Mõnda inimest ei õnnestunud lisada.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Faili ei õnnestunud salvestada.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Faili ei õnnestunud salvestada, sest salvestusruum on täis.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit ei ole valmis. Palun proovi uuesti või taaskäivita Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Vastust ei tulnud. Palun kontrolli enne uuesti proovimist, kas see õnnestus.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Midagi ei salvestatud.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Salvestusruum on täis.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Serveriga ei õnnestunud ühendust luua. Palun kontrolli oma internetiühendust.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1373,6 +1388,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>See telefon ei saa seda videot näidata.</translation>
     </message>
 </context>
 <context>
@@ -1435,6 +1455,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Settings</source>
         <translation>Seaded</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Lahku kanalist</translation>
     </message>
 </context>
 <context>
@@ -1510,6 +1535,31 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Kas soovid liituda grupiga „%1“?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kas soovid liituda kanaliga „%1“?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Kas soovid vestelda kasutajaga %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>See on sinu enda kutselink.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1527,6 +1577,15 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Kas lahkuda rühmast %1? Ainult liige saab su tagasi lisada.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Lahku kanalist</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Kas lahkuda kanalist %1? Uuesti liitumiseks on vaja selle kutset.</translation>
     </message>
 </context>
 <context>
@@ -1890,6 +1949,10 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Kontakti lisamiseks kasuta vestluste loendis valikut „QR-kood“.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Keegi ei sobi</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -1988,6 +2051,16 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Nime näevad kõik kanalis</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Grupp loodi, aga lisada ei õnnestunud: %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Pilti ei õnnestunud määrata.</translation>
     </message>
 </context>
 <context>
@@ -2280,6 +2353,10 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Skanni, et liituda grupiga „%1“</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>See on sinu enda kutselink.</translation>
     </message>
 </context>
 <context>
@@ -2578,6 +2655,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>Transferring…</source>
         <translation>Teisaldan…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Kui teises seadmes töötab Piirit, ava „Profiilid“, hoia sõrme profiilil ja puuduta „Lisa teine seade“.</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2811,9 +2893,9 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <translation>Näita Markdowni vormindust</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Vormindab sõnumites *paksu*, _kaldkirja_ ja `koodi`.</translation>
+        <translation>Vormindab sõnumites **paksu**, _kaldkirja_ ja `koodi`.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3480,7 +3562,7 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
     <message>
         <source>Establishing connection, please wait…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_wait&quot;.</extracomment>
-        <translation>Panen aluse läbivale krüptimisele…</translation>
+        <translation>Loon ühendust, palun oota…</translation>
     </message>
     <message>
         <source>❤️ Seems you&apos;re enjoying Delta Chat!
@@ -3551,7 +3633,7 @@ Ootan vastust kasutaja %2$s seadmest…</translation>
     <message>
         <source>The attachment contains anonymous usage statistics, which helps us improve Delta Chat. See https://delta.chat/help#statssending for more information. Thank you!</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;stats_msg_body&quot;.</extracomment>
-        <translation>Selles manuses leidub anonüümne statistika rakenduse kasutuse kohta ja see aitab meil Delta Chatti paremaks muuta. Suur tänu!</translation>
+        <translation>Selles manuses leidub anonüümne statistika rakenduse kasutuse kohta ja see aitab meil Delta Chatti paremaks muuta. Lisateavet leiad aadressilt https://delta.chat/help#statssending. Suur tänu!</translation>
     </message>
     <message>
         <source>Proxy Enabled</source>
@@ -3622,6 +3704,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loetavaks. Krüpteerimata e-kirjade saatmiseks ja vastuvõtmiseks kasuta tavalist e-posti rakendust.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Asukoha jagamine reaalajas on sisse lülitatud.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Asukoha jagamine reaalajas on välja lülitatud.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3659,6 +3751,16 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Aku laetus peab olema vähemalt 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Transkribeeri valitud keeles</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Transkribeeri (%1)</translation>
     </message>
 </context>
 <context>
@@ -3747,26 +3849,14 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Salvestan %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Häälsõnum</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>See häälsõnum transkribeeritakse telefoni laadimise ajal.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Transkribeerimine on peatatud, kuni energiasäästurežiim on sees.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Ootab teiste häälsõnumite transkribeerimist.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Kõnemudeli allalaadimine… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3787,16 +3877,8 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Transkribeeri</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Transkribeeri kohe</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>Transkribeeri ikkagi</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3808,8 +3890,23 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <translation>Näita kõike</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Aku laetus peab olema vähemalt 50%.</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Transkribeerimine…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Kõnemudelit ei õnnestunud alla laadida.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Ootel…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Kõnemudeli allalaadimine… %1%</translation>
     </message>
 </context>
 <context>
@@ -3827,6 +3924,11 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit ei suutnud selle rakenduse internetiühendust blokeerida.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Rakendus ei suutnud sinu viimast muudatust saata.</translation>
     </message>
 </context>
 <context>
@@ -3855,6 +3957,18 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     <message>
         <source>Set up your profile</source>
         <translation>Seadista oma profiil</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit on uuendatud</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Taaskäivita Piirit.</translation>
     </message>
 </context>
 </TS>

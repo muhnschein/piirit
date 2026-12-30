@@ -217,6 +217,10 @@
         <source>No contacts yet</source>
         <translation>Chưa có liên hệ nào</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Không ai khớp</translation>
+    </message>
 </context>
 <context>
     <name>AttachmentBar</name>
@@ -264,14 +268,6 @@
         <source>%1. Over %2, sending may fail.</source>
         <extracomment>Under the name of a picked file bigger than Delta Chat recommends. It is still sent. %1 is its size and %2 the recommended largest, such as &quot;24 MB&quot;.</extracomment>
         <translation>%1. Trên %2, có thể gửi không thành công.</translation>
-    </message>
-</context>
-<context>
-    <name>AttachmentPreview</name>
-    <message>
-        <source>Voice message</source>
-        <extracomment>A recorded voice message, which has no useful file name.</extracomment>
-        <translation>Tin nhắn thoại</translation>
     </message>
 </context>
 <context>
@@ -373,11 +369,15 @@
 Direct messages or groups created by blocked contacts will not show up.
 
 Other groups with blocked contacts will still show their messages.</source>
-        <translation>Chặn liên hệ này? Bạn sẽ không còn nhận được tin nhắn từ họ nữa.</translation>
+        <translation>Chặn liên hệ này?
+
+Tin nhắn trực tiếp hoặc nhóm do liên hệ bị chặn tạo sẽ không hiển thị.
+
+Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn của họ.</translation>
     </message>
     <message>
         <source>Unblock this contact?</source>
-        <translation>Bỏ chặn liên hệ này? Sau đó bạn sẽ có thể nhận tin nhắn từ họ.</translation>
+        <translation>Bỏ chặn liên hệ này?</translation>
     </message>
 </context>
 <context>
@@ -498,6 +498,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming video call</source>
         <translation>Cuộc gọi video đến</translation>
+    </message>
+    <message>
+        <source>Camera unavailable.</source>
+        <extracomment>Delta Chat&apos;s &quot;chat_camera_unavailable&quot;. On the call screen, when the camera does not start.</extracomment>
+        <translation>Máy ảnh không có sẵn.</translation>
+    </message>
+    <message>
+        <source>Microphone unavailable. Please call again.</source>
+        <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
+        <translation>Micrô không có sẵn. Vui lòng thực hiện lại cuộc gọi.</translation>
     </message>
 </context>
 <context>
@@ -791,6 +801,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Row menu in the chat list: opens the chat&apos;s notifications page (on, or muted for how long). Delta Chat&apos;s &quot;Notifications&quot;.</extracomment>
         <translation>Thông báo</translation>
     </message>
+    <message>
+        <source>Leave and delete</source>
+        <extracomment>Row menu in the chat list, on a group or channel the reader is in: leaves it, then deletes it from this device.</extracomment>
+        <translation>Rời và xóa</translation>
+    </message>
 </context>
 <context>
     <name>ChatMediaView</name>
@@ -981,26 +996,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Trả lời</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Sao chép</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Chuyển tiếp</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Gửi lại</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Tải xuống</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Đang xóa</translation>
@@ -1009,29 +1004,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>New messages</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Tin nhắn mới</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Mở</translation>
-    </message>
-    <message>
-        <source>Edit</source>
-        <translation>Sửa</translation>
-    </message>
-    <message>
-        <source>Copy transcript</source>
-        <extracomment>Copies the text a voice message was turned into.</extracomment>
-        <translation>Sao chép bản chép lời</translation>
-    </message>
-    <message>
-        <source>Transcribe</source>
-        <extracomment>Turns a voice message into text on the phone.</extracomment>
-        <translation>Chép lời</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Hiện trong cuộc trò chuyện</translation>
     </message>
 </context>
 <context>
@@ -1077,6 +1049,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Original message not found</source>
         <extracomment>Shown when a reply&apos;s quoted message was tapped but is no longer there.</extracomment>
         <translation>Không tìm thấy tin nhắn gốc</translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <extracomment>Under the name of a channel the reader follows.</extracomment>
+        <translation>Kênh</translation>
     </message>
 </context>
 <context>
@@ -1304,6 +1281,48 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>Errors</name>
+    <message>
+        <source>This is not an invite code or invite link.</source>
+        <extracomment>Shown after scanning a QR code or opening a link that leads to no contact, group or channel.</extracomment>
+        <translation>Đây không phải là mã mời hay liên kết mời.</translation>
+    </message>
+    <message>
+        <source>Some people could not be added.</source>
+        <translation>Không thể thêm một số người.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved.</source>
+        <translation>Không thể lưu tệp.</translation>
+    </message>
+    <message>
+        <source>The file could not be saved because the storage is full.</source>
+        <translation>Không thể lưu tệp vì bộ nhớ đã đầy.</translation>
+    </message>
+    <message>
+        <source>Piirit is not ready. Please try again, or restart Piirit.</source>
+        <translation>Piirit chưa sẵn sàng. Vui lòng thử lại hoặc khởi động lại Piirit.</translation>
+    </message>
+    <message>
+        <source>There was no answer. Please check whether it worked before you try again.</source>
+        <extracomment>Shown when something the reader asked for, such as sending a message, got no answer from the core of the app. It may still have worked.</extracomment>
+        <translation>Không có phản hồi. Vui lòng kiểm tra xem đã thành công chưa trước khi thử lại.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Không ghi được gì.</translation>
+    </message>
+    <message>
+        <source>The storage is full.</source>
+        <translation>Bộ nhớ đã đầy.</translation>
+    </message>
+    <message>
+        <source>The server could not be reached. Please check your internet connection.</source>
+        <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
+        <translation>Không kết nối được với máy chủ. Vui lòng kiểm tra kết nối internet của bạn.</translation>
+    </message>
+</context>
+<context>
     <name>ExistingProfilePage</name>
     <message>
         <source>Where is your profile now?</source>
@@ -1362,6 +1381,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>%1, %2</source>
         <extracomment>Top line of the full-screen viewer: who sent the picture or video, then the day, such as &quot;Ada Lovelace, 15/11/2023&quot;.</extracomment>
         <translation>%1, %2</translation>
+    </message>
+    <message>
+        <source>This phone cannot show this video.</source>
+        <extracomment>Shown over a video that was tapped to play, when the phone has no decoder for its format or the file is damaged. Its sound may still play.</extracomment>
+        <translation>Điện thoại này không thể hiển thị video này.</translation>
     </message>
 </context>
 <context>
@@ -1423,6 +1447,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Settings</source>
         <translation>Cài đặt</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <extracomment>Pulley on the page of a channel the reader follows.</extracomment>
+        <translation>Rời kênh</translation>
     </message>
 </context>
 <context>
@@ -1498,6 +1527,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>InviteDialog</name>
+    <message>
+        <source>Do you want to join the group &quot;%1&quot;?</source>
+        <extracomment>%1 is the group&apos;s name.</extracomment>
+        <translation>Bạn có muốn tham gia nhóm “%1” không?</translation>
+    </message>
+    <message>
+        <source>Do you want to join the channel &quot;%1&quot;?</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Bạn có muốn tham gia kênh “%1” không?</translation>
+    </message>
+    <message>
+        <source>Chat with %1?</source>
+        <extracomment>%1 is a contact&apos;s name.</extracomment>
+        <translation>Trò chuyện với %1?</translation>
+    </message>
+</context>
+<context>
+    <name>InviteFollower</name>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Đây là liên kết mời của chính bạn.</translation>
+    </message>
+</context>
+<context>
     <name>LeaveGroupDialog</name>
     <message>
         <source>Leave group</source>
@@ -1515,6 +1569,15 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Leave %1? Only a member can add you back.</source>
         <extracomment>%1 is the group&apos;s name.</extracomment>
         <translation>Rời %1? Chỉ thành viên mới thêm bạn lại được.</translation>
+    </message>
+    <message>
+        <source>Leave channel</source>
+        <translation>Rời kênh</translation>
+    </message>
+    <message>
+        <source>Leave %1? You need its invite to join again.</source>
+        <extracomment>%1 is the channel&apos;s name.</extracomment>
+        <translation>Rời %1? Bạn cần lời mời của kênh để tham gia lại.</translation>
     </message>
 </context>
 <context>
@@ -1874,6 +1937,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Use &quot;QR code&quot; in the chat list to add a contact.</source>
         <translation>Dùng &quot;Mã QR&quot; trong danh sách trò chuyện để thêm một liên hệ.</translation>
     </message>
+    <message>
+        <source>Nobody matches</source>
+        <translation>Không ai khớp</translation>
+    </message>
 </context>
 <context>
     <name>NewDialog</name>
@@ -1971,6 +2038,16 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Everyone in the channel sees the name</source>
         <translation>Mọi người trong kênh đều thấy tên</translation>
+    </message>
+    <message>
+        <source>The group was created without %1.</source>
+        <extracomment>Over a new group&apos;s messages. %1 is the names of the people the core refused to add.</extracomment>
+        <translation>Nhóm đã được tạo mà không có %1.</translation>
+    </message>
+    <message>
+        <source>The picture could not be set.</source>
+        <extracomment>Over a new group&apos;s or channel&apos;s messages: the core refused the chosen picture.</extracomment>
+        <translation>Không thể đặt ảnh.</translation>
     </message>
 </context>
 <context>
@@ -2262,6 +2339,10 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Scan to join group &quot;%1&quot;</source>
         <extracomment>Delta Chat&apos;s &quot;qrshow_join_group_hint&quot;. %1 is the group&apos;s name.</extracomment>
         <translation>Quét để tham gia nhóm “%1”</translation>
+    </message>
+    <message>
+        <source>This is your own invite link.</source>
+        <translation>Đây là liên kết mời của chính bạn.</translation>
     </message>
 </context>
 <context>
@@ -2560,6 +2641,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Transferring…</source>
         <translation>Đang chuyển…</translation>
     </message>
+    <message>
+        <source>If the other device runs Piirit, go to Profiles, press and hold the profile and tap &quot;Add a second device&quot;.</source>
+        <extracomment>Follows &quot;On the other device, go to Settings ...&quot;, which is the way in Delta Chat. Names Piirit&apos;s own page and menu entry.</extracomment>
+        <translation>Nếu thiết bị kia chạy Piirit, vào Hồ sơ, nhấn giữ hồ sơ rồi chạm &quot;Thêm thiết bị thứ hai&quot;.</translation>
+    </message>
 </context>
 <context>
     <name>ScanView</name>
@@ -2793,9 +2879,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Hiển thị định dạng Markdown</translation>
     </message>
     <message>
-        <source>Formats *bold*, _italic_ and `code` in messages.</source>
+        <source>Formats **bold**, _italic_ and `code` in messages.</source>
         <extracomment>Under &quot;Show Markdown formatting&quot;. The marks stay as typed: they are what a sender writes.</extracomment>
-        <translation>Định dạng *đậm*, _nghiêng_ và `mã` trong tin nhắn.</translation>
+        <translation>Định dạng **đậm**, _nghiêng_ và `mã` trong tin nhắn.</translation>
     </message>
     <message>
         <source>On this phone</source>
@@ -3211,7 +3297,7 @@ Waiting for the device of %2$s to reply…</source>
     <message>
         <source>%1$s replied, waiting for being added to the group…</source>
         <extracomment>Written by the core: Delta Chat&apos;s &quot;secure_join_replies&quot;.</extracomment>
-        <translation>%1$s đã trả lời, đang chờ được thêm vào nhóm…</translation>
+        <translation>%1$s đã trả lời, đang chờ bạn được thêm vào nhóm…</translation>
     </message>
     <message>
         <source>Scan to chat with %1$s</source>
@@ -3603,6 +3689,16 @@ If you were using unencrypted chats in the past, they are not lost and remain re
 
 Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chúng không bị mất và vẫn đọc được. Để tiếp tục gửi và nhận email không mã hóa trong tương lai, hãy dùng một ứng dụng email thông thường.</translation>
     </message>
+    <message>
+        <source>Location streaming enabled.</source>
+        <extracomment>Written by the core when you start sharing your live location in a chat.</extracomment>
+        <translation>Đã bật tính năng truyền phát vị trí.</translation>
+    </message>
+    <message>
+        <source>Location streaming disabled.</source>
+        <extracomment>Written by the core when sharing your live location in a chat ends.</extracomment>
+        <translation>Đã tắt tính năng truyền phát vị trí.</translation>
+    </message>
 </context>
 <context>
     <name>Transcription</name>
@@ -3640,6 +3736,16 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>The battery level must be at least 50%.</source>
         <translation>Mức pin phải đạt ít nhất 50%.</translation>
+    </message>
+    <message>
+        <source>Transcribe in a selected language</source>
+        <extracomment>Button and menu entry on a voice message, when three or more languages are selected: it is transcribed as spoken in one of them.</extracomment>
+        <translation>Chép lời bằng một ngôn ngữ đã chọn</translation>
+    </message>
+    <message>
+        <source>Transcribe in %1</source>
+        <extracomment>Button and menu entry on a voice message. %1 is a language&apos;s own name, such as &quot;Svenska&quot;, or two of them: &quot;Svenska, English&quot;.</extracomment>
+        <translation>Chép lời (%1)</translation>
     </message>
 </context>
 <context>
@@ -3728,26 +3834,14 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <extracomment>Shown while a voice message records. %1 is the time so far, such as &quot;0:07&quot;.</extracomment>
         <translation>Đang ghi âm %1</translation>
     </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>A recorded voice message that waits to be sent; its length follows.</extracomment>
+        <translation>Tin nhắn thoại</translation>
+    </message>
 </context>
 <context>
     <name>VoiceTranscript</name>
-    <message>
-        <source>This voice message is transcribed when the phone is charging.</source>
-        <translation>Tin nhắn thoại này sẽ được chép lời khi điện thoại đang sạc.</translation>
-    </message>
-    <message>
-        <source>Transcription is paused while battery saving mode is on.</source>
-        <translation>Việc chép lời tạm dừng khi chế độ tiết kiệm pin đang bật.</translation>
-    </message>
-    <message>
-        <source>Waiting for other voice messages to be transcribed.</source>
-        <translation>Đang chờ chép lời các tin nhắn thoại khác.</translation>
-    </message>
-    <message>
-        <source>Downloading the speech model… %1%</source>
-        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
-        <translation>Đang tải mô hình giọng nói… %1%</translation>
-    </message>
     <message>
         <source>Transcribing… %1%</source>
         <extracomment>%1 is how much of the voice message is transcribed, as a percentage.</extracomment>
@@ -3756,7 +3850,7 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>This voice message seems to be in %1, which is not selected.</source>
         <extracomment>%1 is a language&apos;s own name, such as &quot;Svenska&quot;.</extracomment>
-        <translation>Tin nhắn thoại này có vẻ là tiếng %1, ngôn ngữ chưa được chọn.</translation>
+        <translation>Ngôn ngữ của tin nhắn thoại này có vẻ là %1, chưa được chọn.</translation>
     </message>
     <message>
         <source>No speech was found in this voice message.</source>
@@ -3768,16 +3862,8 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     </message>
     <message>
         <source>Transcribe</source>
-        <extracomment>Button on a voice message: turns it into text on the phone.</extracomment>
+        <extracomment>Below a voice message: turns it into text on the phone.</extracomment>
         <translation>Chép lời</translation>
-    </message>
-    <message>
-        <source>Transcribe now</source>
-        <translation>Chép lời ngay</translation>
-    </message>
-    <message>
-        <source>Transcribe anyway</source>
-        <translation>Vẫn chép lời</translation>
     </message>
     <message>
         <source>Try again</source>
@@ -3789,8 +3875,23 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <translation>Hiện tất cả</translation>
     </message>
     <message>
-        <source>The battery level must be at least 50%.</source>
-        <translation>Mức pin phải đạt ít nhất 50%.</translation>
+        <source>Transcribing…</source>
+        <extracomment>Under a voice message while the phone turns it into text.</extracomment>
+        <translation>Đang chép lời…</translation>
+    </message>
+    <message>
+        <source>The speech model could not be downloaded.</source>
+        <translation>Không thể tải mô hình giọng nói.</translation>
+    </message>
+    <message>
+        <source>Waiting…</source>
+        <extracomment>Below a voice message that is transcribed later; a tap takes it back.</extracomment>
+        <translation>Đang chờ…</translation>
+    </message>
+    <message>
+        <source>Downloading the speech model… %1%</source>
+        <extracomment>%1 is a percentage of the speech model downloaded so far.</extracomment>
+        <translation>Đang tải mô hình giọng nói… %1%</translation>
     </message>
 </context>
 <context>
@@ -3808,6 +3909,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
         <source>Piirit could not block this app&apos;s internet access.</source>
         <extracomment>Shown instead of a webxdc app that Piirit could not cut off from the internet.</extracomment>
         <translation>Piirit không thể chặn quyền truy cập internet của ứng dụng này.</translation>
+    </message>
+    <message>
+        <source>The app could not send your last change.</source>
+        <extracomment>Shown over a webxdc app, a small app sent in a chat, when something the user did in it did not reach the chat.</extracomment>
+        <translation>Ứng dụng không thể gửi thay đổi gần nhất của bạn.</translation>
     </message>
 </context>
 <context>
@@ -3836,6 +3942,18 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>Set up your profile</source>
         <translation>Thiết lập hồ sơ của bạn</translation>
+    </message>
+</context>
+<context>
+    <name>piirit</name>
+    <message>
+        <source>Piirit was updated</source>
+        <extracomment>Shown when a new version was installed while the app was open.</extracomment>
+        <translation>Piirit đã được cập nhật</translation>
+    </message>
+    <message>
+        <source>Restart Piirit.</source>
+        <translation>Hãy khởi động lại Piirit.</translation>
     </message>
 </context>
 </TS>

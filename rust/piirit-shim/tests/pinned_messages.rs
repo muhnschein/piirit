@@ -6,8 +6,7 @@
 //! older and wraps, unpinned or deleted one leaves bar, last one gone empties it. Other end's
 //! pins arrive as events only: fake core takes them from a file (`PIIRIT_FAKE_PEER_PINS`).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -162,19 +161,16 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let peer = temp.join("peer-pins");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
-        std::env::set_var("PIIRIT_FAKE_PEER_PINS", &peer);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "30");
+    std::env::set_var("PIIRIT_FAKE_PEER_PINS", &peer);
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -182,20 +178,20 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let mut steps = String::new();
-    let steps_ptr: *mut String = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
+    let steps = common::Shared::cell(String::new());
+    let steps_handle = steps.handle();
     let staged = temp.join("peer-pins.new");
 
     let mut plan = common::Plan::default();
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
-    plan.until(1, 60, move |last| unsafe {
+    plan.until(1, 60, move |last| {
         let ask = |method: &str| {
-            QString::from_qvariant((*engine_ptr).invoke_method(method.into(), &[]))
+            QString::from_qvariant(engine_handle.invoke_method(method.into(), &[]))
                 .map(|value| value.to_string())
                 .unwrap_or_default()
         };
@@ -208,13 +204,14 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
         if ask("isFinished") != "true" && !last {
             return false;
         }
-        *steps_ptr = ask("stepsJson");
-        (*engine_ptr).quit();
+        steps_handle.set(ask("stepsJson"));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let steps: serde_json::Value = serde_json::from_str(&steps).unwrap_or_default();
     let step = |label: &str| {
@@ -222,7 +219,7 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
             .get(label)
             .and_then(serde_json::Value::as_str)
             .unwrap_or("<step did not run>")
-            .to_string()
+            .to_owned()
     };
     let context = format!("steps: {steps}");
     assert_eq!(step("phase"), "done", "the probe never finished. {context}");
@@ -287,7 +284,7 @@ fn the_bar_follows_pins_from_here_and_from_the_other_end() {
         ),
         (
             "refused",
-            "deltachat-rpc-server returned an error (-32000): Message is not pinnable.",
+            "Message is not pinnable.",
             "the core's refusal to pin was not reported",
         ),
         (

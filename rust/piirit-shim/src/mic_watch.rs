@@ -21,6 +21,7 @@
 use std::ffi::{c_void, CString};
 
 use cpp::cpp;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 cpp! {{
@@ -74,7 +75,7 @@ cpp! {{
             let state = MicState { known, open };
             // No unwind into libpulse.
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| report(state))).is_err() {
-                eprintln!("piirit: the microphone watch's callback panicked");
+                log_line!("piirit: the microphone watch's callback panicked");
             }
         });
     }
@@ -457,7 +458,7 @@ impl MicWatch {
             });
             self.watcher = MicWatcher::start(std::process::id(), None, done);
             if self.watcher.is_none() {
-                eprintln!("piirit: could not start watching the microphone");
+                log_line!("piirit: could not start watching the microphone");
             }
         }
         self.active_changed();

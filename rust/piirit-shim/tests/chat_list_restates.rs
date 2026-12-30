@@ -4,8 +4,7 @@
 //! Edit = `MsgsChanged`, delete = `MsgDeleted`, read (here or other device) = `MsgsNoticed`; none
 //! is arrival, so none announced. Read not restated left notification up (#473).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -45,16 +44,13 @@ fn an_edit_a_deletion_or_a_read_is_restated_and_nothing_else_is() {
     let temp = std::env::temp_dir().join(format!("piirit-list-restates-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -66,13 +62,13 @@ fn an_edit_a_deletion_or_a_read_is_restated_and_nothing_else_is() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -84,39 +80,40 @@ fn an_edit_a_deletion_or_a_read_is_restated_and_nothing_else_is() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("loaded", call!("loaded")));
+    plan.after(2, move || {
+        steps_handle.push(("loaded", call!("loaded")));
         // Other list traffic: nothing to restate.
-        (*steps_ptr).push((
+        steps_handle.push((
             "other",
             call!("feed", "ChatlistItemChanged", r#"{"chatId":2}"#),
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("quiet", call!("heard")));
-        (*steps_ptr).push(("noticed", call!("feed", "MsgsNoticed", r#"{"chatId":2}"#)));
+    plan.after(1, move || {
+        steps_handle.push(("quiet", call!("heard")));
+        steps_handle.push(("noticed", call!("feed", "MsgsNoticed", r#"{"chatId":2}"#)));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("read", call!("heard")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("read", call!("heard")));
+        steps_handle.push((
             "edit",
             call!("feed", "MsgsChanged", r#"{"chatId":2,"msgId":9}"#),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "delete",
             call!("feed", "MsgDeleted", r#"{"chatId":1,"msgId":3}"#),
         ));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("heard", call!("heard")));
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        steps_handle.push(("heard", call!("heard")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

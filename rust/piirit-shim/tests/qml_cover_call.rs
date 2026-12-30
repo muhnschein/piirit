@@ -8,8 +8,7 @@
 //! Call is a stand-in with real one's names (`calls.rs`), so cover can be put in any state; probe
 //! checks names against a real `Call` so the two can't drift.
 
-// Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -41,6 +40,7 @@ const PROBE_QML: &str = r"
             property string peer_color: '#3080c0'
             property real connected_at: 0
             property bool muted: false
+            property bool microphone_unavailable: false
             property bool camera: false
             property bool has_video: false
             property string mutes: ''
@@ -174,6 +174,10 @@ const PROBE_QML: &str = r"
         function tapMic() {
             findIn(loader.item, 'callActions').actions[0].triggered()
             return fakeCall.mutes + '|' + fakeCall.muted
+        }
+        function micFails(yes) {
+            fakeCall.microphone_unavailable = fakeCall.muted = yes
+            return notes() + ' ' + lists()
         }
         function look(status) { loader.item.status = status; return 'ok' }
         function ticking() { return '' + findIn(loader.item, 'callClock').running }
@@ -357,25 +361,23 @@ fn the_cover_shows_the_call_while_one_is_up() {
     .expect("write a drawing");
     let not_a_picture = not_a_picture.display().to_string();
 
-    // SAFETY: single thread; pre-Qt, pre-fork. Two profiles with people: grid can be stale.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Probe window needs a scene graph to grab cover from; software one needs no GL.
-        std::env::set_var("QT_QUICK_BACKEND", "software");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Probe window needs a scene graph to grab cover from; software one needs no GL.
+    std::env::set_var("QT_QUICK_BACKEND", "software");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles with people: grid can be stale.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
     core_box
@@ -383,13 +385,13 @@ fn the_cover_shows_the_call_while_one_is_up() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -400,7 +402,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! state {
@@ -424,8 +426,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()`.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("names", call!("missingNames"));
         // Own quick action: goes, comes back.
         record!("count", call!("count", 1));
@@ -444,7 +445,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     // Lists in. Video call rings, from someone without picture.
-    plan.after(3, move || unsafe {
+    plan.after(3, move || {
         record!("idle-grid", call!("grid"));
         record!("ring", state!("ringing", "Alice", "", -1, "true", "true"));
         record!("ring-mode", call!("mode"));
@@ -458,7 +459,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         record!("mark", call!("markUnread", 0, 1));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("ring-grid", call!("grid"));
 
         // Voice call placed: ringing, then set up.
@@ -499,6 +500,10 @@ fn the_cover_shows_the_call_while_one_is_up() {
         record!("unmuted-notes", call!("notes"));
         record!("unmuted-icon", call!("micIcon"));
 
+        // Mic never opened: said, nothing to tap.
+        record!("mic-failed", call!("micFails", true));
+        call!("micFails", false);
+
         // Light ambience: black ink.
         record!("light", call!("ink", QString::from("#000000")));
         record!("light-icon", call!("micIcon"));
@@ -531,7 +536,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     // Their picture loads off main thread: read once in, however slow the load.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if !call!("backdrop").starts_with("true|") && !last {
             return false;
         }
@@ -542,13 +547,13 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     // Clock ticked since; then nobody looks a while.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("later-time", text!("callTime"));
         record!("asleep", call!("look", 0));
         record!("asleep-time", text!("callTime"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("still-asleep-time", text!("callTime"));
         record!("awake", call!("look", 2));
         record!("awake-time", text!("callTime"));
@@ -567,7 +572,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("broken-backdrop", call!("backdrop"));
 
         // Over: grid and action back, arrivals included.
@@ -581,7 +586,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     // Lists resumed at call end read what they owe: one answer later.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ended-grid", call!("grid"));
     });
 
@@ -602,7 +607,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     }
 
     let to_file = picture_at.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("phone-theme", call!("phoneTheme"));
         record!("large", call!("size", 234, 374));
         // Unconnected, ringing: nothing to switch.
@@ -635,7 +640,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     let to_file = picture_at.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         case!(
             "fit-short-bare-both",
             short_name,
@@ -652,7 +657,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
 
     let to_file = picture_at.clone();
     let pictured = common::a_real_picture();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("small", call!("size", 148, 237));
         case!(
             "fit-small-short-bare",
@@ -677,14 +682,14 @@ fn the_cover_shows_the_call_while_one_is_up() {
     });
 
     // Back to large cover; their picture, off main thread.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("size", 234, 374);
         state!("connected", long_name, pictured, 12, "true", "true");
     });
 
     // Read once in, however slow the load.
     let to_file = picture_at.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let layout = call!("layout");
         if !layout.contains("|picture=true") && !last {
             return false;
@@ -699,7 +704,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
 
     // Voice call, mic off: same picture stays loaded.
     let to_file = picture_at;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("setName", QString::from(short_name));
         call!("setCamera", QString::from("false"));
         record!("fit-voice-pictured", call!("layout"));
@@ -709,17 +714,18 @@ fn the_cover_shows_the_call_while_one_is_up() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("saved", call!("savedShots"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps.iter().find(|(name, _)| *name == label).map_or_else(
-            || "<step did not run>".to_string(),
+            || "<step did not run>".to_owned(),
             |(_, value)| value.clone(),
         )
     };
@@ -896,6 +902,11 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "{context}"
     );
     assert_eq!(
+        value("mic-failed"),
+        "true|false callActions=false;twoActions=false;oneAction=false",
+        "the cover offers to switch on a microphone that never opened. {context}"
+    );
+    assert_eq!(
         value("light-icon"),
         "image://theme/icon-cover-mute",
         "a light ambience does not get the theme's microphone, which the theme inks. {context}"
@@ -942,7 +953,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
         let pairs: std::collections::HashMap<String, String> = layout
             .split('|')
             .filter_map(|pair| pair.split_once('='))
-            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .map(|(key, value)| (key.to_owned(), value.to_owned()))
             .collect();
         move |key: &str| {
             pairs

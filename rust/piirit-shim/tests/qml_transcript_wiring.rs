@@ -1,12 +1,13 @@
 //! A voice message in the chat gets its own transcript, for its profile and id, and draws it;
 //! music never does, nor anything while transcription is off. Bubble's button and row menu ask
-//! that transcript; menu offers "Copy transcript" only once there is one, else "Transcribe".
+//! that transcript; menu offers "Copy" only once there is one, else "Transcribe".
 //!
 //! `ConversationList.qml` vs stub Silica, with stand-ins for app's `Transcriber` and each
 //! message's `Transcript` (shim's are stubs until store lands): drives every state.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -26,11 +27,9 @@ const PROBE_QML: &str = r"
             id: transcriber
             property bool enabled: true
             property int model_state: 2
-            property int model_permille: 0
-            property bool power_saving: false
-            property bool charging: false
-            property bool charger_ready: false
-            property int mode: 0
+            property int model_permille: 345
+            property string languages: 'en,de'
+            function download_model() { calls += 'model;' }
         }
 
         // One message's Transcript; test sets state.
@@ -43,11 +42,13 @@ const PROBE_QML: &str = r"
                 property bool manual: false
                 property int permille: 0
                 property string text: ''
+                property string words: ''
                 property string language: ''
                 property string error: ''
                 function transcribe(anyLanguage) {
                     calls += 'transcribe:' + message_id + ':' + anyLanguage + ';'
                 }
+                function transcribe_selected() { calls += 'selected:' + message_id + ';' }
                 function cancel() { calls += 'cancel:' + message_id + ';' }
             }
         }
@@ -123,36 +124,39 @@ const PROBE_QML: &str = r"
             for (var key in values) { t[key] = values[key] }
             return 'ok'
         }
-        // What the bubble draws: status line, then button.
+        // What the bubble draws: status line, then word beside the length.
         function bubble(index) {
-            var shown = findIn(rowsInOrder()[index], 'voiceTranscript')
-            if (!shown || !shown.visible) { return 'none' }
-            var status = findIn(shown, 'transcriptStatus')
-            var button = findIn(shown, 'transcriptButton')
+            var row = rowsInOrder()[index]
+            var status = findIn(row, 'transcriptStatus')
             return (status.visible ? status.text : '-') + '|'
-                   + (button.visible ? button.text : '-')
+                   + (findIn(row, 'soundAside').text || '-')
         }
-        function tapButton(index) {
-            findIn(rowsInOrder()[index], 'transcriptButton').clicked()
+        function tapWord(index) {
+            var row = rowsInOrder()[index]
+            var word = findIn(row, 'soundAction')
+            // Long after tap before: no double tap.
+            findIn(row, 'voiceTranscript').actedAt = 0
+            if (word.enabled) { word.clicked(null) }
             return 'ok'
+        }
+        function tapSelected(index) {
+            var area = findIn(rowsInOrder()[index], 'transcriptSelected')
+            area.clicked(null)
+            return area.visible ? findIn(area, 'transcriptSelectedText').text : 'hidden'
         }
         function offered(index, name) {
             var item = findIn(rowsInOrder()[index].menu, name)
-            return item ? '' + item.visible : 'missing:' + name
+            return '' + (item !== null)
         }
         function pick(index, name) {
-            var item = findIn(rowsInOrder()[index].menu, name)
+            var menu = rowsInOrder()[index].menu
+            var item = findIn(menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            menu.tap(item)
             return 'ok'
         }
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
-        function setCharger(charging, ready) {
-            transcriber.mode = 1
-            transcriber.charging = charging
-            transcriber.charger_ready = ready
-            return 'ok'
-        }
+        function setModel(state) { transcriber.model_state = state; return 'ok' }
         function heard() { var was = calls + raised; calls = ''; raised = ''; return was }
     }
 ";
@@ -160,23 +164,20 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_voice_message_draws_and_offers_its_own_transcript() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -191,23 +192,23 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
 
     let mut plan = common::Plan::default();
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = QString::from(common::component_url("ConversationList.qml"));
         common::record(&s, "load", call!("load", url));
     });
 
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "voice-for", call!("transcriptOf", 0));
         common::record(&s, "music-for", call!("transcriptOf", 1));
         common::record(&s, "voice-bubble", call!("bubble", 0));
         common::record(&s, "music-bubble", call!("bubble", 1));
-        common::record(&s, "none-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "none-copy", menu!(0, "copyItem"));
         common::record(&s, "none-transcribe", menu!(0, "transcribeItem"));
-        common::record(&s, "music-copy", menu!(1, "copyTranscriptItem"));
+        common::record(&s, "music-copy", menu!(1, "copyItem"));
         common::record(&s, "music-transcribe", menu!(1, "transcribeItem"));
-        common::record(&s, "bubble-tap", call!("tapButton", 0));
+        common::record(&s, "bubble-tap", call!("tapWord", 0));
         common::record(&s, "bubble-asked", call!("heard"));
         common::record(
             &s,
@@ -222,27 +223,44 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             0,
             QString::from(r#"{"state": 1, "manual": true}"#)
         );
-        common::record(&s, "manual-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "manual-copy", menu!(0, "copyItem"));
         common::record(&s, "manual-transcribe", menu!(0, "transcribeItem"));
+        common::record(&s, "manual-bubble", call!("bubble", 0));
+        call!("tapWord", 0);
+        common::record(&s, "manual-asked", call!("heard"));
         // Running: neither.
         call!(
             "setState",
             0,
             QString::from(r#"{"state": 2, "manual": false, "text": "Hey, I'm"}"#)
         );
-        common::record(&s, "running-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "running-copy", menu!(0, "copyItem"));
         common::record(&s, "running-transcribe", menu!(0, "transcribeItem"));
 
-        // Queued on its own, While charging: charger in but battery too low still waits.
-        call!("setCharger", true, false);
+        // Queued on its own (charger, backlog).
         call!(
             "setState",
             0,
             QString::from(r#"{"state": 1, "manual": false}"#)
         );
-        common::record(&s, "low-bubble", call!("bubble", 0));
-        call!("setCharger", true, true);
-        common::record(&s, "ready-bubble", call!("bubble", 0));
+        common::record(&s, "queued-bubble", call!("bubble", 0));
+        call!("tapWord", 0);
+        common::record(&s, "queued-asked", call!("heard"));
+
+        // Queued by a tap, model not there: "Try again" fetches it, leaves message as is.
+        call!("setModel", 3);
+        call!(
+            "setState",
+            0,
+            QString::from(r#"{"state": 1, "manual": true}"#)
+        );
+        common::record(&s, "nomodel-bubble", call!("bubble", 0));
+        call!("setModel", 1);
+        common::record(&s, "model-bubble", call!("bubble", 0));
+        call!("setModel", 3);
+        call!("tapWord", 0);
+        common::record(&s, "nomodel-asked", call!("heard"));
+        call!("setModel", 2);
 
         // Other language: bubble skips language check on its button.
         call!(
@@ -251,13 +269,30 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             QString::from(r#"{"state": 5, "language": "es"}"#)
         );
         common::record(&s, "other-bubble", call!("bubble", 0));
-        call!("tapButton", 0);
+        call!("tapWord", 0);
         common::record(&s, "other-asked", call!("heard"));
-        common::record(&s, "other-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "other-copy", menu!(0, "copyItem"));
+        // In a selected language: second button, and row menu.
+        common::record(&s, "other-selected", call!("tapSelected", 0));
+        common::record(&s, "other-selected-asked", call!("heard"));
+        common::record(&s, "other-transcribe", menu!(0, "transcribeItem"));
+        call!("pick", 0, QString::from("transcribeItem"));
+        common::record(&s, "other-item-asked", call!("heard"));
+
+        // Read in that language: menu still offers selected ones.
+        call!(
+            "setState",
+            0,
+            QString::from(r#"{"state": 3, "text": "This slide choose", "language": "es"}"#)
+        );
+        common::record(&s, "misread-copy", menu!(0, "copyItem"));
+        common::record(&s, "misread-transcribe", menu!(0, "transcribeItem"));
+        call!("pick", 0, QString::from("transcribeItem"));
+        common::record(&s, "misread-asked", call!("heard"));
 
         // Failed: transcribe offered again, nothing to copy.
         call!("setState", 0, QString::from(r#"{"state": 6}"#));
-        common::record(&s, "failed-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "failed-copy", menu!(0, "copyItem"));
         common::record(&s, "failed-transcribe", menu!(0, "transcribeItem"));
 
         // Done: copy offered, transcribe not; copy hands over the text.
@@ -266,32 +301,28 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             0,
             QString::from(r#"{"state": 3, "text": "Running ten minutes late.", "language": "en"}"#)
         );
-        common::record(&s, "done-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "done-copy", menu!(0, "copyItem"));
         common::record(&s, "done-transcribe", menu!(0, "transcribeItem"));
-        common::record(
-            &s,
-            "copy-tap",
-            call!("pick", 0, QString::from("copyTranscriptItem")),
-        );
+        common::record(&s, "copy-tap", call!("pick", 0, QString::from("copyItem")));
         common::record(&s, "copied", call!("heard"));
 
         // Off: transcript gone, nothing offered.
         call!("setEnabled", false);
         common::record(&s, "off-for", call!("transcriptOf", 0));
         common::record(&s, "off-bubble", call!("bubble", 0));
-        common::record(&s, "off-copy", menu!(0, "copyTranscriptItem"));
+        common::record(&s, "off-copy", menu!(0, "copyItem"));
         common::record(&s, "off-transcribe", menu!(0, "transcribeItem"));
         // On again: made afresh.
         call!("setEnabled", true);
         common::record(&s, "on-for", call!("transcriptOf", 0));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
@@ -307,18 +338,18 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     );
     assert_eq!(
         (value("voice-bubble"), value("music-bubble")),
-        ("-|Transcribe".to_string(), "none".to_string()),
+        ("-|Transcribe".to_owned(), "-|song.mp3".to_owned()),
         "the voice bubble does not offer Transcribe, or music does. {context}"
     );
     assert_eq!(
         (value("none-copy"), value("none-transcribe")),
-        ("false".to_string(), "true".to_string()),
-        "before any transcript, the menu should offer Transcribe and not Copy transcript. \
+        ("false".to_owned(), "true".to_owned()),
+        "before any transcript, the menu should offer Transcribe and not Copy. \
          {context}"
     );
     assert_eq!(
         (value("music-copy"), value("music-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a music file's menu offers transcription. {context}"
     );
     assert_eq!(
@@ -333,56 +364,96 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
     );
     assert_eq!(
         (value("manual-copy"), value("manual-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a voice message already queued by a tap still offers Transcribe. {context}"
     );
     assert_eq!(
         (value("running-copy"), value("running-transcribe")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a voice message being transcribed offers to copy or start again. {context}"
     );
     assert_eq!(
-        value("low-bubble"),
-        "This voice message is transcribed when the phone is charging. \
-         The battery level must be at least 50%.|Transcribe now",
-        "a bubble read the charger alone, not whether the battery lets it run. {context}"
+        (value("manual-bubble"), value("manual-asked")),
+        ("-|Waiting…".to_owned(), "cancel:21;".to_owned()),
+        "a voice message queued by a tap does not say it waits, or a tap does not take it \
+         back. {context}"
     );
     assert_eq!(
-        value("ready-bubble"),
-        "Waiting for other voice messages to be transcribed.|-",
-        "a bubble still waits for the charger once the battery lets it run. {context}"
+        (value("queued-bubble"), value("queued-asked")),
+        ("-|Transcribe".to_owned(), "transcribe:21:false;".to_owned()),
+        "a voice message queued on its own does not offer to run now. {context}"
+    );
+    assert_eq!(
+        value("model-bubble"),
+        "Downloading the speech model… 34%|Waiting…",
+        "a message waiting for the model does not say how far it is. {context}"
+    );
+    assert_eq!(
+        (value("nomodel-bubble"), value("nomodel-asked")),
+        (
+            "The speech model could not be downloaded.|Try again".to_owned(),
+            "model;".to_owned()
+        ),
+        "Try again does not fetch the model, or asks for the message once more. {context}"
     );
     assert_eq!(
         value("other-bubble"),
-        "This voice message seems to be in Español, which is not selected.|Transcribe anyway",
+        "This voice message seems to be in Español, which is not selected.|Transcribe in Español",
         "another language is not said, or not offered anyway. {context}"
     );
     assert_eq!(
         value("other-asked"),
         "transcribe:21:true;",
-        "Transcribe anyway kept the language check. {context}"
+        "the first button kept the language check. {context}"
     );
     assert_eq!(
         value("other-copy"),
         "false",
-        "a voice message in another language offers Copy transcript. {context}"
+        "a voice message in another language offers Copy. {context}"
+    );
+    assert_eq!(
+        (value("other-selected"), value("other-selected-asked")),
+        (
+            "Transcribe in English, Deutsch".to_owned(),
+            "selected:21;".to_owned()
+        ),
+        "a refused voice message's bubble does not offer the selected languages. {context}"
+    );
+    assert_eq!(
+        (value("other-transcribe"), value("other-item-asked")),
+        ("true".to_owned(), "selected:21;".to_owned()),
+        "a refused voice message's menu does not offer the selected languages. {context}"
+    );
+    assert_eq!(
+        (
+            value("misread-copy"),
+            value("misread-transcribe"),
+            value("misread-asked")
+        ),
+        (
+            "true".to_owned(),
+            "true".to_owned(),
+            "selected:21;".to_owned()
+        ),
+        "a voice message read in a language not selected cannot be read again in a selected \
+         one. {context}"
     );
     assert_eq!(
         (value("failed-copy"), value("failed-transcribe")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "a failed voice message does not offer Transcribe again, or offers Copy \
          transcript. {context}"
     );
     assert_eq!(
         (value("done-copy"), value("done-transcribe")),
-        ("true".to_string(), "false".to_string()),
-        "a transcribed voice message does not offer Copy transcript, or still offers \
+        ("true".to_owned(), "false".to_owned()),
+        "a transcribed voice message does not offer Copy, or still offers \
          Transcribe. {context}"
     );
     assert_eq!(
         value("copied"),
         "copy:Running ten minutes late.;",
-        "Copy transcript did not hand over the transcript. {context}"
+        "Copy did not hand over the transcript. {context}"
     );
     assert_eq!(
         (
@@ -392,10 +463,10 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
             value("off-transcribe")
         ),
         (
-            "none".to_string(),
-            "none".to_string(),
-            "false".to_string(),
-            "false".to_string()
+            "none".to_owned(),
+            "-|-".to_owned(),
+            "false".to_owned(),
+            "false".to_owned()
         ),
         "with transcription off a voice message still shows or offers a transcript. {context}"
     );

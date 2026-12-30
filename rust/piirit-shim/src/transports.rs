@@ -268,7 +268,7 @@ mod tests {
                     if row.has_quota {
                         row.quota_percent.to_string()
                     } else {
-                        "-".to_string()
+                        "-".to_owned()
                     }
                 )
             })
@@ -329,7 +329,7 @@ mod tests {
         );
         assert_eq!(rows[0].dot.to_string(), "");
         assert_eq!(rows[0].status.to_string(), "");
-        assert!(rows_from(&[], "ada@nine.testrun.org", REPORT, 4000).is_empty());
+        assert_eq!(rows_from(&[], "ada@nine.testrun.org", REPORT, 4000), []);
     }
 
     /// Not connected: each relay shown so.
@@ -347,8 +347,8 @@ mod tests {
                 .map(|row| (row.dot.to_string(), row.status.to_string(), row.offline))
                 .collect::<Vec<_>>(),
             vec![
-                ("red".to_string(), String::new(), true),
-                ("red".to_string(), String::new(), true),
+                ("red".to_owned(), String::new(), true),
+                ("red".to_owned(), String::new(), true),
             ]
         );
         let rows = rows_from(&relays, "ada@nine.testrun.org", REPORT, 1000);

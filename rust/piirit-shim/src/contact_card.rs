@@ -64,7 +64,6 @@ impl ContactCard {
 /// travel as file name.
 fn write_card(card: &str) -> Result<String, String> {
     let path = capture::new_capture("contact", "vcf")?;
-    std::fs::write(&path, card)
-        .map_err(|err| format!("cannot write contact card {}: {err}", path.display()))?;
+    std::fs::write(&path, card).map_err(|err| crate::reasons::not_saved(&err))?;
     Ok(path.to_string_lossy().into_owned())
 }

@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn a_file_over_the_recommendation_is_large() {
         let dir = std::env::temp_dir().join(format!("piirit-media-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
+        std::fs::create_dir_all(&dir).ok();
         let video = dir.join("video.mp4");
         std::fs::write(&video, vec![0_u8; 2048]).expect("write the video");
         let path = video.to_string_lossy().into_owned();
@@ -116,7 +116,7 @@ mod tests {
         std::fs::write(&picture, vec![0_u8; 2048]).expect("write the picture");
         assert!(!exceeds_limit(&picture.to_string_lossy(), 1024));
 
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

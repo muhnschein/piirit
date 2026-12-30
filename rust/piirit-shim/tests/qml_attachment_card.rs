@@ -5,8 +5,7 @@
 //! Stub thumbnailer draws nothing: only what it is asked is proved. Pictures, app icon: real
 //! provider, real files.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
@@ -235,26 +234,22 @@ fn a_zip(path: &Path, entries: &[(&str, &[u8])]) {
 fn run(
     name: &str,
     qml: &Path,
-    script: impl FnOnce(&mut common::Plan, *mut QmlEngine, common::Steps, &Path),
+    script: impl FnOnce(&mut common::Plan, common::Handle<common::Engine>, common::Steps, &Path),
 ) -> Vec<(String, String)> {
     let temp = common::temp_tree(name);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: own process per test (nextest), else lock-stepped by cargo's one test binary; set
-    // pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "3");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_FAKE_LOCATIONS", "1");
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "3");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
-    piirit_shim::install_pictures(&engine);
+    piirit_shim::install_pictures(engine.qml());
     engine.set_object_property("core".into(), core_box.pinned());
     let probe = PROBE_QML.replace(
         "__COMPONENTS__",
@@ -266,19 +261,18 @@ fn run(
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
     let mut plan = common::Plan::default();
-    script(&mut plan, engine_ptr, steps.clone(), &temp);
+    script(&mut plan, engine_handle, Rc::clone(&steps), &temp);
     plan.run();
     engine.exec();
     let recorded = steps.borrow().clone();
     recorded
 }
 
-fn call(engine: *mut QmlEngine, name: &str, args: &[QVariant]) -> QString {
-    // SAFETY: engine outlives plan; Qt thread.
-    let result = unsafe { (*engine).invoke_method(name.into(), args) };
+fn call(engine: common::Handle<common::Engine>, name: &str, args: &[QVariant]) -> QString {
+    let result = engine.invoke_method(name.into(), args);
     QString::from_qvariant(result).unwrap_or_default()
 }
 
@@ -438,7 +432,7 @@ fn a_picked_file_says_what_it_is_and_opens() {
         run("qml-card", &shipped, |plan, engine, steps, temp| {
             let dir: PathBuf = temp.to_path_buf();
             write_files(&dir);
-            let s = steps.clone();
+            let s = Rc::clone(&steps);
             plan.after(1, move || {
             for (index, (file, given, _, _)) in CASES.iter().enumerate() {
                 // Card narrower in the last: warning has to wrap.
@@ -447,7 +441,7 @@ fn a_picked_file_says_what_it_is_and_opens() {
                 let path = if index % 2 == 0 {
                     let escaped = [("%", "%25"), (" ", "%20"), ("#", "%23"), ("?", "%3F")]
                         .iter()
-                        .fold((*file).to_string(), |name, (raw, code)| name.replace(raw, code));
+                        .fold((*file).to_owned(), |name, (raw, code)| name.replace(raw, code));
                     format!("file://{}/{escaped}", dir.display())
                 } else {
                     format!("{}/{file}", dir.display())
@@ -475,8 +469,7 @@ fn a_picked_file_says_what_it_is_and_opens() {
                     let at = [QVariant::from(index)];
                     common::record(&s, &format!("cancel {index}"), call(engine, "cancel", &at));
                 }
-                // SAFETY: as `call`.
-                unsafe { (*engine).quit() };
+                engine.quit();
                 true
             });
         });
@@ -519,11 +512,11 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
     let tree = common::qml_tree_without_enter_key();
     let page = common::page_url_in(&tree, "ConversationPage.qml");
     let steps = run("qml-card-page", &tree, move |plan, engine, steps, _| {
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.after(1, move || {
             common::record(&s, "load", call(engine, "load", &[text(&page)]));
         });
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.after(1, move || {
             common::record(&s, "row-bare", call(engine, "row", &[]));
             common::record(&s, "apps", call(engine, "apps", &[]));
@@ -535,13 +528,13 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
             common::record(&s, "stack", call(engine, "stack", &[]));
             call(engine, "share", &[QVariant::from(3600)]);
         });
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.after(1, move || {
             common::record(&s, "row-alone", call(engine, "row", &[]));
             common::record(&s, "row-narrow", call(engine, "narrow", &[]));
             call(engine, "pin", &[]);
         });
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.after(1, move || {
             common::record(&s, "row-both", call(engine, "row", &[]));
             common::record(&s, "tap-sharing", call(engine, "tapSharing", &[]));
@@ -550,8 +543,7 @@ fn a_tap_opens_the_file_and_sharing_sits_beside_the_pinned_message() {
         let s = steps;
         plan.after(1, move || {
             common::record(&s, "row-pinned", call(engine, "row", &[]));
-            // SAFETY: as `call`.
-            unsafe { (*engine).quit() };
+            engine.quit();
         });
     });
 

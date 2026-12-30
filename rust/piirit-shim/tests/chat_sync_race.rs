@@ -1,8 +1,7 @@
 //! Reverse of `chat_send_race`: send reply lands during event's reconciliation; must not append row
 //! twice.
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -29,20 +28,17 @@ fn a_send_answered_mid_fetch_lands_once() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let (gate, hold) = (temp.join("send-gate"), temp.join("fetch-hold"));
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Event out first, send reply next, event's fetch last: each held till one before landed.
-        std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
-        std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Event out first, send reply next, event's fetch last: each held till one before landed.
+    std::env::set_var("PIIRIT_FAKE_SEND_GATE", &gate);
+    std::env::set_var("PIIRIT_FAKE_HOLD", &hold);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -50,18 +46,18 @@ fn a_send_answered_mid_fetch_lands_once() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
     let (gate_now, fetch) = (gate.clone(), hold.clone());
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         std::fs::write(&fetch, "\"get_message_list_items\"").expect("write the fetch hold");
         std::fs::write(&gate_now, "").expect("write the send gate");
-        (*engine_ptr).invoke_method("send".into(), &[QVariant::from(QString::from("hello"))]);
+        engine_handle.invoke_method("send".into(), &[QVariant::from(QString::from("hello"))]);
     });
     // Event's fetch asked (held): reply let go.
     let asked = journal.clone();
@@ -77,8 +73,8 @@ fn a_send_answered_mid_fetch_lands_once() {
         true
     });
     // Reply's row in: fetch let go.
-    plan.until(1, 30, move |last| unsafe {
-        let value = (*engine_ptr).invoke_method("count".into(), &[]);
+    plan.until(1, 30, move |last| {
+        let value = engine_handle.invoke_method("count".into(), &[]);
         if u32::from_qvariant(value).unwrap_or_default() < 3 && !last {
             return false;
         }
@@ -86,16 +82,17 @@ fn a_send_answered_mid_fetch_lands_once() {
         true
     });
 
-    let mut count_after_send = 0_u32;
-    let count_ptr: *mut u32 = std::ptr::addr_of_mut!(count_after_send);
-    plan.after(3, move || unsafe {
-        let value = (*engine_ptr).invoke_method("count".into(), &[]);
-        *count_ptr = u32::from_qvariant(value).unwrap_or_default();
-        (*engine_ptr).quit();
+    let count_after_send = common::Shared::cell(0_u32);
+    let count_handle = count_after_send.handle();
+    plan.after(3, move || {
+        let value = engine_handle.invoke_method("count".into(), &[]);
+        count_handle.set(u32::from_qvariant(value).unwrap_or_default());
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let count_after_send = count_after_send.take();
 
     let names = common::methods(&journal);
 

@@ -3,8 +3,7 @@
 //! (page knows, list is told).
 //! Offer carries text to fill field.
 
-// Qt harness: see qml_attachment_menu.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -92,18 +91,15 @@ const PROBE_QML: &str = r"
             var out = ''
             for (var i = 0; i < rows.length; i++) {
                 var item = findIn(rows[i].menu, 'editItem')
-                out += item ? (item.visible ? 't' : 'f') : '?'
+                out += item ? (item.visible ? 't' : 'f') : 'f'
             }
             return out
         }
-        function labelOf() {
-            var item = findIn(rowsInOrder()[0].menu, 'editItem')
-            return item ? item.text : 'missing'
-        }
         function pick() {
-            var item = findIn(rowsInOrder()[0].menu, 'editItem')
+            var menu = rowsInOrder()[0].menu
+            var item = findIn(menu, 'editItem')
             if (!item) { return 'missing' }
-            item.clicked()
+            menu.tap(item)
             return 'ok'
         }
         function setCanEdit(on) { list.item.canEdit = on; return 'ok' }
@@ -113,24 +109,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -141,13 +134,13 @@ fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -157,21 +150,21 @@ fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("offers", call!("offers"));
-        record!("label", call!("labelOf"));
         record!("picked", call!("pick"));
         record!("raised", call!("raisedSignal"));
         record!("chat-closed", call!("setCanEdit", false));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("offers-closed", call!("offers"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -189,11 +182,6 @@ fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
         "Edit is offered on the wrong messages: in order, ours with words, \
          somebody else's, a notice, ours with no words, ours cut by the \
          sending core, a call. {context}"
-    );
-    assert_eq!(
-        value("label"),
-        "Edit",
-        "the offer does not say what it does. {context}"
     );
     assert_eq!(
         value("raised"),

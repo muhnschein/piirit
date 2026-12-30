@@ -14,8 +14,7 @@
 //! bubble, body fits, offer goes) made QML drop a binding wherever, so a message drew differently
 //! after leaving chat and coming back. Delegate and list loaded alone, as other QML tests.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -122,7 +121,7 @@ fn a_narrow_message() -> String {
 
     let mut out = String::new();
     for number in 1..=40 {
-        let _ = writeln!(out, "hi {number}");
+        writeln!(out, "hi {number}").ok();
     }
     out
 }
@@ -132,7 +131,7 @@ fn a_long_message() -> String {
     let mut out = String::new();
     for number in 1..=40 {
         use std::fmt::Write as _;
-        let _ = writeln!(out, "- [ ] the {number}th thing to do today");
+        writeln!(out, "- [ ] the {number}th thing to do today").ok();
     }
     out
 }
@@ -140,24 +139,21 @@ fn a_long_message() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -168,7 +164,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -177,7 +173,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -193,7 +189,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "short-actions",
             call!(
@@ -206,7 +202,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         call!("set", QString::from("messageText"), QString::from(long));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("long-inset", call!("offerInset"));
         record!("long-bubble", call!("bubbleWidth"));
         record!(
@@ -247,7 +243,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         call!("set", QString::from("hasHtml"), true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "cut-full",
             call!("get", QString::from("fullButton"), QString::from("visible"))
@@ -262,7 +258,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("narrow-inset", call!("offerInset"));
         record!("narrow-bubble", call!("bubbleWidth"));
         record!(
@@ -275,7 +271,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("row-full", call!("tapFull"));
         record!("row-raised", call!("raisedSignal"));
 
@@ -295,7 +291,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "file-actions",
             call!(
@@ -319,7 +315,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "held-actions",
             call!(
@@ -346,7 +342,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         call!("set", QString::from("hasHtml"), true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "mail-actions",
             call!(
@@ -372,7 +368,7 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "paragraph-actions",
             call!(
@@ -385,11 +381,12 @@ fn a_long_body_is_cut_to_a_few_lines_with_the_rest_on_a_page() {
             "paragraph-offer-width",
             call!("ask", QString::from("actionsWidth"))
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

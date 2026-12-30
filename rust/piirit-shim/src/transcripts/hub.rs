@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 
-use deltachat_jsonrpc::RpcClient;
-use piirit_speech::{Error, Options, Outcome};
+use deltachat_jsonrpc::{log_line, RpcClient};
+use piirit_speech::{Error, Options, Outcome, Word};
 use qmetaobject::{queued_callback, QPointer};
 use serde_json::Value;
 
@@ -36,6 +36,7 @@ pub(crate) struct Shown {
     pub manual: bool,
     pub permille: u32,
     pub text: String,
+    pub words: String,
     pub language: String,
     pub error: String,
 }
@@ -45,6 +46,7 @@ impl Shown {
         Self {
             state: row.state,
             text: row.text,
+            words: row.words,
             language: row.language,
             error: row.error,
             ..Self::default()
@@ -74,7 +76,7 @@ impl Previews {
         match self.0.ask(move |store| store.texts(account, &msgs)).await {
             Some(Ok(texts)) => texts,
             Some(Err(err)) => {
-                eprintln!("piirit: reading transcripts for previews: {err}");
+                log_line!("piirit: reading transcripts for previews: {err}");
                 BTreeMap::new()
             }
             None => BTreeMap::new(),
@@ -118,6 +120,17 @@ fn never_voice(message: &Value) -> bool {
         && json::str_at(message, "viewType") != "Voice"
 }
 
+/// Language a run takes the voice message to be in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reading {
+    /// Selected one; another detected: refused.
+    Checked,
+    /// Detected one, selected or not.
+    Detected,
+    /// Likeliest selected one, whatever detected.
+    Selected,
+}
+
 struct Job {
     key: Key,
     chat: u32,
@@ -125,7 +138,7 @@ struct Job {
     path: PathBuf,
     kind: Kind,
     seq: u64,
-    any_language: bool,
+    reading: Reading,
 }
 
 impl Job {
@@ -165,7 +178,7 @@ impl StoreThread {
                 }
             });
         if let Err(err) = started {
-            eprintln!("piirit: could not start the transcript store: {err}");
+            log_line!("piirit: could not start the transcript store: {err}");
             return None;
         }
         Some(Self(tasks))
@@ -197,14 +210,16 @@ fn open_store() -> Option<Store> {
     match opened {
         Ok(store) => {
             if !store.has_search() {
-                eprintln!("piirit: this SQLite has no FTS5; transcripts are stored unindexed");
+                log_line!("piirit: this SQLite has no FTS5; transcripts are stored unindexed");
             }
             Some(store)
         }
         Err(err) => {
-            eprintln!("piirit: transcripts kept in memory only, store unusable: {err}");
+            log_line!("piirit: transcripts kept in memory only, store unusable: {err}");
             Store::open_in_memory()
-                .map_err(|err| eprintln!("piirit: no transcript store at all: {err}"))
+                .map_err(|err| {
+                    log_line!("piirit: no transcript store at all: {err}");
+                })
                 .ok()
         }
     }
@@ -223,6 +238,8 @@ struct Hub {
     store: Option<StoreThread>,
     swept: bool,
     scanning: bool,
+    /// Backlog asked for during a scan: scan again.
+    rescan: bool,
     /// Messages seen this session needing no look again (row, or not voice).
     skip: BTreeSet<Key>,
     /// Bumped on every row written and switch: preview read before it may be stale.
@@ -272,7 +289,7 @@ impl Hub {
     }
 
     /// Queue `found` as `kind`; tap on queued job moves it up. False: nothing changed.
-    fn enqueue(&mut self, found: &Found, kind: Kind, any_language: bool) -> bool {
+    fn enqueue(&mut self, found: &Found, kind: Kind, reading: Reading) -> bool {
         if !schedule::keeps(kind, &self.conditions)
             || self
                 .running
@@ -291,7 +308,9 @@ impl Hub {
                 job.kind = Kind::Manual;
                 job.seq = seq;
             }
-            job.any_language |= any_language;
+            if reading != Reading::Checked {
+                job.reading = reading;
+            }
             return true;
         }
         self.queue.push(Job {
@@ -301,7 +320,7 @@ impl Hub {
             path: found.path.clone(),
             kind,
             seq,
-            any_language,
+            reading,
         });
         true
     }
@@ -382,10 +401,24 @@ pub(crate) fn attach(transcriber: QPointer<Transcriber>) {
     with(|hub| hub.transcriber = transcriber);
 }
 
+/// Tell app-wide object `count_chat`'s answer moved. Deferred: handler calls back in.
+fn count_moved() {
+    queued_callback(|()| {
+        if let Some(transcriber) = with(|hub| hub.transcriber.clone()).as_pinned() {
+            transcriber.borrow().store_changed();
+        }
+    })(());
+}
+
 /// Settings or power changed.
 pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
-    let (was, dropped) = with(|hub| {
+    let (was, dropped, added) = with(|hub| {
         let was = std::mem::replace(&mut hub.conditions, conditions);
+        let added: Vec<String> = languages
+            .iter()
+            .filter(|code| !hub.languages.contains(code))
+            .cloned()
+            .collect();
         hub.languages = languages;
         let mut dropped = Vec::new();
         hub.queue.retain(|job| {
@@ -407,9 +440,16 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
             }
             hub.skip.clear();
         }
-        (was, dropped)
+        (was, dropped, added)
     });
+    // Before backlog scan: its reads queue behind on store's thread.
+    if !added.is_empty() {
+        forget_refused(added);
+    }
     if was.enabled == conditions.enabled {
+        if !dropped.is_empty() {
+            count_moved();
+        }
         for key in dropped {
             refresh(key);
         }
@@ -421,6 +461,38 @@ pub(crate) fn set_conditions(conditions: Conditions, languages: Vec<String>) {
         scan_backlog();
     }
     pump();
+}
+
+/// Voice messages refused as spoken in `languages`, selected now: no outcome again. Every
+/// start too: first call finds all selected ones new.
+fn forget_refused(languages: Vec<String>) {
+    let Some(store) = with(Hub::existing_store) else {
+        return;
+    };
+    let done = queued_callback(|keys: Vec<Key>| {
+        if keys.is_empty() {
+            return;
+        }
+        let backlog = with(|hub| {
+            for key in &keys {
+                hub.skip.remove(key);
+            }
+            schedule::queues_backlog(&hub.conditions)
+        });
+        for key in keys {
+            refresh(key);
+        }
+        count_moved();
+        if backlog {
+            scan_backlog();
+        }
+    });
+    store.send(
+        move |store| match store.take(STATE_OTHER_LANGUAGE, &languages) {
+            Ok(keys) => done(keys),
+            Err(err) => log_line!("piirit: dropping refused transcripts: {err}"),
+        },
+    );
 }
 
 /// View `view` moved from `old` to `new`; shows `new` soon.
@@ -495,7 +567,9 @@ fn apply_live(key: Key) {
 pub(crate) fn pump() {
     let job = with(|hub| {
         if let Some(run) = hub.running.as_mut() {
-            if !run.requeue && !schedule::may_run(run.job.kind, &hub.conditions) {
+            // Stopped already: dropped for good, or paused.
+            let stopping = run.cancel.load(Ordering::Relaxed);
+            if !stopping && !schedule::may_run(run.job.kind, &hub.conditions) {
                 run.requeue = true;
                 run.cancel.store(true, Ordering::Relaxed);
             }
@@ -525,11 +599,12 @@ pub(crate) fn pump() {
     let cancel = Arc::new(AtomicBool::new(false));
     let sent = with(|hub| {
         let options = Options {
-            languages: if job.any_language {
+            languages: if job.reading == Reading::Detected {
                 Vec::new()
             } else {
                 hub.languages.clone()
             },
+            certain: job.reading == Reading::Selected,
             cpus: piirit_speech::big_cores(),
             background: job.kind != Kind::Manual,
         };
@@ -595,6 +670,17 @@ fn on_report(report: Report) {
                 Err(Error::Cancelled) => {
                     if run.requeue {
                         with(|hub| hub.queue.push(run.job));
+                    } else {
+                        count_moved();
+                    }
+                    refresh(key);
+                }
+                // Selected since run started: on to it.
+                Ok(Outcome::OtherLanguage { language }) if selected(&language) => {
+                    if run.cancel.load(Ordering::Relaxed) {
+                        count_moved();
+                    } else {
+                        with(|hub| hub.queue.push(run.job));
                     }
                     refresh(key);
                 }
@@ -603,6 +689,16 @@ fn on_report(report: Report) {
             pump();
         }
     }
+}
+
+fn selected(language: &str) -> bool {
+    with(|hub| hub.languages.iter().any(|code| code == language))
+}
+
+/// `Transcript::words`.
+fn said_at(words: &[Word]) -> String {
+    let pairs: Vec<[u32; 2]> = words.iter().map(|word| [word.at, word.ms]).collect();
+    format!("{pairs:?}")
 }
 
 /// Store outcome of `job`, then show it.
@@ -617,10 +713,15 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
         ..Row::default()
     };
     match result {
-        Ok(Outcome::Text { language, text }) => {
+        Ok(Outcome::Text {
+            language,
+            text,
+            words,
+        }) => {
             row.state = STATE_DONE;
             row.language = language;
             row.text = text;
+            row.words = said_at(&words);
         }
         Ok(Outcome::NoSpeech) => row.state = STATE_NO_SPEECH,
         Ok(Outcome::OtherLanguage { language }) => {
@@ -629,7 +730,7 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
         }
         Err(err) => {
             // Detail for log; bubble says only that it failed.
-            eprintln!("piirit: transcribing message {}: {err}", job.key.1);
+            log_line!("piirit: transcribing message {}: {err}", job.key.1);
             row.state = STATE_FAILED;
             row.error = err.to_string();
         }
@@ -640,23 +741,32 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
 fn write(row: Row) {
     let key = (row.account, row.msg);
     with(|hub| hub.skip.insert(key));
-    let reply = queued_callback(move |row: Option<Row>| {
-        apply(key, row);
+    let reply = queued_callback(move |row: Row| {
+        apply(key, Some(row));
         tell(Change::Message(key));
+        count_moved();
     });
     match with(Hub::store) {
         Some(store) => store.send(move |store| {
-            if let Err(err) = store.put(&row) {
-                eprintln!("piirit: storing a transcript: {err}");
+            // Read again without words: earlier transcript stays.
+            let earlier = store.get(row.account, row.msg).ok().flatten();
+            if let Some(earlier) =
+                earlier.filter(|earlier| earlier.state == STATE_DONE && row.state != STATE_DONE)
+            {
+                reply(earlier);
+                return;
             }
-            reply(Some(row));
+            if let Err(err) = store.put(&row) {
+                log_line!("piirit: storing a transcript: {err}");
+            }
+            reply(row);
         }),
-        None => reply(Some(row)),
+        None => reply(row),
     }
 }
 
 /// Tap: queue ahead of automatic jobs.
-pub(crate) fn transcribe(key: Key, any_language: bool) {
+pub(crate) fn transcribe(key: Key, reading: Reading) {
     if key.0 == 0 || key.1 == 0 {
         return;
     }
@@ -670,7 +780,7 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
                     path: PathBuf::new(),
                 },
                 Kind::Manual,
-                any_language,
+                reading,
             );
         let running = hub.running.as_ref().is_some_and(|run| run.job.key == key);
         (hub.conditions.enabled, moved, running)
@@ -678,19 +788,21 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
     if !enabled || running {
         return;
     }
+    fetch_model();
     if moved {
         refresh(key);
         pump();
         return;
     }
     let Some((rpc, runtime)) = connection() else {
-        eprintln!("piirit: cannot transcribe before the core runs");
+        log_line!("piirit: cannot transcribe before the core runs");
         return;
     };
     let done = queued_callback(move |found: Result<Option<Found>, String>| match found {
         Ok(Some(found)) => {
-            if with(|hub| hub.enqueue(&found, Kind::Manual, any_language)) {
+            if with(|hub| hub.enqueue(&found, Kind::Manual, reading)) {
                 refresh(key);
+                count_moved();
                 pump();
             }
         }
@@ -709,6 +821,16 @@ pub(crate) fn transcribe(key: Key, any_language: bool) {
     });
 }
 
+/// Tap needs model: failed or stopped download starts again; no-op while it runs or model is
+/// there. Deferred: caller is a `Transcript` borrowed for its tap.
+fn fetch_model() {
+    queued_callback(|()| {
+        if let Some(transcriber) = with(|hub| hub.transcriber.clone()).as_pinned() {
+            transcriber.borrow_mut().download_model();
+        }
+    })(());
+}
+
 /// Job stand-in for a tap that never got as far as the queue.
 fn tapped(key: Key) -> Job {
     Job {
@@ -718,7 +840,7 @@ fn tapped(key: Key) -> Job {
         path: PathBuf::new(),
         kind: Kind::Manual,
         seq: 0,
-        any_language: false,
+        reading: Reading::Checked,
     }
 }
 
@@ -726,6 +848,7 @@ fn tapped(key: Key) -> Job {
 pub(crate) fn cancel(key: Key) {
     with(|hub| hub.drop_key(key));
     refresh(key);
+    count_moved();
 }
 
 /// Core event: message arrived, sent, or changed (limited download landing).
@@ -745,7 +868,7 @@ pub(crate) fn arrived(account: u32, msg: u32) {
     let done = queued_callback(move |found: Option<Found>| {
         let queued = with(|hub| {
             if let Some(found) = found {
-                hub.enqueue(&found, Kind::New, false)
+                hub.enqueue(&found, Kind::New, Reading::Checked)
             } else {
                 hub.skip.insert(key);
                 false
@@ -753,6 +876,7 @@ pub(crate) fn arrived(account: u32, msg: u32) {
         });
         if queued {
             refresh(key);
+            count_moved();
             pump();
         }
     });
@@ -790,7 +914,7 @@ pub(crate) fn deleted(account: u32, msg: u32) {
     match store {
         Some(store) => store.send(move |store| {
             if let Err(err) = store.delete(account, msg) {
-                eprintln!("piirit: deleting a transcript: {err}");
+                log_line!("piirit: deleting a transcript: {err}");
             }
             reply(());
         }),
@@ -810,7 +934,7 @@ pub(crate) fn accounts_changed() {
             if let Some(store) = store {
                 let kept = accounts.clone();
                 if let Some(Err(err)) = store.ask(move |store| store.keep_accounts(&kept)).await {
-                    eprintln!("piirit: dropping transcripts of profiles: {err}");
+                    log_line!("piirit: dropping transcripts of profiles: {err}");
                 }
             }
             done(accounts);
@@ -862,7 +986,7 @@ fn sweep() {
     runtime.spawn(async move {
         match swept(&rpc, &store).await {
             Ok(accounts) => done(accounts),
-            Err(err) => eprintln!("piirit: checking transcripts against messages: {err}"),
+            Err(err) => log_line!("piirit: checking transcripts against messages: {err}"),
         }
     });
 }
@@ -916,6 +1040,7 @@ fn scan_backlog() {
     };
     let Some(store) = with(|hub| {
         if std::mem::replace(&mut hub.scanning, true) {
+            hub.rescan = true;
             None
         } else {
             hub.store()
@@ -924,10 +1049,16 @@ fn scan_backlog() {
         return;
     };
     let done = queued_callback(|found: Result<Vec<Found>, String>| {
-        with(|hub| hub.scanning = false);
+        let again = with(|hub| {
+            hub.scanning = false;
+            std::mem::take(&mut hub.rescan)
+        });
         match found {
             Ok(found) => queue_all(&found, Kind::Backlog),
-            Err(err) => eprintln!("piirit: looking for older voice messages: {err}"),
+            Err(err) => log_line!("piirit: looking for older voice messages: {err}"),
+        }
+        if again {
+            scan_backlog();
         }
     });
     runtime.spawn(async move {
@@ -939,10 +1070,13 @@ fn queue_all(found: &[Found], kind: Kind) {
     let queued: Vec<Key> = with(|hub| {
         found
             .iter()
-            .filter(|found| hub.enqueue(found, kind, false))
+            .filter(|found| hub.enqueue(found, kind, Reading::Checked))
             .map(|found| found.key)
             .collect()
     });
+    if !queued.is_empty() {
+        count_moved();
+    }
     for key in queued {
         refresh(key);
     }
@@ -1039,7 +1173,7 @@ pub(crate) fn count_chat(account: u32, chat: u32) -> bool {
         match without_row(&rpc, store.as_ref(), account, Some(chat)).await {
             Ok(ids) => done(ids),
             Err(err) => {
-                eprintln!("piirit: counting voice messages: {err}");
+                log_line!("piirit: counting voice messages: {err}");
                 done(Vec::new());
             }
         }
@@ -1052,13 +1186,14 @@ pub(crate) fn transcribe_chat(account: u32, chat: u32) {
     if !with(|hub| hub.conditions.enabled) {
         return;
     }
+    fetch_model();
     let Some((rpc, runtime)) = connection() else {
         return;
     };
     let store = with(Hub::existing_store);
     let done = queued_callback(|found: Result<Vec<Found>, String>| match found {
         Ok(found) => queue_all(&found, Kind::Manual),
-        Err(err) => eprintln!("piirit: queueing a chat's voice messages: {err}"),
+        Err(err) => log_line!("piirit: queueing a chat's voice messages: {err}"),
     });
     runtime.spawn(async move {
         done(find_voice(&rpc, store.as_ref(), Some((account, chat))).await);
@@ -1088,10 +1223,22 @@ pub(crate) fn matching(
         {
             Some(Ok(found)) => found,
             Some(Err(err)) => {
-                eprintln!("piirit: searching transcripts: {err}");
+                log_line!("piirit: searching transcripts: {err}");
                 Vec::new()
             }
             None => Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{said_at, Word};
+
+    #[test]
+    fn word_times_are_json_pairs() {
+        let words = [Word { at: 0, ms: 120 }, Word { at: 5, ms: 480 }];
+        assert_eq!(said_at(&words), "[[0, 120], [5, 480]]");
+        assert_eq!(said_at(&[]), "[]");
     }
 }

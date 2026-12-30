@@ -2,6 +2,9 @@
 //! (tests assert calls, order, params). Keyed on input, not env, so one process serves success
 //! and failure: QR payload or address containing `fail` is rejected.
 
+// Test equipment, never packaged: a slip here fails the test that hit it. JSON fields by name.
+#![allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
+
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::io::Write;
@@ -182,6 +185,10 @@ struct State {
     /// `PIIRIT_FAKE_SCRIPT` set: messages keep read state, list rows count and preview them,
     /// chats belong to one account ([`script_owner`]). Off: suite's stateless answers.
     scripted: bool,
+    /// Scripted `late`: calls got after they rang out.
+    late_calls: std::collections::BTreeSet<u32>,
+    /// Scripted `garble`: `get_messages` answers left to break.
+    garbled: u32,
     /// Scripted: unread incoming by message, 10 fresh or 13 noticed; absent is seen.
     unread: std::collections::BTreeMap<u32, u64>,
     /// Scripted: edits so far; numbers each new text.
@@ -193,7 +200,7 @@ struct State {
 impl State {
     /// Config value, as core reads back.
     fn config(&self, account: u32, key: &str) -> Option<String> {
-        self.config.get(&(account, key.to_string())).cloned()
+        self.config.get(&(account, key.to_owned())).cloned()
     }
 
     /// Account's transports, oldest first.
@@ -205,7 +212,7 @@ impl State {
     fn add_transport(&mut self, account: u32, addr: &str) {
         let list = self.transports.entry(account).or_default();
         if !list.iter().any(|known| known == addr) {
-            list.push(addr.to_string());
+            list.push(addr.to_owned());
         }
         self.transports_modified(account);
     }
@@ -318,8 +325,8 @@ impl State {
             }
             // Above seeded ids: no collision.
             self.next_message_id = long.unwrap_or(0).max(100);
-            self.contacts.insert(10, "ada@example.org".to_string());
-            self.contacts.insert(11, "grace@example.org".to_string());
+            self.contacts.insert(10, "ada@example.org".to_owned());
+            self.contacts.insert(11, "grace@example.org".to_owned());
             // Chat 2 group: self + one contact; test adds other, removes this one.
             self.group_members.insert(2, vec![SELF, 10]);
             // Big group on request: `PIIRIT_FAKE_CROWD=N` adds N members (ids from 1000).
@@ -348,7 +355,7 @@ impl State {
                 self.reactions
                     .entry(1)
                     .or_default()
-                    .insert(10, vec!["👍".to_string()]);
+                    .insert(10, vec!["👍".to_owned()]);
             }
         }
     }
@@ -437,7 +444,7 @@ impl State {
             .cloned()
             .unwrap_or_default();
         let display_name = if name.is_empty() {
-            auth_name.to_string()
+            auth_name.to_owned()
         } else {
             name.clone()
         };
@@ -477,6 +484,11 @@ impl State {
     fn is_own_channel(&self, chat: u32) -> bool {
         self.own_channels.contains(&chat)
             || env_ids("PIIRIT_FAKE_OWN_CHANNELS").contains(&u64::from(chat))
+    }
+
+    /// Core's `selfInGroup`: own channel's owner is not in it, a followed one's reader is.
+    fn in_group(&self, chat: u32) -> bool {
+        self.is_group(chat) && !self.is_own_channel(chat) && !self.left_groups.contains(&chat)
     }
 
     /// Core's `chatType`.
@@ -583,7 +595,7 @@ impl State {
                 "messageId": quoted,
                 "chatId": self.chat_of(*quoted),
                 "text": if view_type == "Voice" {
-                    VOICE_SUMMARY.to_string()
+                    VOICE_SUMMARY.to_owned()
                 } else {
                     wordy(u64::from(*quoted))
                 },
@@ -617,11 +629,18 @@ impl State {
             message["originalMsgId"] = json!(Some(original).filter(live));
         }
         message["reactions"] = self.reactions_object(id);
-        // Sender's contact object, as core: says if blocked.
+        self.with_sender(message)
+    }
+
+    /// Sender's contact object, as core: given name, if blocked.
+    fn with_sender(&self, mut message: Value) -> Value {
         let sender = message["fromId"]
             .as_u64()
             .and_then(|from| u32::try_from(from).ok())
             .unwrap_or_default();
+        if let Some(name) = self.contact_names.get(&sender) {
+            message["sender"]["displayName"] = json!(name);
+        }
         message["sender"]["isBlocked"] = json!(self.blocked.contains(&sender));
         message
     }
@@ -699,14 +718,14 @@ impl State {
         }));
     }
 
-    /// Put message one before end, announce. Core sorts arrival below newest *seen*, no further:
-    /// one dated before unread tail lands among it (late group message, sync).
-    fn add_late_message(&mut self, account_id: u32, chat_id: u32) -> u32 {
+    /// Put message `below` before end, announce. Core sorts arrival by time sent (late group
+    /// message, sync).
+    fn add_late_message(&mut self, account_id: u32, chat_id: u32, below: usize) -> u32 {
         self.seed_chats();
         self.next_message_id += 1;
         let id = self.next_message_id;
         let messages = self.chats.entry(chat_id).or_default();
-        let at = messages.len().saturating_sub(1);
+        let at = messages.len().saturating_sub(below);
         messages.insert(at, id);
         self.fresh.insert((account_id, chat_id));
         self.events.push_back(json!({
@@ -795,10 +814,42 @@ impl State {
         self.unread.get(&msg).copied().unwrap_or(16)
     }
 
+    /// Chat's messages in order, each with its state: scripted ones kept, else as
+    /// `message_object` has it (`PIIRIT_FAKE_NOTICE_ONLY`: core's unseen notices).
+    fn read_states(&self, chat: u32) -> Vec<(u32, u64)> {
+        let only_notices = std::env::var_os("PIIRIT_FAKE_NOTICE_ONLY").is_some();
+        let own = env_ids("PIIRIT_FAKE_OWN_MESSAGES");
+        self.chats
+            .get(&chat)
+            .into_iter()
+            .flatten()
+            .map(|msg| {
+                let read = if self.scripted {
+                    self.state_of(*msg)
+                } else if only_notices {
+                    13
+                } else if own.contains(&u64::from(*msg)) {
+                    // DC_STATE_OUT_DELIVERED.
+                    26
+                } else {
+                    message_object(u64::from(*msg))
+                        .get("state")
+                        .and_then(Value::as_u64)
+                        .unwrap_or_default()
+                };
+                (*msg, read)
+            })
+            .collect()
+    }
+
     /// Scripted: message carries its state now. Else as seeded.
     fn with_read_state(&self, mut message: Value, msg: u32) -> Value {
         if self.scripted {
             message["state"] = json!(self.state_of(msg));
+        }
+        if self.late_calls.contains(&msg) {
+            message["receivedTimestamp"] =
+                json!(message["timestamp"].as_i64().unwrap_or_default() + 300);
         }
         message
     }
@@ -845,11 +896,12 @@ impl State {
         }
     }
 
-    /// One `PIIRIT_FAKE_SCRIPT` line: happening at core with no app call, events as core 2.71's.
-    /// `arrive CHAT`, `edit MSG`, `delete MSG` (for everyone): peer's; arrive and edit may end in
-    /// text, `\n` for line breaks. `read CHAT`: all read on
-    /// reader's other device. `mark N`: nothing; event of account 0 (no profile's) carrying N,
-    /// so test knows app got everything before it.
+    /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
+    /// (TEXT: quoted id), `edit`, `delete`. Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
+    /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
+    /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
+    /// MSG` peer hangs up, `refuse MSG` declined on another device.
+    /// `mark N`: event of account 0 carrying N, so test knows app got everything before it.
     fn script(&mut self, line: &str) {
         self.seed_chats();
         let mut words = line.split_whitespace();
@@ -865,18 +917,35 @@ impl State {
             .filter(|text| !text.trim().is_empty())
             .map(|text| text.replace("\\n", "\n"));
         match verb {
-            "arrive" => {
+            "arrive" | "answer" => self.arrive(id, verb == "answer", text),
+            // Reader's own, sent elsewhere.
+            "say" => {
                 self.next_message_id += 1;
                 let msg = self.next_message_id;
-                if let Some(text) = text {
-                    self.texts.insert(msg, text);
-                }
+                self.texts.insert(msg, text.unwrap_or_default());
                 self.chats.entry(id).or_default().push(msg);
-                self.chat_order.retain(|chat| *chat != id);
-                self.chat_order.insert(0, id);
-                self.unread.insert(msg, 10);
-                self.content_changed("IncomingMsg", id, msg);
+                self.content_changed("MsgsChanged", id, msg);
             }
+            "garble" => self.garbled = id,
+            "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
+            "draft" => {
+                self.drafts.insert(id, text.unwrap_or_default());
+                self.content_changed("MsgsChanged", id, 0);
+            }
+            "mute" | "unmute" => {
+                if verb == "mute" {
+                    self.muted.insert(id);
+                } else {
+                    self.muted.remove(&id);
+                }
+                for kind in ["ChatModified", "ChatlistItemChanged"] {
+                    self.events.push_back(json!({
+                        "contextId": script_owner(id),
+                        "event": {"kind": kind, "chatId": id},
+                    }));
+                }
+            }
+            "archive" | "block" | "drop" => self.take_off_list(verb, id),
             "edit" => {
                 let chat = self.chat_of(id);
                 if chat != 0 {
@@ -922,11 +991,118 @@ impl State {
                     .collect();
                 self.see_messages(&unread);
             }
+            "see" => self.see_messages(&[id]),
             "mark" => self.events.push_back(json!({
                 "contextId": 0,
                 "event": {"kind": "WebxdcInstanceDeleted", "msgId": id},
             })),
             _ => {}
+        }
+    }
+
+    fn script_call(&mut self, verb: &str, id: u32) {
+        let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
+        if matches!(verb, "call" | "late") {
+            let call = FakeCall {
+                incoming: true,
+                has_video: false,
+                offer: "v=0 fake-offer".to_owned(),
+                accepted: false,
+                state: "Alerting",
+            };
+            let msg = self.add_call(1, id, call);
+            self.unread.insert(msg, 10);
+            if verb == "late" {
+                self.late_calls.insert(msg);
+            }
+            if rings && verb == "late" {
+                self.content_changed("IncomingMsg", id, msg);
+            } else if rings && !self.is_request(id) {
+                let offer = json!({"place_call_info": "v=0 fake-offer", "has_video": false});
+                self.call_event(1, "IncomingCall", msg, &offer);
+            }
+            return;
+        }
+        if let Some(call) = self.calls.get_mut(&id) {
+            call.state = if verb == "giveup" {
+                "Missed"
+            } else {
+                "Declined"
+            };
+            self.call_changed(1, id);
+            self.call_event(1, "CallEnded", id, &json!({}));
+        }
+    }
+
+    /// Peer's message; `answer`: `text` is quoted one's id.
+    fn arrive(&mut self, chat: u32, answer: bool, text: Option<String>) {
+        self.next_message_id += 1;
+        let msg = self.next_message_id;
+        if let Some(text) = text {
+            if answer {
+                if let Ok(quoted) = text.trim().parse() {
+                    self.quotes.insert(msg, quoted);
+                }
+            } else {
+                self.texts.insert(msg, text);
+            }
+        }
+        self.chats.entry(chat).or_default().push(msg);
+        // Core: arrival unarchives chat, muted one stays archived.
+        if !(self.archived_order.contains(&chat) && self.muted.contains(&chat)) {
+            self.archived_order.retain(|id| *id != chat);
+            self.chat_order.retain(|id| *id != chat);
+            self.chat_order.insert(0, chat);
+        }
+        self.unread.insert(msg, 10);
+        self.content_changed("IncomingMsg", chat, msg);
+    }
+
+    /// Scripted archive, block, delete of chat: order and events as core's `set_visibility_ext`,
+    /// `Contact::block`, `delete_ext`. Archiving reads chat, says no `MsgsNoticed`.
+    fn take_off_list(&mut self, how: &str, chat: u32) {
+        let account = script_owner(chat);
+        self.chat_order.retain(|id| *id != chat);
+        self.archived_order.retain(|id| *id != chat);
+        let changed = json!({"kind": "MsgsChanged", "chatId": 0, "msgId": 0});
+        let listed = json!({"kind": "ChatlistChanged"});
+        let events = match how {
+            "archive" => {
+                self.archived_order.insert(0, chat);
+                for msg in self.chats.get(&chat).into_iter().flatten() {
+                    if self.unread.get(msg) == Some(&10) {
+                        self.unread.insert(*msg, 13);
+                    }
+                }
+                let row = json!({"kind": "ChatlistItemChanged", "chatId": chat});
+                vec![changed, listed, row]
+            }
+            "block" => {
+                let told = if self.is_channel(chat) {
+                    // Channel itself: nothing read.
+                    json!({"kind": "ChatModified", "chatId": chat})
+                } else {
+                    // `Contact::mark_noticed`, no word of it.
+                    for msg in self.chats.get(&chat).into_iter().flatten() {
+                        self.unread.remove(msg);
+                    }
+                    json!({"kind": "ContactsChanged", "contactId": 10})
+                };
+                vec![told, listed]
+            }
+            _ => {
+                self.chats.remove(&chat);
+                self.deleted_chats.insert(chat);
+                vec![
+                    json!({"kind": "ChatDeleted", "chatId": chat}),
+                    changed,
+                    listed,
+                ]
+            }
+        };
+        for event in events {
+            self.events
+                .push_back(json!({"contextId": account, "event": event}));
         }
     }
 
@@ -979,7 +1155,7 @@ fn journal(method: &str, params: &Value) {
         .open(path)
     {
         // One write, not `writeln!`'s two: concurrent newlines tore lines.
-        let _ = file.write_all(line.as_bytes());
+        file.write_all(line.as_bytes()).ok();
     }
 }
 
@@ -994,7 +1170,7 @@ fn vcard_contact(file: &Value) -> Value {
     let field = |name: &str| {
         card.lines()
             .find_map(|line| line.strip_prefix(name))
-            .map(|value| value.trim().to_string())
+            .map(|value| value.trim().to_owned())
     };
     match (field("FN:"), field("EMAIL:")) {
         (Some(name), Some(addr)) => json!({
@@ -1016,12 +1192,16 @@ fn wordy(msg: u64) -> String {
 }
 
 /// Send time: 2023-11-14T22:13:20Z, a day later, for day separator. Own fn: placeholder row
-/// takes day from marker, filled row from message; must agree.
+/// takes day from marker, filled row from message; must agree. `PIIRIT_FAKE_SENT_AT`: later
+/// ones' instead.
 fn message_timestamp(msg: u64) -> i64 {
     if msg == 1 {
         1_700_000_000
     } else {
-        1_700_090_000
+        std::env::var("PIIRIT_FAKE_SENT_AT")
+            .ok()
+            .and_then(|seconds| seconds.parse().ok())
+            .unwrap_or(1_700_090_000)
     }
 }
 
@@ -1089,14 +1269,16 @@ fn message_object(msg: u64) -> Value {
     let mut message = json!({
         "kind": "message",
         "text": if info_first {
-            "Messages are end-to-end encrypted.".to_string()
+            "Messages are end-to-end encrypted.".to_owned()
         } else {
             wordy(msg)
         },
         "fromId": 10,
         "timestamp": timestamp,
         // Seeded and test-added messages unread: arrivals worth covering.
-        "state": if msg == 2 || msg > 100 { 10 } else { 16 },
+        // Up to `PIIRIT_FAKE_READ_UP_TO`: read.
+        "state": if (msg == 2 || msg > 100)
+            && msg > env_ids("PIIRIT_FAKE_READ_UP_TO").first().copied().unwrap_or(0) { 10 } else { 16 },
         // Real chat's first message: core's "end-to-end encrypted" notice, which day heading was
         // reported drawn over.
         "isInfo": info_first,
@@ -1258,11 +1440,16 @@ fn fake_fingerprint(contact: u32) -> String {
         "{:040X}",
         u128::from(contact).wrapping_mul(0x9E37_79B9_7F4A_7C15)
     );
-    let groups: Vec<&str> = (0..10)
-        .map(|group| &hex[group * 4..group * 4 + 4])
+    let groups: Vec<String> = hex
+        .as_bytes()
+        .chunks(4)
+        .map(|group| String::from_utf8_lossy(group).into_owned())
         .collect();
     format!("{}\n{}", groups[..5].join(" "), groups[5..].join(" "))
 }
+
+/// Contact no group takes.
+const REFUSED_CONTACT: u32 = 99;
 
 /// Inputs standing for unreachable server.
 fn should_fail(value: &str) -> bool {
@@ -1316,14 +1503,15 @@ async fn add_transport_from_qr(
         .split('/')
         .next()
         .unwrap_or_default()
-        .to_string();
+        .to_owned();
     state.add_transport(account, &format!("account{account}@{relay}"));
     state.configure(account);
+    drop(state);
     ok(id, &Value::Null)
 }
 
-/// `check_qr`: invite (contact, channel), relay code, other (shim's distinctions). Relay as core
-/// reads it: `dcaccount:` domain, `dclogin:` address.
+/// `check_qr`: invite (contact, group, channel; own: `withdraw…`), relay code, other (shim's
+/// distinctions). Relay as core reads it: `dcaccount:` domain, `dclogin:` address.
 fn qr_kind(content: &str) -> Value {
     let lower = content.to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("dcaccount:") {
@@ -1342,13 +1530,34 @@ fn qr_kind(content: &str) -> Value {
             .unwrap_or_default();
         return json!({"kind": "login", "address": address});
     }
-    // Channel link names channel in `b=`, as core writes it.
-    if content.contains("i.delta.chat") && content.contains("&b=") {
-        return json!({"kind": "askJoinBroadcast", "name": "News"});
+    // Group link names group in `g=`, channel link channel in `b=`, as core writes them.
+    let invite = content.contains("i.delta.chat") || content.starts_with("OPENPGP4FPR:");
+    let own = content.contains("a=me%40example.org");
+    if invite && content.contains("&b=") {
+        let kind = if own {
+            "withdrawJoinBroadcast"
+        } else {
+            "askJoinBroadcast"
+        };
+        return json!({"kind": kind, "name": "News"});
     }
-    let kind = if content.contains("i.delta.chat") || content.starts_with("OPENPGP4FPR:") {
-        "askVerifyContact"
-    } else if content.starts_with("DCBACKUP2:") {
+    if invite && content.contains("&g=") {
+        let kind = if own {
+            "withdrawVerifyGroup"
+        } else {
+            "askVerifyGroup"
+        };
+        return json!({"kind": kind, "grpname": "Boat 🌻", "contact_id": 10});
+    }
+    if invite {
+        let kind = if own {
+            "withdrawVerifyContact"
+        } else {
+            "askVerifyContact"
+        };
+        return json!({"kind": kind, "contact_id": 10});
+    }
+    let kind = if content.starts_with("DCBACKUP2:") {
         // Device offering itself; `toonew` = newer backup.
         if content.contains("toonew") {
             "backupTooNew"
@@ -1363,7 +1572,7 @@ fn qr_kind(content: &str) -> Value {
 
 /// Relay `init_transports` lands on. Slow if `PIIRIT_FAKE_AUTO_RELAY` (no payload to say).
 fn automatic_relay() -> String {
-    std::env::var("PIIRIT_FAKE_AUTO_RELAY").unwrap_or_else(|_| "first.auto.example".to_string())
+    std::env::var("PIIRIT_FAKE_AUTO_RELAY").unwrap_or_else(|_| "first.auto.example".to_owned())
 }
 
 /// Take profile from device or file: `ImexProgress`, then configured. `fail` refuses; `slow`
@@ -1394,6 +1603,7 @@ async fn import_into(state: &Arc<Mutex<State>>, id: &Value, account: u32, from: 
     let addr = backup_addr(from);
     state.add_transport(account, &addr);
     state.configure(account);
+    drop(state);
     ok(id, &Value::Null)
 }
 
@@ -1463,7 +1673,7 @@ async fn export_into(state: &Arc<Mutex<State>>, id: &Value, account: u32, folder
     let written = std::path::Path::new(folder).join(format!("delta-chat-2026-01-01-{account}.tar"));
     // Off runtime threads, as shim: `std::fs` blocks.
     let made = {
-        let (folder, target) = (folder.to_string(), written.clone());
+        let (folder, target) = (folder.to_owned(), written.clone());
         tokio::task::spawn_blocking(move || {
             std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&target, b"backup"))
         })
@@ -1480,6 +1690,7 @@ async fn export_into(state: &Arc<Mutex<State>>, id: &Value, account: u32, folder
         "event": {"kind": "ImexFileWritten", "path": written.to_string_lossy()},
     }));
     state.imex(account, 1000);
+    drop(state);
     ok(id, &Value::Null)
 }
 
@@ -1519,6 +1730,7 @@ async fn provide_backup(state: &Arc<Mutex<State>>, id: &Value, account: u32) -> 
         return ok(id, &Value::Null);
     }
     state.imex(account, 1000);
+    drop(state);
     ok(id, &Value::Null)
 }
 
@@ -1590,19 +1802,19 @@ async fn file_present(path: &std::path::Path, present: bool) {
     }
 }
 
-fn main() {
+fn main() -> std::io::Result<()> {
     // Not `#[tokio::main]`: needs `macros` (proc-macro crate app build lacks).
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            eprintln!("fake server: cannot build a runtime: {err}");
-            std::process::exit(1);
-        }
-    };
-    runtime.block_on(serve());
+        .build()?
+        .block_on(serve());
+    Ok(())
+}
+
+/// Server gone at once, whatever its tasks do: what tests of a dying core ask for.
+#[allow(clippy::exit)]
+fn die() -> ! {
+    std::process::exit(0)
 }
 
 /// Pictures test dropped in `path` (see `PIIRIT_FAKE_ARRIVALS`), each a new message in chat 2.
@@ -1610,14 +1822,14 @@ fn land_pictures(state: &mut State, path: &std::path::Path) {
     let Ok(arrivals) = std::fs::read_to_string(path) else {
         return;
     };
-    let _ = std::fs::remove_file(path);
+    std::fs::remove_file(path).ok();
     for arrival in arrivals.lines().filter(|line| !line.trim().is_empty()) {
         let id = state.add_message(1, 2);
         state.sent_files.insert(
             id,
             Sent {
                 file: json!(format!("/tmp/piirit-fake/arrived-{id}.jpg")),
-                view_type: "Image".to_string(),
+                view_type: "Image".to_owned(),
                 text: None,
                 file_name: None,
             },
@@ -1650,49 +1862,58 @@ async fn serve() {
         }
         drop(state);
     }
+    // Housekeeping removed a file no message uses any more.
+    if let Ok(file) = std::env::var("PIIRIT_FAKE_DELETED_BLOB") {
+        state.lock().await.events.push_back(json!({
+            "contextId": 1,
+            "event": {"kind": "DeletedBlobFile", "file": file},
+        }));
+    }
     // Server dies under client.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_EXIT_AFTER_MS") {
         if let Ok(millis) = after.parse() {
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
-                std::process::exit(0);
+                die();
             });
         }
     }
     // Mid-chat sort: no app call does it.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_LATE_ARRIVAL_MS") {
         if let Ok(millis) = after.parse() {
-            let state = state.clone();
+            let state = Arc::clone(&state);
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
-                state.lock().await.add_late_message(1, 1);
+                state.lock().await.add_late_message(1, 1, 1);
             });
         }
     }
-    // Same, once test drops `PIIRIT_FAKE_LATE_ARRIVAL` file.
+    // Same, once test drops `PIIRIT_FAKE_LATE_ARRIVAL` file; number in it: messages below.
     if let Some(path) = std::env::var_os("PIIRIT_FAKE_LATE_ARRIVAL") {
-        let state = state.clone();
+        let state = Arc::clone(&state);
         tokio::spawn(async move {
             file_present(std::path::Path::new(&path), true).await;
-            state.lock().await.add_late_message(1, 1);
+            let below = tokio::fs::read_to_string(&path).await.unwrap_or_default();
+            let below = below.trim().parse().unwrap_or(1);
+            state.lock().await.add_late_message(1, 1, below);
         });
     }
     // Other end pins or unpins: `PIIRIT_FAKE_PEER_PINS` = file test drops, a line each,
     // `pin ID` or `unpin ID`. Watched, not read per request: nothing asks while bar waits.
     if let Some(path) = std::env::var_os("PIIRIT_FAKE_PEER_PINS") {
-        let state = state.clone();
+        let state = Arc::clone(&state);
         tokio::spawn(async move {
             let path = std::path::PathBuf::from(path);
             loop {
                 file_present(&path, true).await;
                 let asked = tokio::fs::read_to_string(&path).await.unwrap_or_default();
-                let _ = tokio::fs::remove_file(&path).await;
+                tokio::fs::remove_file(&path).await.ok();
                 let mut state = state.lock().await;
                 for line in asked.lines() {
                     let mut words = line.split_whitespace();
                     let pinned = words.next() == Some("pin");
                     if let Some(msg) = words.next().and_then(|id| id.parse().ok()) {
-                        let _ = state.set_pinned(1, 10, msg, pinned);
+                        state.set_pinned(1, 10, msg, pinned).ok();
                     }
                 }
             }
@@ -1702,13 +1923,13 @@ async fn serve() {
     // (`State::script`), taken whole and in order. Watched as pins above.
     if let Some(path) = std::env::var_os("PIIRIT_FAKE_SCRIPT") {
         state.lock().await.scripted = true;
-        let state = state.clone();
+        let state = Arc::clone(&state);
         tokio::spawn(async move {
             let path = std::path::PathBuf::from(path);
             loop {
                 file_present(&path, true).await;
                 let asked = tokio::fs::read_to_string(&path).await.unwrap_or_default();
-                let _ = tokio::fs::remove_file(&path).await;
+                tokio::fs::remove_file(&path).await.ok();
                 let mut state = state.lock().await;
                 for line in asked.lines() {
                     state.script(line);
@@ -1720,11 +1941,17 @@ async fn serve() {
     // test drops, a line per picture (`quiet`: events lost, core's overflow case; only reread
     // finds it). Landed before next request read: on test's clock, not this process's.
     let arrivals = std::env::var_os("PIIRIT_FAKE_ARRIVALS").map(std::path::PathBuf::from);
+    // Draft chat 1 has as server starts: file's text, if there.
+    if let Some(path) = std::env::var_os("PIIRIT_FAKE_DRAFT") {
+        if let Ok(text) = tokio::fs::read_to_string(path).await {
+            state.lock().await.drafts.insert(1, text);
+        }
+    }
     // Call ringing after delay: first chat's peer, audio, offer page would answer. Core sends
     // `IncomingCall` and `MsgsChanged`.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_INCOMING_CALL_MS") {
         if let Ok(millis) = after.parse() {
-            let state = state.clone();
+            let state = Arc::clone(&state);
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
                 let mut state = state.lock().await;
@@ -1734,7 +1961,7 @@ async fn serve() {
                     FakeCall {
                         incoming: true,
                         has_video: false,
-                        offer: "v=0 fake-offer".to_string(),
+                        offer: "v=0 fake-offer".to_owned(),
                         accepted: false,
                         state: "Alerting",
                     },
@@ -1745,6 +1972,7 @@ async fn serve() {
                     id,
                     &json!({"place_call_info": "v=0 fake-offer", "has_video": false}),
                 );
+                drop(state);
             });
         }
     }
@@ -1770,7 +1998,7 @@ async fn serve() {
         }
         if let Some(path) = &exit_once {
             if tokio::fs::remove_file(path).await.is_ok() {
-                std::process::exit(0);
+                die();
             }
         }
         let mut slow = false;
@@ -1793,8 +2021,8 @@ async fn serve() {
                 }
             }
         }
-        let state = state.clone();
-        let stdout = stdout.clone();
+        let state = Arc::clone(&state);
+        let stdout = Arc::clone(&stdout);
         tokio::spawn(async move {
             let Ok(request) = serde_json::from_str::<Value>(&line) else {
                 return;
@@ -1806,7 +2034,7 @@ async fn serve() {
                 .get("method")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
-                .to_string();
+                .to_owned();
             let params = request.get("params").cloned().unwrap_or(Value::Null);
             if slow {
                 tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -1857,6 +2085,7 @@ async fn serve() {
                         state.seed_accounts();
                     }
                     let list = state.account_list();
+                    drop(state);
                     ok(&id, &list)
                 }
                 "get_all_account_ids" => {
@@ -1865,6 +2094,7 @@ async fn serve() {
                         state.seed_accounts();
                     }
                     let ids: Vec<u32> = state.accounts.iter().map(|account| account.id).collect();
+                    drop(state);
                     ok(&id, &json!(ids))
                 }
                 // Live location, as core: chat on or off, `ChatModified` either way.
@@ -1888,6 +2118,7 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "ChatModified", "chatId": chat},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "is_sending_locations" => {
@@ -1925,18 +2156,20 @@ async fn serve() {
                             }));
                         }
                     }
+                    drop(state);
                     ok(&id, &json!(!accounts.is_empty()))
                 }
                 // Core copies file in: unreadable or no zip refused. New app, new message.
                 "set_webxdc_integration" => {
                     let account = account_id();
-                    let path = positional(1).as_str().unwrap_or_default().to_string();
+                    let path = positional(1).as_str().unwrap_or_default().to_owned();
                     match tokio::fs::read(&path).await {
                         Ok(bytes) if bytes.starts_with(b"PK\x03\x04") => {
                             let mut state = state.lock().await;
                             state.next_message_id += 1;
                             let app = state.next_message_id;
                             state.integrations.insert(account, app);
+                            drop(state);
                             ok(&id, &Value::Null)
                         }
                         _ => err(&id, "not a webxdc file"),
@@ -1953,6 +2186,7 @@ async fn serve() {
                     match state.integrations.get(&account).copied() {
                         Some(app) => {
                             state.integrated_for.insert(app, chat);
+                            drop(state);
                             ok(&id, &json!(app))
                         }
                         None => ok(&id, &Value::Null),
@@ -1984,11 +2218,15 @@ async fn serve() {
                     }
                     ok(&id, &json!(found))
                 }
+                "get_blob_dir" => ok(&id, &json!(std::env::var("PIIRIT_FAKE_BLOB_DIR").ok())),
                 "remove_account" => {
                     let mut state = state.lock().await;
                     let gone = positional(0).as_u64().unwrap_or(0);
                     let gone = u32::try_from(gone).unwrap_or(0);
                     state.accounts.retain(|account| account.id != gone);
+                    if let Some(dir) = std::env::var_os("PIIRIT_FAKE_BLOB_DIR") {
+                        tokio::fs::remove_dir_all(dir).await.ok();
+                    }
                     // Core deletes account dir with transports, config.
                     state.transports.remove(&gone);
                     state.config.retain(|(account, _), _| *account != gone);
@@ -2000,6 +2238,7 @@ async fn serve() {
                         "contextId": 0,
                         "event": {"kind": "AccountsChanged"},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "add_account" => {
@@ -2016,6 +2255,7 @@ async fn serve() {
                         configured: false,
                     });
                     state.selected = Some(next);
+                    drop(state);
                     ok(&id, &json!(next))
                 }
                 "select_account" => {
@@ -2023,6 +2263,7 @@ async fn serve() {
                     let chosen = account_id();
                     if state.accounts.iter().any(|account| account.id == chosen) {
                         state.selected = Some(chosen);
+                        drop(state);
                         ok(&id, &Value::Null)
                     } else {
                         err(&id, "account not found")
@@ -2037,18 +2278,19 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let key = positional(1).as_str().unwrap_or_default().to_string();
+                    let key = positional(1).as_str().unwrap_or_default().to_owned();
                     let mut state = state.lock().await;
                     // Null clears, as core; "" is a value. Core refuses "" for `selfavatar`: app
                     // sends null.
                     match positional(2).as_str() {
                         _ if key == REMOVED_KEY => err(&id, &unknown_key(&key)),
                         Some(value) => {
-                            state.config.insert((account, key), value.to_string());
+                            state.config.insert((account, key), value.to_owned());
                             ok(&id, &Value::Null)
                         }
                         None => {
                             state.config.remove(&(account, key));
+                            drop(state);
                             ok(&id, &Value::Null)
                         }
                     }
@@ -2058,14 +2300,15 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let key = positional(1).as_str().unwrap_or_default().to_string();
-                    let state = state.lock().await;
+                    let key = positional(1).as_str().unwrap_or_default().to_owned();
                     // `sys.` keys computed, not stored.
                     let default = (key == RECOMMENDED_SIZE_KEY).then(recommended_size);
                     if key == REMOVED_KEY {
                         err(&id, &unknown_key(&key))
                     } else {
                         let value = state
+                            .lock()
+                            .await
                             .config
                             .get(&(account, key))
                             .cloned()
@@ -2091,6 +2334,7 @@ async fn serve() {
                             "contextId": account,
                             "event": {"kind": "MsgsNoticed", "chatId": chat},
                         }));
+                        drop(state);
                     }
                     ok(&id, &Value::Null)
                 }
@@ -2113,6 +2357,7 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "ChatlistItemChanged", "chatId": chat},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Read position: last unseen run, newest back to first seen, as core; from
@@ -2125,31 +2370,31 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let mut first: Option<u32> = None;
-                    for msg in state
-                        .chats
-                        .get(&chat)
-                        .cloned()
-                        .unwrap_or_default()
-                        .iter()
-                        .rev()
-                    {
-                        let read = if state.scripted {
-                            Some(state.state_of(*msg))
-                        } else {
-                            message_object(u64::from(*msg))
-                                .get("state")
-                                .and_then(Value::as_u64)
-                        };
+                    for (msg, read) in state.read_states(chat).into_iter().rev() {
                         match read {
                             // InSeen
-                            Some(16) => break,
+                            16 => break,
                             // InFresh, InNoticed
-                            Some(10 | 13) => first = Some(*msg),
+                            10 | 13 => first = Some(msg),
                             // Outgoing: neither.
                             _ => {}
                         }
                     }
+                    drop(state);
                     ok(&id, &first.map_or(Value::Null, |msg| json!(msg)))
+                }
+                // Chat's fresh ones; noticed don't count.
+                "get_fresh_msg_cnt" => {
+                    let chat = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let states = state.read_states(chat);
+                    drop(state);
+                    let fresh = states.iter().filter(|(_, read)| *read == 10).count();
+                    ok(&id, &json!(fresh))
                 }
                 "get_fresh_msgs" => {
                     let account = account_id();
@@ -2199,6 +2444,7 @@ async fn serve() {
                             state.fresh.remove(&(account, chat));
                         }
                     }
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "start_io"
@@ -2228,12 +2474,12 @@ async fn serve() {
                     answer
                 }
                 "add_transport_from_qr" => {
-                    let qr = positional(1).as_str().unwrap_or_default().to_string();
+                    let qr = positional(1).as_str().unwrap_or_default().to_owned();
                     add_transport_from_qr(&state, &id, account_id(), &qr).await
                 }
                 // Core's import, keyed on argument: code or file path.
                 "get_backup" | "import_backup" => {
-                    let from = positional(1).as_str().unwrap_or_default().to_string();
+                    let from = positional(1).as_str().unwrap_or_default().to_owned();
                     import_into(&state, &id, account_id(), &from).await
                 }
                 // `get_backup` other end: this phone serves profile.
@@ -2241,7 +2487,7 @@ async fn serve() {
                 "get_backup_qr" => backup_qr(&state, &id, account_id()).await,
                 // Other way: written to folder.
                 "export_backup" => {
-                    let folder = positional(1).as_str().unwrap_or_default().to_string();
+                    let folder = positional(1).as_str().unwrap_or_default().to_owned();
                     export_into(&state, &id, account_id(), &folder).await
                 }
                 "add_or_update_transport" => {
@@ -2263,6 +2509,7 @@ async fn serve() {
                         let mut state = state.lock().await;
                         state.add_transport(account_id(), addr);
                         state.configure(account_id());
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -2280,7 +2527,7 @@ async fn serve() {
                 // Last or unknown transport refused (core's words). Own address moves with order.
                 "delete_transport" => {
                     let account = account_id();
-                    let addr = positional(1).as_str().unwrap_or_default().to_string();
+                    let addr = positional(1).as_str().unwrap_or_default().to_owned();
                     let mut state = state.lock().await;
                     let known = state.transports_for(account);
                     if known.len() <= 1 {
@@ -2292,6 +2539,7 @@ async fn serve() {
                             known.into_iter().filter(|kept| *kept != addr).collect();
                         state.transports.insert(account, kept);
                         state.transports_modified(account);
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -2317,6 +2565,7 @@ async fn serve() {
                         .iter()
                         .filter_map(|contact| state.contact_object(account_id(), *contact))
                         .collect();
+                    drop(state);
                     ok(&id, &Value::Array(contacts))
                 }
                 // Path, no account.
@@ -2347,6 +2596,7 @@ async fn serve() {
                                 .collect()
                         })
                         .unwrap_or_default();
+                    drop(state);
                     match cards {
                         Some(cards) if !cards.is_empty() => ok(&id, &json!(cards.concat())),
                         _ => err(&id, "contact not found"),
@@ -2367,6 +2617,7 @@ async fn serve() {
                         .iter()
                         .filter_map(|contact| state.contact_object(account_id(), *contact))
                         .collect();
+                    drop(state);
                     ok(&id, &Value::Array(contacts))
                 }
                 // Answer nothing, announce change.
@@ -2387,6 +2638,7 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "ContactsChanged", "contactId": contact},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "change_contact_name" => {
@@ -2395,7 +2647,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let name = positional(2).as_str().unwrap_or_default().to_string();
+                    let name = positional(2).as_str().unwrap_or_default().to_owned();
                     let mut state = state.lock().await;
                     state.seed_chats();
                     if name.is_empty() {
@@ -2407,10 +2659,17 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "ContactsChanged", "contactId": contact},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Profile page connectivity: band, web-view report with quota bar (pinned in
                 // real_server.rs). IO stopped: not connected, no relay.
+                // Outbox empty, unless `PIIRIT_FAKE_OUTBOX` file is there.
+                "is_sending_finished" => {
+                    let waiting = std::env::var_os("PIIRIT_FAKE_OUTBOX")
+                        .is_some_and(|file| std::path::Path::new(&file).exists());
+                    ok(&id, &json!(!waiting))
+                }
                 "get_connectivity" => {
                     let band = if state.lock().await.io_stopped {
                         1000
@@ -2458,6 +2717,7 @@ async fn serve() {
                         .into_iter()
                         .filter(|msg| state.chat_of(*msg) != 0)
                         .collect();
+                    drop(state);
                     ok(&id, &json!(existing))
                 }
                 // As `get_messages`: reader asks before download-limited rest.
@@ -2466,6 +2726,33 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     ok(&id, &state.full_message(msg))
+                }
+                // As core: message's own words, sender in groups; deleted one is an error.
+                "get_message_notification_info" => {
+                    let msg = positional(1).as_u64().unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    let chat = state.chat_of(u32::try_from(msg).unwrap_or_default());
+                    let message = state.full_message(msg);
+                    let sender = state.is_group(chat).then_some("Ada Lovelace");
+                    drop(state);
+                    if chat == 0 {
+                        err(&id, &format!("Message {msg} does not exist"))
+                    } else {
+                        let text = message["text"].as_str().unwrap_or_default();
+                        let text = match message["viewType"].as_str() {
+                            Some("Voice") => VOICE_SUMMARY.to_owned(),
+                            _ => text.split_whitespace().collect::<Vec<_>>().join(" "),
+                        };
+                        ok(&id, &json!({
+                            "id": msg,
+                            "chatId": chat,
+                            "accountId": account_id(),
+                            "chatName": format!("chat {chat}"),
+                            "summaryPrefix": sender,
+                            "summaryText": text,
+                        }))
+                    }
                 }
                 // Only seeded cut message has whole; core: null for whole ones.
                 "get_message_html" => {
@@ -2490,6 +2777,7 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "MsgsChanged", "chatId": chat, "msgId": msg},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Own reactions, whole list; empty removes. Core's event; answers hidden carrier
@@ -2506,7 +2794,7 @@ async fn serve() {
                             array
                                 .iter()
                                 .filter_map(Value::as_str)
-                                .map(ToString::to_string)
+                                .map(str::to_owned)
                                 .collect()
                         })
                         .unwrap_or_default();
@@ -2526,6 +2814,7 @@ async fn serve() {
                         "event": {"kind": "ReactionsChanged", "chatId": chat,
                                   "contactId": SELF, "msgId": msg},
                     }));
+                    drop(state);
                     ok(&id, &json!(carrier))
                 }
                 // Join and 1:1: fresh chat at top. Channel link (`qr_kind`): read-only channel.
@@ -2541,12 +2830,13 @@ async fn serve() {
                     state.chat_order.insert(0, chat);
                     if channel {
                         state.joined_channels.insert(chat);
+                        drop(state);
                     }
                     ok(&id, &json!(chat))
                 }
                 // Own channel: named, no members; core refuses adding any.
                 "create_broadcast" => {
-                    let name = positional(1).as_str().unwrap_or_default().to_string();
+                    let name = positional(1).as_str().unwrap_or_default().to_owned();
                     let mut state = state.lock().await;
                     state.seed_chats();
                     state.next_chat_id += 1;
@@ -2555,6 +2845,7 @@ async fn serve() {
                     state.chat_order.insert(0, chat);
                     state.own_channels.insert(chat);
                     state.group_names.insert(chat, name);
+                    drop(state);
                     ok(&id, &json!(chat))
                 }
                 "create_group_chat" => {
@@ -2565,6 +2856,7 @@ async fn serve() {
                     state.chats.insert(chat, Vec::new());
                     state.chat_order.insert(0, chat);
                     state.group_members.insert(chat, Vec::new());
+                    drop(state);
                     ok(&id, &json!(chat))
                 }
                 "add_contact_to_chat" => {
@@ -2584,12 +2876,15 @@ async fn serve() {
                             &id,
                             &format!("Chat#{chat} is not a group where one can add members"),
                         )
+                    } else if contact == REFUSED_CONTACT {
+                        err(&id, "Only key-contacts can be added to encrypted chats")
                     } else {
                         let members = state.group_members.entry(chat).or_default();
                         if !members.contains(&contact) {
                             members.push(contact);
                         }
                         state.chat_modified(account, chat);
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -2603,8 +2898,7 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let is_group = state.is_group(chat);
-                    // Channel subscriber: no writing, as left group.
-                    let left = state.left_groups.contains(&chat) || state.is_channel(chat);
+                    let left = state.left_groups.contains(&chat);
                     // Old classic-email chat after core 2.71's migration: nobody in, nothing sent.
                     let stub = env_ids("PIIRIT_FAKE_UNENCRYPTED").contains(&u64::from(chat));
                     let device = env_ids("PIIRIT_FAKE_DEVICE_CHATS").contains(&u64::from(chat));
@@ -2630,8 +2924,9 @@ async fn serve() {
                                 "color": "#0071c7",
                                 "contactIds": members,
                                 // Both false once left, as core; 1:1 no group to be "in".
-                                "selfInGroup": is_group && !left && !stub,
-                                "canSend": !left && !stub && !device && !state.is_request(chat),
+                                "selfInGroup": state.in_group(chat) && !stub,
+                                "canSend": !left && !stub && !device && !state.is_request(chat)
+                                    && !state.is_channel(chat),
                                 "isContactRequest": state.is_request(chat),
                                 "isSelfTalk": false,
                                 "isDeviceChat": device,
@@ -2650,6 +2945,7 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let members = state.members(chat);
+                    drop(state);
                     ok(&id, &json!(members))
                 }
                 "get_contacts_by_ids" => {
@@ -2679,7 +2975,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let name = positional(2).as_str().unwrap_or_default().to_string();
+                    let name = positional(2).as_str().unwrap_or_default().to_owned();
                     let mut state = state.lock().await;
                     state.seed_chats();
                     // Core refuses empty name, or chat not a group account is in.
@@ -2690,6 +2986,7 @@ async fn serve() {
                     } else {
                         state.group_names.insert(chat, name);
                         state.chat_modified(account, chat);
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -2706,6 +3003,7 @@ async fn serve() {
                         .flatten()
                         .unwrap_or_default();
                     let text = state.descriptions.get(&chat).cloned().unwrap_or(seeded);
+                    drop(state);
                     ok(&id, &json!(text))
                 }
                 "set_chat_description" => {
@@ -2717,8 +3015,7 @@ async fn serve() {
                     let text = positional(2)
                         .as_str()
                         .unwrap_or_default()
-                        .trim()
-                        .to_string();
+                        .trim().to_owned();
                     let mut state = state.lock().await;
                     state.seed_chats();
                     if !state.is_group(chat) || state.left_groups.contains(&chat) {
@@ -2728,6 +3025,7 @@ async fn serve() {
                     } else {
                         state.descriptions.insert(chat, text);
                         state.chat_modified(account, chat);
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -2746,13 +3044,14 @@ async fn serve() {
                         given => {
                             match given {
                                 Some(path) => {
-                                    state.group_images.insert(chat, path.to_string());
+                                    state.group_images.insert(chat, path.to_owned());
                                 }
                                 None => {
                                     state.group_images.remove(&chat);
                                 }
                             }
                             state.chat_modified(account, chat);
+                            drop(state);
                             ok(&id, &Value::Null)
                         }
                     }
@@ -2777,6 +3076,7 @@ async fn serve() {
                         state.left_groups.insert(chat);
                     }
                     state.chat_modified(account, chat);
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Checked vs core: any chat; own event carries timer.
@@ -2797,9 +3097,11 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "ChatEphemeralTimerModified", "chatId": chat, "timer": timer},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
-                "leave_group" => {
+                // Refused: still in.
+                "leave_group" if !failing => {
                     let account = account_id();
                     let chat = positional(1)
                         .as_u64()
@@ -2812,6 +3114,7 @@ async fn serve() {
                     }
                     state.left_groups.insert(chat);
                     state.chat_modified(account, chat);
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Fingerprint code, no invite secrets: no kind since 2.61. Core refuses if no
@@ -2828,8 +3131,15 @@ async fn serve() {
                          Contact matching the fingerprint is not found",
                     )
                 }
+                "check_qr"
+                    if positional(1)
+                        .as_str()
+                        .is_some_and(|content| content.ends_with("#broken")) =>
+                {
+                    err(&id, "failed to decode")
+                }
                 "check_qr" => {
-                    let content = positional(1).as_str().unwrap_or_default().to_string();
+                    let content = positional(1).as_str().unwrap_or_default().to_owned();
                     ok(&id, &qr_kind(&content))
                 }
                 // Core 2.68.0's text: keys sorted by fingerprint, relays as addresses.
@@ -2881,12 +3191,13 @@ async fn serve() {
                         let name = object["displayName"].as_str().unwrap_or_default();
                         let fingerprint = fake_fingerprint(*member);
                         if index + 1 == members.len() && members.len() > 1 {
-                            let _ = write!(text, "\n{name}\n(key missing)\n{fingerprint}\n");
+                            write!(text, "\n{name}\n(key missing)\n{fingerprint}\n").ok();
                         } else {
                             let address = object["address"].as_str().unwrap_or_default();
-                            let _ = write!(text, "\n{name}({address})\n{fingerprint}\n");
+                            write!(text, "\n{name}({address})\n{fingerprint}\n").ok();
                         }
                     }
+                    drop(state);
                     ok(&id, &json!(text.trim()))
                     }
                 }
@@ -2899,11 +3210,14 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let found = state.chat_order.iter().copied().find(|chat| {
-                        !state.is_group(*chat)
+                        // As core: a blocked contact's chat is not found.
+                        !state.blocked.contains(&contact)
+                            && !state.is_group(*chat)
                             && !state.is_channel(*chat)
                             && !state.deleted_chats.contains(chat)
                             && state.members(*chat) == vec![contact]
                     });
+                    drop(state);
                     ok(&id, &json!(found))
                 }
                 // Own invite, or own channel's (names channel in `b=`, as core).
@@ -2912,19 +3226,18 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok());
                     let state = state.lock().await;
-                    match chat {
-                        Some(chat) if state.is_own_channel(chat) => ok(
-                            &id,
-                            &json!(format!(
-                                "https://i.delta.chat/#ABCDEF&a=me%40example.org&n=Me&b={}",
-                                state.chat_name(chat)
-                            )),
+                    let channel = chat
+                        .filter(|chat| state.is_own_channel(*chat))
+                        .map(|chat| state.chat_name(chat));
+                    drop(state);
+                    let invite = "https://i.delta.chat/#ABCDEF&a=me%40example.org&n=Me";
+                    ok(
+                        &id,
+                        &channel.map_or_else(
+                            || json!(invite),
+                            |name| json!(format!("{invite}&b={name}")),
                         ),
-                        _ => ok(
-                            &id,
-                            &json!("https://i.delta.chat/#ABCDEF&a=me%40example.org&n=Me"),
-                        ),
-                    }
+                    )
                 }
                 "set_pinned_message_state" => {
                     let account = account_id();
@@ -2958,6 +3271,7 @@ async fn serve() {
                                 .collect()
                         })
                         .unwrap_or_default();
+                    drop(state);
                     ok(&id, &json!(ids))
                 }
                 // One line, cut at about asked length; type emoji on request, as core.
@@ -2971,11 +3285,12 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     let message = state.full_message(msg);
+                    drop(state);
                     let text = message["text"].as_str().unwrap_or_default();
                     let mut summary = if type_emoji && message["viewType"] == "Image" {
                         format!("📷 {text}")
                     } else {
-                        text.to_string()
+                        text.to_owned()
                     };
                     if chars > 0 {
                         summary = summary.replace('\n', " ").chars().take(chars).collect();
@@ -3018,6 +3333,7 @@ async fn serve() {
                                 }));
                             }
                         }
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -3062,6 +3378,7 @@ async fn serve() {
                         "contextId": account,
                         "event": {"kind": "MsgsChanged", "chatId": 0, "msgId": 0},
                     }));
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "delete_chat" => {
@@ -3075,6 +3392,7 @@ async fn serve() {
                     state.chat_order.retain(|id| *id != chat);
                     state.archived_order.retain(|id| *id != chat);
                     state.deleted_chats.insert(chat);
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 "get_basic_chat_info" => {
@@ -3084,17 +3402,16 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    ok(
-                        &id,
-                        &json!({
-                            "id": chat,
-                            "chatType": state.chat_type(chat),
-                            "name": state.chat_name(chat),
-                            "isMuted": state.muted.contains(&chat),
-                            "isContactRequest": state.is_request(chat),
-                            "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&u64::from(chat)),
-                        }),
-                    )
+                    let info = json!({
+                        "id": chat,
+                        "chatType": state.chat_type(chat),
+                        "name": state.chat_name(chat),
+                        "isMuted": state.muted.contains(&chat),
+                        "isContactRequest": state.is_request(chat),
+                        "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&u64::from(chat)),
+                    });
+                    drop(state);
+                    ok(&id, &info)
                 }
                 // Request becomes ordinary chat; core announces it.
                 "accept_chat" => {
@@ -3107,6 +3424,7 @@ async fn serve() {
                     state.seed_chats();
                     state.accepted_requests.insert(chat);
                     state.chat_modified(account, chat);
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Sender blocked: core hides chat, as deleted.
@@ -3120,6 +3438,7 @@ async fn serve() {
                     state.chats.remove(&chat);
                     state.chat_order.retain(|id| *id != chat);
                     state.deleted_chats.insert(chat);
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Writable: not left group nor unaccepted request, as `get_full_chat_by_id`.
@@ -3152,7 +3471,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let text = positional(2).as_str().unwrap_or_default().to_string();
+                    let text = positional(2).as_str().unwrap_or_default().to_owned();
                     if text.trim().is_empty() {
                         err(&id, "Edited text cannot be empty")
                     } else if should_fail(&text) {
@@ -3166,6 +3485,7 @@ async fn serve() {
                             "contextId": account,
                             "event": {"kind": "MsgsChanged", "chatId": chat, "msgId": msg},
                         }));
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -3186,6 +3506,7 @@ async fn serve() {
                         .flatten()
                         .filter(|msg| message_timestamp(u64::from(**msg)) < cutoff)
                         .count();
+                    drop(state);
                     ok(&id, &json!(count))
                 }
                 // Core keeps duration, announces `ChatModified`; list reads `isMuted`.
@@ -3198,8 +3519,7 @@ async fn serve() {
                     let kind = positional(2)
                         .get("kind")
                         .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_string();
+                        .unwrap_or_default().to_owned();
                     let duration = positional(2).get("duration").and_then(Value::as_i64);
                     // Core's refusals: unknown kind (serde), `Until` without end ahead.
                     let valid = match kind.as_str() {
@@ -3219,6 +3539,7 @@ async fn serve() {
                             "contextId": account,
                             "event": {"kind": "ChatModified", "chatId": chat},
                         }));
+                        drop(state);
                         ok(&id, &Value::Null)
                     } else {
                         err(&id, "failed to read mute duration")
@@ -3248,6 +3569,7 @@ async fn serve() {
                     let mut entries = state.chat_order.clone();
                     entries.extend(state.archived_order.iter().copied());
                     entries.retain(|chat| state.members(*chat).contains(&contact));
+                    drop(state);
                     ok(&id, &json!(entries))
                 }
                 "get_chatlist_entries" => {
@@ -3258,7 +3580,7 @@ async fn serve() {
                     // Checked vs core: `ARCHIVED_ONLY` ignores query; plain query searches all
                     // incl. archived. Filtering archived here would pass one-call implementation
                     // that fails on device.
-                    let query = positional(2).as_str().unwrap_or("").to_string();
+                    let query = positional(2).as_str().unwrap_or("").to_owned();
                     let searching = !query.is_empty();
                     let mut entries = if archived_only {
                         state.archived_order.clone()
@@ -3307,6 +3629,13 @@ async fn serve() {
                     let state = state.lock().await;
                     let mut items = serde_json::Map::new();
                     for chat in ids {
+                        if u32::try_from(chat)
+                            .is_ok_and(|chat| state.scripted && state.deleted_chats.contains(&chat))
+                        {
+                            let gone = json!({"kind": "Error", "id": chat, "error": "no chat"});
+                            items.insert(chat.to_string(), gone);
+                            continue;
+                        }
                         let fresh = u32::try_from(chat)
                             .is_ok_and(|chat| state.fresh.contains(&(account, chat)));
                         // Draft chat previews draft: "Draft" prefix, DC_STATE_OUT_DRAFT (pinned in
@@ -3332,7 +3661,7 @@ async fn serve() {
                             })
                         });
                         // One line, as core's preview.
-                        let said = scripted.map(|_| {
+                        let said = scripted.filter(|_| draft.is_none()).map(|_| {
                             last.map_or_else(
                                 || json!("No messages"),
                                 |msg| {
@@ -3344,6 +3673,16 @@ async fn serve() {
                         let sender = scripted
                             .filter(|chat| last.is_some() && state.is_group(*chat))
                             .map(|_| "Ada Lovelace");
+                        // Chat 2 won't load in accounts test names.
+                        if chat == 2
+                            && env_ids("PIIRIT_FAKE_LOST_ROW").contains(&u64::from(account))
+                        {
+                            items.insert(
+                                chat.to_string(),
+                                json!({"kind": "Error", "id": chat, "error": "could not load"}),
+                            );
+                            continue;
+                        }
                         items.insert(
                             chat.to_string(),
                             json!({
@@ -3355,7 +3694,7 @@ async fn serve() {
                                 "summaryText1": draft.map(|_| "Draft").or(sender),
                                 "summaryText2": said.unwrap_or_else(|| json!(draft.map_or_else(
                                     || if voice {
-                                        VOICE_SUMMARY.to_string()
+                                        VOICE_SUMMARY.to_owned()
                                     } else {
                                         format!("last in {chat}")
                                     },
@@ -3364,9 +3703,11 @@ async fn serve() {
                                 "lastMessageId": last,
                                 "lastMessageType": last_type,
                                 "summaryStatus": if draft.is_some() { 19 } else { 0 },
-                                "freshMessageCounter": unread.unwrap_or(usize::from(fresh)),
+                                "freshMessageCounter": unread.unwrap_or_else(|| usize::from(fresh)),
                                 "isMuted": u32::try_from(chat)
                                     .is_ok_and(|chat| state.muted.contains(&chat)),
+                                "isArchived": u32::try_from(chat)
+                                    .is_ok_and(|chat| state.archived_order.contains(&chat)),
                                 // Self and device chats when named; cover omits.
                                 "isSelfTalk": env_ids("PIIRIT_FAKE_SELF_TALK").contains(&chat),
                                 "isDeviceTalk": env_ids("PIIRIT_FAKE_DEVICE_TALK").contains(&chat),
@@ -3376,6 +3717,9 @@ async fn serve() {
                                 "isPinned": chat == 1,
                                 "isContactRequest": u32::try_from(chat)
                                     .is_ok_and(|chat| state.is_request(chat)),
+                                // Core's list: true for any chat but one left.
+                                "isSelfInGroup": u32::try_from(chat)
+                                    .is_ok_and(|chat| !state.left_groups.contains(&chat)),
                             }),
                         );
                     }
@@ -3401,6 +3745,7 @@ async fn serve() {
                             }
                         }
                     }
+                    drop(state);
                     ok(&id, &json!(hits))
                 }
                 "get_message_list_items" => {
@@ -3427,6 +3772,7 @@ async fn serve() {
                         }
                         items.push(json!({"kind": "message", "msg_id": msg}));
                     }
+                    drop(state);
                     ok(&id, &Value::Array(items))
                 }
                 // Ids of up to three kinds (null chat: all), oldest first, as core (don't re-sort).
@@ -3436,7 +3782,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok());
                     let wanted: Vec<String> = (2..=4)
-                        .filter_map(|index| positional(index).as_str().map(str::to_string))
+                        .filter_map(|index| positional(index).as_str().map(str::to_owned))
                         .collect();
                     let mut state = state.lock().await;
                     state.seed_chats();
@@ -3454,6 +3800,7 @@ async fn serve() {
                             wanted.iter().any(|wanted| wanted == kind)
                         })
                         .collect();
+                    drop(state);
                     ids.sort_unstable();
                     ok(&id, &json!(ids))
                 }
@@ -3474,7 +3821,13 @@ async fn serve() {
                     for msg in ids {
                         loaded.insert(msg.to_string(), state.full_message(msg));
                     }
-                    ok(&id, &Value::Object(loaded))
+                    if state.garbled > 0 {
+                        state.garbled -= 1;
+                        drop(state);
+                        ok(&id, &json!("garbled"))
+                    } else {
+                        ok(&id, &Value::Object(loaded))
+                    }
                 }
                 // One draft per chat, read back, cleared, as core.
                 "misc_set_draft" => {
@@ -3482,13 +3835,12 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let text = positional(2).as_str().unwrap_or_default().to_string();
+                    let text = positional(2).as_str().unwrap_or_default().to_owned();
                     // Slow write: held while `PIIRIT_FAKE_DRAFT_GATE` file there.
                     if let Some(gate) = std::env::var_os("PIIRIT_FAKE_DRAFT_GATE") {
                         file_present(std::path::Path::new(&gate), false).await;
                     }
-                    let mut state = state.lock().await;
-                    state.drafts.insert(chat, text);
+                    state.lock().await.drafts.insert(chat, text);
                     ok(&id, &Value::Null)
                 }
                 "remove_draft" => {
@@ -3496,8 +3848,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let mut state = state.lock().await;
-                    state.drafts.remove(&chat);
+                    state.lock().await.drafts.remove(&chat);
                     ok(&id, &Value::Null)
                 }
                 "get_draft" => {
@@ -3518,7 +3869,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let text = positional(2).as_str().unwrap_or_default().to_string();
+                    let text = positional(2).as_str().unwrap_or_default().to_owned();
                     // Core picks view type from file; echoed to sender's row.
                     let file = positional(3);
                     let file_name = positional(4);
@@ -3566,7 +3917,7 @@ async fn serve() {
                                 msg,
                                 Sent {
                                     file: file.clone(),
-                                    view_type: view_type.to_string(),
+                                    view_type: view_type.to_owned(),
                                     text: None,
                                     file_name: None,
                                 },
@@ -3603,16 +3954,15 @@ async fn serve() {
                     let view_type = data
                         .get("viewtype")
                         .and_then(Value::as_str)
-                        .unwrap_or("Text")
-                        .to_string();
+                        .unwrap_or("Text").to_owned();
                     let text = data
                         .get("text")
                         .and_then(Value::as_str)
-                        .map(ToString::to_string);
+                        .map(str::to_owned);
                     let file_name = data
                         .get("filename")
                         .and_then(Value::as_str)
-                        .map(ToString::to_string);
+                        .map(str::to_owned);
                     if file.is_null() {
                         err(&id, "send_msg without a file is not what the app sends")
                     } else {
@@ -3630,12 +3980,13 @@ async fn serve() {
                             },
                         );
                         state.note_quote(msg, data.get("quotedMessageId").unwrap_or(&Value::Null));
+                        drop(state);
                         ok(&id, &json!(msg))
                     }
                 }
                 // Core fetches off web, not app: store install.
                 "get_http_response" => {
-                    let url = positional(1).as_str().unwrap_or_default().to_string();
+                    let url = positional(1).as_str().unwrap_or_default().to_owned();
                     // Map tiles: `7/…` answered by server's error page, as a blocked one.
                     if let Some(tile) = url.strip_prefix("https://tile.openstreetmap.org/") {
                         let (body, mimetype) = if tile.starts_with("7/") {
@@ -3678,7 +4029,7 @@ async fn serve() {
                             "sourceCodeUrl": "https://github.com/deltachat/maps",
                             "internetAccess": true, "selfAddr": "self@example.org",
                             "isAppSender": true, "isBroadcast": false,
-                            "sendUpdateInterval": 1000, "sendUpdateMaxSize": 102_400,
+                            "sendUpdateInterval": 1000, "sendUpdateMaxSize": 22_806_528,
                         })
                     } else {
                         json!({
@@ -3696,7 +4047,7 @@ async fn serve() {
                             "isAppSender": true,
                             "isBroadcast": false,
                             "sendUpdateInterval": 1000,
-                            "sendUpdateMaxSize": 102_400,
+                            "sendUpdateMaxSize": 22_806_528,
                         })
                     };
                     ok(&id, &answer)
@@ -3707,7 +4058,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let path = positional(2).as_str().unwrap_or_default().to_string();
+                    let path = positional(2).as_str().unwrap_or_default().to_owned();
                     let map = state.lock().await.integrations.values().any(|app| *app == msg);
                     let file = if map { map_file(&path) } else { webxdc_file(&path) };
                     match file {
@@ -3780,6 +4131,7 @@ async fn serve() {
                                 "statusUpdateSerial": serial,
                             },
                         }));
+                        drop(state);
                         ok(&id, &Value::Null)
                     }
                 }
@@ -3796,7 +4148,7 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let offer = positional(2).as_str().unwrap_or_default().to_string();
+                    let offer = positional(2).as_str().unwrap_or_default().to_owned();
                     let has_video = positional(3).as_bool().unwrap_or(false);
                     let mut state = state.lock().await;
                     state.seed_chats();
@@ -3828,6 +4180,7 @@ async fn serve() {
                                 call,
                                 &json!({"accept_call_info": "v=0 fake-answer"}),
                             );
+                            drop(state);
                         }
                         ok(&id, &json!(call))
                     }
@@ -3850,6 +4203,7 @@ async fn serve() {
                                 &json!({"from_this_device": true}),
                             );
                             state.call_changed(account, msg);
+                            drop(state);
                             ok(&id, &Value::Null)
                         }
                         _ => err(&id, "accept_incoming_call is called with a message that is not an incoming call"),
@@ -3889,6 +4243,7 @@ async fn serve() {
                                         "msg": "Message len=512 was SMTP-sent to 1 recipients.",
                                     },
                                 }));
+                                drop(state);
                             }
                             ok(&id, &Value::Null)
                         }
@@ -3937,13 +4292,16 @@ async fn serve() {
                 .map(std::path::PathBuf::from)
                 .filter(|gate| method == "get_chatlist_items_by_entries" && gate.exists())
             {
-                let _ = tokio::fs::write(gate.with_extension("held"), b"").await;
+                tokio::fs::write(gate.with_extension("held"), b"")
+                    .await
+                    .ok();
                 file_present(&gate, false).await;
             }
             let mut out = stdout.lock().await;
-            let _ = out.write_all(response.to_string().as_bytes()).await;
-            let _ = out.write_all(b"\n").await;
-            let _ = out.flush().await;
+            out.write_all(response.to_string().as_bytes()).await.ok();
+            out.write_all(b"\n").await.ok();
+            out.flush().await.ok();
+            drop(out);
         });
     }
 }

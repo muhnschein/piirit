@@ -45,7 +45,7 @@ fn relay_domain(address: &str) -> Option<String> {
     address
         .trim()
         .rsplit_once('@')
-        .map(|(_, domain)| domain.to_string())
+        .map(|(_, domain)| domain.to_owned())
         .filter(|domain| !domain.is_empty())
 }
 
@@ -59,7 +59,7 @@ fn fingerprint_of(lines: &[&str]) -> Option<String> {
 pub(crate) fn parse_contact(text: &str) -> Option<Parsed> {
     let mut blocks = text.trim().split("\n\n");
     let head: Vec<&str> = blocks.next()?.lines().collect();
-    let status = (*head.first()?).to_string();
+    let status = (*head.first()?).to_owned();
     let mut parsed = Parsed {
         status,
         ..Parsed::default()
@@ -74,7 +74,7 @@ pub(crate) fn parse_contact(text: &str) -> Option<Parsed> {
         if let Some(fingerprint) = fingerprint_of(rest) {
             let name = first.strip_suffix(':')?;
             parsed.keys.push(KeyEntry {
-                name: name.to_string(),
+                name: name.to_owned(),
                 fingerprint,
                 ..KeyEntry::default()
             });
@@ -92,7 +92,7 @@ pub(crate) fn parse_contact(text: &str) -> Option<Parsed> {
 /// fingerprint.
 pub(crate) fn parse_chat(text: &str) -> Option<Parsed> {
     let mut blocks = text.trim().split("\n\n");
-    let status = blocks.next()?.trim().to_string();
+    let status = blocks.next()?.trim().to_owned();
     if status.contains('\n') {
         return None;
     }
@@ -111,10 +111,10 @@ pub(crate) fn parse_chat(text: &str) -> Option<Parsed> {
         // Relays as `(a,b)` glued to name; addresses have `@`, a name's own brackets don't.
         let (name, relays) = match first.strip_suffix(')').and_then(|s| s.rsplit_once('(')) {
             Some((name, list)) if list.split(',').all(|a| relay_domain(a).is_some()) => (
-                name.to_string(),
+                name.to_owned(),
                 list.split(',').filter_map(relay_domain).collect(),
             ),
-            _ => ((*first).to_string(), Vec::new()),
+            _ => ((*first).to_owned(), Vec::new()),
         };
         parsed.keys.push(KeyEntry {
             name,
@@ -333,14 +333,14 @@ mod tests {
     fn a_contact_without_relays_still_parses() {
         let parsed = parse_contact(&contact_text("")).expect("parsed");
         assert_eq!(parsed.keys.len(), 2);
-        assert!(parsed.relays.is_empty());
+        assert_eq!(parsed.relays, Vec::<String>::new());
     }
 
     #[test]
     fn no_encryption_is_status_alone() {
         let parsed = parse_contact("No encryption.").expect("parsed");
         assert_eq!(parsed.status, "No encryption.");
-        assert!(parsed.keys.is_empty());
+        assert_eq!(parsed.keys, Vec::<KeyEntry>::new());
     }
 
     #[test]
@@ -399,13 +399,13 @@ mod tests {
         ))
         .expect("parsed");
         assert_eq!(parsed.keys[0].name, "Bob (work)");
-        assert!(parsed.keys[0].relays.is_empty());
+        assert_eq!(parsed.keys[0].relays, Vec::<String>::new());
     }
 
     #[test]
     fn a_group_alone_or_unencrypted_is_status_alone_and_odd_shapes_are_refused() {
         let alone = parse_chat("Messages are end-to-end encrypted.").expect("parsed");
-        assert!(alone.keys.is_empty());
+        assert_eq!(alone.keys, Vec::<KeyEntry>::new());
         assert_eq!(
             parse_chat("No encryption.").expect("parsed").status,
             "No encryption."

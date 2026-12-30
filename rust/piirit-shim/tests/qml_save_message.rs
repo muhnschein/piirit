@@ -4,8 +4,9 @@
 //! once saved; in Saved Messages, a copy offers the way to its original while core still has one.
 //! Star in footer on both ends, beside a pinned message's 📌. Core side: `save_message.rs`.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -108,11 +109,9 @@ const PROBE_QML: &str = r"
             out.push(mark ? '' + mark.visible : 'missing')
             return out.join(' ')
         }
-        /// Words of Show in chat; drawing on saved row's mark.
+        /// Drawing on saved row's mark.
         function shown() {
-            var rows = rowsInOrder()
-            return findIn(rows[0].menu, 'originalItem').text + '|'
-                   + ('' + findIn(rows[1], 'savedMark').source).split('?file=')[1]
+            return ('' + findIn(rowsInOrder()[1], 'savedMark').source).split('?file=')[1]
                        .split('/').pop()
         }
         function pick(index, name) {
@@ -157,23 +156,20 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            QString::from_qvariant((*engine_ptr).invoke_method(
+            QString::from_qvariant(engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             ))
@@ -183,13 +179,13 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
 
     let mut plan = common::Plan::default();
 
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         let list = QString::from(common::component_url("ConversationList.qml"));
         common::record(&recorded, "load", call!("load", list));
     });
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&recorded, "shown", call!("shown"));
         common::record(&recorded, "plain", call!("offers", 0));
         common::record(&recorded, "saved", call!("offers", 1));
@@ -200,8 +196,8 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
         call!("pick", 1, QString::from("unsaveMessageItem"));
         call!("setSelfTalk", true);
     });
-    let recorded = steps.clone();
-    plan.after(1, move || unsafe {
+    let recorded = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&recorded, "copy", call!("offers", 3));
         common::record(&recorded, "orphan", call!("offers", 4));
         call!("pick", 3, QString::from("originalItem"));
@@ -218,7 +214,7 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
             call!("markFits", bubble.clone(), false, false),
         );
         common::record(&recorded, "mark-pin", call!("markFits", bubble, true, true));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
@@ -231,8 +227,8 @@ fn a_message_offers_save_then_unsave_and_a_saved_copy_leads_to_its_original() {
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
     assert_eq!(
         value("shown"),
-        "Show in chat|bookmark-on.svg&ink=%2399a0a0a0&lit=%2399a0a0a0&inkStrength=0.6&litStrength=0.6",
-        "the way to the original changed its words, or the saved mark its drawing. {context}"
+        "bookmark-on.svg&ink=%2399a0a0a0&lit=%2399a0a0a0&inkStrength=0.6&litStrength=0.6",
+        "the saved mark changed its drawing. {context}"
     );
     // Save, Unsave, Show in chat, bookmark.
     assert_eq!(

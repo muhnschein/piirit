@@ -2,12 +2,7 @@
 //! and navigation: known contact opens chat above picker. Add contact and group live
 //! on chat list pull-down.
 
-// Qt harness: `unsafe` for `env::set_var` pre-Qt. Lints: `unused_unsafe`
-// (edition 2024+), `borrow_as_ptr`.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher's by-value ones; derive transmutes a QVariant
     // field: piirit-shim/src/lib.rs.
@@ -46,7 +41,7 @@ struct PageStackProbe {
 impl PageStackProbe {
     fn note(&mut self, action: &str, page: &QString) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}{action}:{name}|").into();
         self.log_changed();
@@ -133,18 +128,15 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt, pre-fork.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -157,14 +149,14 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr: *const QObjectBox<PageStackProbe> = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -176,8 +168,8 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -187,7 +179,7 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
         ));
         // Nothing read yet. Empty model: "no answer" this early, "no contacts" later.
         // Opposite meanings.
-        (*steps_ptr).push((
+        steps_handle.push((
             "placeholder-fresh",
             call!(
                 "get",
@@ -197,23 +189,23 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
         ));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // First known contact; tap opens chat with them.
-        (*steps_ptr).push(("tap-contact", call!("click", QString::from("contactRow"))));
-        (*steps_ptr).push(("search", call!("searchForNothing")));
+        steps_handle.push(("tap-contact", call!("click", QString::from("contactRow"))));
+        steps_handle.push(("search", call!("searchForNothing")));
     });
 
-    plan.after(3, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(3, move || {
+        steps_handle.push((
             "after-contact",
-            (*stack_ptr).pinned().borrow().log.to_string(),
+            stack_handle.get().pinned().borrow().log.to_string(),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "landed-on",
-            (*stack_ptr).pinned().borrow().landed_on.to_string(),
+            stack_handle.get().pinned().borrow().landed_on.to_string(),
         ));
         // Core answered, nobody to show: placeholder should be the only item.
-        (*steps_ptr).push((
+        steps_handle.push((
             "placeholder-empty",
             call!(
                 "get",
@@ -223,16 +215,17 @@ fn the_new_chat_page_opens_a_chat_with_a_contact() {
         ));
         // No new-contact or new-group entry here: both moved to chat list pull-down; one here too
         // would be the same thing in two places.
-        (*steps_ptr).push((
+        steps_handle.push((
             "new-contact",
             call!("click", QString::from("newContactButton")),
         ));
-        (*steps_ptr).push(("new-group", call!("click", QString::from("newGroupButton"))));
-        (*engine_ptr).quit();
+        steps_handle.push(("new-group", call!("click", QString::from("newGroupButton"))));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(
         &steps,

@@ -27,6 +27,10 @@ import Nemo.DBus 2.0
  * media output (OnePlus 6: 170 ms held, vs 42). Own set: stream group becomes
  * owner group, and owner `call` silences alarms, ringtones.
  *
+ * Policy keeps one stream rule per app (module 14.2.50), unregister drops it; Qt's player sets
+ * its own (group `player`) once. So call over: naming set hands streams to `player`, stays till
+ * next call. Without: sounds started after call land in `othermedia`, muted.
+ *
  * Ringing: set class `ringtone`, no streams (ngfd rings), moves nothing of
  * app's. Released after; answered call's set acquired first: music stays off.
  */
@@ -85,6 +89,9 @@ Item {
 
     /// Naming set number (streams' group); 0 none. Lives as long as `held`.
     property int named: 0
+
+    /// Last call's naming set, streams in group `player`; 0 none.
+    property int parked: 0
 
     /// Naming set's number: call set's plus this.
     readonly property int namingBase: 65536
@@ -357,23 +364,14 @@ Item {
 
     /// Name streams (naming set, registered only), then acquire call set.
     function hold() {
+        audio.unpark()
         audio.count += 1
         var id = audio.count
         var naming = audio.namingBase + id
         audio.named = naming
         audio.send(naming, "register",
                    audio.record(audio.msgRegister, naming, "aliencall", audio.audioPlayback))
-        audio.send(naming, "audio", [
-            { "type": "i", "value": audio.msgAudio },
-            { "type": "u", "value": naming },
-            { "type": "u", "value": audio.next() },
-            { "type": "s", "value": "call" },
-            { "type": "s", "value": audio.appId },
-            // All app streams: "*" matches all.
-            { "type": "s", "value": "media.name" },
-            { "type": "i", "value": 0 },
-            { "type": "s", "value": "*" }
-        ])
+        audio.nameStreams(naming, "call")
         audio.held = id
         audio.heldLoud = audio.speaker
         audio.send(id, "register",
@@ -390,14 +388,42 @@ Item {
         audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
     }
 
-    /// Release call set, then naming set.
+    /// App's streams from now on in policy group (those in `othermedia` too).
+    function nameStreams(naming, group) {
+        audio.send(naming, "audio", [
+            { "type": "i", "value": audio.msgAudio },
+            { "type": "u", "value": naming },
+            { "type": "u", "value": audio.next() },
+            { "type": "s", "value": group },
+            { "type": "s", "value": audio.appId },
+            // "*" matches all.
+            { "type": "s", "value": "media.name" },
+            { "type": "i", "value": 0 },
+            { "type": "s", "value": "*" }
+        ])
+    }
+
+    /// Release call set, then streams back to `player`.
     function letGo() {
+        if (audio.held === 0) {
+            return
+        }
         var id = audio.held
-        var naming = audio.named
         audio.held = 0
+        audio.parked = audio.named
         audio.named = 0
         audio.drop(id)
-        audio.drop(naming)
+        audio.queue = audio.queue.filter(function (message) {
+            return message.id !== audio.parked || message.method !== "audio"
+        })
+        audio.nameStreams(audio.parked, "player")
+    }
+
+    /// Release last call's naming set.
+    function unpark() {
+        var id = audio.parked
+        audio.parked = 0
+        audio.drop(id)
     }
 
     /// Release ring set.
@@ -460,7 +486,11 @@ Item {
     /// would be paused as other music: naming refused counts the same.
     function refused(id) {
         if (id === audio.held || id === audio.named) {
+            var naming = audio.named
             audio.letGo()
+            if (id === naming) {
+                audio.unpark()
+            }
             audio.denied = true
             audio.speaker = true
         } else if (id === audio.ringHeld) {
@@ -550,6 +580,7 @@ Item {
             return
         }
         audio.letGo()
+        audio.unpark()
         audio.letGoRing()
         var left = audio.queue
         audio.queue = []

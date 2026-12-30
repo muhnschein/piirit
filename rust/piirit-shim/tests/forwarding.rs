@@ -2,14 +2,10 @@
 //!
 //! Copy asked of core with destination. Picker lists only chats core accepts forwards into.
 
-// Qt harness: see chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
-
-use piirit_shim::DeltaChatCore;
-use qmetaobject::*;
 use serde_json::Value;
 
 mod common;
+use common::Probe;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -24,47 +20,19 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_forward_names_its_destination_and_the_picker_asks_for_valid_ones() {
-    let temp = std::env::temp_dir().join(format!("piirit-forwarding-{}", std::process::id()));
-    let journal = common::fresh_journal(&temp);
-    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    let mut probe = Probe::new("forwarding").core().start();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    probe.after(1, move |qml| qml.load(PROBE_QML));
 
-    piirit_shim::register_qml_types();
-
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
-    engine.set_object_property("core".into(), core_box.pinned());
-    core_box
-        .pinned()
-        .borrow_mut()
-        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-
-    let mut plan = common::Plan::default();
-
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    probe.after(2, move |qml| {
+        qml.ask("forward", &[]);
     });
 
-    plan.after(2, move || unsafe {
-        (*engine_ptr).invoke_method("forward".into(), &[]);
-    });
+    probe.settle(3);
 
-    plan.after(3, move || unsafe {
-        (*engine_ptr).quit();
-    });
+    probe.run();
 
-    plan.run();
-    engine.exec();
-
-    let calls = common::calls(&journal);
+    let calls = probe.calls();
 
     let forward = calls
         .iter()
@@ -118,6 +86,4 @@ fn a_forward_names_its_destination_and_the_picker_asks_for_valid_ones() {
         "the picker asked for an ordinary chat list, so it can offer \
          destinations a forward would be refused by"
     );
-
-    let _ = std::fs::remove_dir_all(&temp);
 }

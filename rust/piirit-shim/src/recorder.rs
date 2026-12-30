@@ -17,6 +17,7 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 
 use cpp::cpp;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 use crate::voice::{self, Transcoder};
@@ -331,7 +332,8 @@ impl VoiceRecorder {
         }
         let handle = self.recorder();
         let (duration, status, state, error) = read_progress(handle);
-        if duration != self.duration_ms {
+        // Stopped: backend may say 0, page still shows length.
+        if duration != self.duration_ms && !self.finishing {
             self.duration_ms = duration;
             self.duration_changed();
         }
@@ -392,7 +394,7 @@ impl VoiceRecorder {
         let actual = read_actual_location(handle);
         if !actual.is_empty() {
             if let Err(err) = std::fs::remove_file(&actual) {
-                eprintln!("piirit: removing abandoned recording {actual}: {err}");
+                log_line!("piirit: removing abandoned recording {actual}: {err}");
             }
         }
         self.path.clear();
@@ -460,7 +462,7 @@ fn read_list(handle: usize, kind: ListKind) -> Vec<String> {
         .to_string()
         .lines()
         .filter(|line| !line.is_empty())
-        .map(ToString::to_string)
+        .map(str::to_owned)
         .collect()
 }
 
@@ -513,9 +515,11 @@ fn read_progress(handle: usize) -> (u32, i32, i32, String) {
     let duration = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i64 as "qint64" {
         return recorder->duration();
     });
+    // SAFETY: as `read_list`.
     let status = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i32 as "int" {
         return static_cast<int>(recorder->status());
     });
+    // SAFETY: as `read_list`.
     let state = cpp!(unsafe [recorder as "QAudioRecorder*"] -> i32 as "int" {
         return static_cast<int>(recorder->state());
     });
@@ -599,18 +603,18 @@ mod tests {
         let inputs = names(&["default:", "pulseaudio:", "alsa:hw:0,0"]);
         assert_eq!(
             choose_input(&inputs, "default:"),
-            Some("pulseaudio:".to_string())
+            Some("pulseaudio:".to_owned())
         );
         // No sound server: backend default, if listed.
         let without = names(&["alsa:hw:0,0", "default:"]);
         assert_eq!(
             choose_input(&without, "default:"),
-            Some("default:".to_string())
+            Some("default:".to_owned())
         );
         // Default not listed: first thing.
         assert_eq!(
             choose_input(&without, "oss:"),
-            Some("alsa:hw:0,0".to_string())
+            Some("alsa:hw:0,0".to_owned())
         );
         // Nothing offered: nothing chosen.
         assert_eq!(choose_input(&[], "default:"), None);

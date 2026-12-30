@@ -11,7 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 pub(crate) const DONE: u32 = 3;
 
 /// Schema version in `user_version`.
-const VERSION: i32 = 1;
+const VERSION: i32 = 2;
 
 /// `id` aliases rowid: stable across `VACUUM`, which external-content FTS needs.
 const SCHEMA: &str = "
@@ -25,6 +25,7 @@ const SCHEMA: &str = "
         language TEXT NOT NULL DEFAULT '',
         model TEXT NOT NULL DEFAULT '',
         text TEXT NOT NULL DEFAULT '',
+        words TEXT NOT NULL DEFAULT '',
         error TEXT NOT NULL DEFAULT '',
         updated INTEGER NOT NULL,
         UNIQUE (account, msg)
@@ -76,6 +77,8 @@ pub(crate) struct Row {
     pub model: String,
     /// Transcript.
     pub text: String,
+    /// When its words are said, as `Transcript::words`; empty for those of schema 1.
+    pub words: String,
     /// Why it failed.
     pub error: String,
     /// When written, Unix seconds.
@@ -101,6 +104,15 @@ impl Store {
 
     fn with(connection: Connection) -> rusqlite::Result<Self> {
         connection.execute_batch(SCHEMA)?;
+        // Schema 1. Asked of table: older version run in between sets 1 again.
+        if !connection
+            .prepare("SELECT 1 FROM pragma_table_info('transcripts') WHERE name = 'words'")?
+            .exists([])?
+        {
+            connection.execute_batch(
+                "ALTER TABLE transcripts ADD COLUMN words TEXT NOT NULL DEFAULT ''",
+            )?;
+        }
         let search = match connection.execute_batch(SEARCH) {
             Ok(()) => true,
             Err(err) if err.to_string().contains("no such module") => {
@@ -110,6 +122,12 @@ impl Store {
             Err(err) => return Err(err),
         };
         connection.pragma_update(None, "user_version", VERSION)?;
+        // `Error::Unavailable` says nothing of the message (an app updated while it ran finds
+        // no engine it knows): tried again.
+        connection.execute(
+            "DELETE FROM transcripts WHERE error LIKE 'speech engine unavailable:%'",
+            [],
+        )?;
         Ok(Self { connection, search })
     }
 
@@ -122,7 +140,8 @@ impl Store {
     pub(crate) fn get(&self, account: u32, msg: u32) -> rusqlite::Result<Option<Row>> {
         self.connection
             .query_row(
-                "SELECT account, msg, chat, timestamp, state, language, model, text, error, updated
+                "SELECT account, msg, chat, timestamp, state, language, model, text, words, error,
+                        updated
                  FROM transcripts WHERE account = ?1 AND msg = ?2",
                 params![account, msg],
                 |row| {
@@ -135,8 +154,9 @@ impl Store {
                         language: row.get(5)?,
                         model: row.get(6)?,
                         text: row.get(7)?,
-                        error: row.get(8)?,
-                        updated: row.get(9)?,
+                        words: row.get(8)?,
+                        error: row.get(9)?,
+                        updated: row.get(10)?,
                     })
                 },
             )
@@ -147,12 +167,13 @@ impl Store {
     pub(crate) fn put(&self, row: &Row) -> rusqlite::Result<()> {
         self.connection.execute(
             "INSERT INTO transcripts
-                 (account, msg, chat, timestamp, state, language, model, text, error, updated)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                 (account, msg, chat, timestamp, state, language, model, text, words, error,
+                  updated)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT (account, msg) DO UPDATE SET
                  chat = excluded.chat, timestamp = excluded.timestamp, state = excluded.state,
                  language = excluded.language, model = excluded.model, text = excluded.text,
-                 error = excluded.error, updated = excluded.updated",
+                 words = excluded.words, error = excluded.error, updated = excluded.updated",
             params![
                 row.account,
                 row.msg,
@@ -162,6 +183,7 @@ impl Store {
                 row.language,
                 row.model,
                 row.text,
+                row.words,
                 row.error,
                 row.updated
             ],
@@ -223,6 +245,32 @@ impl Store {
         }
         transaction.commit()?;
         Ok(gone)
+    }
+
+    /// Delete `state` rows in `languages`; whose they were, as (account, message).
+    pub(crate) fn take(
+        &self,
+        state: u32,
+        languages: &[String],
+    ) -> rusqlite::Result<Vec<(u32, u32)>> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut taken = Vec::new();
+        for language in languages {
+            let mut statement = transaction.prepare(
+                "SELECT account, msg FROM transcripts WHERE state = ?1 AND language = ?2",
+            )?;
+            let rows = statement.query_map(params![state, language], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?;
+            for row in rows {
+                taken.push(row?);
+            }
+        }
+        for (account, msg) in &taken {
+            self.delete(*account, *msg)?;
+        }
+        transaction.commit()?;
+        Ok(taken)
     }
 
     /// Profile's `state` rows whose text holds `query`, any case: core's message search

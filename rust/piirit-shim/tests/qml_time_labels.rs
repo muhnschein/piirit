@@ -5,9 +5,7 @@
 //! changed other roles, so only a restart fixed it. Now present is `Clock.now`, a singleton
 //! ticking while app is on screen. Test drives it by hand and checks every relative-time row.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -81,26 +79,23 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_time_label_follows_the_clock_rather_than_the_moment_it_was_drawn() {
-    // SAFETY: single-threaded test; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("TZ", "UTC");
-        std::env::set_var("LC_ALL", "C");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("TZ", "UTC");
+    std::env::set_var("LC_ALL", "C");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -111,13 +106,13 @@ fn a_time_label_follows_the_clock_rather_than_the_moment_it_was_drawn() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load", call!("load"));
         // Off screen: only the test moves the clock.
         call!("shown", false);
@@ -139,20 +134,21 @@ fn a_time_label_follows_the_clock_rather_than_the_moment_it_was_drawn() {
     });
 
     // Off screen 1s: would be 20 ticks at 50ms.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("off-screen", call!("behind"));
         call!("shown", true);
         call!("stale");
         // Stale after on-screen: only timer moves it.
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ticking", call!("behind"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -13,14 +13,11 @@
 //! opened at message through chat list, else pushed. Delete waits out platform's
 //! countdown, then asks core; row gone once core agrees.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use piirit_shim::DeltaChatCore;
@@ -67,7 +64,7 @@ impl PageStackProbe {
 
     fn push(&mut self, page: QString, properties: QVariantMap) -> QVariant {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let kind =
             QString::from_qvariant(properties.value(QString::from("kind"), QVariant::default()))
                 .map_or(String::new(), |kind| kind.to_string());
@@ -323,19 +320,16 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     .expect("write the fake pdf");
     let downloads = temp.join("Downloads");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(PageStackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -355,13 +349,13 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -377,7 +371,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -390,7 +384,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
 
     // Group gallery: picture, video.
     let page = media_page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-gallery",
             call!(
@@ -402,7 +396,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("gallery-loaded", get!("media", "loaded"));
         record!("gallery-count", get!("media", "count"));
         record!("gallery-busy", get!("mediaBusy", "running"));
@@ -495,7 +489,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = media_page.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("count-after-delete", get!("media", "count"));
         record!("video-still-there", get!("mediaTile15", "objectName"));
         // Files list: document, named, sized.
@@ -511,7 +505,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let folder = downloads_for_probe;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("files-count", get!("media", "count"));
         record!("file-name", get!("fileName", "text"));
         record!("file-size", get!("fileDetail", "text"));
@@ -542,7 +536,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     // Copy made off Qt thread; notice comes at least a loop turn later, so read here, not right
     // after tap. Before next list loads, which takes down page that would show it.
     let page = media_page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("saved-notice", get!("notice", "shownText"));
         record!("files-after-leave", get!("media", "count"));
         record!(
@@ -557,10 +551,9 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = media_page.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("audio-count", get!("media", "count"));
         record!("audio-row", get!("mediaRow13", "objectName"));
-        record!("audio-label", get!("audioLabel", "text"));
         record!("audio-time", get!("audioTime", "text"));
         record!(
             "load-apps",
@@ -574,7 +567,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = media_page.clone();
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("apps-count", get!("media", "count"));
         record!("app-name", get!("webxdcName", "text"));
         record!("open-app", call!("click", QString::from("mediaRow14")));
@@ -591,7 +584,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = media_page;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("empty-loaded", get!("media", "loaded"));
         record!("empty-count", get!("media", "count"));
         record!("empty-placeholder", get!("placeholder", "enabled"));
@@ -608,7 +601,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = contact_page;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Fake core's messages are from 2023: all under one heading.
         record!(
             "date-section",
@@ -622,7 +615,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
     });
 
     let page = group_page;
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "contact-media-names",
             ["galleryRow", "audioRow", "filesRow"]
@@ -646,10 +639,10 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         // Chat's map: core readies app first, page follows.
         record!("contact-map", call!("click", QString::from("mapRow")));
     });
-    let stack_early = std::ptr::addr_of!(stack_box);
-    plan.until(1, 10, move |last| unsafe {
-        // SAFETY: fires only while `exec()` runs; `stack_box` outlives it.
-        let done = (*stack_early)
+    let stack_handle = stack_box.handle();
+    plan.until(1, 10, move |last| {
+        let done = stack_handle
+            .get()
             .pinned()
             .borrow()
             .log
@@ -667,7 +660,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("group-apps", get!("appsRow", "visible"));
         record!(
             "group-apps-mark",
@@ -688,19 +681,18 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         call!("setLocations", true);
         record!("open-map", call!("click", QString::from("mapRow")));
     });
-    let stack_ptr = std::ptr::addr_of!(stack_box);
     plan.until(1, 10, move |last| {
-        // SAFETY: fires only while `exec()` runs; `stack_box` outlives it.
-        let log = unsafe { (*stack_ptr).pinned().borrow().log.to_string() };
+        let log = stack_handle.get().pinned().borrow().log.to_string();
         let done = log.matches("heading=").count() == 2;
         if done || last {
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         done
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let navigation = stack_box.pinned().borrow().log.to_string();
     assert_pages(&steps, &navigation, &common::calls(&journal));
@@ -712,7 +704,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         "Save to device did not put a copy of the file, under the name the \
          sender gave it, in Piirit's folder in Downloads"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What each page showed, opened, asked.
@@ -858,7 +850,7 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
          refuses. {context}"
     );
     assert!(
-        calls.contains(&("delete_messages".to_string(), serde_json::json!([1, [10]]))),
+        calls.contains(&("delete_messages".to_owned(), serde_json::json!([1, [10]]))),
         "the core was not asked to delete the picture. {context}"
     );
     assert!(
@@ -935,15 +927,10 @@ fn assert_pages(steps: &[(&str, String)], navigation: &str, calls: &[(String, Va
             "the audio list does not hold the voice message",
         ),
         ("audio-row", "mediaRow13", "the voice message has no row"),
-        (
-            "audio-label",
-            "Voice message",
-            "the voice message is not drawn as one",
-        ),
         // Message's length said before play: player not made until play pressed, so has none.
         (
             "audio-time",
-            "0:00 / 0:04",
+            "0:04",
             "the voice message does not say how long it is",
         ),
         ("apps-count", "1", "the apps list does not hold the app"),

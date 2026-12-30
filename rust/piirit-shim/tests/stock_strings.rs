@@ -9,8 +9,7 @@
 //! No catalog here, so table is English source. `piirit-app`'s translations test
 //! checks catalogs.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -66,18 +65,15 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -90,16 +86,16 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
     );
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let window = format!("file://{}", tree.join("piirit.qml").display());
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let first = journal.clone();
     let later = journal;
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -111,27 +107,27 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: fire only while `exec()` runs on this thread; all they point at outlives it.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         assert_eq!(call!("loadWindow", QString::from(window)), "ok");
     });
 
     // Core up: first asked, then non-table, then table.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         let methods = common::methods(&first);
-        (*steps_ptr).push(("first", methods.first().cloned().unwrap_or_default()));
+        steps_handle.push(("first", methods.first().cloned().unwrap_or_default()));
         call!("hand", QString::from("[\"not a table\"]"));
         call!("hand", QString::from("{\"draft\": \"Entwurf\"}"));
         call!("hand", QString::from("{\"3\": \"Entwurf\"}"));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("errors", call!("heard")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("errors", call!("heard")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -157,6 +153,9 @@ fn the_core_is_handed_the_readers_words_first_and_again_when_they_change() {
         "the window handed over {entries} stock strings, not the table. {context}"
     );
     assert_eq!(table["3"], "Draft", "{context}");
+    // Live location's start and end (#603).
+    assert_eq!(table["64"], "Location streaming enabled.", "{context}");
+    assert_eq!(table["65"], "Location streaming disabled.", "{context}");
     assert_eq!(table["129"], "Member %1$s added by %2$s.", "{context}");
     assert_eq!(table["250"], NO_MORE_UNENCRYPTED, "{context}");
 

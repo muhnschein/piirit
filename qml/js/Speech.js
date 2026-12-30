@@ -106,9 +106,21 @@ function split(list) {
     })
 }
 
-/// Own names of comma list, joined.
-function names(list) {
+/// Own names of selected languages, for a transcript (`Transcript.state`) refused as in a
+/// language not among them (5) or read in one (3): it can be read again in theirs. Else none.
+function readAgainIn(state, language, selected) {
+    return (state === 5 || state === 3) && split(selected).indexOf(language) < 0
+            ? namesIn(selected) : []
+}
+
+/// Own name of each in comma list.
+function namesIn(list) {
     return split(list).map(function (code) {
         return nameOf(code, "")
-    }).join(", ")
+    })
+}
+
+/// Own names of comma list, joined.
+function names(list) {
+    return namesIn(list).join(", ")
 }

@@ -3,8 +3,7 @@
 //! action's "Send right away": a chat tapped by mistake gets the photo too). What accepting does
 //! is opener's (`qml_general_settings.rs`, `qml_quick_actions_settings.rs`); this is page alone.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -38,24 +37,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_dialog_says_the_one_thing_worth_stopping_for() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -66,14 +62,14 @@ fn the_dialog_says_the_one_thing_worth_stopping_for() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     let url = common::page_url("ExperimentalFeatureDialog.qml");
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "experimental",
             call!(
@@ -94,11 +90,12 @@ fn the_dialog_says_the_one_thing_worth_stopping_for() {
             )
         );
         record!("own-says", call!("said"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

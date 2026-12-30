@@ -8,6 +8,8 @@
 //! Daemon private (`common/pulse.rs`). Streams are `parec`'s, carrying test pid where wanted, as a
 //! Gecko stream in the app's process carries its pid.
 
+#![allow(clippy::arithmetic_side_effects, clippy::panic)]
+
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};

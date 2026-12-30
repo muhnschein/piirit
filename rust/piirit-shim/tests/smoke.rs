@@ -1,8 +1,7 @@
 //! Round trip: `qt_method` runs on background runtime; `queued_callback` sets
 //! `qt_property`s on the Qt thread.
 
-// Qt harness: `unsafe` `set_var` pre-Qt; `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -11,14 +10,11 @@ mod common;
 
 #[test]
 fn health_check_round_trips_through_qt_event_loop() {
-    // SAFETY: single-threaded; platform set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     // Backing C++ QObject; `QPointer::from` needs it.
     engine.set_object_property("core".into(), core_box.pinned());
     let core_ptr: QPointer<DeltaChatCore> = QPointer::from(core_box.pinned().borrow());
@@ -35,12 +31,9 @@ fn health_check_round_trips_through_qt_event_loop() {
         }
     });
 
-    let engine_ptr: *const QmlEngine = &engine;
+    let engine_handle = engine.handle();
     plan.after(2, move || {
-        // SAFETY: fires only in `exec()`; `engine` outlives it.
-        unsafe {
-            (*engine_ptr).quit();
-        }
+        engine_handle.quit();
     });
 
     plan.run();

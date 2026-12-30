@@ -4,7 +4,13 @@
 
 // Not all tests use all helpers. Setup failure fails asking test (clippy: `expect_used` only in
 // test fns).
-#![allow(dead_code, clippy::expect_used)]
+#![allow(
+    dead_code,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::panic,
+    clippy::print_stderr
+)]
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};

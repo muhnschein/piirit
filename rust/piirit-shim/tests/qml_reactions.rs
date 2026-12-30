@@ -3,9 +3,7 @@
 //!
 //! Delegate and list loaded alone, as other QML tests: page cannot load headlessly.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use qmetaobject::*;
 
@@ -119,6 +117,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var found = findAll(row.menu, 'reactionOption', [])
             if (index >= found.length) { return 'missing' }
+            row.menu.tap(findIn(row.menu, 'reactItem'))
             row.menu.tap(found[index])
             return 'ok'
         }
@@ -129,6 +128,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
             if (!more) { return 'missing' }
+            row.menu.tap(findIn(row.menu, 'reactItem'))
             row.menu.tap(more)
             return 'ok'
         }
@@ -136,7 +136,7 @@ const PROBE_QML: &str = r"
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
-            return more ? '' + more.visible : 'missing'
+            return '' + (more !== null)
         }
         function setCanReact(on) {
             list.item.canReact = on
@@ -157,14 +157,13 @@ const PROBE_QML: &str = r"
         function slots() {
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var picker = findIn(row.menu, 'reactionPicker')
-            return picker ? '' + picker.count : 'missing'
+            return '' + (findAll(row.menu, 'reactionOption', []).length
+                         + findAll(row.menu, 'reactionMore', []).length)
         }
         function pickerVisible() {
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var picker = findIn(row.menu, 'reactionPicker')
-            return picker ? '' + picker.visible : 'missing'
+            return '' + (findIn(row.menu, 'reactItem') !== null)
         }
     }
 ";
@@ -172,24 +171,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -200,13 +196,13 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -216,7 +212,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         );
         call!("set", QString::from("messageText"), QString::from("hello"));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("bare-height", call!("height"));
         record!(
             "bare-row",
@@ -234,7 +230,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("reacted-height", call!("height"));
         record!(
             "reacted-row",
@@ -281,7 +277,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         record!("chip-raised", call!("raisedSignal"));
         call!("set", QString::from("reactions"), QString::from(""));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "cleared-row",
             call!(
@@ -299,7 +295,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("picker", call!("pickerVisible"));
         record!("options", call!("menuOptions"));
         record!("pick", call!("pickOption", 1));
@@ -313,7 +309,7 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         record!("list-chip", call!("raisedSignal"));
         call!("setChannel", true);
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("channel-options", call!("menuOptions"));
         record!("channel-more", call!("moreVisible"));
         record!("channel-slots", call!("slots"));
@@ -324,15 +320,16 @@ fn reactions_are_chips_on_the_message_and_a_row_in_its_menu() {
         call!("setCanReact", false);
         call!("clearRaised");
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("stub-picker", call!("pickerVisible"));
         call!("tapListChip");
         record!("stub-chip", call!("raisedSignal"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }
@@ -438,7 +435,7 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         (value("stub-picker"), value("stub-chip")),
-        ("false".to_string(), String::new()),
+        ("false".to_owned(), String::new()),
         "a chat that takes no messages offers reactions, or a chip tap sends one, which \
          core refuses. {context}"
     );
@@ -488,7 +485,7 @@ fn assert_outcome(steps: &[(&str, String)]) {
     // Row centred over its slots: spare one would push five off centre.
     assert_eq!(
         (value("slots"), value("channel-slots")),
-        ("7".to_string(), "5".to_string()),
+        ("7".to_owned(), "5".to_owned()),
         "the row is not laid out for six reactions and '+', or a channel's five. {context}"
     );
     assert_eq!(

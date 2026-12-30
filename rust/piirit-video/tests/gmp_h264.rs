@@ -2,7 +2,13 @@
 //! build.rs's dir, fed by `gmp-check` (`tests/gmp_check.cpp`), read as Gecko's
 //! packetizer reads. Each test is one scenario.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -26,6 +32,20 @@ fn run(scenario: &str, log: Option<&Path>) -> Vec<String> {
     let text = String::from_utf8(output.stdout).expect("gmp-check prints text");
     assert!(output.status.success(), "{scenario}: {text}");
     text.lines().map(str::to_owned).collect()
+}
+
+/// Spec installs it from there; `OUT_DIR`'s depth differs by cargo version.
+/// Bytes not compared: another toolchain's build (`make msrv`) may have copied last.
+#[test]
+fn the_plugin_is_also_beside_the_app_binary() {
+    let dir = plugin_dir();
+    let build = dir.ancestors().find(|dir| dir.ends_with("build"));
+    let version = dir.file_name().unwrap();
+    let beside = build.unwrap().with_file_name("gmp-piirit").join(version);
+    for file in std::fs::read_dir(&dir).unwrap() {
+        let copy = beside.join(file.unwrap().file_name());
+        assert!(copy.is_file(), "{} is missing", copy.display());
+    }
 }
 
 /// One encoded picture, from `frame` line.
@@ -271,7 +291,7 @@ impl Log {
 
 impl Drop for Log {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        std::fs::remove_file(&self.0).ok();
     }
 }
 
@@ -317,7 +337,7 @@ fn an_encoder_that_cannot_start_says_why_in_the_call_log() {
 #[test]
 fn no_call_log_is_made_where_the_call_host_made_none() {
     let path = std::env::temp_dir().join(format!("piirit-gmp-none-{}.log", std::process::id()));
-    let _ = std::fs::remove_file(&path);
+    std::fs::remove_file(&path).ok();
     run("odd", Some(&path));
     assert!(!path.exists());
 }

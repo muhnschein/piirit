@@ -34,6 +34,10 @@ function all() {
         35: qsTr("%1$s introduced."),
         //: Written by the core: Delta Chat's "chat_archived_label".
         40: qsTr("Archived"),
+        //: Written by the core when you start sharing your live location in a chat.
+        64: qsTr("Location streaming enabled."),
+        //: Written by the core when sharing your live location in a chat ends.
+        65: qsTr("Location streaming disabled."),
         //: Written by the core: Delta Chat's "location".
         66: qsTr("Location"),
         //: Written by the core: Delta Chat's "sticker".

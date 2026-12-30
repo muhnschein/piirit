@@ -4,12 +4,7 @@
 //! no layout: checks what pages do (shim calls, navigation, reactions), not look. Interaction via
 //! `objectName` (production-safe), not test hooks in pages.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params match dispatcher; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -74,7 +69,7 @@ impl PageStackProbe {
     fn record(&mut self, action: &str, page: &QString, properties: &QVariantMap) -> String {
         // File name only.
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}{action}:{name}|").into();
 
@@ -224,12 +219,9 @@ fn prepare_environment() -> PathBuf {
     let temp = std::env::temp_dir().join(format!("piirit-qml-pages-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     journal
 }
 
@@ -242,7 +234,7 @@ fn onboarding_pages_drive_the_core_and_navigate() {
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     // Needed for page imports to parse.
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
@@ -271,17 +263,14 @@ fn onboarding_pages_drive_the_core_and_navigate() {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     let steps: common::Steps = Rc::new(RefCell::new(Vec::new()));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
 
-    // SAFETY: callbacks run only inside `exec()`; `engine` outlives them.
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
@@ -289,7 +278,7 @@ fn onboarding_pages_drive_the_core_and_navigate() {
     let mut plan = common::Plan::default();
 
     // One step per tick.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -298,14 +287,14 @@ fn onboarding_pages_drive_the_core_and_navigate() {
         );
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(&s, "welcome-probing", call!("pageProperty", "probing"));
         common::record(&s, "welcome-click", call!("click", "setupTile"));
     });
 
     // Two ways into profile: existing-profile lookup, or relay dialog.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -317,7 +306,7 @@ fn onboarding_pages_drive_the_core_and_navigate() {
     });
 
     // Dialog: nothing accepted unnamed; relays left to core; choice hidden under "Advanced".
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -425,7 +414,7 @@ fn onboarding_pages_drive_the_core_and_navigate() {
     });
 
     // Setup page built before on screen, as Silica does; core asked only once on screen.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         common::record(
             &s,
@@ -438,7 +427,7 @@ fn onboarding_pages_drive_the_core_and_navigate() {
         );
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     let journal_early = journal.clone();
     plan.after(1, move || {
         let asked_early = common::records(&journal_early).iter().any(|call| {
@@ -448,15 +437,15 @@ fn onboarding_pages_drive_the_core_and_navigate() {
         common::record(&s, "setup-activate", call!("activate"));
     });
 
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(2, move || {
         common::record(&s, "setup-permille", call!("pageProperty", "permille"));
         common::record(&s, "setup-error", call!("pageProperty", "errorMessage"));
         common::record(&s, "setup-busy", call!("pageProperty", "busy"));
     });
 
-    plan.after(3, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        engine_handle.quit();
     });
 
     plan.run();

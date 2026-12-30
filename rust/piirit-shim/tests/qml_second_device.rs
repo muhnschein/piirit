@@ -17,13 +17,7 @@
 //! (`fake_core_server.rs`): 3 no code, 2 refused, 4/6 nobody comes (Cancel / back),
 //! 1 device stays, 5 device starts and leaves.
 
-// Qt harness: see qml_chat_list.rs.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    // `pushAttached` is Silica's name; probe must answer to it.
-    non_snake_case,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // Must match dispatcher's by-value params (piirit-shim/src/lib.rs).
     clippy::needless_pass_by_value
@@ -36,6 +30,7 @@ use serde_json::Value;
 mod common;
 
 /// Silica's `pageStack`, recorded. Chats attached right; Cancel leaves none.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct PageStackProbe {
     base: qt_base_class!(trait QObject),
@@ -48,16 +43,17 @@ struct PageStackProbe {
     pop: qt_method!(fn(&mut self)),
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl PageStackProbe {
     fn push(&mut self, page: QString, _properties: QVariantMap) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         self.note(&format!("push:{name}"));
     }
 
     fn pushAttached(&mut self, page: QString, properties: QVariantMap) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let account = properties.value(QString::from("accountId"), QVariant::default());
         let account = i32::from_qvariant(account).unwrap_or_default();
         self.note(&format!("attach:{name}:{account}"));
@@ -153,28 +149,25 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
 
-    // SAFETY: single-threaded; set before Qt init and server spawn.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Six profiles: provider keyed by account.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2,3,4,5,6");
-        // Device turns up: progress step after first wait, taken after second.
-        std::env::set_var("PIIRIT_FAKE_TAKEN", "1");
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
-        // Refused at offer, or offered with no code ever.
-        std::env::set_var("PIIRIT_FAKE_PROVIDE_FAIL", "2");
-        std::env::set_var("PIIRIT_FAKE_NO_QR", "3");
-        // Device starts, leaves: ends like hand-over.
-        std::env::set_var("PIIRIT_FAKE_STALLED", "5");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Six profiles: provider keyed by account.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2,3,4,5,6");
+    // Device turns up: progress step after first wait, taken after second.
+    std::env::set_var("PIIRIT_FAKE_TAKEN", "1");
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
+    // Refused at offer, or offered with no code ever.
+    std::env::set_var("PIIRIT_FAKE_PROVIDE_FAIL", "2");
+    std::env::set_var("PIIRIT_FAKE_NO_QR", "3");
+    // Device starts, leaves: ends like hand-over.
+    std::env::set_var("PIIRIT_FAKE_STALLED", "5");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(PageStackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -187,13 +180,13 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -209,7 +202,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -217,7 +210,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
 
     // No code; chats on other profile: offering isn't switching.
     // Offers start with a press; nothing goes up alone.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-no-code",
             call!(
@@ -233,7 +226,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         record!("first-press", call!("click", QString::from("showButton")));
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("pageProperty", QString::from("errorMessage")).is_empty() && !last {
             return false;
         }
@@ -259,7 +252,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("pageProperty", QString::from("errorMessage")).is_empty() && !last {
             return false;
         }
@@ -284,7 +277,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
     });
 
     // Code and profile's row: each its own answer.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let shown = !get!("device", "code").is_empty()
             && !call!("profileShows", QString::from("ownColor")).is_empty();
         if !shown && !last {
@@ -306,7 +299,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("cancelled-idle", get!("device", "running"));
         record!("cancelled-code", get!("device", "code"));
         record!(
@@ -333,7 +326,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         record!("press-leaving", call!("click", QString::from("showButton")));
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("device", "code").is_empty() && !last {
             return false;
         }
@@ -347,7 +340,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         true
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Device turns up and stays.
         record!(
             "load-taken",
@@ -362,7 +355,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
     });
 
     let transfer_gate = gate.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("device", "permille") == "0" && !last {
             return false;
         }
@@ -374,12 +367,12 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
             "transfer-pinned",
             call!("pageProperty", QString::from("backNavigation"))
         );
-        let _ = std::fs::remove_file(&transfer_gate);
+        std::fs::remove_file(&transfer_gate).ok();
         true
     });
 
     let stall_gate = gate.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("pageProperty", QString::from("taken")) != "true" && !last {
             return false;
         }
@@ -409,15 +402,15 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
     });
 
     let arrive_gate = gate;
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("device", "code").is_empty() && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&arrive_gate);
+        std::fs::remove_file(&arrive_gate).ok();
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("device", "running") != "false" && !last {
             return false;
         }
@@ -432,12 +425,13 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         );
         record!("stalled-button", get!("showButton", "visible"));
         record!("stalled-label", get!("showButton", "text"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let popped = stack_box.pinned().borrow().log.to_string();
     let calls = common::calls(&journal);

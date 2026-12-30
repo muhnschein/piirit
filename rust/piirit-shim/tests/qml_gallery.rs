@@ -12,8 +12,7 @@
 //! arrow, light on dark, controls up, sender and day, no pull-down; message not in gallery stays
 //! alone.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -44,6 +43,14 @@ const PROBE_QML: &str = r"
             if (!button) { return 'missing:playButton' }
             button.clicked()
             return 'ok'
+        }
+        /// Current video's player refuses its file: InvalidMedia (8), stopped.
+        function refuse() {
+            var player = findIn(slides().currentItem, 'player')
+            player.stop()
+            player.status = 8
+            player.status = 0
+            return findIn(loader.item, 'viewerFailure').text
         }
         function load(url, messageId, viewType, file, newestFirst, status) {
             loader.setSource('', {})
@@ -251,20 +258,17 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     let arrivals = temp.join("arrivals");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        // Pictures arrive when a step drops them here: on steps' clock.
-        std::env::set_var("PIIRIT_FAKE_ARRIVALS", &arrivals);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    // Pictures arrive when a step drops them here: on steps' clock.
+    std::env::set_var("PIIRIT_FAKE_ARRIVALS", &arrivals);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -276,13 +280,13 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -293,7 +297,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! s {
@@ -304,13 +308,11 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
 
     let gallery = common::page_url("GalleryPage.qml");
 
-    // SAFETY for every step: runs only while `exec()` runs on this thread; all it points at
-    // outlives it.
     let mut plan = common::Plan::default();
 
     // From conversation: picture 10 tapped. Before ids: alone.
     let page = gallery.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-chat",
             call!(
@@ -334,7 +336,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("chat-placed", call!("page", s!("placed")));
         record!("chat-seed-gone", call!("get", s!("seed"), s!("active")));
         record!("chat-count", call!("list", s!("count")));
@@ -428,7 +430,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         record!("flick-on", call!("flickBy", -2000.0));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("flick-on-moved", call!("watched", s!("sawMoving")));
         record!("flick-on-current", call!("watched", s!("movingCurrent")));
         record!("flick-on-played", call!("watched", s!("playedMidSwipe")));
@@ -441,6 +443,9 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
             "flick-on-poster",
             call!("current", s!("poster"), s!("visible"))
         );
+        // Phone can't show it: said over slide, gone with it.
+        record!("play-refused", call!("play", s!("")));
+        record!("refused", call!("refuse"));
         // Played, controls brought back; off again: video paused, keeps file till list stops.
         record!("play-on", call!("play", s!("")));
         record!(
@@ -454,9 +459,13 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         record!("flick-off", call!("flickBy", 2000.0));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("flick-off-moved", call!("watched", s!("sawMoving")));
         record!("flick-off-played", call!("watched", s!("playedMidSwipe")));
+        record!(
+            "refused-left",
+            call!("get", s!("viewerFailure"), s!("text"))
+        );
         record!("flick-off-dropped", call!("watched", s!("droppedMidSwipe")));
         record!("flick-off-at", call!("current", s!(""), s!("messageId")));
         record!(
@@ -476,7 +485,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
 
     // From grid (newest first): video 15 tapped, page still arriving.
     let page = gallery.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load-grid",
             call!(
@@ -496,7 +505,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     });
 
     let quiet = arrivals.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("grid-placed", call!("page", s!("placed")));
         record!("grid-index", call!("list", s!("currentIndex")));
         record!(
@@ -514,7 +523,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         record!("overflow", call!("overflow"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("restart-current", call!("current", s!(""), s!("messageId")));
         record!("restart-shown", call!("page", s!("shownId")));
         record!("restart-index", call!("list", s!("currentIndex")));
@@ -524,13 +533,13 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     });
 
     let announced = arrivals;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         arrive(&announced, "picture\npicture\npicture");
         // Any call lands them.
-        (*engine_ptr).invoke_method("poke".into(), &[]);
+        engine_handle.invoke_method("poke".into(), &[]);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after-delete-count", call!("list", s!("count")));
         record!("after-delete-index", call!("list", s!("currentIndex")));
         record!(
@@ -548,7 +557,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         record!("flick-near", call!("flickFar", 2900.0, s!("slide103")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("near-moved", call!("watched", s!("sawMoving")));
         record!("near-seen-off", call!("watched", s!("farSeenOffScreen")));
         record!("near-built-off", call!("watched", s!("farBuiltOffScreen")));
@@ -561,7 +570,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
 
     let page = gallery.clone();
     let gallery_again = gallery;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("far-moved", call!("watched", s!("sawMoving")));
         record!("far-seen-off", call!("watched", s!("farSeenOffScreen")));
         record!("far-built-off", call!("watched", s!("farBuiltOffScreen")));
@@ -585,7 +594,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
     });
 
     let page = gallery_again;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("sticker-placed", call!("page", s!("placed")));
         record!(
             "sticker-seed",
@@ -615,15 +624,16 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
         record!("lone-seek", call!("get", s!("seek"), s!("visible")));
         record!("lone-play", call!("play", s!("seedVideo")));
         record!("lone-played", call!("get", s!("seedVideo"), s!("playing")));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let methods = common::methods(&journal);
     assert_outcome(&steps, &methods);
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What run must show.
@@ -631,7 +641,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
 fn assert_outcome(steps: &[(&str, String)], methods: &[String]) {
     let value = |label: &str| {
         steps.iter().find(|(name, _)| *name == label).map_or_else(
-            || "<step did not run>".to_string(),
+            || "<step did not run>".to_owned(),
             |(_, value)| value.clone(),
         )
     };
@@ -644,6 +654,7 @@ fn assert_outcome(steps: &[(&str, String)], methods: &[String]) {
         "play",
         "show-controls",
         "flick-on",
+        "play-refused",
         "play-on",
         "show-controls-on",
         "flick-off",
@@ -662,6 +673,16 @@ fn assert_outcome(steps: &[(&str, String)], methods: &[String]) {
     }
 
     for (label, expected, complaint) in [
+        (
+            "refused",
+            "This phone cannot show this video.",
+            "a video the player refuses said nothing",
+        ),
+        (
+            "refused-left",
+            "",
+            "the words about a video stay on the next slide",
+        ),
         // Tapped one at once, at row's decode size.
         (
             "chat-placed-early",

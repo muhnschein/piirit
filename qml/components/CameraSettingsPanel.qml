@@ -11,6 +11,10 @@ import "../js/Viewfinder.js" as Viewfinder
 Item {
     id: panel
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     property bool open: false
     /// Top offset: under notch, if any.
     property real topInset: 0
@@ -164,7 +168,7 @@ Item {
             }
             height: Theme.itemSizeSmall
             verticalAlignment: Text.AlignVCenter
-            color: Theme.highlightColor
+            color: panel.highlight
             font.pixelSize: Theme.fontSizeExtraSmall
             font.bold: true
             text: panel.described

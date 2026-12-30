@@ -1,5 +1,7 @@
 //! `RpcClient` vs `fake-rpc-test-server`. Any stdio JSON-RPC 2.0 peer proves transport.
 
+#![allow(clippy::panic)]
+
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
@@ -29,6 +31,8 @@ async fn health_check_round_trip() {
     let client = RpcClient::spawn(fake_server_path(), Vec::<&str>::new())
         .await
         .expect("spawn fake server");
+    // Its fields: pending calls, with what people wrote.
+    assert_eq!(format!("{client:?}"), "RpcClient { .. }");
 
     let info: HashMap<String, String> = client
         .call_unit("get_system_info")
@@ -151,7 +155,7 @@ async fn event_loop_streams_batches_in_order() {
             .expect("spawn fake server"),
     );
 
-    let (mut events, handle) = spawn_event_loop(client.clone());
+    let (mut events, handle) = spawn_event_loop(Arc::clone(&client));
 
     let first = events.recv().await.expect("first event");
     assert_eq!(first.context_id, 1);

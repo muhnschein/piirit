@@ -1,12 +1,11 @@
 //! Picture or smaller video left in cache: what removes it. Page discards capture when sent,
-//! replaced, cancelled. Leaks: chat closed with capture on bar (page clears it); chat closed
-//! mid-send (core may still read file: left to sweep). Sweep: captures and recoded dirs older than
+//! replaced, cancelled. Chat closed with capture on bar: kept, on bar again when reopened. Chat
+//! closed mid-send: core may still read file, left to sweep, not on bar again. Sweep: captures and recoded dirs older than
 //! 1 day, at first `Captures` of run.
 //!
 //! Page loaded from QML tree copy with `EnterKey` taken out, as in `qml_send_file.rs`.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -20,6 +19,11 @@ const PROBE_QML: &str = r"
     import QtQuick 2.0
     import Sailfish.Silica 1.0
     Item {
+        // Stands in for window, as in `qml_share.rs`.
+        id: appWindow
+        property Item chatList: null
+        property var sounds: null
+        property var leftInChats: ({})
         Loader { id: loader }
         function load(url) {
             loader.setSource('', {})
@@ -32,9 +36,46 @@ const PROBE_QML: &str = r"
             loader.item.status = PageStatus.Active
             return 'ok'
         }
+        // Shared file brought along: `share` as page's `sharedFile`.
+        function loadShared(url, share) {
+            loader.setSource(url, { accountId: 1, chatId: 1, sharedFile: share })
+            return loader.status === Loader.Ready ? 'ok' : 'load-failed'
+        }
         // The page going, the way a page popped off the stack goes.
         function close() { loader.setSource('', {}); return 'ok' }
         function attach(path) { loader.item.attach(path); return '' + loader.item.attachmentPath }
+        function share(path) { loader.item.addShared(path, ''); return 'ok' }
+        function dropBar() { loader.item.dropAttachment(); return 'ok' }
+        function bar() { return '' + loader.item.attachmentPath }
+        function reply(id) {
+            findIn(loader.item, 'messages').quoted_message_id = id
+            loader.item.replyBody = 'the question'
+            loader.item.replyAuthor = 'Bob'
+            return 'ok'
+        }
+        function replying() {
+            return findIn(loader.item, 'messages').quoted_message_id + ' '
+                   + loader.item.replyAuthor + ': ' + loader.item.replyBody
+        }
+        // Page can be left (swipe back, quick action) while voice bar records.
+        function leavable(recording) {
+            var recorder = findIn(loader.item, 'recorder')
+            recorder.recording = recording
+            recorder.recording_changed()
+            if (loader.item.needsQuiet !== recording) { return 'sound' }
+            return loader.item.backNavigation + ' ' + !loader.item.pausesQuickActions
+        }
+        // Put out of the group while recording: × and send are gone.
+        function leavableOutside() {
+            findIn(loader.item, 'recorder').recording = true
+            findIn(loader.item, 'recorder').recording_changed()
+            findIn(loader.item, 'messages').read_only = true
+            findIn(loader.item, 'messages').can_send_changed()
+            var free = leavable(true)
+            findIn(loader.item, 'messages').read_only = false
+            findIn(loader.item, 'messages').can_send_changed()
+            return free
+        }
         function send() { loader.item.sendCurrentText(); return 'ok' }
         function findIn(node, name) {
             if (!node) { return null }
@@ -73,9 +114,9 @@ fn a_file(path: &Path, age: Duration) {
 
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
+fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-cleanup-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let cache = temp.join("cache");
@@ -98,23 +139,22 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
     a_file(&closed, Duration::ZERO);
     let sending = captures.join("photo-sending.jpg");
     a_file(&sending, Duration::ZERO);
+    let shared_over = captures.join("photo-shared-over.jpg");
+    a_file(&shared_over, Duration::ZERO);
 
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-        // Long enough: page gone before core answers.
-        std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "3000");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", &cache);
+    // Long enough: page gone before core answers.
+    std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "3000");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -126,13 +166,13 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -149,55 +189,117 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
 
     // Capture on bar, chat closed.
     let (url, path) = (page.clone(), closed.clone());
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("load", call!("load", QString::from(url.clone()))));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("load", call!("load", QString::from(url.clone()))));
+        steps_handle.push((
             "attached",
             call!("attach", QString::from(path.to_string_lossy().as_ref())),
         ));
+        steps_handle.push(("reply", call!("reply", 1_u32)));
+        steps_handle.push(("leavable-recording", call!("leavable", true)));
+        steps_handle.push(("leavable-outside", call!("leavableOutside")));
+        steps_handle.push(("leavable-after", call!("leavable", false)));
     });
 
     let (old, video, young) = (old_capture, old_video, young_capture);
     // Sweep runs on its own thread: wait for it to clear the old ones.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if (exists(&old) == "true" || exists(&video) == "true") && !last {
             return false;
         }
-        (*steps_ptr).push(("old-capture", exists(&old)));
-        (*steps_ptr).push(("old-video", exists(&video)));
-        (*steps_ptr).push(("young-capture", exists(&young)));
-        (*steps_ptr).push(("close", call!("close")));
+        steps_handle.push(("old-capture", exists(&old)));
+        steps_handle.push(("old-video", exists(&video)));
+        steps_handle.push(("young-capture", exists(&young)));
+        steps_handle.push(("close", call!("close")));
         true
     });
 
     // Capture sent, chat closed before core answered.
-    let (url, gone, path) = (page, closed.clone(), sending.clone());
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("closed-capture", exists(&gone)));
-        (*steps_ptr).push(("load-again", call!("load", QString::from(url.clone()))));
-        (*steps_ptr).push((
+    let (url, kept, path) = (page.clone(), closed.clone(), sending.clone());
+    let below = shared_over.clone();
+    plan.after(1, move || {
+        steps_handle.push(("closed-capture", exists(&kept)));
+        steps_handle.push((
+            "load-shared",
+            call!(
+                "loadShared",
+                QString::from(url.clone()),
+                QString::from("/tmp/shared.pdf")
+            ),
+        ));
+        steps_handle.push(("bar-shared", call!("bar")));
+        steps_handle.push(("replying-shared", call!("replying")));
+        // Left unsent as well: found first, does not replace what waited (as #602).
+        call!("close");
+        call!("load", QString::from(url.clone()));
+        steps_handle.push(("bar-unsent", call!("bar")));
+        // As once it is sent.
+        call!("dropBar");
+        // Photo on bar, file shared over it, chat left: both come back, one at a time.
+        call!("attach", QString::from(below.to_string_lossy().as_ref()));
+        call!("share", QString::from("/tmp/over.pdf"));
+        call!("close");
+        call!("load", QString::from(url.clone()));
+        let over = call!("bar");
+        call!("dropBar");
+        call!("close");
+        call!("load", QString::from(url.clone()));
+        steps_handle.push(("bar-over-below", format!("{over} {}", call!("bar"))));
+        call!("dropBar");
+        steps_handle.push(("close-shared", call!("close")));
+        steps_handle.push(("load-again", call!("load", QString::from(url.clone()))));
+        steps_handle.push(("bar-again", call!("bar")));
+        steps_handle.push(("replying-again", call!("replying")));
+        steps_handle.push((
             "attached-again",
             call!("attach", QString::from(path.to_string_lossy().as_ref())),
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("send", call!("send")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("send", call!("send")));
+        steps_handle.push((
             "sending",
             call!("get", QString::from("messages"), QString::from("sending")),
         ));
-        (*steps_ptr).push(("close-again", call!("close")));
+        steps_handle.push(("close-again", call!("close")));
     });
 
-    let path = sending;
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("sending-capture", exists(&path)));
-        (*engine_ptr).quit();
+    let (url, path) = (page.clone(), sending);
+    plan.after(1, move || {
+        steps_handle.push(("sending-capture", exists(&path)));
+        steps_handle.push(("load-last", call!("load", QString::from(url.clone()))));
+        steps_handle.push(("bar-last", call!("bar")));
+        steps_handle.push(("replying-last", call!("replying")));
+        call!("attach", QString::from(path.to_string_lossy().as_ref()));
+    });
+
+    // Reply picked while photo without one is on its way, chat left.
+    plan.after(1, move || {
+        call!("send");
+        call!("reply", 1_u32);
+        steps_handle.push((
+            "sending-no-reply",
+            call!("get", QString::from("messages"), QString::from("sending")),
+        ));
+        call!("close");
+        call!("load", QString::from(page.clone()));
+        steps_handle.push(("bar-picked", call!("bar")));
+        steps_handle.push(("replying-picked", call!("replying")));
+        // That reply sent, next file on bar, chat left.
+        call!("attach", QString::from("/tmp/reply.pdf"));
+        call!("send");
+        call!("attach", QString::from("/tmp/next.pdf"));
+        call!("close");
+        call!("load", QString::from(page.clone()));
+        steps_handle.push(("bar-next", call!("bar")));
+        steps_handle.push(("replying-next", call!("replying")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -216,13 +318,65 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
     );
     assert_eq!(
         value("closed-capture"),
-        "false",
-        "a capture left on the bar stayed in the cache after its chat was \
-         closed, where nothing will ever send or remove it. {context}"
+        "true",
+        "a photo just taken was deleted because its chat was left. {context}"
+    );
+    assert_eq!(
+        (value("leavable-recording"), value("leavable-after")),
+        ("false false".to_owned(), "true true".to_owned()),
+        "a swipe back or a quick action throws a running recording away, or the chat stays \
+         locked after it. {context}"
+    );
+    assert_eq!(
+        value("leavable-outside"),
+        "true true",
+        "a chat that takes no messages any more holds its reader. {context}"
+    );
+    assert_eq!(
+        (value("bar-shared"), value("replying-shared")),
+        ("/tmp/shared.pdf".to_owned(), "0 : ".to_owned()),
+        "a shared file does not go on its own: what the chat was left with came along. {context}"
+    );
+    assert_eq!(
+        value("bar-over-below"),
+        format!("/tmp/over.pdf {}", shared_over.display()),
+        "a photo another file was shared over is gone once the chat was left. {context}"
+    );
+    assert_eq!(
+        value("bar-unsent"),
+        "/tmp/shared.pdf",
+        "a shared file did not survive leaving the chat. {context}"
+    );
+    assert_eq!(
+        (value("bar-again"), value("replying-again")),
+        (
+            closed.to_string_lossy().into_owned(),
+            "1 Bob: the question".to_owned()
+        ),
+        "the file on the bar or the reply did not survive leaving the chat. {context}"
+    );
+    assert_eq!(
+        (value("bar-last"), value("replying-last")),
+        (String::new(), "0 : ".to_owned()),
+        "what was being sent as the chat was left waits there to be sent again. {context}"
+    );
+    assert_eq!(
+        [
+            value("sending-no-reply"),
+            value("bar-picked"),
+            value("replying-picked")
+        ],
+        ["true", "", "1 Bob: the question"],
+        "a reply picked while a photo was being sent is gone once the chat was left. {context}"
+    );
+    assert_eq!(
+        [value("bar-next"), value("replying-next")],
+        ["/tmp/next.pdf", "0 : "],
+        "a reply sent already shows again over the next file. {context}"
     );
     assert_eq!(
         (value("old-capture"), value("old-video")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a capture or a recoded video two days old was not swept as the \
          first Captures of the run was made. {context}"
     );
@@ -248,5 +402,5 @@ fn a_closed_chat_leaves_no_capture_behind_and_old_ones_are_swept() {
         "a capture was removed while the core could still be reading it \
          for the send under way. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

@@ -66,7 +66,7 @@ echo "   target $target"
 if "$engine" image inspect "$upstream" >/dev/null 2>&1; then
     echo ">> $upstream is already here"
 else
-    "$engine" pull "$upstream"
+    pull_image "$upstream"
 fi
 
 cid=$("$engine" run -d --privileged "$upstream" sleep infinity)

@@ -35,3 +35,11 @@ var list = [
 function label(relay) {
     return relay.domain + " (" + relay.location + ")"
 }
+
+/// Relay as typed or pasted: web address of its front page gives its name (core would post to
+/// that page for an account). Address with a path, as `/new`, kept: core asks there.
+function typed(text) {
+    var trimmed = text.trim()
+    var front = /^(?:https?:\/\/)?([^\/?#\s]+)\/*(?:[?#].*)?$/i.exec(trimmed)
+    return front ? front[1] : trimmed
+}

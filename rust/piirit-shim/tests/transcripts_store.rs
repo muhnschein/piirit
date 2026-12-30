@@ -1,6 +1,10 @@
 //! Transcript store: rows by message, deletion paths, search index kept by triggers.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::arithmetic_side_effects
+)]
 
 #[allow(dead_code)]
 #[path = "../src/transcripts/store.rs"]
@@ -21,7 +25,7 @@ impl Scratch {
             "piirit-transcripts-store-{}-{name}",
             std::process::id()
         ));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -33,7 +37,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 
@@ -49,6 +53,11 @@ fn row(account: u32, msg: u32, state: u32, text: &str) -> Row {
         text: text.into(),
         error: if state == FAILED {
             "audio: broken".into()
+        } else {
+            String::new()
+        },
+        words: if state == DONE {
+            "[[0, 120], [5, 480]]".into()
         } else {
             String::new()
         },
@@ -121,6 +130,48 @@ fn a_row_is_kept_per_message_and_rewritten_in_place() {
 }
 
 #[test]
+fn a_store_from_before_word_times_keeps_its_rows_and_takes_times() {
+    let scratch = Scratch::new("schema-1");
+    // As Piirit 2.6.0 made it.
+    Connection::open(scratch.file())
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE transcripts (
+                 id INTEGER PRIMARY KEY, account INTEGER NOT NULL, msg INTEGER NOT NULL,
+                 chat INTEGER NOT NULL, timestamp INTEGER NOT NULL, state INTEGER NOT NULL,
+                 language TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+                 text TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+                 updated INTEGER NOT NULL, UNIQUE (account, msg)
+             );
+             INSERT INTO transcripts VALUES
+                 (1, 1, 13, 7, 1700000013, 3, 'en', 'ggml-small-q5_1.bin', 'an old one', '',
+                  1800000000);
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    let old = Row {
+        words: String::new(),
+        ..row(1, 13, DONE, "an old one")
+    };
+    // Twice: second opening finds column there.
+    for _ in 0..2 {
+        let store = Store::open(&scratch.file()).unwrap();
+        assert_eq!(store.get(1, 13).unwrap(), Some(old.clone()));
+        store.put(&row(1, 14, DONE, "a new one")).unwrap();
+        assert_eq!(
+            store.get(1, 14).unwrap(),
+            Some(row(1, 14, DONE, "a new one"))
+        );
+        // Older version again, in between.
+        Connection::open(scratch.file())
+            .unwrap()
+            .pragma_update(None, "user_version", 1)
+            .unwrap();
+    }
+    assert_eq!(search(&scratch.file(), "new"), [(1, 14)]);
+}
+
+#[test]
 fn rows_go_with_their_message_or_profile() {
     let store = Store::open_in_memory().unwrap();
     for (account, msg) in [(1, 10), (1, 11), (1, 12), (2, 10), (3, 10)] {
@@ -146,6 +197,49 @@ fn rows_go_with_their_message_or_profile() {
     assert!(store.get(2, 10).unwrap().is_none());
 }
 
+/// App updated while running finds no engine it knows: its failures are not the messages' own.
+#[test]
+fn a_message_that_only_lacked_an_engine_is_forgotten_at_the_next_start() {
+    let scratch = Scratch::new("no-engine");
+    let store = Store::open(&scratch.file()).unwrap();
+    store.put(&row(1, 10, FAILED, "")).unwrap();
+    store
+        .put(&Row {
+            error: piirit_speech::Error::Unavailable("no piirit_speech_run".into()).to_string(),
+            ..row(1, 11, FAILED, "")
+        })
+        .unwrap();
+    store.put(&row(1, 12, DONE, "hello")).unwrap();
+    drop(store);
+    let store = Store::open(&scratch.file()).unwrap();
+    assert_eq!(store.messages(1).unwrap(), [10, 12]);
+}
+
+#[test]
+fn only_rows_of_that_state_and_language_are_taken() {
+    const OTHER_LANGUAGE: u32 = 5;
+    let store = Store::open_in_memory().unwrap();
+    let spoken = |account, msg, state, language: &str| Row {
+        language: language.into(),
+        ..row(account, msg, state, "")
+    };
+    for row in [
+        spoken(1, 1, OTHER_LANGUAGE, "es"),
+        spoken(1, 2, OTHER_LANGUAGE, "fi"),
+        spoken(1, 3, DONE, "es"),
+        spoken(2, 1, OTHER_LANGUAGE, "de"),
+        spoken(2, 4, OTHER_LANGUAGE, "es"),
+    ] {
+        store.put(&row).unwrap();
+    }
+    let languages = ["es".to_owned(), "de".to_owned()];
+    let mut taken = store.take(OTHER_LANGUAGE, &languages).unwrap();
+    taken.sort_unstable();
+    assert_eq!(taken, vec![(1, 1), (2, 1), (2, 4)]);
+    assert_eq!(store.messages(1).unwrap(), vec![2, 3]);
+    assert_eq!(store.messages(2).unwrap(), Vec::<u32>::new());
+}
+
 #[test]
 fn previews_read_done_transcripts_with_text_only() {
     const NO_SPEECH: u32 = 4;
@@ -158,7 +252,7 @@ fn previews_read_done_transcripts_with_text_only() {
     store.put(&row(2, 14, DONE, "other profile")).unwrap();
     assert_eq!(
         store.texts(1, &[10, 11, 12, 13, 14, 99]).unwrap(),
-        [(10, "hello".to_owned())].into_iter().collect()
+        std::iter::once((10, "hello".to_owned())).collect()
     );
 }
 
@@ -227,8 +321,8 @@ fn search_finds_any_part_of_done_transcripts_in_any_case() {
     assert_eq!(found("  soit "), vec![9, 4]);
     assert_eq!(found("mbrell"), vec![6]);
     assert_eq!(found("äiti soittaa"), vec![4]);
-    assert!(found("soittaa äiti").is_empty());
-    assert!(found(" ").is_empty());
+    assert_eq!(found("soittaa äiti"), Vec::<u32>::new());
+    assert_eq!(found(" "), Vec::<u32>::new());
     assert_eq!(
         store.matching(1, DONE, "umbrella").unwrap(),
         vec![(6, 7, "bring the umbrella".to_owned())]

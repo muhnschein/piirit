@@ -38,6 +38,8 @@ Item {
     /// Slide on screen. Off: GIF holds first frame (movie decodes on main thread; neighbour's
     /// would stall swipe).
     property bool active: true
+    /// App in front. Writable: tests set it.
+    property bool appActive: Qt.application.state === Qt.ApplicationActive
 
     /// Draw scale vs fitted; 1 fits.
     property real zoom: 1
@@ -284,7 +286,7 @@ Item {
                     fillMode: Image.PreserveAspectFit
                     // Frames decoded as they come, not whole movie kept (AttachmentPreview).
                     cache: false
-                    playing: visible && root.active
+                    playing: visible && root.active && root.appActive
                     // Movie decodes on main thread: starts after transition, on screen only.
                     source: visible && root.settled && root.active ? root.fileUrl : ""
                 }

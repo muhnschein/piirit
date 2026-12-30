@@ -8,6 +8,10 @@ import Sailfish.Silica 1.0
 Column {
     id: column
 
+    /// Over camera picture: light, whatever ambience.
+    readonly property color highlight: Theme.highlightFromColor(Theme.highlightColor,
+                                                                Theme.LightOnDark)
+
     /// Choices, icons, labels: same order.
     property var values: []
     property var icons: []
@@ -50,7 +54,7 @@ Column {
                 anchors.centerIn: parent
                 // Icon briefly missing while lists update.
                 source: index < column.icons.length
-                        ? column.icons[index] + "?" + (parent.pressed ? Theme.highlightColor : "#ffffff")
+                        ? column.icons[index] + "?" + (parent.pressed ? column.highlight : "#ffffff")
                         : ""
             }
         }

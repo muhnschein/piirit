@@ -4,8 +4,9 @@
 //!
 //! Steps run in probe off contacts loading and page's own navigation, not clock.
 
-// Qt harness: see qml_new_group.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -125,17 +126,14 @@ fn the_new_channel_page_makes_a_channel_without_members() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded test; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -147,10 +145,10 @@ fn the_new_channel_page_makes_a_channel_without_members() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -163,8 +161,8 @@ fn the_new_channel_page_makes_a_channel_without_members() {
     let mut plan = common::Plan::default();
 
     let steps: common::Steps = common::Steps::default();
-    let loading = steps.clone();
-    plan.after(1, move || unsafe {
+    let loading = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(
             &loading,
             "load",
@@ -173,15 +171,15 @@ fn the_new_channel_page_makes_a_channel_without_members() {
     });
 
     // Once a second: done, or out of time.
-    let done = steps.clone();
-    plan.until(1, PATIENCE, move |last| unsafe {
+    let done = Rc::clone(&steps);
+    plan.until(1, PATIENCE, move |last| {
         if !last && call!("finished") != "yes" {
             return false;
         }
         for label in READINGS {
             common::record(&done, label, call!("reading", QString::from(label)).into());
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
@@ -196,7 +194,7 @@ fn the_new_channel_page_makes_a_channel_without_members() {
 fn assert_outcome(steps: &[(String, String)], calls: &[(String, Value)]) {
     let names: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
     let context = format!("steps: {steps:?}\ncalls: {names:?}");
-    let value = |label: &str| common::value_of(steps, label).to_string();
+    let value = |label: &str| common::value_of(steps, label).to_owned();
 
     assert_eq!(value("load"), "ok", "the page did not load. {context}");
     assert_eq!(

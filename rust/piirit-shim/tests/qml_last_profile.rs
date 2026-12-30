@@ -10,8 +10,7 @@
 //! Not on every empty list either: never-profiled phone would be sent to the welcome page it's
 //! already on, from under reader's first tap.
 
-// Qt harness: see qml_startup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -95,16 +94,13 @@ fn the_app_goes_back_to_the_first_screen_when_the_last_profile_is_gone() {
     // common::qml_tree_without_enter_key.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -123,13 +119,13 @@ fn the_app_goes_back_to_the_first_screen_when_the_last_profile_is_gone() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -144,45 +140,45 @@ fn the_app_goes_back_to_the_first_screen_when_the_last_profile_is_gone() {
     let mut plan = common::Plan::default();
 
     // 1s: phone never had profile. dconf outlives binary, so key set, not assumed.
-    // SAFETY: callbacks run only inside `exec()`.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("forget", call!("remember", "0")));
-        (*steps_ptr).push(("load", call!("load", root.clone())));
-        (*steps_ptr).push(("refresh", call!("refresh")));
+    plan.after(1, move || {
+        steps_handle.push(("forget", call!("remember", "0")));
+        steps_handle.push(("load", call!("load", root.clone())));
+        steps_handle.push(("refresh", call!("refresh")));
     });
 
     // 3s: nothing moved for empty start; a profile is made.
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("fresh", call!("stackLog")));
-        (*steps_ptr).push(("make", call!("makeProfile")));
+    plan.after(2, move || {
+        steps_handle.push(("fresh", call!("stackLog")));
+        steps_handle.push(("make", call!("makeProfile")));
     });
 
     // 5s: list read again, as every chat-list arrival reads it: window learns phone has profile.
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("reread", call!("refresh")));
+    plan.after(2, move || {
+        steps_handle.push(("reread", call!("refresh")));
     });
 
     // 6s: deleted with stack busy, as swipe back off profiles page leaves.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("before", call!("stackLog")));
-        (*steps_ptr).push(("transition", call!("transition", "true")));
-        (*steps_ptr).push(("delete", call!("deleteProfile", "1")));
+    plan.after(1, move || {
+        steps_handle.push(("before", call!("stackLog")));
+        steps_handle.push(("transition", call!("transition", "true")));
+        steps_handle.push(("delete", call!("deleteProfile", "1")));
     });
 
     // 8s: move not made, not lost either.
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("held", call!("stackLog")));
-        (*steps_ptr).push(("settled", call!("transition", "false")));
+    plan.after(2, move || {
+        steps_handle.push(("held", call!("stackLog")));
+        steps_handle.push(("settled", call!("transition", "false")));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("landed", call!("stackLog")));
-        (*steps_ptr).push(("remembered", call!("remembered")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("landed", call!("stackLog")));
+        steps_handle.push(("remembered", call!("remembered")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

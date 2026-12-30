@@ -5,8 +5,7 @@
 //! back; second attempt while core busy refused (one process per profile);
 //! unreachable relay refused in core's words.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -76,20 +75,17 @@ fn a_slow_relay_is_explained_and_given_up_on() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     std::fs::write(temp.join("slow-gate"), "").expect("write the gate file");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        // Does not answer while watched: gate never removed.
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", temp.join("slow-gate"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    // Does not answer while watched: gate never removed.
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", temp.join("slow-gate"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -103,13 +99,13 @@ fn a_slow_relay_is_explained_and_given_up_on() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -125,14 +121,14 @@ fn a_slow_relay_is_explained_and_given_up_on() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // 1s: typed relay; core asked.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -160,20 +156,20 @@ fn a_slow_relay_is_explained_and_given_up_on() {
 
     // Slow call open from here on: steps time against page's own timers, not core.
     // 2s: waiting, nothing said yet.
-    plan.after_busy(1, move || unsafe {
+    plan.after_busy(1, move || {
         record!("early-hint", get!("slowHint", "visible"));
         record!("early-label", get!("progressBar", "label"));
         record!("early-cancel", get!("cancelButton", "visible"));
     });
 
     // 6s: fourth second passed.
-    plan.after_busy(4, move || unsafe {
+    plan.after_busy(4, move || {
         record!("hint", get!("slowHint", "visible"));
         record!("still-busy", call!("pageProperty", QString::from("busy")));
     });
 
     // 8s: deadline passed at 7s.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("pageProperty", QString::from("busy")) != "false" && !last {
             return false;
         }
@@ -191,7 +187,7 @@ fn a_slow_relay_is_explained_and_given_up_on() {
     });
 
     // 10s: refused (one process per profile); then unreachable relay.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let said = call!("pageProperty", QString::from("errorMessage"));
         if !said.ends_with("ongoing process running.") && !last {
             return false;
@@ -213,7 +209,7 @@ fn a_slow_relay_is_explained_and_given_up_on() {
         true
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let said = call!("pageProperty", QString::from("errorMessage"));
         if !said.ends_with("cannot resolve chatmail server") && !last {
             return false;
@@ -227,12 +223,13 @@ fn a_slow_relay_is_explained_and_given_up_on() {
             call!("pageProperty", QString::from("errorMessage"))
         );
         record!("navigation", call!("navigation"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

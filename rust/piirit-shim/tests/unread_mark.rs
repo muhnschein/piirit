@@ -4,8 +4,9 @@
 //! later, so a line tracking *current* unread would vanish unseen. Pinned: question
 //! asked, answer reaches QML, reading chat leaves line put.
 
-// Qt harness: see chat_actions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -35,30 +36,27 @@ fn the_line_is_read_once_when_a_chat_opens_and_stays_where_it_was() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[]);
+            let result = engine_handle.invoke_method($name.into(), &[]);
             QString::from_qvariant(result)
                 .map(|value| value.to_string())
                 .unwrap_or_default()
@@ -66,39 +64,40 @@ fn the_line_is_read_once_when_a_chat_opens_and_stays_where_it_was() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("opened", call!("mark"));
         // Reading would move a line tracking unread state, not reader.
         record!("read", call!("readIt"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("after-reading", call!("mark"));
         record!("leave", call!("other"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("elsewhere", call!("mark"));
         record!("return", call!("back"));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("returned", call!("mark"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -139,11 +138,52 @@ fn the_line_is_read_once_when_a_chat_opens_and_stays_where_it_was() {
     let calls = common::calls(&journal);
     let asked = calls
         .iter()
-        .filter(|(name, _)| name == "get_first_unread_message_of_chat")
+        .filter(|(name, _)| name == "get_fresh_msg_cnt")
         .count();
     assert_eq!(
         asked, 3,
         "the core was asked where the reader left off {asked} times for \
          three openings: {calls:?}"
+    );
+}
+
+/// Core's own notices of a new chat: unseen, but nobody wrote.
+#[test]
+fn a_chat_holding_only_core_notices_has_no_line() {
+    let temp = common::temp_tree("unread-notice");
+    let journal = common::fresh_journal(&temp);
+    std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_NOTICE_ONLY", "1");
+    piirit_shim::register_qml_types();
+    let core_box = QObjectBox::new(DeltaChatCore::default());
+    let engine = common::engine();
+    engine.set_object_property("core".into(), core_box.pinned());
+    core_box
+        .pinned()
+        .borrow_mut()
+        .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
+    let engine_handle = engine.handle();
+    let mark: Rc<std::cell::RefCell<String>> = Rc::default();
+    let mut plan = common::Plan::default();
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
+    });
+    let seen = Rc::clone(&mark);
+    plan.after(1, move || {
+        let answer = engine_handle.invoke_method("mark".into(), &[]);
+        *seen.borrow_mut() = QString::from_qvariant(answer)
+            .map(|value| value.to_string())
+            .unwrap_or_default();
+        engine_handle.quit();
+    });
+    plan.run();
+    engine.exec();
+    assert_eq!(
+        *mark.borrow(),
+        "0",
+        "new chat opens with a line above core's notice"
     );
 }

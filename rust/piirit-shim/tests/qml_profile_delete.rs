@@ -4,8 +4,7 @@
 //! and "gone" are separate moments: a back gesture can land between them, and the timer
 //! dies with the page. So page also flushes on destroy. Cost: flush of empty set.
 
-// Qt harness: see qml_profile_rows.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -78,19 +77,16 @@ fn a_deletion_asked_for_on_the_way_out_still_goes() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Two profiles: deleted one is not the last.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: deleted one is not the last.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -102,13 +98,13 @@ fn a_deletion_asked_for_on_the_way_out_still_goes() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from(QString::from($arg))),*],
             );
@@ -120,22 +116,22 @@ fn a_deletion_asked_for_on_the_way_out_still_goes() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("refresh", call!("refresh")));
+    plan.after(1, move || {
+        steps_handle.push(("refresh", call!("refresh")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("load", call!("load", common::page_url("ProfilesPage.qml"))));
-        (*steps_ptr).push(("ask", call!("askDelete", "2")));
+    plan.after(1, move || {
+        steps_handle.push(("load", call!("load", common::page_url("ProfilesPage.qml"))));
+        steps_handle.push(("ask", call!("askDelete", "2")));
         // No Deactivating first: page simply gone.
-        (*steps_ptr).push(("gone", call!("destroyPage")));
+        steps_handle.push(("gone", call!("destroyPage")));
     });
-    plan.after(2, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

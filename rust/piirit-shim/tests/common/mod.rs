@@ -1,9 +1,23 @@
 //! Read back what fake core was asked.
 
-// Not all tests use all helpers.
-#![allow(dead_code)]
+// Not all tests use all helpers. Test code may `expect`.
+#![allow(
+    dead_code,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::print_stderr
+)]
 
 pub mod http;
+pub mod probe;
+pub mod shared;
+
+#[allow(unused_imports)]
+pub(crate) use probe::{call, Probe, Qml};
+#[allow(unused_imports)]
+pub use shared::{engine, CellHandle, Engine, Handle, Shared};
 
 use std::cell::RefCell;
 use std::ffi::CString;
@@ -87,7 +101,7 @@ pub fn calls(journal: &Path) -> Vec<(String, Value)> {
                 call.get("method")
                     .and_then(Value::as_str)
                     .unwrap_or_default()
-                    .to_string(),
+                    .to_owned(),
                 call.get("params").cloned().unwrap_or(Value::Null),
             )
         })
@@ -102,7 +116,7 @@ pub fn methods(journal: &Path) -> Vec<String> {
 /// Journal path, empty. Temp dir keyed by pid: recycled one keeps last run's calls.
 pub fn fresh_journal(temp: &Path) -> PathBuf {
     let journal = temp.join("journal.jsonl");
-    let _ = std::fs::remove_file(&journal);
+    std::fs::remove_file(&journal).ok();
     journal
 }
 
@@ -144,7 +158,7 @@ pub fn page_url(name: &str) -> String {
 pub fn qml_tree_without_enter_key() -> TempTree {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../qml");
     let target = std::env::temp_dir().join(format!("piirit-qml-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&target);
+    std::fs::remove_dir_all(&target).ok();
     copy_qml_without_enter_key(&source, &target);
     TempTree(target)
 }
@@ -153,7 +167,7 @@ pub fn qml_tree_without_enter_key() -> TempTree {
 /// write 100 MB there.
 pub fn temp_tree(name: &str) -> TempTree {
     let path = std::env::temp_dir().join(format!("piirit-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
+    std::fs::remove_dir_all(&path).ok();
     std::fs::create_dir_all(&path).expect("create the test's temp dir");
     TempTree(path)
 }
@@ -172,7 +186,7 @@ impl std::ops::Deref for TempTree {
 impl Drop for TempTree {
     fn drop(&mut self) {
         // Links removed, not followed: what they point at stays.
-        let _ = std::fs::remove_dir_all(&self.0);
+        std::fs::remove_dir_all(&self.0).ok();
     }
 }
 
@@ -332,7 +346,7 @@ pub type Steps = Rc<RefCell<Vec<(String, String)>>>;
 pub fn record(steps: &Steps, label: &str, value: QString) {
     steps
         .borrow_mut()
-        .push((label.to_string(), value.to_string()));
+        .push((label.to_owned(), value.to_string()));
 }
 
 /// What one labelled step recorded, or stand-in if it never ran.

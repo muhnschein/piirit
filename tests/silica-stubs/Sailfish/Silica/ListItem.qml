@@ -18,6 +18,9 @@ Item {
     // must move on menu open. Height is stub's own number.
     property real menuHeight: 400
     signal clicked()
+    // Silica's is a MouseArea: where the finger is or was.
+    property real mouseX: 0
+    property real mouseY: 0
     // Silica opens context menu on long press.
     function openMenu() { menuOpen = true }
     // Closes on menu item tap or tap away.

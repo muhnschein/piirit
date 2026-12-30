@@ -85,6 +85,7 @@ Page {
     ConversationHeader {
         id: header
         objectName: "storeHeader"
+        portrait: page.orientation === Orientation.Portrait
         //: The heading over the webxdc app store.
         title: view.title.length > 0 ? view.title : qsTr("Apps")
     }

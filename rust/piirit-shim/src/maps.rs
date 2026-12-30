@@ -122,7 +122,7 @@ async fn integration(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<u
     install(rpc, account_id).await?;
     init(rpc, account_id, chat_id)
         .await?
-        .ok_or_else(|| "core did not take the map app".to_string())
+        .ok_or_else(|| "core did not take the map app".to_owned())
 }
 
 /// Core's app, pointed at chat (0: all); `None` if core has none.
@@ -138,7 +138,7 @@ async fn install(rpc: &RpcClient, account_id: u32) -> Result<(), String> {
     let path = cache_file(&format!("maps/{account_id}.xdc"))?;
     tokio::fs::write(&path, MAPS_XDC)
         .await
-        .map_err(|err| format!("cannot write the map app: {err}"))?;
+        .map_err(|err| crate::reasons::not_saved(&err))?;
     let set: Result<Value, _> = rpc
         .call(
             "set_webxdc_integration",

@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 
 use crate::json;
 use crate::runtime::CoreRuntime;
@@ -91,7 +91,7 @@ impl Attempts {
         self.current.store(id, Ordering::SeqCst);
         Attempt {
             id,
-            shared: self.clone(),
+            shared: Arc::clone(self),
             deadline,
             wanted: Arc::new(AtomicBool::new(true)),
         }
@@ -157,7 +157,7 @@ impl Attempt {
         if prepared.is_err() || !self.shared.is_current(self.id) {
             self.shared.release(account_id);
             return prepared.map_or_else(Outcome::Failed, |()| {
-                Outcome::Failed("cancelled".to_string())
+                Outcome::Failed("cancelled".to_owned())
             });
         }
 
@@ -189,9 +189,9 @@ impl Attempt {
         made: Made,
     ) -> Outcome {
         let call = runtime.spawn(transport_call(
-            rpc.clone(),
-            self.shared.clone(),
-            self.wanted.clone(),
+            Arc::clone(&rpc),
+            Arc::clone(&self.shared),
+            Arc::clone(&self.wanted),
             account_id,
             transport,
             made,
@@ -229,11 +229,16 @@ impl Attempt {
                 return Taken::Refused(reason);
             }
         }
+        // Cancelled meanwhile: stop already sent, found nothing to stop.
+        if !self.shared.is_current(self.id) {
+            self.shared.release(account_id);
+            return Taken::Failed("cancelled".to_owned());
+        }
         // Own task, like transport call.
         let call = runtime.spawn(import_call(
-            rpc.clone(),
-            self.shared.clone(),
-            self.wanted.clone(),
+            Arc::clone(&rpc),
+            Arc::clone(&self.shared),
+            Arc::clone(&self.wanted),
             account_id,
             source,
         ));
@@ -273,6 +278,10 @@ impl Attempt {
             .call_unit("get_all_accounts")
             .await
             .map_err(|err| err.to_string())?;
+        // Cancelled: no account made for nobody.
+        if !self.shared.is_current(self.id) {
+            return Err("cancelled".to_owned());
+        }
         {
             let mut busy = self.shared.busy();
             let free = accounts
@@ -282,6 +291,7 @@ impl Attempt {
                 .find(|id| !busy.contains(id));
             if let Some(account_id) = free {
                 busy.insert(account_id);
+                drop(busy);
                 return Ok(account_id);
             }
         }
@@ -406,7 +416,7 @@ async fn transport_addrs(rpc: &RpcClient, account_id: u32) -> Vec<String> {
                 .iter()
                 .map(|transport| json::str_at(transport, "addr"))
                 .filter(|addr| !addr.is_empty())
-                .map(str::to_string)
+                .map(str::to_owned)
                 .collect()
         })
         .unwrap_or_default()
@@ -420,7 +430,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
             .await
             .map_err(|err| {
                 // Reader sees "not-a-backup"; core's reason is logged.
-                eprintln!("piirit: checking a code for a profile: {err}");
+                log_line!("piirit: checking a code for a profile: {err:#}");
                 "not-a-backup"
             })?;
     match json::str_at(&checked, "kind") {
@@ -435,7 +445,7 @@ async fn from_a_device(rpc: &RpcClient, account_id: u32, qr: &str) -> Result<(),
 pub(crate) async fn discard(rpc: &RpcClient, account_id: u32) {
     // Failure leaves empty profile in switcher; logged only.
     if let Err(err) = rpc.call::<_, ()>("remove_account", (account_id,)).await {
-        eprintln!("piirit: removing an abandoned profile: {err}");
+        log_line!("piirit: removing an abandoned profile: {err:#}");
     }
 }
 
