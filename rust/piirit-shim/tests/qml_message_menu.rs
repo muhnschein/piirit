@@ -13,6 +13,7 @@ mod common;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     Item {
         width: 540
         height: 900
@@ -27,6 +28,7 @@ const PROBE_QML: &str = r"
             x: 130
             width: 200
             height: 80
+            property bool pressed: true
             property real mouseX: 0
             signal positionChanged(var mouse)
         }
@@ -138,6 +140,10 @@ const PROBE_QML: &str = r"
             }).join(' ')
         }
         function menuText(id) { return look(menuOf(id)) }
+        function shut(menu) {
+            menu.close()
+            menu.folded()
+        }
         /// Rest timer runs out; 'still' if it was not running.
         function rest(menu) {
             var bar = findIn(menu, 'messageBar')
@@ -159,7 +165,7 @@ const PROBE_QML: &str = r"
             var menu = menuOf(id)
             path.split(' ').forEach(function(step) { menu.tap(named(menu, step)) })
             var ended = end(menu)
-            menu.close()
+            shut(menu)
             return ended
         }
         /// Finger slid over `path` (names, 'name/nth', '.' rests), let go on last: lit on the way,
@@ -185,7 +191,7 @@ const PROBE_QML: &str = r"
             })
             menu.letGo()
             out.push(end(menu))
-            menu.close()
+            shut(menu)
             return out.join('|')
         }
         /// Finger `x` px into bar, after `view` was tapped if named; let go.
@@ -199,7 +205,7 @@ const PROBE_QML: &str = r"
             menu.positionChanged({ x: x, y: 5 })
             menu.letGo()
             var ended = end(menu)
-            menu.close()
+            shut(menu)
             return ended
         }
         /// Hold and let go without reaching bar.
@@ -211,7 +217,7 @@ const PROBE_QML: &str = r"
             held.positionChanged({ x: 20, y: 5 })
             menu.letGo()
             var ended = end(menu)
-            menu.close()
+            shut(menu)
             return ended
         }
         /// Slid to bin, letting go went unheeded (list moved): bin stays lit. Then tap elsewhere.
@@ -230,11 +236,61 @@ const PROBE_QML: &str = r"
             var menu = menuOf(id)
             menu.tap(findIn(menu, 'reactItem'))
             var before = findIn(menu, 'messageBar').view
-            menu.close()
+            shut(menu)
             menu.unfold()
             var after = look(menu)
-            menu.close()
+            shut(menu)
             return before + '|' + after
+        }
+        /// Emoji picked: row while menu folds.
+        function pickedFold(id) {
+            var menu = menuOf(id)
+            menu.tap(findIn(menu, 'reactItem'))
+            menu.tap(named(menu, 'reactionOption/1'))
+            var folding = look(menu)
+            menu.folded()
+            return folding
+        }
+        /// Finger gone from face before rest timer ran out, release ignored by Silica.
+        function restWithoutFinger(id) {
+            var menu = menuOf(id)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'reactItem'))
+            held.pressed = false
+            var ran = rest(menu)
+            var after = look(menu)
+            held.pressed = true
+            shut(menu)
+            return ran + '|' + after
+        }
+        /// List scrolled as menu opened. Finger then moves 200 px sideways: off bar, before menu
+        /// unfolded, or in hold before; comes onto bar and lets go: nothing asked.
+        function strayTravel(id, how) {
+            raised = ''
+            var menu = menuOf(id)
+            var bar = findIn(menu, 'messageBar')
+            function to(x, y) {
+                var at = held.mapFromItem(bar, x, y)
+                held.mouseX = at.x
+                held.positionChanged(at)
+            }
+            menu.hold(held)
+            menu._flickableMoved = true
+            if (how === 'last hold') {
+                to(300, 5)
+                shut(menu)
+                menu.hold(held)
+            } else {
+                menu._expanded = how !== 'folded'
+                to(300, 5)
+                menu._expanded = true
+                if (how === 'off bar') { to(200, -20) }
+            }
+            to(100, 5)
+            var heeded = !menu._flickableMoved
+            menu._flickableMoved = false
+            shut(menu)
+            return '' + heeded
         }
         /// Showing what list then has no more: icons again. Wider list fits all; chat stops
         /// taking reactions.
@@ -245,12 +301,12 @@ const PROBE_QML: &str = r"
             var before = findIn(menu, 'messageBar').view
             across = 540
             var wide = look(menu)
-            menu.close()
+            shut(menu)
             menu.tap(findIn(menu, 'reactItem'))
             list.item.canReact = false
             var bare = look(menu)
             list.item.canReact = true
-            menu.close()
+            shut(menu)
             return before + '|' + wide + '|' + bare
         }
         /// Pin goes (send failed) under a finger on bin: lit, and what letting go asks.
@@ -292,7 +348,7 @@ const PROBE_QML: &str = r"
                          + Math.round(seen[0].x) + '+' + seen.length)
                 if (view) { menu.tap(findIn(menu, view)) }
             })
-            menu.close()
+            shut(menu)
             return out.join(' ') + ' ' + Object.keys(sizes).sort().join(' ')
         }
         /// Message marked while its menu is open, window undimmed once menu unfolds; menu's own
@@ -309,6 +365,13 @@ const PROBE_QML: &str = r"
             return before + ' ' + findIn(row, 'messageDelegate').isHeld + ' '
                    + appWindow._dimScreen + ' ' + menu.backgroundColor.a + ' '
                    + menu.highlightColor.a
+        }
+        function noticeLit(id) {
+            var row = menuOf(id).parent
+            row.openMenu()
+            var lit = Qt.colorEqual(findIn(row, 'infoLabel').color, Theme.highlightColor)
+            row.closeMenu()
+            return '' + lit
         }
         function bubbleGround(id) {
             return findIn(menuOf(id).parent, 'bubble').color.a.toFixed(2)
@@ -390,7 +453,7 @@ const LOOKS: [(i32, i32, &str, &str); 12] = [
 /// Views in turn: first cell's x + cells; then sizes: icon sheet 64 with glyph 44, "+" 48 of 64.
 const GEOMETRY: [(i32, i32, &str); 3] = [
     (540, 8, "0+9 0+8 emoji44 icon64 plus59"),
-    (420, 8, "0+7 0+7 180+4 emoji44 icon64 plus59"),
+    (420, 8, "0+7 0+8 180+4 emoji44 icon64 plus59"),
     (540, 6, "0+2 icon64"),
 ];
 
@@ -426,7 +489,7 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
     ),
     (540, 1, "reactItem reactionOption/1", "react:1:❤️; closed"),
     (540, 1, "reactItem reactionOption/5", "react:1:🙏; closed"),
-    (420, 1, "reactItem reactionOption/4", "react:1:😢; closed"),
+    (420, 1, "reactItem reactionOption/5", "react:1:🙏; closed"),
     (540, 1, "reactItem reactionMore", "more:1; closed"),
     (
         420,
@@ -453,7 +516,7 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
         420,
         8,
         "moreItem moreItem reactItem",
-        " open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
     ),
 ];
 
@@ -512,14 +575,14 @@ const SLIDES: [(i32, &str, &str, &str, &str); 13] = [
         1,
         "held",
         "reactItem .",
-        "react|swapped| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "react|swapped| open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
         "letting go on the face after a rest swaps back",
     ),
     (
         1,
         "held",
         "reactItem . .",
-        "react|swapped|still| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "react|swapped|still| open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
         "one rest swaps more than once",
     ),
     (
@@ -533,7 +596,7 @@ const SLIDES: [(i32, &str, &str, &str, &str); 13] = [
         1,
         "held",
         "reactItem",
-        "react| open: [react] 👍 ❤️ 😂 😮 😢 icon-m-add",
+        "react| open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
         "let go on the face before it swapped",
     ),
     (
@@ -614,7 +677,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             call!("setAcross", width);
             common::record(
                 &recorded,
-                &format!("{id} {path}"),
+                &format!("{width}/{id} {path}"),
                 call!("tap", id, QString::from(path)),
             );
         }
@@ -635,9 +698,15 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             ("openedAgain", 1),
             ("pinGoes", 2),
             ("viewGoes", 8),
+            ("pickedFold", 1),
+            ("restWithoutFinger", 1),
         ] {
             common::record(&recorded, name, call!(name, id));
         }
+        for how in ["off bar", "folded", "last hold"] {
+            common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
+        }
+        call!("setAcross", 300);
         call!("setChannel", true);
         common::record(
             &recorded,
@@ -645,6 +714,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             call!("tap", 1, QString::from("reactItem")),
         );
         call!("setChannel", false);
+        common::record(&recorded, "notice-held", call!("noticeLit", 6));
         common::record(&recorded, "openRow", call!("openRow", 1));
     });
     let recorded = Rc::clone(&steps);
@@ -681,9 +751,9 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "cells leave gaps, or glyphs differ in size",
         );
     }
-    for (_, id, path, expected) in TAPS {
+    for (width, id, path, expected) in TAPS {
         expect(
-            &format!("{id} {path}"),
+            &format!("{width}/{id} {path}"),
             expected,
             "tapped one after the other",
         );
@@ -718,6 +788,20 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "false true false 0 0",
             "the message is not marked, the chat is dimmed, or Silica's own colours show",
         ),
+        (
+            "pickedFold",
+            "[react] 👍 [❤️] 😂 😮 😢 🙏 icon-m-add",
+            "another cell flashes while the menu folds",
+        ),
+        (
+            "restWithoutFinger",
+            "swapped|[react] reply forward copy bookmark pin icon-m-delete",
+            "the row swaps with no finger on it",
+        ),
+        ("off bar", "false", "travel off the bar counts"),
+        ("folded", "false", "travel before the menu unfolded counts"),
+        ("last hold", "false", "travel of the hold before counts"),
+        ("notice-held", "true", "a held notice is not marked"),
         ("bubble", "0.60", "the bubble does not show its mark"),
         ("channel", " open: [react] 👍 👎 ❤️ 😂 🙁", "a channel takes five reactions, no others"),
     ] {
@@ -731,7 +815,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         let file = entry.expect("own menu icon").path();
         let side = longer_side(&file.to_string_lossy());
         assert!(
-            (43..=46).contains(&side),
+            (42..=45).contains(&side),
             "{}: {side} of 64",
             file.display()
         );
@@ -751,7 +835,12 @@ fn longer_side(file: &str) -> u32 {
         .collect();
     let extent = |of: fn(&(u32, u32)) -> u32| {
         let least = inked.iter().map(of).min().expect("something drawn");
-        inked.iter().map(of).max().expect("something drawn") - least + 1
+        inked
+            .iter()
+            .map(of)
+            .max()
+            .expect("something drawn")
+            .abs_diff(least)
     };
     extent(|at| at.0).max(extent(|at| at.1))
 }

@@ -155,6 +155,7 @@ const PROBE_QML: &str = r"
             menu.tap(item)
             return 'ok'
         }
+        function setCaption(text) { rows.setProperty(0, 'text', text); return 'ok' }
         function setEnabled(on) { transcriber.enabled = on; return 'ok' }
         function setModel(state) { transcriber.model_state = state; return 'ok' }
         function heard() { var was = calls + raised; calls = ''; raised = ''; return was }
@@ -305,6 +306,10 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         common::record(&s, "done-transcribe", menu!(0, "transcribeItem"));
         common::record(&s, "copy-tap", call!("pick", 0, QString::from("copyItem")));
         common::record(&s, "copied", call!("heard"));
+        call!("setCaption", QString::from("listen"));
+        call!("pick", 0, QString::from("copyItem"));
+        common::record(&s, "copied-both", call!("heard"));
+        call!("setCaption", QString::from(""));
 
         // Off: transcript gone, nothing offered.
         call!("setEnabled", false);
@@ -454,6 +459,11 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         value("copied"),
         "copy:Running ten minutes late.;",
         "Copy did not hand over the transcript. {context}"
+    );
+    assert_eq!(
+        value("copied-both"),
+        "copy:listen\n\nRunning ten minutes late.;",
+        "Copy did not hand over caption, then transcript. {context}"
     );
     assert_eq!(
         (

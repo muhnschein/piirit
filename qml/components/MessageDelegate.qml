@@ -427,8 +427,8 @@ Item {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSizeExtraSmall
         // Live sharing's notice opens map: lit as tappable.
-        color: root.showsLocation && root.startsLocation ? Theme.highlightColor
-                                                         : Theme.secondaryColor
+        color: root.isHeld || root.showsLocation && root.startsLocation
+               ? Theme.highlightColor : Theme.secondaryColor
         textFormat: Text.PlainText
         // Hidden text is laid out too: body wrapped twice per message.
         text: infoLabel.shown ? root.messageText : ""

@@ -10,10 +10,13 @@ Item {
     // Unfolds after `active`, as Silica's.
     height: 0
     Item { id: holder; width: parent.width }
+    // Folds first: entry stays lit till `folded`.
     function close() {
         active = false
-        height = 0
         _parentMouseArea = null
+    }
+    function folded() {
+        height = 0
         _setHighlightedItem(null)
     }
 

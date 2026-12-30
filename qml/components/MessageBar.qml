@@ -54,11 +54,10 @@ MenuItem {
         }
         if (lead) {
             put([{ name: "reactItem", icon: bar.own("react") }], 0, cell, ["", "reactions"])
-            var more = bar.moreReactions ? 1 : 0
-            var emoji = bar.reactions.slice(0, fitting - 1 - more).map(function(one) {
+            var emoji = bar.reactions.map(function(one) {
                 return { name: "reactionOption", emoji: one }
             })
-            if (more) {
+            if (bar.moreReactions) {
                 emoji.push({ name: "reactionMore", icon: "icon-m-add" })
             }
             put(emoji, cell, (bar.width - cell) / emoji.length, ["reactions"])
@@ -105,11 +104,12 @@ MenuItem {
             rest.stop()
         }
     }
-    /// Menu opens with icons, whatever it was left at.
+    /// Menu opens with icons, whatever it was left at; not on closing: seen while it folds.
     readonly property bool open: bar.menu && bar.menu.active || false
     onOpenChanged: {
-        if (!bar.open) {
+        if (bar.open) {
             bar.shown = ""
+            bar.enteredX = -1
         }
     }
     /// Swapped by resting: letting go must not swap back.
@@ -129,8 +129,11 @@ MenuItem {
         objectName: "restTimer"
         interval: 300
         onTriggered: {
-            bar.rested = true
-            bar.swap(bar.under)
+            // Silica leaves entry `down` when it ignores a release, or press is cancelled.
+            if (bar.menu.pressed || bar.heldArea && bar.heldArea.pressed) {
+                bar.rested = true
+                bar.swap(bar.under)
+            }
         }
     }
 

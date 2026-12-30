@@ -180,7 +180,6 @@ SilicaListView {
         ? ["👍", "👎", "❤️", "😂", "🙁"]
         : ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
-
     /// Back to newest message, following again.
     function jumpToNewest() {
         // Button over list: tap doesn't stop a flick; left running, `held` stays true, no scroll.
@@ -531,7 +530,6 @@ SilicaListView {
     // Reaching newest (scroll or button) counts as read.
     onStickToBottomChanged: if (root.stickToBottom) root.arrivedAtNewest()
     signal arrivedAtNewest()
-
 
     // Day number in viewer timezone. No `section.delegate`: sized from stale height, it overdrew
     // next message; heading lives in row (`dayHeading`).
