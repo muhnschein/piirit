@@ -146,11 +146,10 @@ var piiritWeak = (function () {
 
         /* Down on bad sound, up on long clean one. */
         function resize(harm) {
-            var heavy = harm > 1;
-            var last = level === OFF - 1;
-            var times = last ? [PATIENT, LONG, TWICE][harm] : heavy ? 1 : TWICE;
+            /* Bad looks it takes, by harm. */
+            var times = (level === OFF - 1 ? [PATIENT, LONG, TWICE] : [TWICE, TWICE, 1])[harm];
             if (level < OFF && suffers(times)) {
-                shrink(heavy);
+                shrink(harm > 1);
             } else if (level < OFF - 1 && clean >= TRY_AFTER && lost > LOST * all) {
                 /* Too thinly spread for any one report. */
                 shrink(false);
