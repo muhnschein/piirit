@@ -99,7 +99,7 @@ MenuItem {
     onUnderNameChanged: {
         bar.rested = false
         if (bar.swaps(bar.under)) {
-            rest.restart()
+            bar.settle()
         } else {
             rest.stop()
         }
@@ -144,8 +144,22 @@ MenuItem {
     /// go there, not to menu. Silica names it nowhere public.
     readonly property Item heldArea: bar.menu && bar.menu._parentMouseArea || null
 
-    function follow(area, x) {
-        bar.fingerX = bar.mapFromItem(area, x, 0).x
+    /// Finger in window, and where it was as rest began.
+    property point finger
+    property point restedFrom
+
+    function follow(area, x, y) {
+        bar.finger = area.mapToItem(null, x, y)
+        // A slow pass is no rest.
+        if (rest.running && Math.abs(bar.finger.x - bar.restedFrom.x)
+                            + Math.abs(bar.finger.y - bar.restedFrom.y) > Theme.paddingMedium) {
+            bar.settle()
+        }
+        bar.fingerX = bar.mapFromItem(area, x, y).x
+    }
+    function settle() {
+        bar.restedFrom = bar.finger
+        rest.restart()
     }
 
     /// List scrolled as menu opened: Silica ignores finger till it travels half an entry, but
@@ -191,8 +205,9 @@ MenuItem {
     Connections {
         target: bar.menu
         // Bar may still be `down` from a press that ended unheeded.
-        onPressedChanged: if (bar.menu.pressed) bar.follow(bar.menu, bar.menu.mouseX)
-        onPositionChanged: bar.follow(bar.menu, mouse.x)
+        onPressedChanged: if (bar.menu.pressed) bar.follow(bar.menu, bar.menu.mouseX,
+                                                              bar.menu.mouseY)
+        onPositionChanged: bar.follow(bar.menu, mouse.x, mouse.y)
     }
     Connections {
         target: bar.heldArea
@@ -200,7 +215,7 @@ MenuItem {
             if (bar.menu._flickableMoved) {
                 bar.heed(mouse)
             }
-            bar.follow(bar.heldArea, mouse.x)
+            bar.follow(bar.heldArea, mouse.x, mouse.y)
         }
     }
 

@@ -168,7 +168,7 @@ const PROBE_QML: &str = r"
             shut(menu)
             return ended
         }
-        /// Finger slid over `path` (names, 'name/nth', '.' rests), let go on last: lit on the way,
+        /// Finger slid over `path` (names, 'name/nth', '.' rests, '~' moves on within cell), let go on last: lit on the way,
         /// what was asked, menu then. `how`: 'held' since before menu opened, 'pressed' on open
         /// menu, 'scrolled' held while list scrolled under it.
         function slide(id, how, path) {
@@ -180,6 +180,11 @@ const PROBE_QML: &str = r"
             path.split(' ').forEach(function(step, at) {
                 if (step === '.') {
                     out.push(rest(menu))
+                    return
+                }
+                if (step === '~') {
+                    held.positionChanged({ x: held.mouseX + 15,
+                                           y: held.mapFromItem(menu, 0, 5).y })
                     return
                 }
                 var target = named(menu, step)
@@ -250,6 +255,31 @@ const PROBE_QML: &str = r"
             var folding = look(menu)
             menu.folded()
             return folding
+        }
+        /// Finger on face, moved by steps of `path` ('x,y' px): '1' where rest began anew.
+        function restarts(id, path) {
+            var menu = menuOf(id)
+            var bar = findIn(menu, 'messageBar')
+            var timer = null
+            for (var i = 0; i < bar.data.length; i++) {
+                if (bar.data[i].objectName === 'restTimer') { timer = bar.data[i] }
+            }
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'reactItem'))
+            var at = held.mapFromItem(findIn(menu, 'reactItem'), 20, 20)
+            held.positionChanged(at)
+            var began = 0
+            function count() { if (timer.running) { began++ } }
+            timer.runningChanged.connect(count)
+            var out = path.split(' ').map(function(step) {
+                began = 0
+                at = { x: at.x + +step.split(',')[0], y: at.y + +step.split(',')[1] }
+                held.positionChanged(at)
+                return began
+            }).join('')
+            timer.runningChanged.disconnect(count)
+            shut(menu)
+            return out
         }
         /// Finger gone from face before rest timer ran out, release ignored by Silica.
         function restWithoutFinger(id) {
@@ -521,7 +551,21 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
 ];
 
 /// Message, how, way, lit on it and end, why. 420 px wide.
-const SLIDES: [(i32, &str, &str, &str, &str); 13] = [
+const SLIDES: [(i32, &str, &str, &str, &str); 15] = [
+    (
+        1,
+        "held",
+        "reactItem . ~ .",
+        "react|swapped|still| open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add",
+        "moving on within the face after a rest swaps again",
+    ),
+    (
+        1,
+        "held",
+        "replyItem ~ .",
+        "reply|still|reply:1; closed",
+        "resting on an action swaps",
+    ),
     (
         1,
         "held",
@@ -615,6 +659,14 @@ const SLIDES: [(i32, &str, &str, &str, &str); 13] = [
     ),
 ];
 
+/// Steps of a finger on the face (`paddingMedium` 8), whether rest began anew at each.
+const STIRS: [(&str, &str); 4] = [
+    ("3,0 -3,2 2,-2", "000"),
+    ("20,0 1,1", "10"),
+    ("0,10 0,-10", "11"),
+    ("5,0 5,0 5,0", "010"),
+];
+
 /// Width, view tapped open, finger's x, end. Message 8.
 const EDGES: [(i32, &str, i32, &str); 5] = [
     (540, "", -5, " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add"),
@@ -703,6 +755,10 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ] {
             common::record(&recorded, name, call!(name, id));
         }
+        for (path, _) in STIRS {
+            let began = call!("restarts", 1, QString::from(path));
+            common::record(&recorded, path, began);
+        }
         for how in ["off bar", "folded", "last hold"] {
             common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
         }
@@ -760,6 +816,13 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
     }
     for (_, how, path, expected, why) in SLIDES {
         expect(&format!("{how} {path}"), expected, why);
+    }
+    for (path, expected) in STIRS {
+        expect(
+            path,
+            expected,
+            "a slow pass counts as rest, or a tremor doesn't",
+        );
     }
     for (_, view, x, expected) in EDGES {
         expect(

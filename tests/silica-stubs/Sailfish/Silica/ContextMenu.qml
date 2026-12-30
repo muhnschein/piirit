@@ -25,6 +25,7 @@ Item {
     // height, whatever its x, gets `down`; let go: `clicked`, then `down` cleared.
     property bool pressed: false
     property real mouseX: 0
+    property real mouseY: 0
     signal positionChanged(var mouse)
     // Stays set once let go, till menu closes.
     property Item _parentMouseArea: null
