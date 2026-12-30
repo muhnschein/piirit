@@ -2409,7 +2409,7 @@ test("a round trip that stays long without a picture is the route's own: the cam
     const { world, stream, link, connection } = await weakCall(VIDEO);
     await pass(world, 2);
     link.trip = 0.6;
-    await pass(world, 10);
+    await pass(world, 14);
     assert.equal(lastVideo(world).paused, true);
     await pass(world, 12);
     assert.equal(stream.getVideoTracks()[0].label, "camera-user");

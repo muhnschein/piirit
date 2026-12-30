@@ -18,6 +18,10 @@ var piiritWeak = (function () {
     /* Lost share that hurts sound; above HEAVY half size won't do. */
     var LOST = 0.1;
     var HEAVY = 0.25;
+    /* Larger picture is tried only below this. */
+    var EASY = 0.05;
+    /* Packets that make a verdict; fewer wait for more, unless loss is plain. */
+    var ENOUGH = 20;
     /* Round trip this many s over call's best: queue ahead of slow link is full. Best starts at
      * TRIP: call may begin with queue full. */
     var LATE = 0.15;
@@ -28,6 +32,8 @@ var piiritWeak = (function () {
     var TWICE = 2;
     /* Same before camera goes, or warning: smallest picture may yet settle. */
     var LONG = 3;
+    /* Same before camera goes for long round trip alone: sound is late, but may be whole. */
+    var PATIENT = 8;
     /* Bad looks in a row at their sound before reader is told, then warned. */
     var TOLD = 2;
     var WARNED = 3;
@@ -52,6 +58,9 @@ var piiritWeak = (function () {
         var bad = { sound: 0, picture: 0 };
         var clean = 0;
         var heard = false;
+        /* Packets of clean stretch. */
+        var lost = 0;
+        var all = 0;
         /* Theirs: bad looks in a row, looks since. */
         var badHere = 0;
         var cleanHere = CALM;
@@ -65,23 +74,36 @@ var piiritWeak = (function () {
         function change(to) {
             level = to;
             bad = { sound: 0, picture: 0 };
-            clean = 0;
             heard = false;
+            spoil();
         }
 
-        /* Count report, if any: "fine", "bad", or "odd", one long trip alone. Long trip while
-         * their sound breaks up may be their way's: no reason to take camera off. */
-        function count(which, report, got) {
+        /* Clean stretch starts anew. */
+        function spoil() {
+            clean = 0;
+            lost = 0;
+            all = 0;
+        }
+
+        /* Count report, if any: "fine", "bad", or "odd": one long trip alone, too few packets of
+         * picture to tell, or smallest picture and long trip while their sound breaks up. That may
+         * be their way's: no reason to take camera off. */
+        function count(which, report, look) {
             if (!report) {
                 return "";
             }
-            var late = report.late && (got < LOST || level < OFF - 1);
             heard = true;
-            bad[which] = report.harm > 0 || late ? bad[which] + 1 : 0;
-            if (report.harm > 0 || bad[which] >= TWICE) {
-                return "bad";
+            lost += report.lost;
+            all += report.all;
+            if (report.harm > 0 || (report.late && (look.got < LOST || level < OFF - 1))) {
+                bad[which] += 1;
+                return report.harm > 0 || bad[which] >= TWICE ? "bad" : "odd";
             }
-            return late ? "odd" : "fine";
+            if (report.few && look.wanted && level < OFF) {
+                return "odd";
+            }
+            bad[which] = 0;
+            return report.late ? "odd" : "fine";
         }
 
         function suffers(times) {
@@ -90,10 +112,9 @@ var piiritWeak = (function () {
 
         /* What came since last look, both ways. */
         function hear(look) {
-            var news = count("sound", look.sound, look.got)
-                + count("picture", look.picture, look.got);
+            var news = count("sound", look.sound, look) + count("picture", look.picture, look);
             if (news.includes("bad")) {
-                clean = 0;
+                spoil();
             } else if (news ? !news.includes("odd") : look.got !== null && level < OFF) {
                 /* Without report on ours, theirs coming in will do, but not to open camera. */
                 clean += 1;
@@ -117,13 +138,22 @@ var piiritWeak = (function () {
         }
 
         /* Down on bad sound, up on long clean one. */
-        function resize(heavy) {
+        function resize(harm) {
+            var heavy = harm > 1;
             var last = level === OFF - 1;
-            if (level < OFF && (suffers(last && !heavy ? LONG : TWICE) || (heavy && !last))) {
+            var times = last ? [PATIENT, LONG, TWICE][harm] : heavy ? 1 : TWICE;
+            if (level < OFF && suffers(times)) {
                 shrink(heavy);
             } else if (level > 0 && heard && clean >= tryAfter) {
-                change(level - 1);
-                trial = TRIAL + 1;
+                if (level === OFF || lost <= EASY * all) {
+                    change(level - 1);
+                    trial = TRIAL + 1;
+                } else if (level < OFF - 1 && lost > LOST * all) {
+                    /* Too thinly spread for any one report. */
+                    shrink(false);
+                } else {
+                    spoil();
+                }
             }
             if (trial > 0) {
                 trial -= 1;
@@ -133,13 +163,13 @@ var piiritWeak = (function () {
             }
         }
 
-        function size(look, heavy) {
+        function size(look, harm) {
             if (look.wanted) {
                 if (!pictured && level > 0 && level < OFF) {
                     /* On again: what was said without picture says nothing of this size. */
                     change(level);
                 }
-                resize(heavy);
+                resize(harm);
             } else {
                 trial = 0;
                 if (level === OFF && !look.resting) {
@@ -184,7 +214,7 @@ var piiritWeak = (function () {
             var before = level;
             var harm = Math.max(look.sound?.harm || 0, look.picture?.harm || 0);
             hear(look);
-            size(look, harm > 1);
+            size(look, harm);
             var sound = tell(level === OFF || (level > before && !trying), harm > 0);
             return { level: level, weak: weak, sound: sound };
         };
@@ -202,8 +232,9 @@ var piiritWeak = (function () {
         var best = TRIP;
         var before = null;
 
-        /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `late`. Null if
-         * none, or first on this size: nothing to count from. */
+        /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `few` packets to say
+         * so, which next report counts again, `lost` of `all`, `late`. Null if none, or
+         * first on this size: nothing to count from. */
         function reported(one) {
             var kind = one.kind || one.mediaType;
             if (!(kind in marks)) {
@@ -215,22 +246,32 @@ var piiritWeak = (function () {
             }
             var mark = marks[kind];
             var now = { lost: one.packetsLost || 0, came: one.packetsReceived || 0 };
-            marks[kind] = now;
+            now.all = now.lost + now.came;
+            now.told = now.all;
             if (!mark) {
+                marks[kind] = now;
                 return null;
             }
-            var lost = now.lost - mark.lost;
-            var all = lost + now.came - mark.came;
-            if (all === 0) {
+            if (now.all === mark.told) {
                 /* Report known already, or nothing of ours got there: trip told is old. */
                 return null;
             }
-            /* More than chance makes of LOST: small picture is few packets, stand-in two. */
+            mark.told = now.all;
+            var lost = now.lost - mark.lost;
+            var all = now.all - mark.all;
+            /* More than chance makes of LOST: small picture is few packets. */
             var harm = 0;
             if (lost > 2 && lost > LOST * all + 2 * Math.sqrt(LOST * all)) {
                 harm = lost >= HEAVY * all ? 2 : 1;
             }
-            return { harm: harm, late: trip >= best + LATE };
+            var few = harm === 0 && all < ENOUGH;
+            if (!few) {
+                marks[kind] = now;
+            }
+            return {
+                harm: harm, few: few, lost: few ? 0 : lost, all: few ? 0 : all,
+                late: trip >= best + LATE
+            };
         }
 
         /* Share of their sound made up here since any last came; silence made up is not heard.
