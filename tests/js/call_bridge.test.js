@@ -2336,8 +2336,8 @@ async function pass(world, looks) {
     }
 }
 
-async function weakCall(search) {
-    const world = makeWorld(search);
+async function weakCall(search, options) {
+    const world = makeWorld(search, options);
     const { connection, stream, pageSwitch } = await page(world);
     const link = lossy(connection);
     connection.signalingState = "stable";
@@ -2405,15 +2405,78 @@ test("while only the round trip stays long the camera waits, and comes back afte
     assert.equal(stream.getVideoTracks()[0].label, "camera-user");
 });
 
+test("a round trip that stays long without a picture is the route's own: the camera comes back", async () => {
+    const { world, stream, link, connection } = await weakCall(VIDEO);
+    await pass(world, 2);
+    link.trip = 0.6;
+    await pass(world, 10);
+    assert.equal(lastVideo(world).paused, true);
+    await pass(world, 12);
+    assert.equal(stream.getVideoTracks()[0].label, "camera-user");
+    await pass(world, 60);
+    assert.equal(scaleSent(connection), 1);
+});
+
 test("a size is not judged by the report that covers the one before", async () => {
     const { world, connection, link } = await weakCall(VIDEO);
-    link.out = 0.15;
+    link.out = 0.2;
     await pass(world, 3);
     assert.equal(scaleSent(connection), 2);
     await pass(world, 2);
     assert.equal(scaleSent(connection), 2);
     await pass(world, 1);
     assert.equal(scaleSent(connection), 4);
+});
+
+/* Camera paused by weak link, then link good for long enough. */
+async function mend(world, link) {
+    link.out = 0.4;
+    await pass(world, 8);
+    assert.equal(lastVideo(world).paused, true);
+    link.out = 0;
+    await pass(world, 12);
+}
+
+test("the camera that comes back is the one that was on, though names tell nothing", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await command(world, "facing-environment");
+    assert.equal(videoSender(connection).track.label, "camera-environment");
+    await mend(world, link);
+    assert.equal(videoSender(connection).track.label, "camera-environment", "their face, unasked");
+    assert.equal(lastVideo(world).front, false);
+    // Same by hand, and on return from background.
+    await command(world, "camera-off", "camera-on");
+    assert.equal(videoSender(connection).track.label, "camera-environment");
+    await command(world, "hidden", "camera-off");
+    await command(world, "shown", "camera-on");
+    assert.equal(videoSender(connection).track.label, "camera-environment");
+});
+
+test("turned while paused, or while off, the other camera comes back", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    await command(world, "facing-environment");
+    link.out = 0;
+    await pass(world, 12);
+    assert.equal(videoSender(connection).track.label, "camera-environment");
+    await command(world, "camera-off", "facing-user", "camera-on");
+    assert.equal(videoSender(connection).track.label, "camera-user");
+});
+
+test("a camera that will not come back by itself is not swapped for the other one", async () => {
+    const { world, stream, link } = await weakCall(VIDEO, { cameras: NAMED_CAMERAS });
+    link.out = 0.4;
+    await pass(world, 8);
+    world.cameraFails = (facing) => facing === "user";
+    link.out = 0;
+    await pass(world, 12);
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    assert.deepEqual([lastVideo(world).failed, lastVideo(world).front], [true, true]);
+    // By hand the other is fair: call then faces it.
+    await command(world, "camera-on");
+    assert.equal(stream.getVideoTracks()[0].label, "camera-environment");
+    assert.equal(lastVideo(world).front, false);
 });
 
 test("in background a paused camera is not called good again, and does not open on return", async () => {

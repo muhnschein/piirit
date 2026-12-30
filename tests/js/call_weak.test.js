@@ -184,10 +184,13 @@ test("lost picture stands for lost sound, of which the engine may tell nothing",
     assert.equal(lookOf(call(9, () => ({ out: null, unseen: 0.4 })), QUARTER), 0);
 });
 
-test("a long round trip shrinks the picture too, unless it is their sound that breaks up", () => {
+test("a long round trip shrinks the picture too, but while their sound breaks up never takes the camera", () => {
     const sizes = (link) => call(60, link).filter(([, what]) => typeof what === "number");
     assert.deepEqual(sizes((_, level) => ({ out: null, unseen: 0, late: level < HALF }))[0], [1, HALF]);
-    assert.deepEqual(sizes(() => ({ out: null, unseen: 0, late: true, got: 0.3 })), []);
+    const both = sizes((_, level) => ({ out: null, unseen: 0, late: level < QUARTER, got: 0.3 }));
+    assert.deepEqual(both.slice(0, 2), [[1, HALF], [3, QUARTER]]);
+    assert.equal(sizes(() => ({ out: null, unseen: 0, late: true, got: 0.3 })).some(([, what]) => what === weak.OFF), false);
+    assert.ok(sizes(() => ({ out: null, unseen: 0, late: true })).some(([, what]) => what === weak.OFF));
     // Camera off: nothing but round trip tells.
     const gone = (after) => sizes((at, level) => ({
         out: null, unseen: level === weak.OFF ? 0 : 0.4, late: level === weak.OFF && at < after
@@ -195,6 +198,33 @@ test("a long round trip shrinks the picture too, unless it is their sound that b
     const back = (changes) => changes.find(([at, what]) => at > 4 && what === QUARTER)[0];
     assert.ok(back(gone(30)) >= 39);
     assert.ok(back(gone(0)) < 20);
+});
+
+test("one long trip alone does not start the wait for a larger picture anew, two do", () => {
+    const back = (spike) => call(60, (at) => ({ out: null, unseen: at === 0 ? 0.4 : 0, late: spike(at) }))
+        .find(([, what]) => what === HALF)[0];
+    const plain = back(() => false);
+    assert.equal(back((at) => at === 6), plain + 1);
+    assert.equal(back((at) => at === 6 || at === 7), plain + 7);
+});
+
+test("in a voice call sound that comes late but whole is told, not knocked about", () => {
+    const link = (loss) => call(20, () => ({ out: null, unseen: loss, late: true, picture: false }));
+    assert.deepEqual(link(0).map(([, what]) => what), ["weak"]);
+    assert.deepEqual(link(0.1).map(([, what]) => what), ["weak", "knock"]);
+});
+
+test("one that never sends sound does not keep the notice up", () => {
+    const changes = call(40, (at) => ({ out: null, unseen: at < 2 ? 0.1 : 0, got: null }));
+    assert.deepEqual(only(changes, ["weak", "fine"]), ["weak", "fine"]);
+});
+
+test("without word on ours the camera stays off, whatever comes in", () => {
+    const changes = call(80, (at) => ({ out: null, unseen: at < 6 ? 0.4 : at === 6 ? 0 : null }));
+    assert.equal(changes.filter(([at, what]) => at > 6 && typeof what === "number").length, 0);
+    // Nor is the picture made larger when nothing at all is heard.
+    const deaf = call(80, (at) => ({ out: null, unseen: at === 0 ? 0.4 : at === 1 ? 0 : null, got: null }));
+    assert.deepEqual(deaf.filter(([, what]) => typeof what === "number"), [[0, QUARTER]]);
 });
 
 test("the smallest picture gets longer to settle before the camera goes", () => {
@@ -395,11 +425,11 @@ test("few packets need more loss to count than many: what chance makes of a harm
     assert.equal(harmOf(255, 45), 1);
     // Quarter size.
     assert.equal(harmOf(21, 3), 0);
-    assert.equal(harmOf(19, 5), 1);
+    assert.equal(harmOf(19, 5), 0);
+    assert.equal(harmOf(25, 7), 1);
     assert.equal(harmOf(16, 8), 2);
     // Stand-in for camera: packet or two.
     assert.equal(harmOf(0, 2), 0);
-    assert.equal(harmOf(0, 0), 0);
 });
 
 test("the report after a change of size covers the size before too, and is only counted from", () => {
@@ -418,11 +448,13 @@ test("a round trip is long against the call's best, which slowly makes room for 
     const reader = weak.reader();
     const picture = ledger("video");
     const late = (trip) => read(reader, picture(20, 0, trip)).picture?.late;
-    late(0.3);
-    assert.equal(late(0.4), false);
+    // Queue full from the start: best is not what is found then.
+    late(0.36);
+    assert.equal(late(0.36), true);
+    assert.equal(late(0.34), false);
     assert.equal(late(0.1), false);
-    assert.equal(late(0.2), false);
-    assert.equal(late(0.3), true);
+    assert.equal(late(0.23), false);
+    assert.equal(late(0.27), true);
     // Size changed: best stays.
     reader.forget();
     late(0.3);
@@ -432,8 +464,8 @@ test("a round trip is long against the call's best, which slowly makes room for 
         looks += 1;
     }
     assert.ok(looks > 60 * SECOND && looks < 240 * SECOND, String(looks));
-    // Link was down: maybe other route altogether.
-    reader.forget(true);
+    // Without picture: what is found is the route's own.
+    reader.forget(Infinity);
     late(0.9);
     assert.equal(late(1), false);
     assert.equal(late(undefined), false);
@@ -461,6 +493,14 @@ test("light loss that sound survives leaves the camera on, with as few packets a
         });
         assert.deepEqual(only(changes, [weak.OFF, "weak", "knock"]), []);
     }
+});
+
+test("a report on which nothing of ours got there is no news", () => {
+    const reader = weak.reader();
+    const picture = ledger("video");
+    read(reader, picture(100, 0));
+    assert.deepEqual(read(reader, picture(0, 0, 0.05)), NOTHING);
+    assert.equal(read(reader, picture(0, 60)).picture.harm, 2);
 });
 
 test("reports on neither sound nor picture are passed over", () => {

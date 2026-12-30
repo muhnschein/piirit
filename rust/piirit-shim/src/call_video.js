@@ -267,12 +267,16 @@ var piiritVideo = (function () {
         });
     }
 
-    /* Open camera facing `facing`; `avoid` = one open before turn. */
-    function capture(avoid) {
+    /* Open camera facing `facing`. */
+    function capture() {
         if (!ask) {
             return Promise.reject(new Error("no camera"));
         }
-        return cameraFor(facing, avoid).then(function (id) {
+        /* Same way as last open one: that very camera, as names and facingMode may not tell
+         * them apart, and what is shown is reader's choice. */
+        var known = device && facing === onScreen
+            ? Promise.resolve(device) : cameraFor(facing, device);
+        return known.then(function (id) {
             var video = id ? { deviceId: { exact: id } } : { facingMode: { ideal: facing } };
             for (var key in CAPTURE) {
                 video[key] = CAPTURE[key];
@@ -892,14 +896,14 @@ var piiritVideo = (function () {
             giveUp(micRefused);
             return;
         }
-        openWanted();
+        openWanted(captureAny);
         report();
     }
 
-    function openWanted() {
+    function openWanted(opener) {
         syncSwitch();
         if (sendable() && !camera && !opening && stream) {
-            open(giveUp, captureAny);
+            open(giveUp, opener);
         }
     }
 
@@ -933,7 +937,8 @@ var piiritVideo = (function () {
             connections.forEach(function (connection) {
                 videoSenders(connection).forEach(cap);
             });
-            openWanted();
+            /* By itself: only camera reader had on, never the other. */
+            openWanted(capture);
         } else {
             paused = true;
             letGo();
@@ -990,7 +995,8 @@ var piiritVideo = (function () {
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
             if (state !== "connected" && state !== "completed") {
-                reader.forget(true);
+                /* Maybe other route by now. */
+                reader.forget(piiritWeak.TRIP);
                 return;
             }
             connection.getStats(null).then(function (stats) {
@@ -999,7 +1005,8 @@ var piiritVideo = (function () {
                 seen.resting = resting;
                 var found = judge(seen);
                 if (found.level !== level) {
-                    reader.forget();
+                    /* Trip still long without picture: route's own, not our queue. */
+                    reader.forget(found.level === piiritWeak.OFF ? Infinity : undefined);
                     resize(found.level);
                     report();
                 }
@@ -1023,7 +1030,6 @@ var piiritVideo = (function () {
             return;
         }
         var before = facing;
-        var was = device;
         facing = which;
         if (!camera || opening) {
             report();
@@ -1038,9 +1044,7 @@ var piiritVideo = (function () {
             note("camera would not turn: " + describe(err));
             facing = before;
             open(giveUp, capture);
-        }, function () {
-            return capture(was);
-        });
+        }, capture);
     }
 
     /* Log turned camera's first picture; rest is startup (`camera open`). */
