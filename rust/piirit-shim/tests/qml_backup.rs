@@ -10,8 +10,6 @@
 //! Writes run refused, stopped, stopped too late (core wrote it anyway: file removed), written: written one ends page, so button asks come first.
 
 #![allow(
-    // `pushAttached` is Silica's own name; probe answers to it.
-    non_snake_case,
     clippy::expect_used,
     // `qt_method!` decls must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
@@ -25,6 +23,7 @@ mod common;
 
 /// Silica's `pageStack`, recorded not performed: Cancel pops page, which must exist for test to
 /// read it.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct PageStackProbe {
     base: qt_base_class!(trait QObject),
@@ -37,6 +36,7 @@ struct PageStackProbe {
     pop: qt_method!(fn(&mut self)),
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl PageStackProbe {
     fn push(&mut self, page: QString, _properties: QVariantMap) {
         let page = page.to_string();

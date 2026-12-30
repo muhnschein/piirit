@@ -2,8 +2,6 @@
 //! `third_party/qmetaobject.patch`). Order asserted, not clock: Qt fires due timers by deadline,
 //! however late the loop gets to them.
 
-#![allow(clippy::disallowed_methods)] // Tests `single_shot` itself.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -13,6 +11,7 @@ use qmetaobject::*;
 mod common;
 
 #[test]
+#[allow(clippy::disallowed_methods)] // `single_shot` itself.
 fn a_wait_keeps_its_fraction_and_a_huge_one_saturates() {
     std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 

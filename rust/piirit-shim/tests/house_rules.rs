@@ -228,3 +228,104 @@ fn a_cpp_block_without_a_note_is_found_and_one_with_it_is_not() {
     let none = "cpp! {{\n#include <x>\n}}\n// `cpp!(unsafe [] {})`, in words.\n";
     assert_eq!(cpp_blocks(none), []);
 }
+
+/// Rules a test file or fake server may switch off as a whole (`docs/BUILDING.md` "Lints"):
+/// those that only guard against a crash, then those qmetaobject's macros break.
+const OFF_FOR_A_FILE: [&str; 10] = [
+    "clippy::arithmetic_side_effects",
+    "clippy::expect_used",
+    "clippy::indexing_slicing",
+    "clippy::panic",
+    "clippy::panic_in_result_fn",
+    "clippy::print_stderr",
+    "clippy::print_stdout",
+    "clippy::unwrap_used",
+    "clippy::needless_pass_by_value",
+    "clippy::useless_transmute",
+];
+
+/// Rules `text` switches off for its whole file, or for a whole module. A module's `dead_code`
+/// is left out: files share it, none uses all of it.
+fn off_for_the_file(text: &str) -> Vec<String> {
+    let code: String = text
+        .lines()
+        .flat_map(|line| ["\n", line.split("//").next().unwrap_or_default()])
+        .collect();
+    let mut rules = Vec::new();
+    // Own line: not the ones in a string here.
+    for (at, _) in code.match_indices("\n#") {
+        let Some((attribute, rest)) = code.get(at..).and_then(|tail| tail.split_once(")]")) else {
+            continue;
+        };
+        let whole_file = attribute.starts_with("\n#![");
+        let module = rest
+            .lines()
+            .find(|line| !line.is_empty() && !line.starts_with('#'))
+            .is_some_and(|line| line.starts_with("mod ") || line.starts_with("pub mod "));
+        // Last bracket: `cfg_attr(test, allow(…))` too.
+        let Some((kind, names)) = attribute.rsplit_once('(') else {
+            continue;
+        };
+        let switches_off = ["allow", "expect", "warn"]
+            .iter()
+            .any(|k| kind.ends_with(k));
+        if !switches_off || !(whole_file || module) {
+            continue;
+        }
+        rules.extend(
+            names
+                .split([',', ')'])
+                .map(str::trim)
+                .filter(|rule| !rule.is_empty() && (whole_file || *rule != "dead_code"))
+                .map(str::to_owned),
+        );
+    }
+    rules
+}
+
+#[test]
+fn a_test_file_switches_off_only_what_tests_may() {
+    let rust = repo().join("rust");
+    let mut files = Vec::new();
+    for member in fs::read_dir(&rust).expect("read rust/").flatten() {
+        for dir in ["tests", "src/bin"] {
+            rust_files(&member.path().join(dir), &mut files);
+        }
+    }
+    assert!(files.len() >= 300, "found only {} files", files.len());
+    let mut offenders = Vec::new();
+    for file in &files {
+        // Helper modules: no test file uses all of them.
+        let helpers = file.parent().is_some_and(|dir| dir.ends_with("common"));
+        let text = fs::read_to_string(file).expect("read Rust file");
+        for rule in off_for_the_file(&text) {
+            let may = OFF_FOR_A_FILE.contains(&rule.as_str()) || helpers && rule == "dead_code";
+            if !may {
+                offenders.push(format!("{}: {rule}", file.display()));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "a test file switches off a rule that holds in tests too. Fix the code, or put the \
+         `allow` on the one function or item.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+#[test]
+fn a_rule_switched_off_for_a_file_is_found_and_one_for_a_function_is_not() {
+    let text = "#![allow(\n    dead_code, // Why, or not.\n    clippy::panic\n)]\n\
+                #![expect(clippy::todo)]\n\
+                #![cfg_attr(test, allow(clippy::exit))]\n\
+                #[allow(dead_code, clippy::dbg_macro)]\n#[path = \"x.rs\"]\nmod x;\n\
+                #[allow(clippy::too_many_lines)]\nfn f() {}\n";
+    let found = [
+        "dead_code",
+        "clippy::panic",
+        "clippy::todo",
+        "clippy::exit",
+        "clippy::dbg_macro",
+    ];
+    assert_eq!(off_for_the_file(text), found);
+}

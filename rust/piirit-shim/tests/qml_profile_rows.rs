@@ -6,7 +6,7 @@
 //! row (`PendingRemoval`); list still refreshed in place, not rebuilt (no row flicker when one
 //! goes). Measured here: second row is same object after first deletion.
 
-#![allow(non_snake_case, clippy::expect_used, clippy::needless_pass_by_value)]
+#![allow(clippy::expect_used, clippy::needless_pass_by_value)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -15,6 +15,7 @@ use serde_json::Value;
 mod common;
 
 /// Silica `pageStack`, recorded not performed.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct StackProbe {
     base: qt_base_class!(trait QObject),
@@ -26,6 +27,7 @@ struct StackProbe {
         qt_method!(fn(&mut self, target: QVariant, page: QString, properties: QVariantMap)),
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl StackProbe {
     fn push(&mut self, page: QString, properties: QVariantMap) {
         let page = page.to_string();

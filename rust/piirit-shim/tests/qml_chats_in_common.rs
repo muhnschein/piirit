@@ -4,8 +4,6 @@
 
 #![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
-use std::time::Duration;
-
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use serde_json::Value;
@@ -385,27 +383,25 @@ fn a_contacts_page_lists_the_chats_shared_with_them() {
     std::fs::remove_dir_all(&temp).ok();
 }
 
-/// Whole seconds: vendored `single_shot` drops the fraction.
-#[allow(clippy::disallowed_methods)]
+/// Steps done, or patience spent: take them, quit.
 fn wait_for_steps(
     engine: common::Handle<common::Engine>,
     steps: common::CellHandle<String>,
     patience: u32,
 ) {
-    single_shot(Duration::from_secs(1), move || {
-        let finished = engine.invoke_method("isFinished".into(), &[]);
-        let finished = QString::from_qvariant(finished)
-            .map(|value| value.to_string())
-            .unwrap_or_default();
-        if finished == "true" || patience == 0 {
-            steps.set(
-                QString::from_qvariant(engine.invoke_method("stepsJson".into(), &[]))
-                    .map(|value| value.to_string())
-                    .unwrap_or_default(),
-            );
+    let mut plan = common::Plan::default();
+    plan.until(1, patience, move |last| {
+        let read = |method: &str| {
+            QString::from_qvariant(engine.invoke_method(method.into(), &[]))
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+        };
+        let done = read("isFinished") == "true" || last;
+        if done {
+            steps.set(read("stepsJson"));
             engine.quit();
-        } else {
-            wait_for_steps(engine, steps, patience - 1);
         }
+        done
     });
+    plan.run();
 }

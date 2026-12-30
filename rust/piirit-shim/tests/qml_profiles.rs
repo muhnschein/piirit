@@ -6,7 +6,7 @@
 //! Also here: plus under list (three ways in), and three row-menu items
 //! (invite, second device, backup).
 
-#![allow(non_snake_case, clippy::expect_used, clippy::needless_pass_by_value)]
+#![allow(clippy::expect_used, clippy::needless_pass_by_value)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -14,6 +14,7 @@ use qmetaobject::*;
 mod common;
 
 /// Records navigation, not performed; models stack. Depth is the point.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct StackProbe {
     base: qt_base_class!(trait QObject),
@@ -30,6 +31,7 @@ struct StackProbe {
     pages: Vec<String>,
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl StackProbe {
     /// File name; for two-flows-in-one-file pages, which flow. Take-over page opens from two
     /// rows: name alone cannot tell them apart.

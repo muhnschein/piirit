@@ -18,8 +18,6 @@
 //! 1 device stays, 5 device starts and leaves.
 
 #![allow(
-    // `pushAttached` is Silica's name; probe must answer to it.
-    non_snake_case,
     clippy::expect_used,
     // Must match dispatcher's by-value params (piirit-shim/src/lib.rs).
     clippy::needless_pass_by_value
@@ -32,6 +30,7 @@ use serde_json::Value;
 mod common;
 
 /// Silica's `pageStack`, recorded. Chats attached right; Cancel leaves none.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct PageStackProbe {
     base: qt_base_class!(trait QObject),
@@ -44,6 +43,7 @@ struct PageStackProbe {
     pop: qt_method!(fn(&mut self)),
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl PageStackProbe {
     fn push(&mut self, page: QString, _properties: QVariantMap) {
         let page = page.to_string();
