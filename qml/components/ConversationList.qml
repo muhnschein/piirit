@@ -476,8 +476,14 @@ SilicaListView {
         root.rememberedFollowing = root.stickToBottom
         root.rememberedRow = -1
         root.rememberedOffset = 0
+        // Moved by open menu, which puts back as it folds.
+        if (root.menuOpen) {
+            root.rememberedRow = root.indexAt(root.width / 2, root.openMenuRow.y)
+            root.rememberedOffset = root.menuRowTop
+        }
         // First row at/below mid-view; walked (one `indexAt` misses gaps).
-        for (var y = root.height / 2; y < root.height; y += Theme.paddingLarge) {
+        for (var y = root.height / 2; y < root.height && root.rememberedRow < 0;
+             y += Theme.paddingLarge) {
             var index = root.indexAt(root.width / 2, root.contentY + y)
             if (index >= 0) {
                 root.rememberedRow = index
@@ -575,7 +581,8 @@ SilicaListView {
                     rowMenu.topAtFold = messageRow.y - root.contentY
                 }
                 onHeightChanged: {
-                    if (messageBar.grown) {
+                    // Not once list jumps to its end over an open menu.
+                    if (messageBar.grown && root.openMenuRow === messageRow) {
                         var top = rowMenu.active
                             ? rowMenu.foot - messageRow.contentHeight - rowMenu.height
                             : root.menuRowTop + (rowMenu.topAtFold - root.menuRowTop)
@@ -592,6 +599,11 @@ SilicaListView {
                         rowMenu.foot = messageRow.y - root.contentY + messageRow.contentHeight
                                        + rowMenu.height
                         messageRow.menuGrown = messageBar.grown
+                        // Else Silica scrolls list back at each step of growing. Written, not
+                        // bound: stubs can't have attached properties.
+                        if (messageBar.grown && rowMenu.VerticalAutoScroll) {
+                            rowMenu.VerticalAutoScroll.restorePosition = false
+                        }
                     }
 
                     readonly property bool notice: model.is_info

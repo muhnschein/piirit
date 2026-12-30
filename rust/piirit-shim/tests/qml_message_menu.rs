@@ -117,6 +117,7 @@ const PROBE_QML: &str = r"
             return row.menu
         }
         function setAcross(px) { across = px; return 'ok' }
+        function setTall(px) { list.height = px; return 'ok' }
         function setChannel(on) { list.item.channel = on; return 'ok' }
         function named(menu, step) {
             return findAll(menu, step.split('/')[0], [])[+(step.split('/')[1] || 0)]
@@ -290,6 +291,41 @@ const PROBE_QML: &str = r"
             shut(menu)
             out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuGrown))
             return out.join(' ')
+        }
+        /// Page covers chat with menu grown, then menu folds: how far off chat is on return.
+        function leftGrown(id) {
+            var view = list.item
+            var menu = menuOf(id)
+            var from = view.contentY = 400
+            view.menuOpened(menu.parent)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'replyItem'))
+            menu.height = 180
+            view.stickToBottom = false
+            view.rememberPlace()
+            shut(menu)
+            view.contentY = from + 50
+            view.restorePlace()
+            var off = Math.round(view.contentY - from)
+            view.releaseRow()
+            return off
+        }
+        /// List sent to its end over grown menu: how far folding moves it then.
+        function endOverGrown(id) {
+            var view = list.item
+            var menu = menuOf(id)
+            view.contentY = 400
+            view.menuOpened(menu.parent)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'replyItem'))
+            menu.height = 180
+            view.jumpToNewest()
+            var from = view.contentY
+            menu.close()
+            menu.height = 90
+            var off = view.contentY - from
+            shut(menu)
+            return off
         }
         /// Let go while menu unfolds to its grown height, or (`opening`) to its first.
         function letGoUnfolding(id, where) {
@@ -938,6 +974,10 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         for how in ["off bar", "folded", "last hold"] {
             common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
         }
+        call!("setTall", 600);
+        common::record(&recorded, "leftGrown", call!("leftGrown", 5));
+        common::record(&recorded, "endOverGrown", call!("endOverGrown", 5));
+        call!("setTall", 3000);
         call!("setAcross", 300);
         call!("setChannel", true);
         common::record(
@@ -1042,6 +1082,8 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
         ("last hold", "false", "travel of the hold before counts"),
+        ("leftGrown", "0", "a page over the chat leaves it moved by the grown menu"),
+        ("endOverGrown", "0", "a folding menu takes the chat back off its end"),
         (
             "channel",
             " open: [react] 👍 👎 ❤️ 😂 🙁",
