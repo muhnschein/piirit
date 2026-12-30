@@ -2302,9 +2302,9 @@ test("their picture, drawn by the page just after their word, is said to show on
 /* ---- weak connection */
 
 /* What phone's engine says on a link losing `out` of ours, `got` of their sound, round trip `trip`
- * s: nothing on our sound itself (other end not Gecko). */
+ * s: nothing on our sound itself (other end not Gecko), or `about` that. */
 function lossy(connection) {
-    const link = { out: 0, got: 0, trip: 0.05, made: 0, lost: 0, came: 0 };
+    const link = { out: 0, got: 0, trip: 0.05, about: "video", made: 0, lost: 0, came: 0 };
     let at = 0;
     connection.getStats = () => {
         at += 1;
@@ -2313,7 +2313,7 @@ function lossy(connection) {
         link.came += 100 - link.out * 100;
         return Promise.resolve(new Map([
             ["v", {
-                type: "remote-inbound-rtp", kind: "video", timestamp: at,
+                type: "remote-inbound-rtp", kind: link.about, timestamp: at,
                 packetsLost: link.lost, packetsReceived: link.came, roundTripTime: link.trip
             }],
             ["i", {
@@ -2323,6 +2323,18 @@ function lossy(connection) {
         ]));
     };
     return link;
+}
+
+/* Nothing comes through: engine keeps showing what it had. Answers how to end it. */
+async function outage(connection) {
+    const flowing = connection.getStats;
+    const last = await flowing();
+    connection.getStats = () => Promise.resolve(last);
+    connection.iceConnectionState = "disconnected";
+    return () => {
+        connection.getStats = flowing;
+        connection.iceConnectionState = "completed";
+    };
 }
 
 /* Pass `looks` looks at lost sound. */
@@ -2653,9 +2665,9 @@ test("an engine that once does not answer is asked again", async () => {
 test("what was lost while the connection was down does not count against it", async () => {
     const { world, connection, link } = await weakCall(VIDEO);
     await pass(world, 2);
-    connection.iceConnectionState = "disconnected";
-    await pass(world, 2);
-    connection.iceConnectionState = "completed";
+    const up = await outage(connection);
+    await pass(world, 5);
+    up();
     link.out = 0.9;
     // Other route, longer.
     link.trip = 0.3;
@@ -2664,6 +2676,26 @@ test("what was lost while the connection was down does not count against it", as
     await pass(world, 5);
     assert.equal(scaleSent(connection), 1);
     assert.equal(lastVideo(world).weak, undefined);
+});
+
+test("a link so bad that the engine calls it down is still judged while word comes through", async () => {
+    for (const about of ["video", "audio"]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        link.about = about;
+        await pass(world, 2);
+        link.out = 0.5;
+        connection.iceConnectionState = "disconnected";
+        await pass(world, 5);
+        assert.equal(lastVideo(world).paused, true);
+        // Down for good meanwhile, then as before: nothing held against it, waited for as ever.
+        const up = await outage(connection);
+        await pass(world, 20);
+        assert.equal(lastVideo(world).paused, true, "camera opened into nothing");
+        up();
+        link.out = 0;
+        await pass(world, 12);
+        assert.equal(lastVideo(world).paused, undefined);
+    }
 });
 
 test("the warning sounds in the call's own audio, over a quieter voice, and is put to rest", async () => {
@@ -2720,21 +2752,15 @@ test("without an audio context a weak connection is still said", async () => {
     assert.deepEqual(posts(world, "/log").filter((line) => line.startsWith("weak connection:")), []);
 });
 
-test("sound is looked at only while the call is up, and never after it", async () => {
+test("sound is looked at till the call is over, and never after it", async () => {
     const { world, connection, link } = await weakCall(VOICE);
-    let asked = 0;
-    const engine = connection.getStats;
-    connection.getStats = () => {
-        asked += 1;
-        return engine();
-    };
     link.got = 0.5;
-    connection.iceConnectionState = "disconnected";
+    const up = await outage(connection);
     await pass(world, 5);
-    assert.equal(asked, 0, "a dropped connection is said by the call screen, not judged");
-    connection.iceConnectionState = "connected";
-    await pass(world, 1);
-    assert.equal(asked, 1);
+    assert.equal(lastVideo(world)?.weak, undefined, "a dropped connection is said by the call screen, not judged");
+    up();
+    await pass(world, 4);
+    assert.equal(lastVideo(world).weak, true);
     connection.getStats = () => Promise.reject(new Error("no"));
     await pass(world, 1);
     assert.ok(posts(world, "/log").includes("weak connection: no"));

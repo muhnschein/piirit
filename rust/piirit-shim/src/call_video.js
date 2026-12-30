@@ -987,6 +987,8 @@ var piiritVideo = (function () {
         }
         var judge = piiritWeak.judge();
         var reader = piiritWeak.reader();
+        /* Nothing reported since link went down. */
+        var silent = false;
         function look() {
             var state = connection.iceConnectionState;
             if (state === "closed" || state === "failed") {
@@ -994,13 +996,19 @@ var piiritVideo = (function () {
             }
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
-            if (state !== "connected" && state !== "completed") {
-                /* Maybe other route by now. */
+            /* Engine calls worst links "disconnected" too, while reports still come. */
+            var down = state !== "connected" && state !== "completed";
+            if (silent && !down) {
+                /* What was lost meanwhile says nothing of link now, and route may be another. */
+                silent = false;
                 reader.forget(piiritWeak.TRIP);
-                return;
             }
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
+                silent = down && !seen.sound && !seen.picture;
+                if (silent) {
+                    return;
+                }
                 seen.wanted = wanted;
                 seen.resting = resting;
                 var found = judge(seen);
