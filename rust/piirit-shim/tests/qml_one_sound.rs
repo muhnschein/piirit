@@ -160,7 +160,7 @@ fn run(steps: &[&'static str]) -> Vec<String> {
         let player = QString::from(common::component_url("SoundPlayer.qml"));
         (*engine_ptr).invoke_method("open".into(), &[list.into(), player.into()]);
     });
-    for step in ["toVoice"].iter().chain(steps).copied() {
+    for step in std::iter::once("toVoice").chain(steps.iter().copied()) {
         let reports = reports.clone();
         plan.after(1, move || unsafe {
             (*engine_ptr).invoke_method(step.into(), &[]);

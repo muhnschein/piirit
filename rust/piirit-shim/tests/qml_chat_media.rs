@@ -20,7 +20,8 @@
     clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use piirit_shim::DeltaChatCore;
@@ -711,7 +712,7 @@ fn a_chats_media_has_pages_of_its_own_behind_rows() {
         "Save to device did not put a copy of the file, under the name the \
          sender gave it, in Piirit's folder in Downloads"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What each page showed, opened, asked.

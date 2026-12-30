@@ -2,7 +2,13 @@
 //! reply, that text's draft; message core took isn't offered again.
 
 // Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;

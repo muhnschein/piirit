@@ -461,7 +461,7 @@ fn a_mute_set_here_shows_its_length_and_time_left() {
         !value("unknown-labels").contains("remaining"),
         "a mute this app did not keep claims time left. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Chat muted for an hour, 10 minutes left, as `MuteState` reads it from core.

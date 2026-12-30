@@ -546,7 +546,7 @@ fn pictures_and_video_open_here_and_everything_else_goes_to_the_system() {
          folder in Downloads: {}",
         copy.display()
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What run must show.

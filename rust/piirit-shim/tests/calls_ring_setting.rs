@@ -5,7 +5,14 @@
 //! Piirit profile never rang. Ringing is a setting; calls are not (#119).
 
 // Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -59,7 +66,8 @@ type Steps = Vec<(&'static str, Vec<String>)>;
 /// # Safety
 /// `engine` live; called inside `exec()`.
 unsafe fn call(engine: *mut QmlEngine, name: &str, args: &[QVariant]) -> String {
-    let result = (*engine).invoke_method(name.into(), args);
+    // SAFETY: caller's promise.
+    let result = unsafe { (*engine).invoke_method(name.into(), args) };
     QString::from_qvariant(result)
         .map(|value| value.to_string())
         .unwrap_or_default()

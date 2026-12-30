@@ -372,7 +372,7 @@ fn host_of(url: &str) -> String {
     let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
     for prefix in ["www.", "m."] {
         if let Some(stripped) = host.strip_prefix(prefix) {
-            return stripped.to_string();
+            return stripped.to_owned();
         }
     }
     host
@@ -495,7 +495,10 @@ mod tests {
         ] {
             let found: Vec<&str> = url_spans(text)
                 .into_iter()
-                .map(|(start, end)| &text[start..end])
+                .map(|(start, end)| {
+                    text.get(start..end)
+                        .expect("a span cuts between characters")
+                })
                 .collect();
             assert_eq!(found, [link], "{text}");
         }

@@ -14,7 +14,8 @@
     clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;

@@ -1,6 +1,6 @@
 //! Stickers and web pictures (WebP) come out as another decoder (libwebp) draws them.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::arithmetic_side_effects)]
 
 use piirit_video::{webp, webp_size};
 

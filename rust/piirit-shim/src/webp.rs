@@ -130,6 +130,7 @@ cpp! {{
 pub(crate) fn install() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        // SAFETY: Qt copies `plugin`; both functions it points to are static.
         cpp!(unsafe [] {
             QStaticPlugin plugin;
             plugin.instance = piirit_webp_instance;

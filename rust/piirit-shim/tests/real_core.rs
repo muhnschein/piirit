@@ -8,7 +8,13 @@
 
 // Qt harness: `unsafe` `set_var` pre-Qt (`unused_unsafe`: edition 2024 only);
 // `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::print_stderr
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -64,7 +70,7 @@ fn the_real_core_accepts_the_shapes_we_send() {
 
     let temp = std::env::temp_dir().join(format!("piirit-real-core-{}", std::process::id()));
     // Removed first: dir keyed by pid; a recycled one hands core an old account db.
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
     std::fs::create_dir_all(&temp).expect("create temp accounts dir");
 
     // SAFETY: single-threaded; both set before Qt and before server inherits.

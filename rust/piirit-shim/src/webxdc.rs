@@ -63,12 +63,12 @@ async fn fetch_info(rpc: &RpcClient, account_id: u32, message_id: u32) -> Result
         .await
         .map_err(|err| err.to_string())?;
     Ok(Info {
-        name: json::str_at(&answer, "name").to_string(),
-        icon: json::str_at(&answer, "icon").to_string(),
-        document: json::str_at(&answer, "document").to_string(),
-        summary: json::str_at(&answer, "summary").to_string(),
-        source_code_url: json::str_at(&answer, "sourceCodeUrl").to_string(),
-        self_addr: json::str_at(&answer, "selfAddr").to_string(),
+        name: json::str_at(&answer, "name").to_owned(),
+        icon: json::str_at(&answer, "icon").to_owned(),
+        document: json::str_at(&answer, "document").to_owned(),
+        summary: json::str_at(&answer, "summary").to_owned(),
+        source_code_url: json::str_at(&answer, "sourceCodeUrl").to_owned(),
+        self_addr: json::str_at(&answer, "selfAddr").to_owned(),
         // Absent in older core; 0 = no limit.
         send_update_interval: json::i64_at(&answer, "sendUpdateInterval")
             .try_into()
@@ -472,9 +472,9 @@ async fn download(rpc: &RpcClient, account_id: u32, url: &str) -> Result<String,
         .await
         .map_err(|err| err.to_string())?;
     let bytes = decode_base64(json::str_at(&answer, "blob"))
-        .ok_or_else(|| "the app came back as something unreadable".to_string())?;
+        .ok_or_else(|| "the app came back as something unreadable".to_owned())?;
     if bytes.is_empty() {
-        return Err("the app came back empty".to_string());
+        return Err("the app came back empty".to_owned());
     }
     let path = cache_file(&format!("{STORE_DIR}/{}", app_file_name(url)))?;
     tokio::fs::write(&path, bytes)
@@ -499,7 +499,7 @@ fn app_file_name(url: &str) -> String {
         .collect();
     let stem = name.strip_suffix(".xdc").unwrap_or(&name).trim_matches('.');
     if stem.is_empty() {
-        "app.xdc".to_string()
+        "app.xdc".to_owned()
     } else {
         format!("{stem}.xdc")
     }

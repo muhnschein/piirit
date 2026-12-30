@@ -47,7 +47,7 @@ fn a_second_tap_while_the_first_send_is_in_flight_sends_nothing() {
     // Still in first send: held.
     probe.after_busy(1, move |qml| {
         qml.record("busy-during", call!(qml, "busy"));
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
     });
     probe.after(2, |qml| {
         qml.record("busy-after", call!(qml, "busy"));

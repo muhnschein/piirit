@@ -114,6 +114,8 @@ pub(crate) fn draw(query: &str, pixels: &mut [u32], width: usize, stride: usize)
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::*;
 
     /// Height of each bar drawn, `width` by 40 pixels, bars 4 wide, 3 apart.

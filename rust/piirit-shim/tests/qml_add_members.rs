@@ -283,7 +283,7 @@ fn members_heard_after_the_picker_opened_grey_out() {
             return false;
         }
         (*steps_ptr).push(("group-unheard", call!(engine_ptr, "groupLoaded")));
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
     plan.until(1, 30, move |last| unsafe {

@@ -3,7 +3,13 @@
 //! disk till core answered, also when bar or an unrelated error moves on.
 
 // Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::print_stderr
+)]
 
 use std::path::Path;
 

@@ -380,5 +380,5 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
          chats. {context}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

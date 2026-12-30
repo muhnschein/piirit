@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use deltachat_jsonrpc::{RpcClient, RpcError};
+use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
 use qmetaobject::*;
 
 use crate::core::{connection, reconcile_rows};
@@ -403,7 +403,7 @@ impl ContactList {
                         .call::<_, ()>("add_contact_to_chat", (account_id, chat_id, member))
                         .await
                     {
-                        eprintln!("piirit: add_contact_to_chat {member}: {err:#}");
+                        log_line!("piirit: add_contact_to_chat {member}: {err:#}");
                         refused.push(member);
                     }
                 }
@@ -412,7 +412,9 @@ impl ContactList {
                     Some(path) => rpc
                         .call::<_, ()>("set_chat_profile_image", (account_id, chat_id, Some(path)))
                         .await
-                        .map_err(|err| eprintln!("piirit: set_chat_profile_image: {err:#}"))
+                        .map_err(|err| {
+                            log_line!("piirit: set_chat_profile_image: {err:#}");
+                        })
                         .is_err(),
                     None => false,
                 };
@@ -455,7 +457,7 @@ impl ContactList {
                     _ => None,
                 };
                 if let Some(relay) = relay {
-                    return Ok(Followed::Relay(qr_content, relay.to_string()));
+                    return Ok(Followed::Relay(qr_content, relay.to_owned()));
                 }
                 if is_own(kind) {
                     return Ok(Followed::Own);
@@ -508,8 +510,8 @@ impl ContactList {
                     return Err(not_an_invite(kind));
                 };
                 let name = match what {
-                    "group" => json::str_at(&qr, "grpname").to_string(),
-                    "channel" => json::str_at(&qr, "name").to_string(),
+                    "group" => json::str_at(&qr, "grpname").to_owned(),
+                    "channel" => json::str_at(&qr, "name").to_owned(),
                     _ => {
                         let contact = rpc
                             .call::<_, serde_json::Value>(
@@ -518,7 +520,7 @@ impl ContactList {
                             )
                             .await
                             .map_err(|err| err.to_string())?;
-                        json::str_at(&contact, "displayName").to_string()
+                        json::str_at(&contact, "displayName").to_owned()
                     }
                 };
                 Ok(Some((what, name)))
@@ -649,8 +651,8 @@ pub(crate) async fn block_contact(
 
 /// Payload not followed: not an invite. Core's word: log.
 fn not_an_invite(what: &str) -> String {
-    eprintln!("piirit: not an invite: {what}");
-    reasons::NOT_AN_INVITE.to_string()
+    log_line!("piirit: not an invite: {what}");
+    reasons::NOT_AN_INVITE.to_owned()
 }
 
 /// `DC_CONTACT_ID_SELF`: own contact. Not in `get_contacts`, in every group.

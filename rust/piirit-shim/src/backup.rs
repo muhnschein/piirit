@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::core::connection;
@@ -81,12 +81,12 @@ impl Backup {
         };
         let asked = folder.clone();
         let cancelled = Arc::new(AtomicBool::new(false));
-        self.cancelled = cancelled.clone();
+        self.cancelled = Arc::clone(&cancelled);
         self.set_permille(0);
         self.set_running(true);
 
         let ptr: QPointer<Self> = QPointer::from(&*self);
-        let (stopped, worker) = (cancelled.clone(), runtime.clone());
+        let (stopped, worker) = (Arc::clone(&cancelled), runtime.clone());
         let done = queued_callback(move |result: Result<String, String>| {
             let cancelled = stopped.load(Ordering::SeqCst);
             // Stopped after `export` looked, before this ran: page is gone, nobody told of it.
@@ -177,11 +177,11 @@ async fn export(
     folder: &str,
     cancelled: &AtomicBool,
 ) -> Result<String, String> {
-    let path = folder.to_string();
+    let path = folder.to_owned();
     let before = off_the_runtime(move || prepare(&path)).await?;
     // Stop sent before export: found nothing to stop.
     if cancelled.load(Ordering::SeqCst) {
-        return Err("cancelled".to_string());
+        return Err("cancelled".to_owned());
     }
     rpc.call_untimed::<_, ()>(
         "export_backup",
@@ -189,7 +189,7 @@ async fn export(
     )
     .await
     .map_err(|err| err.to_string())?;
-    let path = folder.to_string();
+    let path = folder.to_owned();
     let mut written = off_the_runtime(move || Ok(tars_in(&path))).await?;
     for existing in &before {
         written.remove(existing);
@@ -198,10 +198,10 @@ async fn export(
     match (written.next(), written.next()) {
         (Some(one), None) if cancelled.load(Ordering::SeqCst) => {
             remove(one).await;
-            Err("cancelled".to_string())
+            Err("cancelled".to_owned())
         }
         (Some(one), None) => Ok(one.to_string_lossy().into_owned()),
-        _ => Ok(folder.to_string()),
+        _ => Ok(folder.to_owned()),
     }
 }
 
@@ -217,7 +217,7 @@ fn unwanted(result: &Result<String, String>, cancelled: bool, folder: &str) -> O
 /// Delete a cancelled backup.
 async fn remove(backup: PathBuf) {
     if let Err(err) = off_the_runtime(move || discard(&backup)).await {
-        eprintln!("piirit: removing a cancelled backup: {err}");
+        log_line!("piirit: removing a cancelled backup: {err}");
     }
 }
 
@@ -274,7 +274,7 @@ mod tests {
     #[allow(clippy::expect_used)]
     fn a_write_cancelled_before_the_folder_is_ready_is_never_asked_for() {
         let folder = std::env::temp_dir().join(format!("piirit-unasked-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).ok();
         std::fs::create_dir_all(&folder).expect("create the folder");
         let asked = folder.join("asked");
         let result = tokio::runtime::Builder::new_multi_thread()
@@ -288,19 +288,19 @@ mod tests {
                 let rpc = RpcClient::spawn("sh", server).await.expect("a server");
                 export(&rpc, 1, &folder.to_string_lossy(), &AtomicBool::new(true)).await
             });
-        assert_eq!(result, Err("cancelled".to_string()));
+        assert_eq!(result, Err("cancelled".to_owned()));
         assert!(!asked.exists(), "the cancelled export still went out");
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).ok();
     }
 
     /// Reader taps Cancel while "written" is on its way to the page.
     #[test]
     fn a_backup_cancelled_as_it_ends_is_the_file_to_delete() {
-        let written = Ok("/documents/one.tar".to_string());
+        let written = Ok("/documents/one.tar".to_owned());
         let gone = unwanted(&written, true, "/documents");
         assert_eq!(gone, Some("/documents/one.tar".into()));
         assert_eq!(unwanted(&written, false, "/documents"), None);
-        let folder = Ok("/documents".to_string());
+        let folder = Ok("/documents".to_owned());
         assert_eq!(unwanted(&folder, true, "/documents"), None);
     }
 
@@ -312,7 +312,7 @@ mod tests {
     #[test]
     fn only_the_tar_files_count() {
         let folder = std::env::temp_dir().join(format!("piirit-tars-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).ok();
         std::fs::create_dir_all(&folder).expect("create the folder");
         for name in ["one.tar", "two.tar", "notes.txt", "picture.jpg"] {
             std::fs::write(folder.join(name), b"x").expect("write a file");
@@ -320,6 +320,6 @@ mod tests {
         let found = tars_in(&folder.to_string_lossy());
         assert_eq!(found.len(), 2, "found {found:?}");
         assert!(found.contains(&folder.join("one.tar")));
-        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::remove_dir_all(&folder).ok();
     }
 }

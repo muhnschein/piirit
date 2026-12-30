@@ -10,7 +10,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use qmetaobject::*;
 
 use crate::call_host::{self, Host, Report, Setup};
@@ -34,10 +34,10 @@ impl Summary {
     /// Read `CallInfo`: state tagged `kind`; only `Completed` carries more.
     pub(crate) fn from_json(info: &serde_json::Value) -> Self {
         Self {
-            state: json::str_at(info, "/state/kind").to_string(),
+            state: json::str_at(info, "/state/kind").to_owned(),
             has_video: json::flag(info, "hasVideo"),
             duration: json::i32_at(info, "/state/duration"),
-            sdp_offer: json::str_at(info, "sdpOffer").to_string(),
+            sdp_offer: json::str_at(info, "sdpOffer").to_owned(),
         }
     }
 }
@@ -329,7 +329,7 @@ impl Call {
         self.camera = video;
         self.video_changed();
         self.set_state("starting");
-        self.serve("startCall".to_string());
+        self.serve("startCall".to_owned());
         true
     }
 
@@ -491,7 +491,7 @@ impl Call {
         // Won't open: switch off visibly; not if let go for background.
         if video.failed && self.camera_live() {
             // Phone-only: written where log is read.
-            eprintln!(
+            log_line!(
                 "piirit: the camera would not open: {}",
                 if video.error.is_empty() {
                     "no reason given"
@@ -608,9 +608,9 @@ impl Call {
                 .ok();
             done(info.map(|chat| {
                 (
-                    json::str_at(&chat, "name").to_string(),
-                    json::str_at(&chat, "profileImage").to_string(),
-                    json::str_at(&chat, "color").to_string(),
+                    json::str_at(&chat, "name").to_owned(),
+                    json::str_at(&chat, "profileImage").to_owned(),
+                    json::str_at(&chat, "color").to_owned(),
                 )
             }));
         });
@@ -801,7 +801,7 @@ impl Call {
                 let chat_id = json::u32_at(&payload, "chat_id");
                 self.begin(context_id, chat_id, message_id, true);
                 self.has_video = json::flag(&payload, "has_video");
-                self.offer = json::str_at(&payload, "place_call_info").to_string();
+                json::str_at(&payload, "place_call_info").clone_into(&mut self.offer);
                 self.call_changed();
                 self.camera = self.has_video;
                 self.video_changed();
@@ -910,9 +910,10 @@ impl Call {
             let Some(this) = ptr.as_pinned() else { return };
             let missed = state != "Declined";
             if missed {
-                let (name, muted) = chat.map_or((known.clone(), false), |chat| {
-                    (chat.name.into(), chat.muted)
-                });
+                let (name, muted) = chat.map_or_else(
+                    || (known.clone(), false),
+                    |chat| (chat.name.into(), chat.muted),
+                );
                 this.borrow()
                     .missed(account_id, chat_id, name, muted, false);
             }
@@ -946,7 +947,7 @@ async fn caller(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Option<Caller
         .await
         .ok()?;
     Some(Caller {
-        name: json::str_at(&chat, "name").to_string(),
+        name: json::str_at(&chat, "name").to_owned(),
         muted: json::flag(&chat, "isMuted"),
         request: json::flag(&chat, "isContactRequest"),
     })
@@ -993,7 +994,7 @@ async fn prepare(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Prepared {
     let ice_servers: String = rpc
         .call("ice_servers", (account_id,))
         .await
-        .unwrap_or_else(|_| "[]".to_string());
+        .unwrap_or_else(|_| "[]".to_owned());
     let chat: Option<serde_json::Value> = rpc
         .call("get_basic_chat_info", (account_id, chat_id))
         .await
@@ -1001,7 +1002,7 @@ async fn prepare(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Prepared {
     Prepared {
         ice_servers,
         avatar_path: chat
-            .map(|chat| json::str_at(&chat, "profileImage").to_string())
+            .map(|chat| json::str_at(&chat, "profileImage").to_owned())
             .unwrap_or_default(),
     }
 }

@@ -2,7 +2,13 @@
 //! a file not here yet with a way to its rest.
 
 // Qt harness: see qml_attachments.rs, qml_long_message.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use qmetaobject::*;
 

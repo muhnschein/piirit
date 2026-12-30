@@ -3,7 +3,13 @@
 //! once chat is before reader or call returned (#576); says no more than messages' do (#577).
 
 // Qt harness: see qml_quick_actions_window.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;

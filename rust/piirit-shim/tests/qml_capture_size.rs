@@ -12,7 +12,8 @@
     clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher (`piirit-shim/src/lib.rs`).
-    clippy::needless_pass_by_value
+    clippy::needless_pass_by_value,
+    clippy::arithmetic_side_effects
 )]
 
 use qmetaobject::*;
@@ -167,7 +168,7 @@ fn a_video_is_recorded_at_720p_or_less_at_the_largest_size_the_camera_offers() {
     });
     plan.run();
     engine.exec();
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 
     let parse = |label: &str| -> Value {
         let text = answers

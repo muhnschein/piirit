@@ -145,7 +145,7 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
     let first_gate = gate.clone();
     plan.after_busy(PAST_CAP, move || unsafe {
         *offer_shows_ptr = call!("offerShows");
-        let _ = std::fs::remove_file(&first_gate);
+        std::fs::remove_file(&first_gate).ok();
     });
 
     plan.until(1, 30, move |last| unsafe {
@@ -175,7 +175,7 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
 
     let last_gate = gate;
     plan.after_busy(PAST_CAP, move || {
-        let _ = std::fs::remove_file(&last_gate);
+        std::fs::remove_file(&last_gate).ok();
     });
 
     plan.until(1, 30, move |last| unsafe {

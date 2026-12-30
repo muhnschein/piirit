@@ -1,19 +1,5 @@
 //! Find server, `qml/`, translations; run QML.
 
-// Stricter lints for shipped code. See piirit-shim/src/lib.rs.
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
 // qmetaobject macros: glob imports. See piirit-shim/src/lib.rs.
 #![allow(clippy::wildcard_imports)]
 

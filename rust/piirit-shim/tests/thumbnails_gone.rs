@@ -35,10 +35,11 @@ fn thumbnail(cache: &Path, file: &str) -> PathBuf {
         .write_all(file.as_bytes())
         .expect("path written");
     let out = sum.wait_with_output().expect("sum");
-    let sum = String::from_utf8_lossy(&out.stdout)[..40].to_string();
+    let said = String::from_utf8(out.stdout).expect("sha1sum's line");
+    let (sum, _) = said.split_at(40);
     let path = cache
         .join("org.nemomobile/thumbnails")
-        .join(&sum[..2])
+        .join(sum.split_at(2).0)
         .join(format!("{sum}-480"));
     std::fs::create_dir_all(path.parent().expect("folder")).expect("folder");
     std::fs::write(&path, "x").expect("thumbnail");

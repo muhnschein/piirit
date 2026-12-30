@@ -1205,7 +1205,7 @@ impl Owed {
             if row.is_muted && !(self.mentions && row.is_group) {
                 continue;
             }
-            let (rpc, chat_id, muted) = (rpc.clone(), *chat_id, row.is_muted);
+            let (rpc, chat_id, muted) = (Arc::clone(rpc), *chat_id, row.is_muted);
             let mut messages = messages.clone();
             reads.spawn(async move {
                 if muted {
@@ -1219,7 +1219,7 @@ impl Owed {
             let Some(messages) = self.told.get(chat_id).cloned() else {
                 continue;
             };
-            let (rpc, chat_id) = (rpc.clone(), *chat_id);
+            let (rpc, chat_id) = (Arc::clone(rpc), *chat_id);
             reads.spawn(async move {
                 let words = last_words(&rpc, account_id, &messages).await?;
                 Ok((chat_id, None, words))
@@ -1274,7 +1274,7 @@ async fn last_words(
             continue;
         };
         let said = json::str_at(&info, "summaryText");
-        let mut text = said.to_string();
+        let mut text = said.to_owned();
         if said.starts_with('>') {
             let message = answer(rpc, "get_message", params)
                 .await?
@@ -1285,7 +1285,7 @@ async fn last_words(
         }
         return Ok(Some(Words {
             message_id,
-            sender: json::str_at(&info, "summaryPrefix").to_string(),
+            sender: json::str_at(&info, "summaryPrefix").to_owned(),
             voice: said.starts_with(VOICE_MARK),
             text,
         }));
@@ -1386,11 +1386,11 @@ enum Awaiting {
 
 impl Awaiting {
     /// Owe both.
-    fn merge(&mut self, other: Awaiting) {
+    fn merge(&mut self, other: Self) {
         match other {
-            Awaiting::Nothing => {}
-            Awaiting::Everything => *self = Awaiting::Everything,
-            Awaiting::Chats(chats) => {
+            Self::Nothing => {}
+            Self::Everything => *self = Self::Everything,
+            Self::Chats(chats) => {
                 for chat_id in chats {
                     self.add(Refresh::One(chat_id));
                 }
@@ -1401,14 +1401,14 @@ impl Awaiting {
     /// Add what refresh will ask for.
     fn add(&mut self, scope: Refresh) {
         match (&mut *self, scope) {
-            (Awaiting::Everything, _) | (_, Refresh::All) => *self = Awaiting::Everything,
+            (Self::Everything, _) | (_, Refresh::All) => *self = Self::Everything,
             // Only what listing turns up new.
             (_, Refresh::Order) => {}
-            (Awaiting::Chats(chats), Refresh::One(chat_id)) => {
+            (Self::Chats(chats), Refresh::One(chat_id)) => {
                 chats.insert(chat_id);
             }
-            (Awaiting::Nothing, Refresh::One(chat_id)) => {
-                *self = Awaiting::Chats(HashSet::from([chat_id]));
+            (Self::Nothing, Refresh::One(chat_id)) => {
+                *self = Self::Chats(HashSet::from([chat_id]));
             }
         }
     }
@@ -1542,7 +1542,7 @@ async fn listed_entries(
                 (
                     account_id,
                     if flags == 0 { None } else { Some(flags) },
-                    Some(query.to_string()),
+                    Some(query.to_owned()),
                     Option::<u32>::None,
                 ),
             )
@@ -1563,7 +1563,7 @@ async fn listed_entries(
     let query = if query.is_empty() {
         None
     } else {
-        Some(query.to_string())
+        Some(query.to_owned())
     };
     rpc.call(
         "get_chatlist_entries",

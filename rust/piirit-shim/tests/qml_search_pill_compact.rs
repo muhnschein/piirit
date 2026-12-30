@@ -2,7 +2,13 @@
 //! Decided from widths, not language or screen: words, text size, page width all count.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::print_stderr
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::log::{install_message_handler, QMessageLogContext, QtMsgType};
@@ -272,5 +278,5 @@ fn the_search_pill_shrinks_to_its_icon_only_when_the_pills_would_not_fit() {
         "Search's width fed back into whether it fits: {loops:?}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

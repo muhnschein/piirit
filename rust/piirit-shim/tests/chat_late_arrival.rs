@@ -57,7 +57,7 @@ fn a_message_arriving_mid_chat_is_one_more_row_where_it_belongs() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     // Dropped once chat top is read: message arrives then.
     let arrive = temp.join("arrive");
-    let _ = std::fs::remove_file(&arrive);
+    std::fs::remove_file(&arrive).ok();
 
     // SAFETY: single-threaded; set before Qt starts and before server inherits env.
     unsafe {

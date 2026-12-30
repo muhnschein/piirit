@@ -14,6 +14,10 @@ disallowed-methods = [
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = false
 
 # Prose words, not code (`..` keeps clippy's list).
 doc-valid-idents = ["FFmpeg", "PulseAudio", "QuickTime", ".."]

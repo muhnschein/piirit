@@ -240,7 +240,7 @@ fn a_long_message() -> String {
 
     let mut out = String::new();
     for number in 1..=40 {
-        let _ = writeln!(out, "- [ ] the {number}th thing to do today");
+        writeln!(out, "- [ ] the {number}th thing to do today").ok();
     }
     out
 }
@@ -306,9 +306,7 @@ fn a_part_that_goes_gives_its_room_back() {
     plan.after(2, move || unsafe {
         (*steps_ptr).push(("long", call!("heights")));
         let offer = QVariant::from(
-            [QVariant::from(QString::from("fullButton"))]
-                .into_iter()
-                .collect::<QVariantList>(),
+            std::iter::once(QVariant::from(QString::from("fullButton"))).collect::<QVariantList>(),
         );
         (*steps_ptr).push(("offer", call!("texts", offer)));
         (*steps_ptr).push((

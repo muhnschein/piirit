@@ -8,7 +8,14 @@
 //! that matter stay above. Nothing on cover drawn by its own shader meanwhile.
 
 // Qt harness: see qml_cover.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::panic
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -496,11 +503,10 @@ fn own_icon_urls_change_when_the_drawings_do() {
 /// Strings or numbers in the JS array literal a line `var <name> = [` opens.
 fn listed(script: &str, name: &str) -> Vec<String> {
     let start = format!("\nvar {name} = [");
-    let at = script
-        .find(&start)
+    let (_, body) = script
+        .split_once(&start)
         .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
-    script[at + start.len()..]
-        .split(']')
+    body.split(']')
         .next()
         .unwrap_or_default()
         .split(',')
@@ -512,11 +518,10 @@ fn listed(script: &str, name: &str) -> Vec<String> {
 /// `name: value` string pairs in the JS object literal a line `var <name> = {` opens.
 fn mapped(script: &str, name: &str) -> Vec<(String, String)> {
     let start = format!("\nvar {name} = {{");
-    let at = script
-        .find(&start)
+    let (_, body) = script
+        .split_once(&start)
         .unwrap_or_else(|| panic!("qml/js/QuickActions.js has no `{}`", start.trim()));
-    script[at + start.len()..]
-        .split('}')
+    body.split('}')
         .next()
         .unwrap_or_default()
         .split(',')

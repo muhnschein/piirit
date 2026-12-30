@@ -245,6 +245,8 @@ fn quietest(speech: &[f32], from: usize, to: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::{Window, FRAME, WINDOW, WINDOW_FRAMES};
 
     /// Frames in `seconds`, whole ones.

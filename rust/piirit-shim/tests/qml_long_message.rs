@@ -122,7 +122,7 @@ fn a_narrow_message() -> String {
 
     let mut out = String::new();
     for number in 1..=40 {
-        let _ = writeln!(out, "hi {number}");
+        writeln!(out, "hi {number}").ok();
     }
     out
 }
@@ -132,7 +132,7 @@ fn a_long_message() -> String {
     let mut out = String::new();
     for number in 1..=40 {
         use std::fmt::Write as _;
-        let _ = writeln!(out, "- [ ] the {number}th thing to do today");
+        writeln!(out, "- [ ] the {number}th thing to do today").ok();
     }
     out
 }

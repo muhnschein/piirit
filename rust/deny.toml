@@ -36,7 +36,14 @@ exceptions = [
 ]
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
+# Each goes once the crate asking for it can: every newer version below needs Rust past 1.75,
+# or is not ours to pick.
+skip = [
+    { crate = "hashbrown@0.14", reason = "rusqlite 0.31's hashlink; rusqlite 0.32+ needs Rust 1.77" },
+    { crate = "syn@1", reason = "qmetaobject_impl 0.2.10, newest there is" },
+    { crate = "syn@2", reason = "cpp 0.5 and rqrr's g2gen, not on syn 3 yet" },
+]
 wildcards = "deny"
 allow-wildcard-paths = true
 

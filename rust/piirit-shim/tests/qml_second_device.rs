@@ -374,7 +374,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
             "transfer-pinned",
             call!("pageProperty", QString::from("backNavigation"))
         );
-        let _ = std::fs::remove_file(&transfer_gate);
+        std::fs::remove_file(&transfer_gate).ok();
         true
     });
 
@@ -413,7 +413,7 @@ fn the_second_device_page_offers_one_profile_and_hands_it_over() {
         if get!("device", "code").is_empty() && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&arrive_gate);
+        std::fs::remove_file(&arrive_gate).ok();
         true
     });
 

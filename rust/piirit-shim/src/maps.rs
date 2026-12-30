@@ -122,7 +122,7 @@ async fn integration(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<u
     install(rpc, account_id).await?;
     init(rpc, account_id, chat_id)
         .await?
-        .ok_or_else(|| "core did not take the map app".to_string())
+        .ok_or_else(|| "core did not take the map app".to_owned())
 }
 
 /// Core's app, pointed at chat (0: all); `None` if core has none.

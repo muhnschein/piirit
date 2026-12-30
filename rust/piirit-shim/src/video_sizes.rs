@@ -18,6 +18,7 @@ cpp! {{
 /// Sizes `camera` (QML `Camera`, loaded) records at, as `size` values; empty if not a camera or
 /// backend lists none.
 pub(crate) fn of(camera: &QVariant) -> QVariantList {
+    // SAFETY: `camera` is borrowed for the call; every pointer from it is checked before use.
     cpp!(unsafe [camera as "const QVariant*"] -> QVariantList as "QVariantList" {
         QVariantList sizes;
         QObject *item = camera->value<QObject *>();

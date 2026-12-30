@@ -2,7 +2,14 @@
 //! not read yet, and stops reading once closed (#573).
 
 // Qt harness: see qml_gallery.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;

@@ -443,7 +443,7 @@ mod tests {
         );
         for number in 1..=40 {
             use std::fmt::Write as _;
-            let _ = writeln!(html, "- [ ] item {number}<br/>");
+            writeln!(html, "- [ ] item {number}<br/>").ok();
         }
         html.push_str("</body></html>\n");
 

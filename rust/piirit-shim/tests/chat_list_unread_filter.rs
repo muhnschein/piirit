@@ -183,5 +183,5 @@ fn the_filter_shows_unread_chats_and_keeps_the_ones_read_meanwhile() {
         "turning the filter off did not bring every chat back. {context}"
     );
 
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

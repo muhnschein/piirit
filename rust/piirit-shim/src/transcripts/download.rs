@@ -15,6 +15,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use cpp::cpp;
+use deltachat_jsonrpc::log_line;
 use qmetaobject::QString;
 
 cpp! {{
@@ -64,7 +65,7 @@ cpp! {{
             let event = event(kind, written, text);
             // No unwind into Qt.
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| report(event))).is_err() {
-                eprintln!("piirit: the model download's callback panicked");
+                log_line!("piirit: the model download's callback panicked");
             }
         });
     }

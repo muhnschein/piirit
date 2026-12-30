@@ -131,5 +131,5 @@ fn a_video_plays_the_way_its_file_says_up_is() {
         "the player's own turn is not told by the platform's droid sink"
     );
 
-    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::remove_dir_all(&dir).ok();
 }

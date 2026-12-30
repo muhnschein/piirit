@@ -166,9 +166,10 @@ fn the_model_downloads_resumes_and_is_checked() {
 
     let log = log.borrow();
     let get = |label: &str| {
-        log.iter()
-            .find(|(name, _)| *name == label)
-            .map_or("<step did not run>".to_owned(), |(_, value)| value.clone())
+        log.iter().find(|(name, _)| *name == label).map_or_else(
+            || "<step did not run>".to_owned(),
+            |(_, value)| value.clone(),
+        )
     };
     let context = format!("log: {log:?}\nranges: {:?}", server.ranges());
     let expected = sha256_hex(&body);

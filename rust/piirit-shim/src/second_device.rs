@@ -17,6 +17,7 @@
 //! Race: progress polled separately, may land after `Ok`, so `Ok` waits [`SETTLE`], then
 //! stall. Wait only on offers that went nowhere; refusals passed at once.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use qmetaobject::*;
@@ -138,7 +139,7 @@ impl SecondDevice {
             }
         });
 
-        let provider = rpc.clone();
+        let provider = Arc::clone(&rpc);
         runtime.spawn(async move {
             let result = provider
                 .call_untimed::<_, ()>("provide_backup", (account_id,))

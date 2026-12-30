@@ -240,7 +240,7 @@ fn the_profile_page_round_trips_the_profile() {
         record!("loaded-early", get!("profile", "loaded"));
         record!("name-early", get!("profileNameField", "readOnly"));
         record!("bio-early", get!("profileBioField", "readOnly"));
-        let _ = std::fs::remove_file(&lifted);
+        std::fs::remove_file(&lifted).ok();
         true
     });
 
@@ -394,7 +394,7 @@ fn the_profile_page_round_trips_the_profile() {
         if get!("profile", "loaded") != "true" && !last {
             return false;
         }
-        let _ = std::fs::remove_file(&hold);
+        std::fs::remove_file(&hold).ok();
         true
     });
     plan.after(1, move || unsafe {

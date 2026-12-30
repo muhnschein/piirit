@@ -3,7 +3,13 @@
 //! where core says so. Copy takes names and fingerprints, never an address.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -69,8 +75,10 @@ fn fingerprint(contact: u32) -> String {
         "{:040X}",
         u128::from(contact).wrapping_mul(0x9E37_79B9_7F4A_7C15)
     );
-    let groups: Vec<&str> = (0..10)
-        .map(|group| &hex[group * 4..group * 4 + 4])
+    let groups: Vec<String> = hex
+        .as_bytes()
+        .chunks(4)
+        .map(|group| String::from_utf8_lossy(group).into_owned())
         .collect();
     format!("{}\n{}", groups[..5].join(" "), groups[5..].join(" "))
 }
@@ -267,5 +275,5 @@ fn the_encryption_page_lays_keys_out_to_compare() {
         clipboard.contains(&ada) && clipboard.contains("ada") && !clipboard.contains('@'),
         "the copy is not names and fingerprints, or carries an address. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

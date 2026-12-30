@@ -1,8 +1,19 @@
 //! QML rules host Qt can't check: syntax newer than Sailfish Qt 5.6, row heights.
 //! Text scan: host Qt 5.15 accepts newer syntax, only warns. Device handlers never fire.
 
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::expect_used,
+    clippy::indexing_slicing
+)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// `text` between characters: scanners here stop at one.
+fn cut(text: &str, range: impl std::slice::SliceIndex<str, Output = str>) -> &str {
+    text.get(range).expect("cut inside a character")
+}
 
 /// Element declaring `marker`, to next blank line.
 /// Whole-file `contains` can't tell which element a string is from: once two carry it, the
@@ -2128,9 +2139,9 @@ fn own_word<'a>(
     code.match_indices(word)
         .map(|(at, _)| at)
         .filter(move |at| {
-            !code[..*at].ends_with(|before: char| before.is_alphanumeric() || before == '_')
+            !cut(code, ..*at).ends_with(|before: char| before.is_alphanumeric() || before == '_')
                 && (next.is_empty()
-                    || code[at + word.len()..]
+                    || cut(code, at + word.len()..)
                         .trim_start()
                         .starts_with(|after: char| next.contains(&after)))
         })
@@ -2138,7 +2149,7 @@ fn own_word<'a>(
 
 /// Line (from 0) of byte `at` in `code`.
 fn line_of(code: &str, at: usize) -> usize {
-    code[..at].matches('\n').count()
+    cut(code, ..at).matches('\n').count()
 }
 
 /// Line number and trimmed source line for each line (from 0), once each, in order.
@@ -2162,16 +2173,16 @@ fn lines_at(source: &str, lines: impl IntoIterator<Item = usize>) -> Vec<(usize,
 fn made_at_run_time(kept: &str) -> Vec<(usize, &str)> {
     own_word(kept, "createQmlObject", &['('])
         .filter_map(|at| {
-            let open = at + kept[at..].find('(')?;
+            let open = at + cut(kept, at..).find('(')?;
             let (mut depth, mut quote, mut escaped) = (0_usize, None, false);
-            for (i, c) in kept[open..].char_indices() {
+            for (i, c) in cut(kept, open..).char_indices() {
                 match (quote, c) {
                     _ if escaped => escaped = false,
                     (Some(_), '\\') => escaped = true,
                     (Some(open), _) if c == open => quote = None,
                     (None, '"' | '\'' | '`') => quote = Some(c),
                     (None, '(') => depth += 1,
-                    (None, ')') if depth == 1 => return Some((open, &kept[open..open + i])),
+                    (None, ')') if depth == 1 => return Some((open, cut(kept, open..open + i))),
                     (None, ')') => depth -= 1,
                     _ => {}
                 }
@@ -2248,7 +2259,7 @@ fn element_around(text: &str, at: usize) -> Option<&str> {
     for (index, byte) in text.as_bytes()[inside..].iter().enumerate() {
         match byte {
             b'{' => depth += 1,
-            b'}' if depth == 0 => return Some(&text[inside..inside + index]),
+            b'}' if depth == 0 => return Some(cut(text, inside..inside + index)),
             b'}' => depth -= 1,
             _ => {}
         }
@@ -2275,7 +2286,7 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
             .and_then(|rest| rest.trim_start().strip_prefix(':'));
         if let (true, Some(value)) = (own, value) {
             let start = value.as_ptr() as usize - element.as_ptr() as usize;
-            let value = binding_value(&element[start..]).trim();
+            let value = binding_value(cut(element, start..)).trim();
             let binds = value.split_once(':').is_some_and(|(name, _)| {
                 name.chars()
                     .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
@@ -2290,8 +2301,8 @@ fn own_binding<'a>(element: &'a str, name: &str) -> Option<&'a str> {
 fn bound_to(text: &str, name: &str, counts: impl Fn(&str) -> bool) -> Vec<usize> {
     text.match_indices(name)
         .filter(|(at, _)| {
-            let before = text[..*at].chars().next_back();
-            let after = text[at + name.len()..].trim_start_matches([' ', '\t']);
+            let before = cut(text, ..*at).chars().next_back();
+            let after = cut(text, at + name.len()..).trim_start_matches([' ', '\t']);
             !before.is_some_and(|before| before.is_alphanumeric() || before == '_' || before == '.')
                 && after
                     .strip_prefix(':')
@@ -2309,8 +2320,8 @@ fn binding_value(bound: &str) -> &str {
     for (at, c) in bound.char_indices() {
         match c {
             '(' | '[' | '{' => depth += 1,
-            '\n' if depth == 0 && carries_on(&bound[..at], &bound[at..]) => {}
-            ';' | ',' | '}' | '\n' if depth == 0 => return &bound[..at],
+            '\n' if depth == 0 && carries_on(cut(bound, ..at), cut(bound, at..)) => {}
+            ';' | ',' | '}' | '\n' if depth == 0 => return cut(bound, ..at),
             ')' | ']' | '}' => depth = depth.saturating_sub(1),
             _ => {}
         }
@@ -2345,13 +2356,16 @@ fn own_handler<'a>(code: &'a str, name: &str) -> Option<&'a str> {
             .saturating_sub(text.matches('}').count())
     };
     let (at, _) = code.match_indices(name).find(|(at, _)| {
-        let before = code[..*at].trim_end_matches([' ', '\t']);
+        let before = cut(code, ..*at).trim_end_matches([' ', '\t']);
         depth(before) == 0
             && (before.is_empty() || before.ends_with(['\n', ';']))
-            && code[at + name.len()..].trim_start().starts_with(':')
+            && cut(code, at + name.len()..).trim_start().starts_with(':')
     })?;
-    let value = code[at + name.len()..].trim_start()[1..].trim_start();
-    Some(&value[..statement_len(value)])
+    let value = cut(code, at + name.len()..)
+        .trim_start()
+        .strip_prefix(':')?
+        .trim_start();
+    Some(cut(value, ..statement_len(value)))
 }
 
 /// Length of the JS statement `code` starts with: `if`, `switch`, loops with head,
@@ -2361,43 +2375,45 @@ fn statement_len(code: &str) -> usize {
     let rest = code.trim_start();
     let lead = code.len() - rest.len();
     let after = |end: usize, word: &str| {
-        let tail = rest[end..].trim_start().strip_prefix(word)?;
+        let tail = cut(rest, end..).trim_start().strip_prefix(word)?;
         (!tail.starts_with(is_word)).then_some(rest.len() - tail.len())
     };
     for keyword in ["if", "while", "for", "switch"] {
         let Some(mut end) = after(0, keyword) else {
             continue;
         };
-        end = rest.len() - rest[end..].trim_start().len();
-        if !rest[end..].starts_with('(') {
+        end = rest.len() - cut(rest, end..).trim_start().len();
+        if !cut(rest, end..).starts_with('(') {
             continue;
         }
-        end += group_len(&rest[end..]);
-        end += statement_len(&rest[end..]);
+        end += group_len(cut(rest, end..));
+        end += statement_len(cut(rest, end..));
         if let Some(other) = after(end, "else") {
-            end = other + statement_len(&rest[other..]);
+            end = other + statement_len(cut(rest, other..));
         }
         return lead + end;
     }
     if let Some(mut end) = after(0, "try") {
-        end += statement_len(&rest[end..]);
+        end += statement_len(cut(rest, end..));
         if let Some(caught) = after(end, "catch") {
-            end = caught + statement_len(&rest[caught..]);
+            end = caught + statement_len(cut(rest, caught..));
         }
         if let Some(last) = after(end, "finally") {
-            end = last + statement_len(&rest[last..]);
+            end = last + statement_len(cut(rest, last..));
         }
         return lead + end;
     }
     let mut depth = 0_usize;
     for (at, c) in rest.char_indices() {
         match c {
-            '\n' if depth == 0 && !carries_on(&rest[..at], &rest[at..]) => return lead + at,
+            '\n' if depth == 0 && !carries_on(cut(rest, ..at), cut(rest, at..)) => {
+                return lead + at
+            }
             '(' | '[' | '{' => depth += 1,
             ')' | ']' | '}' if depth == 0 => return lead + at,
             ')' | ']' | '}' => {
                 depth -= 1;
-                if depth == 0 && starts_statement(&rest[at + 1..]) {
+                if depth == 0 && starts_statement(cut(rest, at + 1..)) {
                     return lead + at + 1;
                 }
             }
@@ -2412,7 +2428,7 @@ fn statement_len(code: &str) -> usize {
 /// `x() in y` go on).
 fn starts_statement(code: &str) -> bool {
     let code = code.trim_start_matches([' ', '\t']);
-    let word = &code[..code.find(|c| !is_word(c)).unwrap_or(code.len())];
+    let word = cut(code, ..code.find(|c| !is_word(c)).unwrap_or(code.len()));
     !matches!(word, "" | "while" | "in" | "instanceof")
 }
 
@@ -2453,7 +2469,7 @@ fn stops_itself(element: &str, id: &str) -> bool {
         return false;
     };
     let uses: Vec<&str> = uses_of(handler, id)
-        .map(|at| &handler[at + id.len()..])
+        .map(|at| cut(handler, at + id.len()..))
         .collect();
     uses_of(handler, "with").next().is_none()
         && uses_of(handler, "function").next() != Some(0)
@@ -2466,11 +2482,11 @@ fn uses_of<'a>(code: &'a str, name: &'a str) -> impl Iterator<Item = usize> + 'a
     code.match_indices(name)
         .map(|(at, _)| at)
         .filter(move |at| {
-            let gap = code[..*at].trim_end();
+            let gap = cut(code, ..*at).trim_end();
             let member = gap.ends_with('.') && !gap.ends_with("..");
-            !code[..*at].ends_with(is_word)
+            !cut(code, ..*at).ends_with(is_word)
                 && !member
-                && !code[at + name.len()..].starts_with(is_word)
+                && !cut(code, at + name.len()..).starts_with(is_word)
         })
 }
 
@@ -2484,7 +2500,7 @@ fn tickers(qml: &str) -> (usize, Vec<usize>) {
     }));
     let mut unstopped = Vec::new();
     for at in &found {
-        let line = text[..*at].matches('\n').count() + 1;
+        let line = cut(&text, ..*at).matches('\n').count() + 1;
         let stops = element_around(&text, *at).is_some_and(|element| {
             let bound = own_binding(element, "running").is_some_and(names_something);
             bound || own_binding(element, "id").is_some_and(|id| stops_itself(element, id))
@@ -3236,7 +3252,10 @@ fn qml_and_scripts() -> Vec<PathBuf> {
 fn console_writes(source: &str) -> Vec<(usize, &str)> {
     let code = without_comments_or_strings(source);
     let found = own_word(&code, "console", &['.'])
-        .chain(own_word(&code, "print", &['(']).filter(|at| !code[..*at].trim_end().ends_with('.')))
+        .chain(
+            own_word(&code, "print", &['('])
+                .filter(|at| !cut(&code, ..*at).trim_end().ends_with('.')),
+        )
         .map(|at| line_of(&code, at));
     lines_at(source, found)
 }

@@ -117,7 +117,7 @@ fn a_file(path: &Path, age: Duration) {
 #[allow(clippy::too_many_lines)]
 fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-cleanup-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let cache = temp.join("cache");
@@ -405,5 +405,5 @@ fn a_closed_chat_keeps_reply_and_file_and_old_captures_are_swept() {
         "a capture was removed while the core could still be reading it \
          for the send under way. {context}"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

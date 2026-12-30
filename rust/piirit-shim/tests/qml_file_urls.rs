@@ -143,7 +143,7 @@ fn a_file_url_encodes_every_character_that_is_not_a_slash() {
     };
     let context = format!("steps: {steps:?}");
 
-    let _ = std::fs::remove_dir_all(&blobs);
+    std::fs::remove_dir_all(&blobs).ok();
 
     assert_eq!(
         value("attachment-load"),

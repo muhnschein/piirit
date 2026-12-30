@@ -53,6 +53,12 @@ pub(crate) fn markdown(input: &str) {
     }
 }
 
+/// Slice of `text`; panics when an offset is inside a character.
+fn cut(text: &str, range: impl std::slice::SliceIndex<str, Output = str>) -> &str {
+    text.get(range)
+        .unwrap_or_else(|| panic!("cut inside a character: {text:?}"))
+}
+
 /// Only line `render` may hide: fence marks, at most a language word after. Other words
 /// after the marks are shown.
 fn is_fence_line(line: &str) -> bool {
@@ -60,7 +66,7 @@ fn is_fence_line(line: &str) -> bool {
     ["```", "~~~"].iter().any(|marks| {
         line.strip_prefix(marks).is_some_and(|after| {
             after
-                .trim_start_matches(&marks[..1])
+                .trim_start_matches(|c| marks.starts_with(c))
                 .trim()
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "+-#._".contains(c))
@@ -204,7 +210,7 @@ pub(crate) fn links(input: &str) {
             "address cut: {link:?} -> {cleaned:?}"
         );
         // Fragment is the page's own, trackers in it too: kept byte for byte.
-        let fragment = |url: &str| url.find('#').map(|at| url[at..].to_string());
+        let fragment = |url: &str| url.split_once('#').map(|(_, fragment)| fragment.to_owned());
         assert_eq!(
             fragment(&cleaned),
             fragment(link),
@@ -223,11 +229,11 @@ pub(crate) fn links(input: &str) {
     let mut expected = String::with_capacity(input.len());
     let mut at = 0;
     for &(start, end) in &spans {
-        expected.push_str(&input[at..start]);
-        expected.push_str(&clean_url(&input[start..end]));
+        expected.push_str(cut(input, at..start));
+        expected.push_str(&clean_url(cut(input, start..end)));
         at = end;
     }
-    expected.push_str(&input[at..]);
+    expected.push_str(cut(input, at..));
     assert_eq!(
         clean_text(input),
         expected,
@@ -333,12 +339,14 @@ fn is_collapsed(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use proptest::collection::vec;
     use proptest::prelude::*;
     use proptest::sample::{select, Index};
     use proptest::test_runner::RngSeed;
 
-    use super::MARKERS;
+    use super::{cut, MARKERS};
     use crate::connectivity::{quota_from_report, transport_reports, Quota, TransportReport};
     use crate::html::to_text;
     use crate::links::{clean_text, clean_url, url_spans};
@@ -534,8 +542,8 @@ mod tests {
     /// Pieces of a parser's own vocabulary, odd characters and anything else, in any order.
     fn soup(words: &'static [&'static str]) -> impl Strategy<Value = String> {
         let piece = prop_oneof![
-            4 => select(words).prop_map(str::to_string),
-            1 => select(ODD).prop_map(str::to_string),
+            4 => select(words).prop_map(str::to_owned),
+            1 => select(ODD).prop_map(str::to_owned),
             1 => any::<char>().prop_map(String::from),
             1 => "[a-z0-9 ]{1,6}",
         ];
@@ -554,9 +562,9 @@ mod tests {
             let (one, other) = (cuts[one.index(cuts.len())], cuts[other.index(cuts.len())]);
             let (from, to) = (one.min(other), one.max(other));
             match how {
-                0 => text[..to].to_string(),
-                1 => format!("{}{}", &text[..from], &text[to..]),
-                2 => format!("{}{}", &text[..to], &text[from..]),
+                0 => cut(&text, ..to).to_owned(),
+                1 => format!("{}{}", cut(&text, ..from), cut(&text, to..)),
+                2 => format!("{}{}", cut(&text, ..to), cut(&text, from..)),
                 _ => text,
             }
         })
@@ -618,7 +626,7 @@ mod tests {
                 ("[x](javascript:alert(1))", "[x](javascript:alert(1))"),
                 ("[x](file:///etc/passwd)", "[x](file:///etc/passwd)"),
             ])
-            .prop_map(|(source, rendered)| (source.to_string(), rendered.to_string(), false)),
+            .prop_map(|(source, rendered)| (source.to_owned(), rendered.to_owned(), false)),
             1 => wrapped("**", "b"),
             1 => wrapped("__", "b"),
             1 => wrapped("*", "i"),
@@ -714,7 +722,7 @@ mod tests {
                 "~~~~objective-c",
                 "````` .env_1#",
             ])
-            .prop_map(|marks| (marks.to_string(), None)),
+            .prop_map(|marks| (marks.to_owned(), None)),
             (select(vec!["````", "~~~~ ", "`````"]), WORDS)
                 .prop_map(|(marks, words)| (format!("{marks}{words}"), Some(words))),
         ];
@@ -737,7 +745,7 @@ mod tests {
     fn markdown_text() -> impl Strategy<Value = (String, String)> {
         // No fences, all of the line shown: two marks, code closed on its line.
         let no_fence = prop_oneof![
-            select(vec!["``", "~~", "~~ ~~"]).prop_map(|marks| (marks.to_string(), None)),
+            select(vec!["``", "~~", "~~ ~~"]).prop_map(|marks| (marks.to_owned(), None)),
             "[a-z0-9]{1,6}"
                 .prop_map(|code| (format!("```{code}```"), Some(format!("<tt>{code}</tt>")))),
         ]
@@ -824,7 +832,7 @@ mod tests {
                 value(),
             )
                 .prop_map(|(name, value)| (format!("{name}={value}"), None)),
-            1 => select(vec!["utm_term", ""]).prop_map(|param| (param.to_string(), None)),
+            1 => select(vec!["utm_term", ""]).prop_map(|param| (param.to_owned(), None)),
         ];
         (
             select(vec!["https", "http"]),
@@ -967,7 +975,7 @@ mod tests {
             ("&bogus;", "&bogus;"),
             ("&#+39;", "&#+39;"),
         ])
-        .prop_map(|(entity, c)| (entity.to_string(), c.to_string()))
+        .prop_map(|(entity, c)| (entity.to_owned(), c.to_owned()))
     }
 
     /// What may stand in a tag after its name.
@@ -1006,7 +1014,7 @@ mod tests {
         let comment = prop_oneof![
             "[θ a-z-]{0,10}".prop_map(|unseen| format!("<!--{unseen}-->")),
             "[θ a-z]{1,3}[θ a-z<>!\\[\\]]{0,10}".prop_map(|unseen| format!("<!--{unseen}-->")),
-            select(vec!["<!-->", "<!--->"]).prop_map(str::to_string),
+            select(vec!["<!-->", "<!--->"]).prop_map(str::to_owned),
         ]
         .prop_map(|comment| (comment, String::new()));
         prop_oneof![hidden, comment]
@@ -1024,7 +1032,7 @@ mod tests {
             ("\r\n", "\r\n"),
             ("< ", "< "),
         ])
-        .prop_map(|(space, seen)| (space.to_string(), seen.to_string()));
+        .prop_map(|(space, seen)| (space.to_owned(), seen.to_owned()));
         let entity = mail_entity();
         let tag = (
             // `header` is not `head`.
@@ -1123,6 +1131,9 @@ mod tests {
         })
     }
 
+    /// Number, unit, unit's bytes.
+    type Amount = (u32, &'static str, u64);
+
     /// One relay as the core reports it.
     #[derive(Debug, Clone)]
     struct Relay {
@@ -1130,8 +1141,8 @@ mod tests {
         /// Colour, and whether it is written before `dot`.
         dot: Option<(&'static str, bool)>,
         words: Vec<String>,
-        /// Percent, then used and limit as number, unit and unit's bytes.
-        quota: Option<(u32, [(u32, &'static str, u64); 2])>,
+        /// Percent, then used and limit.
+        quota: Option<(u32, [Amount; 2])>,
         /// Off the core's shape, read the same: spaces around name, bar a `span`.
         loose: bool,
     }
@@ -1185,7 +1196,7 @@ mod tests {
                 domain: self.name.clone(),
                 dot: self
                     .dot
-                    .map_or_else(String::new, |(colour, _)| colour.to_string()),
+                    .map_or_else(String::new, |(colour, _)| colour.to_owned()),
                 status: self.words.join(" "),
                 quota: self.quota(),
             }
@@ -1317,7 +1328,7 @@ mod tests {
                 mangled(relays().prop_map(|relays| report_of(&relays))),
                 swapped(relays().prop_map(|relays| report_of(&relays))),
             ],
-            address in prop_oneof![soup(REPORT), Just("ada@example.org".to_string())],
+            address in prop_oneof![soup(REPORT), Just("ada@example.org".to_owned())],
         ) {
             super::connectivity(&report, &address);
         }

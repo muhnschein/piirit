@@ -6,21 +6,6 @@
 //! [`probe`] reads header, [`plan`] decides, [`recode`] does it: shim says what's coming.
 //! [`sound`] decodes voice files for `piirit-speech`, [`webp`] stickers, same FFmpeg.
 
-// Shipped code: stricter lints than tests; see piirit-shim/src/lib.rs.
-#![cfg_attr(
-    not(test),
-    deny(
-        clippy::indexing_slicing,
-        clippy::string_slice,
-        clippy::arithmetic_side_effects,
-        clippy::let_underscore_must_use,
-        clippy::panic,
-        clippy::panic_in_result_fn,
-        clippy::unwrap_in_result,
-        clippy::get_unwrap
-    )
-)]
-
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::Path;
 

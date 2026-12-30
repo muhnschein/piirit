@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 
-use deltachat_jsonrpc::RpcClient;
+use deltachat_jsonrpc::{log_line, RpcClient};
 use piirit_speech::{Error, Options, Outcome, Word};
 use qmetaobject::{queued_callback, QPointer};
 use serde_json::Value;
@@ -76,7 +76,7 @@ impl Previews {
         match self.0.ask(move |store| store.texts(account, &msgs)).await {
             Some(Ok(texts)) => texts,
             Some(Err(err)) => {
-                eprintln!("piirit: reading transcripts for previews: {err}");
+                log_line!("piirit: reading transcripts for previews: {err}");
                 BTreeMap::new()
             }
             None => BTreeMap::new(),
@@ -178,7 +178,7 @@ impl StoreThread {
                 }
             });
         if let Err(err) = started {
-            eprintln!("piirit: could not start the transcript store: {err}");
+            log_line!("piirit: could not start the transcript store: {err}");
             return None;
         }
         Some(Self(tasks))
@@ -210,14 +210,16 @@ fn open_store() -> Option<Store> {
     match opened {
         Ok(store) => {
             if !store.has_search() {
-                eprintln!("piirit: this SQLite has no FTS5; transcripts are stored unindexed");
+                log_line!("piirit: this SQLite has no FTS5; transcripts are stored unindexed");
             }
             Some(store)
         }
         Err(err) => {
-            eprintln!("piirit: transcripts kept in memory only, store unusable: {err}");
+            log_line!("piirit: transcripts kept in memory only, store unusable: {err}");
             Store::open_in_memory()
-                .map_err(|err| eprintln!("piirit: no transcript store at all: {err}"))
+                .map_err(|err| {
+                    log_line!("piirit: no transcript store at all: {err}");
+                })
                 .ok()
         }
     }
@@ -488,7 +490,7 @@ fn forget_refused(languages: Vec<String>) {
     store.send(
         move |store| match store.take(STATE_OTHER_LANGUAGE, &languages) {
             Ok(keys) => done(keys),
-            Err(err) => eprintln!("piirit: dropping refused transcripts: {err}"),
+            Err(err) => log_line!("piirit: dropping refused transcripts: {err}"),
         },
     );
 }
@@ -728,7 +730,7 @@ fn record(job: &Job, result: Result<Outcome, Error>) {
         }
         Err(err) => {
             // Detail for log; bubble says only that it failed.
-            eprintln!("piirit: transcribing message {}: {err}", job.key.1);
+            log_line!("piirit: transcribing message {}: {err}", job.key.1);
             row.state = STATE_FAILED;
             row.error = err.to_string();
         }
@@ -755,7 +757,7 @@ fn write(row: Row) {
                 return;
             }
             if let Err(err) = store.put(&row) {
-                eprintln!("piirit: storing a transcript: {err}");
+                log_line!("piirit: storing a transcript: {err}");
             }
             reply(row);
         }),
@@ -793,7 +795,7 @@ pub(crate) fn transcribe(key: Key, reading: Reading) {
         return;
     }
     let Some((rpc, runtime)) = connection() else {
-        eprintln!("piirit: cannot transcribe before the core runs");
+        log_line!("piirit: cannot transcribe before the core runs");
         return;
     };
     let done = queued_callback(move |found: Result<Option<Found>, String>| match found {
@@ -912,7 +914,7 @@ pub(crate) fn deleted(account: u32, msg: u32) {
     match store {
         Some(store) => store.send(move |store| {
             if let Err(err) = store.delete(account, msg) {
-                eprintln!("piirit: deleting a transcript: {err}");
+                log_line!("piirit: deleting a transcript: {err}");
             }
             reply(());
         }),
@@ -932,7 +934,7 @@ pub(crate) fn accounts_changed() {
             if let Some(store) = store {
                 let kept = accounts.clone();
                 if let Some(Err(err)) = store.ask(move |store| store.keep_accounts(&kept)).await {
-                    eprintln!("piirit: dropping transcripts of profiles: {err}");
+                    log_line!("piirit: dropping transcripts of profiles: {err}");
                 }
             }
             done(accounts);
@@ -984,7 +986,7 @@ fn sweep() {
     runtime.spawn(async move {
         match swept(&rpc, &store).await {
             Ok(accounts) => done(accounts),
-            Err(err) => eprintln!("piirit: checking transcripts against messages: {err}"),
+            Err(err) => log_line!("piirit: checking transcripts against messages: {err}"),
         }
     });
 }
@@ -1053,7 +1055,7 @@ fn scan_backlog() {
         });
         match found {
             Ok(found) => queue_all(&found, Kind::Backlog),
-            Err(err) => eprintln!("piirit: looking for older voice messages: {err}"),
+            Err(err) => log_line!("piirit: looking for older voice messages: {err}"),
         }
         if again {
             scan_backlog();
@@ -1171,7 +1173,7 @@ pub(crate) fn count_chat(account: u32, chat: u32) -> bool {
         match without_row(&rpc, store.as_ref(), account, Some(chat)).await {
             Ok(ids) => done(ids),
             Err(err) => {
-                eprintln!("piirit: counting voice messages: {err}");
+                log_line!("piirit: counting voice messages: {err}");
                 done(Vec::new());
             }
         }
@@ -1191,7 +1193,7 @@ pub(crate) fn transcribe_chat(account: u32, chat: u32) {
     let store = with(Hub::existing_store);
     let done = queued_callback(|found: Result<Vec<Found>, String>| match found {
         Ok(found) => queue_all(&found, Kind::Manual),
-        Err(err) => eprintln!("piirit: queueing a chat's voice messages: {err}"),
+        Err(err) => log_line!("piirit: queueing a chat's voice messages: {err}"),
     });
     runtime.spawn(async move {
         done(find_voice(&rpc, store.as_ref(), Some((account, chat))).await);
@@ -1221,7 +1223,7 @@ pub(crate) fn matching(
         {
             Some(Ok(found)) => found,
             Some(Err(err)) => {
-                eprintln!("piirit: searching transcripts: {err}");
+                log_line!("piirit: searching transcripts: {err}");
                 Vec::new()
             }
             None => Vec::new(),

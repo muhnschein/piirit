@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::{Duration, SystemTime};
 
+use deltachat_jsonrpc::log_line;
 use qmetaobject::*;
 
 use crate::qr::cache_file;
@@ -80,7 +81,7 @@ fn sweep_once() {
                 }
             });
         if let Err(err) = started {
-            eprintln!("piirit: not sweeping the cache: {err}");
+            log_line!("piirit: not sweeping the cache: {err}");
         }
     });
 }
@@ -103,7 +104,7 @@ fn sweep(dir: &Path, now: SystemTime) {
             .is_some_and(|age| age > STALE_AFTER);
         if metadata.is_file() && stale {
             if let Err(err) = std::fs::remove_file(&path) {
-                eprintln!("piirit: sweeping {}: {err}", path.display());
+                log_line!("piirit: sweeping {}: {err}", path.display());
             }
         }
     }
@@ -149,7 +150,7 @@ impl Captures {
         };
         if is_capture(Path::new(&path), &dir) {
             if let Err(err) = std::fs::remove_file(&path) {
-                eprintln!("piirit: removing capture {path}: {err}");
+                log_line!("piirit: removing capture {path}: {err}");
             }
             crate::thumbnails::forget(&path);
         }
@@ -176,7 +177,7 @@ fn write_named(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
         .unwrap_or_default();
     let mut stem = given
         .file_stem()
-        .map(|stem| stem.to_string_lossy().trim_start_matches('.').to_string())
+        .map(|stem| stem.to_string_lossy().trim_start_matches('.').to_owned())
         .unwrap_or_default();
     while stem.len() > NAME_BYTES {
         stem.pop();
@@ -200,14 +201,14 @@ fn write_named(dir: &Path, name: &str, text: &str) -> Result<PathBuf, String> {
                 if let Err(err) = file.write_all(text.as_bytes()) {
                     // Cut-off copy of no use.
                     std::fs::remove_file(&path).ok();
-                    return Err(reasons::not_saved(&err).to_string());
+                    return Err(reasons::not_saved(&err).to_owned());
                 }
                 return Ok(path);
             }
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists && number < 99 => {
                 number = number.saturating_add(1);
             }
-            Err(err) => return Err(reasons::not_saved(&err).to_string()),
+            Err(err) => return Err(reasons::not_saved(&err).to_owned()),
         }
     }
 }
@@ -264,7 +265,7 @@ fn named_in(path: &Path, dir: &Path) -> PathBuf {
     }
     if std::fs::metadata(path).is_ok_and(|metadata| metadata.len() == 0) {
         if let Err(err) = std::fs::remove_file(path) {
-            eprintln!("piirit: removing empty capture {}: {err}", path.display());
+            log_line!("piirit: removing empty capture {}: {err}", path.display());
         }
         return PathBuf::new();
     }
@@ -290,7 +291,7 @@ fn rename_by_content(path: &Path) -> PathBuf {
     match std::fs::rename(path, &renamed) {
         Ok(()) => renamed,
         Err(err) => {
-            eprintln!("piirit: renaming capture {}: {err}", path.display());
+            log_line!("piirit: renaming capture {}: {err}", path.display());
             path.to_path_buf()
         }
     }
@@ -380,7 +381,7 @@ mod tests {
         assert_eq!(long, format!("{}.vcf", "ä".repeat(100)));
         // File in directory's place: reader gets a reason, not system's words.
         let blocked = write_named(&dir.join("Ada.vcf"), "a.vcf", "words");
-        assert_eq!(blocked, Err(crate::reasons::NOT_SAVED.to_string()));
+        assert_eq!(blocked, Err(crate::reasons::NOT_SAVED.to_owned()));
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
@@ -452,12 +453,12 @@ mod tests {
             "an empty file outside the captures was removed"
         );
 
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn a_capture_is_named_by_what_it_is_and_when() {
-        let stamp = || "20260904-151212".to_string();
+        let stamp = || "20260904-151212".to_owned();
         assert_eq!(
             capture_name("photo", "jpg", stamp()),
             "photo-20260904-151212.jpg"
@@ -501,7 +502,7 @@ mod tests {
     #[test]
     fn the_sweep_takes_only_files_older_than_a_day() {
         let dir = std::env::temp_dir().join(format!("piirit-sweep-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(dir.join("deeper")).expect("temp dir");
         let left = dir.join("photo-20260904-151212.jpg");
         std::fs::write(&left, b"jpeg").expect("write");
@@ -524,6 +525,6 @@ mod tests {
         assert!(inside.exists(), "the sweep went into a directory");
 
         sweep(&dir.join("missing"), now + later);
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

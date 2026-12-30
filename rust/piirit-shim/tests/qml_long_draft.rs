@@ -74,7 +74,7 @@ fn a_long_draft() -> String {
     let mut out = String::new();
     for number in 1..=40 {
         use std::fmt::Write as _;
-        let _ = writeln!(out, "- [ ] the {number}th thing to do today");
+        writeln!(out, "- [ ] the {number}th thing to do today").ok();
     }
     out
 }

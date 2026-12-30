@@ -92,7 +92,7 @@ impl FullText {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
-            self.fail("not started".to_string());
+            self.fail("not started".to_owned());
             return;
         };
         self.generation = self.generation.wrapping_add(1);
@@ -148,7 +148,7 @@ async fn fetch(rpc: &RpcClient, account_id: u32, message_id: u32) -> Result<Load
         .call("get_message", (account_id, message_id))
         .await
         .map_err(|err| err.to_string())?;
-    let text = json::str_at(&message, "text").to_string();
+    let text = json::str_at(&message, "text").to_owned();
     if !json::flag(&message, "hasHtml") {
         return Ok(Loaded::new(text));
     }

@@ -1,7 +1,11 @@
 //! AGENTS.md rules on the tree itself, checked: a rule only written down gets broken unseen.
 
 // Helpers outside `#[test]` fail like the tests they serve.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,13 +18,10 @@ fn repo() -> PathBuf {
 /// First cells of the table rows in `docs/BUILDING.md` "Dependencies", up to the next `## `:
 /// a crate the prose or a "why" cell names (`chrono`, rejected) has no row.
 fn dependency_rows(building: &str) -> String {
-    let from = building
-        .find("\n## Dependencies\n")
+    let (_, rest) = building
+        .split_once("\n## Dependencies\n")
         .expect("docs/BUILDING.md has a Dependencies section");
-    let rest = &building[from + 1..];
-    let section = rest[3..]
-        .find("\n## ")
-        .map_or(rest, |until| &rest[..until + 3]);
+    let section = rest.split("\n## ").next().unwrap_or(rest);
     section
         .lines()
         .filter_map(|line| line.strip_prefix("| "))
@@ -158,4 +159,72 @@ fn a_five_line_comment_is_found_and_a_doc_comment_is_not() {
     assert_eq!(long_comments(Path::new("x.rs"), four), Vec::<String>::new());
     let doc = "/// a\n/// b\n/// c\n/// d\n/// e\n//! f\nfn f() {}\n";
     assert_eq!(long_comments(Path::new("x.rs"), doc), Vec::<String>::new());
+}
+
+/// Every `cpp!(unsafe ...)`, over however many lines: its line, and whether a `// SAFETY:` note
+/// stands right above. Clippy's `undocumented_unsafe_blocks` can't see into macros.
+fn cpp_blocks(text: &str) -> Vec<(usize, bool)> {
+    let mut found = Vec::new();
+    for (at, name) in text.match_indices("cpp!") {
+        let (before, rest) = text.split_at(at);
+        let block = rest
+            .strip_prefix(name)
+            .and_then(|rest| rest.trim_start().strip_prefix(['(', '[', '{']))
+            .and_then(|inside| {
+                let mut lines = inside.lines().map(str::trim_start);
+                lines.find(|line| !line.is_empty() && !line.starts_with("//"))
+            })
+            .is_some_and(|first| first.starts_with("unsafe"));
+        let mut above = before.rsplit('\n').map(str::trim_start);
+        let in_comment = above.next().is_some_and(|line| line.starts_with("//"));
+        if block && !in_comment {
+            let noted = above
+                .take_while(|line| line.starts_with("//"))
+                .any(|line| line.starts_with("// SAFETY: "));
+            found.push((before.matches('\n').count() + 1, noted));
+        }
+    }
+    found
+}
+
+#[test]
+fn every_cpp_block_says_why_it_is_sound() {
+    let mut files = Vec::new();
+    rust_files(&repo().join("rust"), &mut files);
+    let mut blocks = 0;
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = fs::read_to_string(file).expect("read Rust file");
+        for (line, noted) in cpp_blocks(&text) {
+            blocks += 1;
+            if !noted {
+                offenders.push(format!("{}:{line}", file.display()));
+            }
+        }
+    }
+    assert!(blocks >= 20, "found only {blocks} C++ blocks");
+    assert!(
+        offenders.is_empty(),
+        "a C++ block has no `// SAFETY:` note above it that says why it is sound.\n  {}",
+        offenders.join("\n  ")
+    );
+}
+
+#[test]
+fn a_cpp_block_without_a_note_is_found_and_one_with_it_is_not() {
+    for block in [
+        "let a = cpp!(unsafe [] {});\n",
+        "let a = cpp!(\n    unsafe [] {}\n);\n",
+        "let a = cpp! {\n\n    unsafe [] {}\n};\n",
+        "let a = cpp!(\n    // Why.\n    unsafe [] {}\n);\n",
+    ] {
+        let bare = format!("// Why.\n{block}");
+        assert_eq!(cpp_blocks(&bare), [(2, false)], "{block}");
+        let noted = format!("// SAFETY: keeps\n// nothing.\n{block}");
+        assert_eq!(cpp_blocks(&noted), [(3, true)], "{block}");
+    }
+    let not_right_above = "// SAFETY: b's.\nlet b = 1;\nlet a = cpp!(unsafe [] {});\n";
+    assert_eq!(cpp_blocks(not_right_above), [(3, false)]);
+    let none = "cpp! {{\n#include <x>\n}}\n// `cpp!(unsafe [] {})`, in words.\n";
+    assert_eq!(cpp_blocks(none), []);
 }

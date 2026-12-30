@@ -57,7 +57,7 @@ fn manifest_name(manifest: &str) -> Option<String> {
         .find_map(|line| line.strip_prefix("name")?.trim_start().strip_prefix('='))?
         .trim_start();
     if let Some(literal) = value.strip_prefix('\'') {
-        return literal.split_once('\'').map(|(name, _)| name.to_string());
+        return literal.split_once('\'').map(|(name, _)| name.to_owned());
     }
     // Basic string: JSON's escapes, bar two nobody names an app with.
     let mut strings = serde_json::Deserializer::from_str(value).into_iter::<String>();

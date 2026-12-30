@@ -5,7 +5,13 @@
 //! first line only, across body and quote both cut.
 
 // Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects
+)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -200,5 +206,5 @@ fn a_cut_message_draws_its_first_emoji_on_its_first_line() {
             rows[0]
         );
     }
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }

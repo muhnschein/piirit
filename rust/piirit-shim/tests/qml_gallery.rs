@@ -638,7 +638,7 @@ fn a_tapped_picture_or_video_swipes_through_the_whole_gallery() {
 
     let methods = common::methods(&journal);
     assert_outcome(&steps, &methods);
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// What run must show.

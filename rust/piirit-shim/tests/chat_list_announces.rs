@@ -5,7 +5,15 @@
 //! reader sees nothing. Fake sends pair.
 
 // Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(
+    unsafe_code,
+    unused_unsafe,
+    clippy::borrow_as_ptr,
+    clippy::expect_used,
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -177,7 +185,7 @@ fn an_arrival_is_announced_once_the_list_has_settled() {
         (255, 255, 255),
         "the picture's circle is not whole, edge to edge"
     );
-    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::remove_dir_all(&temp).ok();
 }
 
 /// Width, height and alpha per pixel of an 8-bit RGBA PNG (as Qt writes one), no image crate.

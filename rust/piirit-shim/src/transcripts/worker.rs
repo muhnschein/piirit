@@ -148,6 +148,8 @@ fn run(
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::arithmetic_side_effects)]
+
     use super::{run, Order, Report};
     use piirit_speech::{Error, Options};
     use std::path::{Path, PathBuf};
