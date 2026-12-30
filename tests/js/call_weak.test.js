@@ -219,6 +219,37 @@ test("one long trip alone does not start the wait for a larger picture anew, two
     assert.equal(back((at) => at === 6 || at === 7, 0.3), plain + 2);
 });
 
+test("long trips far apart are not a row, though reports between are on few packets", () => {
+    const spikes = (apart) => call(60, (at) => (
+        { out: null, unseen: 0, few: true, late: at % apart === 0, picture: false }
+    ));
+    assert.deepEqual(spikes(5), []);
+    assert.deepEqual(only(spikes(1), ["weak"]), ["weak"]);
+    // Nor do they stand in for lost packets, or a verdict end up with those of before.
+    const mixed = call(60, (at) => (
+        { out: null, unseen: at < 2 ? 0.12 : 0, late: at > 20 && at % 5 === 0, few: at > 3, picture: false }
+    ));
+    assert.deepEqual(only(mixed, ["weak", "fine"]), ["weak", "fine"]);
+});
+
+test("few packets keep a row that has lost ones in it, and none from the size before", () => {
+    // By look: "lost", "late", "few", or "" for a clean one.
+    const sizes = (row) => call(row.length, (at) => ({
+        out: null, unseen: row[at] === "much" ? 0.4 : row[at] === "lost" ? 0.12 : 0,
+        late: row[at] === "late", few: row[at] === "few"
+    })).filter(([, what]) => typeof what === "number");
+    assert.deepEqual(sizes(["much", "lost", "late", "few", "lost"]), [[0, QUARTER], [4, weak.OFF]]);
+    assert.deepEqual(sizes(["lost", "lost", "late", "few", "late", "few"]), [[1, HALF]]);
+});
+
+test("not good again while picture stays small for what is lost", () => {
+    const said = (rest) => only(call(200, (look) => (
+        { out: null, unseen: look < 1 ? 0.4 : rest, thin: look > 0 }
+    )), ["weak", "fine"]);
+    assert.deepEqual(said(0.13), ["weak"]);
+    assert.deepEqual(said(0.07), ["weak", "fine"]);
+});
+
 test("in a voice call sound that comes late but whole is told, not knocked about", () => {
     const link = (loss) => call(20, () => ({ out: null, unseen: loss, late: true, picture: false }));
     assert.deepEqual(link(0).map(([, what]) => what), ["weak"]);

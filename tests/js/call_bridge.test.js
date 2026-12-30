@@ -2325,15 +2325,16 @@ function lossy(connection) {
     return link;
 }
 
-/* Nothing comes through: engine keeps showing what it had. Answers how to end it. */
+/* No report comes through: engine keeps showing what it had. Answers how to end it: `early`,
+ * reports are back before engine calls link up. */
 async function outage(connection) {
     const flowing = connection.getStats;
     const last = await flowing();
-    connection.getStats = () => Promise.resolve(last);
+    connection.getStats = () => flowing().then((now) => new Map([["v", last.get("v")], ["i", now.get("i")]]));
     connection.iceConnectionState = "disconnected";
-    return () => {
+    return (early) => {
         connection.getStats = flowing;
-        connection.iceConnectionState = "completed";
+        connection.iceConnectionState = early ? "disconnected" : "completed";
     };
 }
 
@@ -2663,19 +2664,69 @@ test("an engine that once does not answer is asked again", async () => {
 });
 
 test("what was lost while the connection was down does not count against it", async () => {
+    for (const early of [false, true]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        await pass(world, 2);
+        const up = await outage(connection);
+        await pass(world, 5);
+        up(early);
+        link.out = 0.9;
+        // Other route, longer.
+        link.trip = 0.3;
+        await pass(world, 1);
+        link.out = 0;
+        await pass(world, 5);
+        assert.equal(scaleSent(connection), 1);
+        assert.equal(lastVideo(world).weak, undefined);
+    }
+});
+
+test("a queue full since the end of an outage is not taken for the route's own", async () => {
     const { world, connection, link } = await weakCall(VIDEO);
     await pass(world, 2);
     const up = await outage(connection);
     await pass(world, 5);
     up();
-    link.out = 0.9;
-    // Other route, longer.
-    link.trip = 0.3;
-    await pass(world, 1);
-    link.out = 0;
+    link.trip = 0.4;
     await pass(world, 5);
-    assert.equal(scaleSent(connection), 1);
-    assert.equal(lastVideo(world).weak, undefined);
+    assert.equal(scaleSent(connection), 2);
+});
+
+test("an outage while the camera is paused does not keep it off for a route's own long trip", async () => {
+    const { world, connection, stream, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    link.trip = 0.6;
+    link.out = 0.4;
+    await pass(world, 10);
+    assert.equal(lastVideo(world).paused, true);
+    link.out = 0;
+    const up = await outage(connection);
+    await pass(world, 5);
+    up();
+    await pass(world, 13);
+    assert.equal(stream.getVideoTracks()[0].label, "camera-user");
+});
+
+test("their sound is judged without any report on ours, unless the link is down", async () => {
+    for (const [state, said] of [["connected", true], ["disconnected", undefined]]) {
+        const { world, connection, link } = await weakCall(VOICE);
+        await outage(connection);
+        connection.iceConnectionState = state;
+        link.got = 0.5;
+        await pass(world, 6);
+        assert.equal(lastVideo(world)?.weak, said);
+    }
+});
+
+test("reports missing for one look only are no outage", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    link.out = 0.5;
+    const up = await outage(connection);
+    await pass(world, 1);
+    up(true);
+    await pass(world, 1);
+    assert.equal(scaleSent(connection), 4);
 });
 
 test("a link so bad that the engine calls it down is still judged while word comes through", async () => {

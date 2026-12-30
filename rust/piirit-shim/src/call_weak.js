@@ -30,7 +30,8 @@ var piiritWeak = (function () {
     var TRIP = 0.2;
     /* Best forgets this much a look, so new route's longer trip is no trouble for ever. */
     var FORGET = 0.001;
-    /* Bad reports in a row that count: one may be chance, or a hiccup long over. */
+    /* Bad reports in a row that count: one may be chance, or a hiccup long over. Report on few
+     * packets breaks no row of lost ones. */
     var TWICE = 2;
     /* Same before camera goes, or warning: smallest picture may yet settle. */
     var LONG = 3;
@@ -58,6 +59,8 @@ var piiritWeak = (function () {
         /* Ours: bad reports in a row (sound's rarer, so apart from picture's), looks since last
          * bad one, any report on this size. */
         var bad = { sound: 0, picture: 0 };
+        /* Lost packets among those, not only long trips. */
+        var hurt = { sound: false, picture: false };
         var clean = 0;
         var heard = false;
         /* Packets of clean stretch, older ones fading. */
@@ -76,6 +79,7 @@ var piiritWeak = (function () {
         function change(to) {
             level = to;
             bad = { sound: 0, picture: 0 };
+            hurt = { sound: false, picture: false };
             heard = false;
             spoil();
         }
@@ -101,10 +105,12 @@ var piiritWeak = (function () {
             }
             if (report.harm > 0 || (report.late && (look.got < LOST || level < OFF - 1))) {
                 bad[which] += 1;
+                hurt[which] = hurt[which] || report.harm > 0;
                 return report.harm > 0 || bad[which] >= TWICE ? "bad" : "odd";
             }
-            if (!report.few && !report.late) {
+            if (!report.late && !(report.few && hurt[which])) {
                 bad[which] = 0;
+                hurt[which] = false;
             }
             return report.late || (report.few && look.wanted && level < OFF) ? "odd" : "fine";
         }
@@ -188,7 +194,8 @@ var piiritWeak = (function () {
             sinceWarning += 1;
             if (trouble || suffers(TWICE) || badHere >= TOLD) {
                 weak = true;
-            } else if (weak && trial === 0 && clean >= CALM && cleanHere >= CALM) {
+            } else if (weak && trial === 0 && clean >= CALM && cleanHere >= CALM
+                    && lost <= LOST * all) {
                 weak = false;
                 if (warned) {
                     warned = false;

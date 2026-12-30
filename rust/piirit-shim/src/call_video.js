@@ -987,8 +987,8 @@ var piiritVideo = (function () {
         }
         var judge = piiritWeak.judge();
         var reader = piiritWeak.reader();
-        /* Nothing reported since link went down. */
-        var silent = false;
+        /* Looks without report since link went down. */
+        var silent = 0;
         function look() {
             var state = connection.iceConnectionState;
             if (state === "closed" || state === "failed") {
@@ -998,15 +998,20 @@ var piiritVideo = (function () {
             window.setTimeout(look, piiritWeak.LOOK);
             /* Engine calls worst links "disconnected" too, while reports still come. */
             var down = state !== "connected" && state !== "completed";
-            if (silent && !down) {
-                /* What was lost meanwhile says nothing of link now, and route may be another. */
-                silent = false;
-                reader.forget(piiritWeak.TRIP);
-            }
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
-                silent = down && !seen.sound && !seen.picture;
-                if (silent) {
+                var news = seen.sound || seen.picture;
+                if (silent > 1 && news) {
+                    /* Outage over: what it lost says nothing of link now, and route may be
+                     * another. Report may come before engine calls link up. */
+                    silent = 0;
+                    reader.forget(level === piiritWeak.OFF ? Infinity : piiritWeak.TRIP);
+                    return;
+                }
+                if (news) {
+                    silent = 0;
+                } else if (down) {
+                    silent += 1;
                     return;
                 }
                 seen.wanted = wanted;
