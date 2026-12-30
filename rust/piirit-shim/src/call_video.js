@@ -990,12 +990,12 @@ var piiritVideo = (function () {
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
             if (state !== "connected" && state !== "completed") {
-                reader.forget();
+                reader.forget(true);
                 return;
             }
             connection.getStats(null).then(function (stats) {
-                var seen = reader.read(stats, camera !== null);
-                seen.picture = wanted;
+                var seen = reader.read(stats);
+                seen.wanted = wanted;
                 seen.resting = resting;
                 var found = judge(seen);
                 if (found.level !== level) {

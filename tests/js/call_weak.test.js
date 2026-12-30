@@ -21,6 +21,19 @@ const HALF = 1;
 const QUARTER = 2;
 const SECOND = 1000 / weak.LOOK;
 
+/* Report as `reader` gives it: `lost` on its scale of harm, or none. */
+function harm(lost, late) {
+    return lost === null ? null : { harm: lost >= 0.25 ? 2 : lost >= 0.08 ? 1 : 0, late: Boolean(late) };
+}
+
+/* What judge is shown: sound's loss reported (`out`), picture's (`unseen`), theirs (`got`). */
+function look(given) {
+    const { out, unseen, got, picture, resting, late } = Object.assign(
+        { out: 0, unseen: null, got: 0, picture: true, resting: false, late: false }, given
+    );
+    return { sound: harm(out, late), picture: harm(unseen, late), got, wanted: picture, resting };
+}
+
 /*
  * A call of `looks` looks over a link: `link(look, level)` says what is lost, a new report each
  * look. Answers changes as
@@ -31,19 +44,18 @@ function call(looks, link) {
     const changes = [];
     let level = 0;
     let told = false;
-    for (let look = 0; look < looks; look += 1) {
-        const seen = Object.assign({ out: 0, unseen: null, got: 0, picture: true }, link(look, level));
-        const now = judge(seen);
+    for (let at = 0; at < looks; at += 1) {
+        const now = judge(look(link(at, level)));
         if (now.level !== level) {
             level = now.level;
-            changes.push([look, level]);
+            changes.push([at, level]);
         }
         if (now.weak !== told) {
             told = now.weak;
-            changes.push([look, told ? "weak" : "fine"]);
+            changes.push([at, told ? "weak" : "fine"]);
         }
         if (now.sound) {
-            changes.push([look, now.sound === "weak" ? "knock" : "chime"]);
+            changes.push([at, now.sound === "weak" ? "knock" : "chime"]);
         }
     }
     return changes;
@@ -80,7 +92,7 @@ test("one bad report is chance: it neither shrinks nor stops the picture", () =>
 
 test("each size gets its own bad reports before the next is tried, and last the picture goes", () => {
     const sizes = call(20, () => ({ out: 0.12 })).filter(([, what]) => typeof what === "number");
-    assert.deepEqual(sizes, [[1, HALF], [3, QUARTER], [5, weak.OFF]]);
+    assert.deepEqual(sizes, [[1, HALF], [3, QUARTER], [6, weak.OFF]]);
 });
 
 test("only the picture going is worth a warning sound; it shrinking is said in words", () => {
@@ -166,11 +178,29 @@ test("sound reported every third look is enough to warn, in a voice call and und
     }
 });
 
-test("lost picture stands for lost sound, but takes more, as its reports cover little", () => {
-    assert.deepEqual(call(300, () => ({ out: null, unseen: 0.1 })), []);
-    assert.deepEqual(call(9, (_, level) => ({ out: null, unseen: level < HALF ? 0.16 : 0 })).slice(0, 2),
+test("lost picture stands for lost sound, of which the engine may tell nothing", () => {
+    assert.deepEqual(call(9, (_, level) => ({ out: null, unseen: level < HALF ? 0.1 : 0 })).slice(0, 2),
         [[1, HALF], [1, "weak"]]);
     assert.equal(lookOf(call(9, () => ({ out: null, unseen: 0.4 })), QUARTER), 0);
+});
+
+test("a long round trip shrinks the picture too, unless it is their sound that breaks up", () => {
+    const sizes = (link) => call(60, link).filter(([, what]) => typeof what === "number");
+    assert.deepEqual(sizes((_, level) => ({ out: null, unseen: 0, late: level < HALF }))[0], [1, HALF]);
+    assert.deepEqual(sizes(() => ({ out: null, unseen: 0, late: true, got: 0.3 })), []);
+    // Camera off: nothing but round trip tells.
+    const gone = (after) => sizes((at, level) => ({
+        out: null, unseen: level === weak.OFF ? 0 : 0.4, late: level === weak.OFF && at < after
+    }));
+    const back = (changes) => changes.find(([at, what]) => at > 4 && what === QUARTER)[0];
+    assert.ok(back(gone(30)) >= 39);
+    assert.ok(back(gone(0)) < 20);
+});
+
+test("the smallest picture gets longer to settle before the camera goes", () => {
+    const off = (lost) => lookOf(call(12, (_, level) => ({ out: level < QUARTER ? 0.4 : lost })), weak.OFF);
+    assert.equal(off(0.1), 3);
+    assert.equal(off(0.4), 2);
 });
 
 test("a picture still losing now and then is not made larger", () => {
@@ -184,44 +214,23 @@ test("good again needs no report on our sound, which may be long in coming", () 
     assert.deepEqual(only(changes, ["fine", "chime"]), ["fine", "chime"]);
 });
 
-test("light loss that sound survives leaves the camera on, though small pictures are reported on in few packets", () => {
-    // Packets a report covers, by size; sound's every third look. Seeded: same draw each run.
-    const packets = [70, 35, 24, 0];
-    let seed = 7;
-    const chance = () => {
-        seed = (seed * 48271) % 2147483647;
-        return seed / 2147483647;
-    };
-    const lost = (count) => {
-        let gone = 0;
-        for (let i = 0; i < count; i += 1) {
-            gone += chance() < 0.05 ? 1 : 0;
-        }
-        return gone / count;
-    };
-    const changes = call(20 * 60 * SECOND * 5, (look, level) => ({
-        out: look % 3 ? null : lost(300), unseen: packets[level] ? lost(packets[level]) : null
-    }));
-    assert.deepEqual(only(changes, [weak.OFF, "knock"]), []);
-});
-
 test("a camera off soon after it came back does not leave the notice standing", () => {
     for (const resting of [false, true]) {
         const judge = weak.judge();
         let now = { level: 0 };
         const see = (out, picture) => {
-            now = judge({ out, unseen: null, got: 0, picture, resting: resting && !picture });
+            now = judge(look({ out, picture, resting: resting && !picture }));
         };
-        for (let look = 0; look < 10 && now.level < weak.OFF; look += 1) {
+        for (let i = 0; i < 10 && now.level < weak.OFF; i += 1) {
             see(0.4, true);
         }
-        for (let look = 0; look < 20 && now.level === weak.OFF; look += 1) {
+        for (let i = 0; i < 20 && now.level === weak.OFF; i += 1) {
             see(0, true);
         }
         assert.equal(now.level, QUARTER);
         see(0, true);
         const sounds = [];
-        for (let look = 0; look < 6; look += 1) {
+        for (let i = 0; i < 6; i += 1) {
             see(0, false);
             sounds.push(now.sound);
         }
@@ -247,8 +256,7 @@ test("in a voice call, and for their sound, the warning comes once it lasts", ()
     for (const link of [{ out: 0.3, picture: false }, { got: 0.3 }]) {
         const changes = call(40, (look) => (look >= 5 && look < 20 ? link : { picture: link.picture !== false }));
         assert.deepEqual(changes.map(([, what]) => what), ["weak", "knock", "fine", "chime"]);
-        assert.ok(changes[0][0] > 5, "one bad look is no weak connection");
-        assert.ok(changes[1][0] <= 7);
+        assert.deepEqual([changes[0][0], changes[1][0]], [6, 7], "one bad look is no weak connection, three are");
         assert.ok(changes[2][0] > 21, "good again after a single good look");
     }
     assert.deepEqual(call(40, (look) => ({ got: look === 5 ? 0.9 : 0 })), []);
@@ -298,39 +306,45 @@ test("no size is judged before a report on it", () => {
 /* Judge whose picture is gone. */
 function pausedJudge() {
     const judge = weak.judge();
-    for (let look = 0; look < 10; look += 1) {
-        judge({ out: 0.4, unseen: null, got: 0, picture: true });
+    for (let i = 0; i < 10; i += 1) {
+        judge(look({ out: 0.4 }));
     }
     return judge;
 }
 
 test("a camera switched off while paused starts small when it is on again, and that size is judged", () => {
     const judge = pausedJudge();
-    const clean = { out: 0, unseen: null, got: 0 };
-    for (let look = 0; look < 30; look += 1) {
-        assert.equal(judge({ ...clean, picture: false }).level, QUARTER);
+    for (let i = 0; i < 30; i += 1) {
+        assert.equal(judge(look({ picture: false })).level, QUARTER);
     }
-    for (let look = 0; look < 9; look += 1) {
-        assert.equal(judge({ ...clean, picture: true }).level, QUARTER, "larger before this size is known to hold");
+    for (let i = 0; i < 9; i += 1) {
+        assert.equal(judge(look({})).level, QUARTER, "larger before this size is known to hold");
     }
-    assert.equal(judge({ ...clean, picture: true }).level, QUARTER);
-    assert.equal(judge({ ...clean, picture: true }).level, HALF);
+    assert.equal(judge(look({})).level, QUARTER);
+    assert.equal(judge(look({})).level, HALF);
 });
 
 test("in background a paused camera stays paused, and nothing is called good", () => {
     const judge = pausedJudge();
-    const clean = { out: 0, unseen: null, got: 0 };
-    for (let look = 0; look < 30; look += 1) {
-        assert.deepEqual({ ...judge({ ...clean, picture: false, resting: true }) },
+    for (let i = 0; i < 30; i += 1) {
+        assert.deepEqual({ ...judge(look({ picture: false, resting: true })) },
             { level: weak.OFF, weak: true, sound: "" });
     }
-    assert.equal(judge({ ...clean, picture: true }).level, QUARTER, "link held all along: no need to wait");
+    assert.equal(judge(look({})).level, QUARTER, "link held all along: no need to wait");
 });
 
 /* ---- statistics */
 
-function report(kind, fractionLost, timestamp) {
-    return { type: "remote-inbound-rtp", kind, fractionLost, timestamp };
+/* Their reports on one kind: counts go on from report to report, `trip` in s. */
+function ledger(kind) {
+    const one = { type: "remote-inbound-rtp", kind, timestamp: 0, packetsReceived: 0, packetsLost: 0 };
+    return (came, lost, trip) => {
+        one.timestamp += 1;
+        one.packetsReceived += came;
+        one.packetsLost += lost;
+        one.roundTripTime = trip;
+        return { ...one };
+    };
 }
 
 function theirs(packets, all, made, silent) {
@@ -341,42 +355,119 @@ function theirs(packets, all, made, silent) {
 }
 
 function read(reader, ...stats) {
-    return { ...reader.read(stats, true) };
+    const { sound, picture, got } = reader.read(stats);
+    return { sound: sound && { ...sound }, picture: picture && { ...picture }, got };
 }
 
-test("each report of theirs on our sound and picture is told once", () => {
+const NOTHING = { sound: null, picture: null, got: null };
+
+test("each report of theirs on our sound and picture is told once, counted from the one before", () => {
     const reader = weak.reader();
-    assert.deepEqual(read(reader), { out: null, unseen: null, got: null });
-    const first = [report("audio", 0.02, 1), report("video", 0.4, 1)];
-    assert.deepEqual(read(reader, ...first), { out: 0.02, unseen: 0.4, got: null });
+    const sound = ledger("audio");
+    const picture = ledger("video");
+    assert.deepEqual(read(reader), NOTHING);
+    // First: lost since call began, not now.
+    assert.deepEqual(read(reader, sound(100, 90), picture(100, 90)), NOTHING);
+    const second = [sound(200, 0), picture(60, 40)];
+    assert.deepEqual(read(reader, ...second),
+        { sound: { harm: 0, late: false }, picture: { harm: 2, late: false }, got: null });
     // Engine keeps showing old reports.
-    assert.deepEqual(read(reader, ...first), { out: null, unseen: null, got: null });
-    assert.deepEqual(read(reader, report("audio", 0.3, 2), first[1]), { out: 0.3, unseen: null, got: null });
+    assert.deepEqual(read(reader, ...second), NOTHING);
+    assert.deepEqual(read(reader, sound(160, 40), second[1]),
+        { sound: { harm: 1, late: false }, picture: null, got: null });
+    const old = ledger("video");
+    old(100, 0);
+    const named = { ...old(60, 40), kind: undefined, mediaType: "video", timestamp: 9 };
+    const other = weak.reader();
+    read(other, { ...named, packetsLost: 0, timestamp: 8 });
+    assert.equal(read(other, named).picture.harm, 2);
 });
 
-test("reports on the stand-in for the camera say nothing", () => {
-    const reader = weak.reader();
-    assert.deepEqual({ ...reader.read([report("audio", 0, 1), report("video", 1, 1)], false) },
-        { out: 0, unseen: null, got: null });
+test("few packets need more loss to count than many: what chance makes of a harmless link does not", () => {
+    const harmOf = (came, lost) => {
+        const reader = weak.reader();
+        const picture = ledger("video");
+        read(reader, picture(100, 0));
+        return read(reader, picture(came, lost)).picture.harm;
+    };
+    assert.equal(harmOf(300, 0), 0);
+    assert.equal(harmOf(270, 30), 0);
+    assert.equal(harmOf(255, 45), 1);
+    // Quarter size.
+    assert.equal(harmOf(21, 3), 0);
+    assert.equal(harmOf(19, 5), 1);
+    assert.equal(harmOf(16, 8), 2);
+    // Stand-in for camera: packet or two.
+    assert.equal(harmOf(0, 2), 0);
+    assert.equal(harmOf(0, 0), 0);
 });
 
-test("the report after a change of size covers the size before too, and is passed over", () => {
+test("the report after a change of size covers the size before too, and is only counted from", () => {
     const reader = weak.reader();
-    const old = report("audio", 0.5, 1);
-    assert.equal(read(reader, old).out, 0.5);
+    const picture = ledger("video");
+    const sound = ledger("audio");
+    read(reader, picture(100, 0), sound(100, 0));
+    assert.equal(read(reader, picture(50, 50), sound(100, 0)).picture.harm, 2);
     reader.forget();
-    assert.equal(read(reader, old).out, null);
-    assert.deepEqual(read(reader, report("audio", 0.5, 2), report("video", 0.6, 2)),
-        { out: null, unseen: null, got: null });
-    assert.deepEqual(read(reader, report("audio", 0.2, 3), report("video", 0.1, 3)),
-        { out: 0.2, unseen: 0.1, got: null });
+    assert.deepEqual(read(reader, picture(50, 50), sound(50, 50)), NOTHING);
+    const next = read(reader, picture(50, 0), sound(100, 0));
+    assert.deepEqual([next.picture.harm, next.sound.harm], [0, 0]);
 });
 
-test("reports that say no loss figure, or on neither sound nor picture, are passed over", () => {
+test("a round trip is long against the call's best, which slowly makes room for a new route", () => {
     const reader = weak.reader();
-    assert.equal(read(reader, { type: "remote-inbound-rtp", kind: "audio", timestamp: 1 },
-        report("data", 0.9, 1), { type: "codec" }).out, null);
-    assert.equal(read(reader, { type: "remote-inbound-rtp", mediaType: "video", fractionLost: 0.2, timestamp: 1 }).unseen, 0.2);
+    const picture = ledger("video");
+    const late = (trip) => read(reader, picture(20, 0, trip)).picture?.late;
+    late(0.3);
+    assert.equal(late(0.4), false);
+    assert.equal(late(0.1), false);
+    assert.equal(late(0.2), false);
+    assert.equal(late(0.3), true);
+    // Size changed: best stays.
+    reader.forget();
+    late(0.3);
+    assert.equal(late(0.3), true);
+    let looks = 0;
+    while (looks < 1000 && late(0.35)) {
+        looks += 1;
+    }
+    assert.ok(looks > 60 * SECOND && looks < 240 * SECOND, String(looks));
+    // Link was down: maybe other route altogether.
+    reader.forget(true);
+    late(0.9);
+    assert.equal(late(1), false);
+    assert.equal(late(undefined), false);
+});
+
+test("light loss that sound survives leaves the camera on, with as few packets as small pictures send", () => {
+    // Packets a look, by size, stand-in last. Seeded: same draw each run.
+    const packets = [160, 90, 24, 2];
+    let seed = 7;
+    const chance = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+    };
+    for (const camera of [true, false]) {
+        const reader = weak.reader();
+        const picture = ledger("video");
+        const changes = call(100 * 60 * SECOND, (_, level) => {
+            const sent = packets[camera ? level : weak.OFF];
+            let lost = 0;
+            for (let i = 0; i < sent; i += 1) {
+                lost += chance() < 0.05 ? 1 : 0;
+            }
+            const seen = read(reader, picture(sent - lost, lost, 0.05));
+            return { out: null, unseen: seen.picture && [0, 0.1, 0.4][seen.picture.harm], picture: camera };
+        });
+        assert.deepEqual(only(changes, [weak.OFF, "weak", "knock"]), []);
+    }
+});
+
+test("reports on neither sound nor picture are passed over", () => {
+    const reader = weak.reader();
+    const data = ledger("data");
+    read(reader, data(100, 0));
+    assert.deepEqual(read(reader, data(0, 100), { type: "codec" }), NOTHING);
 });
 
 test("their sound counts as lost where it was made up here, silence aside", () => {

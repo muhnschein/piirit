@@ -2301,17 +2301,21 @@ test("their picture, drawn by the page just after their word, is said to show on
 
 /* ---- weak connection */
 
-/* What engine says on a link losing `out` of our sound, `got` of theirs. */
+/* What phone's engine says on a link losing `out` of ours, `got` of their sound, round trip `trip`
+ * s: nothing on our sound itself (other end not Gecko). */
 function lossy(connection) {
-    const link = { out: 0, got: 0 };
+    const link = { out: 0, got: 0, trip: 0.05, made: 0, lost: 0, came: 0 };
     let at = 0;
     connection.getStats = () => {
-        at += link.silent ? 0 : 1;
-        const made = link.got * 96000;
-        link.made = (link.made || 0) + made;
+        at += 1;
+        link.made += link.got * 96000;
+        link.lost += link.out * 100;
+        link.came += 100 - link.out * 100;
         return Promise.resolve(new Map([
-            ["r", { type: "remote-inbound-rtp", kind: "audio", fractionLost: link.out, timestamp: at }],
-            ["v", { type: "remote-inbound-rtp", kind: "video", fractionLost: link.unseen, timestamp: at }],
+            ["v", {
+                type: "remote-inbound-rtp", kind: "video", timestamp: at,
+                packetsLost: link.lost, packetsReceived: link.came, roundTripTime: link.trip
+            }],
             ["i", {
                 type: "inbound-rtp", kind: "audio", packetsReceived: at * 100,
                 totalSamplesReceived: at * 96000, concealedSamples: link.made
@@ -2375,6 +2379,7 @@ test("on a weak connection the picture is sent smaller, then the camera is let g
 
 test("the stand-in for a camera switched off is not sent smaller", async () => {
     const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 1);
     link.out = 0.4;
     await pass(world, 1);
     link.out = 0;
@@ -2385,21 +2390,25 @@ test("the stand-in for a camera switched off is not sent smaller", async () => {
     assert.equal(scaleSent(connection), 4, "camera back on forgets the connection is weak");
 });
 
-test("lost picture counts while the camera is on, not that of its stand-in", async () => {
-    const { world, connection, link } = await weakCall(VIDEO);
-    link.unseen = 0.5;
+test("while only the round trip stays long the camera waits, and comes back after it", async () => {
+    const { world, stream, link } = await weakCall(VIDEO);
     await pass(world, 2);
-    assert.equal(scaleSent(connection), 4);
-    const voice = await weakCall(VOICE);
-    voice.link.unseen = 0.5;
-    await pass(voice.world, 10);
-    assert.equal(lastVideo(voice.world)?.weak, undefined);
+    link.out = 0.4;
+    await pass(world, 8);
+    assert.equal(lastVideo(world).paused, true);
+    link.out = 0;
+    link.trip = 0.4;
+    await pass(world, 20);
+    assert.equal(lastVideo(world).paused, true);
+    link.trip = 0.05;
+    await pass(world, 11);
+    assert.equal(stream.getVideoTracks()[0].label, "camera-user");
 });
 
 test("a size is not judged by the report that covers the one before", async () => {
     const { world, connection, link } = await weakCall(VIDEO);
-    link.out = 0.12;
-    await pass(world, 2);
+    link.out = 0.15;
+    await pass(world, 3);
     assert.equal(scaleSent(connection), 2);
     await pass(world, 2);
     assert.equal(scaleSent(connection), 2);
@@ -2585,9 +2594,11 @@ test("what was lost while the connection was down does not count against it", as
     await pass(world, 2);
     connection.iceConnectionState = "completed";
     link.out = 0.9;
+    // Other route, longer.
+    link.trip = 0.3;
     await pass(world, 1);
     link.out = 0;
-    await pass(world, 3);
+    await pass(world, 5);
     assert.equal(scaleSent(connection), 1);
     assert.equal(lastVideo(world).weak, undefined);
 });

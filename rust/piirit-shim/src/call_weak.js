@@ -15,13 +15,17 @@ var piiritWeak = (function () {
 
     /* Ms between looks. Rest counts looks, or reports. */
     var LOOK = 2000;
-    /* Lost share of sound that hurts; above HEAVY half size won't do. */
+    /* Lost share that hurts sound; above HEAVY half size won't do. */
     var LOST = 0.08;
-    /* Same for picture: report covers second, few dozen packets, so chance weighs more. */
-    var UNSEEN = 0.12;
     var HEAVY = 0.25;
+    /* Round trip this many s over call's best: queue ahead of slow link is full. */
+    var LATE = 0.15;
+    /* Best forgets this much a look, so new route's longer trip is no trouble for ever. */
+    var FORGET = 0.001;
     /* Bad reports in a row that count: one may be chance, or a hiccup long over. */
     var TWICE = 2;
+    /* Same before camera goes, or warning: smallest picture may yet settle. */
+    var LONG = 3;
     /* Bad looks in a row at their sound before reader is told, then warned. */
     var TOLD = 2;
     var WARNED = 3;
@@ -43,7 +47,7 @@ var piiritWeak = (function () {
         var level = 0;
         /* Ours: bad reports in a row (sound's rarer, so apart from picture's), looks since last
          * bad one, any report on this size. */
-        var bad = { out: 0, unseen: 0 };
+        var bad = { sound: 0, picture: 0 };
         var clean = 0;
         var heard = false;
         /* Theirs: bad looks in a row, looks since. */
@@ -58,26 +62,31 @@ var piiritWeak = (function () {
 
         function change(to) {
             level = to;
-            bad = { out: 0, unseen: 0 };
+            bad = { sound: 0, picture: 0 };
             clean = 0;
             heard = false;
         }
 
-        /* Count report, if any, against `most`. */
-        function count(which, lost, most) {
-            if (lost !== null) {
-                heard = true;
-                bad[which] = lost >= most ? bad[which] + 1 : 0;
+        /* Count report, if any; says how bad it is. Long trip while their sound breaks up is
+         * likely their way's, which smaller picture won't mend. */
+        function count(which, report, got) {
+            if (!report) {
+                return 0;
             }
+            var harm = Math.max(report.harm, report.late && !(got >= LOST) ? 1 : 0);
+            heard = true;
+            bad[which] = harm > 0 ? bad[which] + 1 : 0;
+            return harm;
         }
 
-        function suffers() {
-            return bad.out >= TWICE || bad.unseen >= TWICE;
+        function suffers(times) {
+            return bad.sound >= times || bad.picture >= times;
         }
 
         /* Down on bad sound, up on long clean one. */
         function resize(heavy) {
-            if ((suffers() || (heavy && level < OFF - 1)) && level < OFF) {
+            var last = level === OFF - 1;
+            if (level < OFF && (suffers(last && !heavy ? LONG : TWICE) || (heavy && !last))) {
                 if (trial > 0) {
                     /* Larger picture did harm. */
                     tryAfter = Math.min(tryAfter * 2, TRY_MOST);
@@ -99,20 +108,19 @@ var piiritWeak = (function () {
         }
 
         /*
-         * One look. `out`, `unseen`: share of our sound and picture lost, 0 to 1, or null without
-         * new report; `got`: of their sound, null if nothing came. `picture`: reader wants camera
-         * on; `resting`: so, but app is in background. Answers `level` (index into SCALES, or
-         * OFF), `weak` (tell reader), `sound` ("weak", "good", "").
+         * One look, as `reader` reads it, with `wanted`: reader wants camera on; `resting`: so,
+         * but app is in background. Answers `level` (index into SCALES, or OFF), `weak` (tell
+         * reader), `sound` ("weak", "good", "").
          */
         return function (look) {
             /* Trial's harm is ours, undone at once: not told. */
             var trying = trial > 0;
             var before = level;
-            count("out", look.out, LOST);
-            count("unseen", look.unseen, UNSEEN);
-            if (look.out >= LOST || look.unseen >= UNSEEN) {
+            var harm = Math.max(count("sound", look.sound, look.got),
+                count("picture", look.picture, look.got));
+            if (harm > 0) {
                 clean = 0;
-            } else if (look.out !== null || look.unseen !== null || look.got !== null) {
+            } else if (look.sound || look.picture || look.got !== null) {
                 clean += 1;
             }
             /* Nothing came: neither good nor bad news. */
@@ -121,12 +129,12 @@ var piiritWeak = (function () {
                 cleanHere = look.got >= LOST ? 0 : cleanHere + 1;
             }
             sinceWarning += 1;
-            if (look.picture) {
+            if (look.wanted) {
                 if (!pictured && level > 0 && level < OFF) {
                     /* On again: what was said without picture says nothing of this size. */
                     change(level);
                 }
-                resize(look.out >= HEAVY || look.unseen >= HEAVY);
+                resize(harm > 1);
             } else {
                 trial = 0;
                 if (level === OFF && !look.resting) {
@@ -134,11 +142,11 @@ var piiritWeak = (function () {
                     change(OFF - 1);
                 }
             }
-            pictured = look.picture;
+            pictured = look.wanted;
             var paused = level === OFF;
             var smaller = level > before && !trying;
             var sound = "";
-            if (paused || smaller || suffers() || badHere >= TOLD) {
+            if (paused || smaller || suffers(TWICE) || badHere >= TOLD) {
                 weak = true;
             } else if (weak && trial === 0 && clean >= CALM && cleanHere >= CALM) {
                 weak = false;
@@ -149,7 +157,7 @@ var piiritWeak = (function () {
             }
             /* While picture can shrink, words are enough. */
             if (!warned && sinceWarning >= QUIET
-                    && (paused || suffers() || badHere >= WARNED)) {
+                    && (paused || suffers(LONG) || badHere >= WARNED)) {
                 warned = true;
                 sinceWarning = 0;
                 sound = "weak";
@@ -159,25 +167,43 @@ var piiritWeak = (function () {
     }
 
     /*
-     * Reads one connection's statistics. Our picture's loss stands for our sound's: same queue,
-     * told each second, sound's only every 2.5 to 7.5 s. Late sound of theirs is lost sound:
-     * engine makes up for it (`concealedSamples`).
+     * Reads one connection's statistics. Gecko tells our sound's loss only if other end is Gecko
+     * too, so picture's stands for it: same queue. Queue that drops old packets hides loss, and
+     * camera's stand-in is a packet a second: there round trip tells. Late sound of theirs is
+     * lost sound: engine makes up for it (`concealedSamples`).
      */
     function reader() {
-        /* Per kind: when last report came, and whether it straddles a change of size. */
-        var said = { audio: {}, video: {} };
+        /* Per kind: when last report came, and its counts, if on this size. */
+        var said = { audio: { mark: null }, video: { mark: null } };
+        var best = Infinity;
         var before = null;
 
-        /* Loss in their report on ours, or null if known already or about size before. */
+        /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `late`. Null if
+         * none, or first on this size: nothing to count from. */
         function reported(one) {
             var last = said[one.kind || one.mediaType];
-            if (typeof one.fractionLost !== "number" || !last || last.at === one.timestamp) {
+            if (!last || last.at === one.timestamp) {
                 return null;
             }
-            var stale = last.stale;
             last.at = one.timestamp;
-            last.stale = false;
-            return stale ? null : one.fractionLost;
+            var trip = one.roundTripTime;
+            if (typeof trip === "number") {
+                best = Math.min(trip, best + FORGET);
+            }
+            var mark = last.mark;
+            var now = { lost: one.packetsLost || 0, came: one.packetsReceived || 0 };
+            last.mark = now;
+            if (!mark) {
+                return null;
+            }
+            var lost = now.lost - mark.lost;
+            var all = lost + now.came - mark.came;
+            /* More than chance makes of LOST: small picture is few packets, stand-in two. */
+            var hurts = lost > 2 && lost > LOST * all + 2 * Math.sqrt(LOST * all);
+            return {
+                harm: hurts ? (lost >= HEAVY * all ? 2 : 1) : 0,
+                late: trip >= best + LATE
+            };
         }
 
         /* Share of their sound made up here since any last came; silence made up is not heard.
@@ -200,28 +226,25 @@ var piiritWeak = (function () {
         }
 
         return {
-            /* `camera`: ours is sent; stand-in sends packet or two a second, one lost is half. */
-            read: function (stats, camera) {
-                var seen = { out: null, unseen: null, got: null };
+            read: function (stats) {
+                var seen = { sound: null, picture: null, got: null };
                 stats.forEach(function (one) {
                     var sound = (one.kind || one.mediaType) === "audio";
                     if (one.type === "remote-inbound-rtp") {
-                        var lost = reported(one);
-                        if (sound) {
-                            seen.out = lost;
-                        } else if (camera) {
-                            seen.unseen = lost;
-                        }
+                        seen[sound ? "sound" : "picture"] = reported(one);
                     } else if (one.type === "inbound-rtp" && sound) {
                         seen.got = madeUp(one);
                     }
                 });
                 return seen;
             },
-            /* Size changed, or link was down: next report of each kind covers that too. */
-            forget: function () {
-                said.audio.stale = true;
-                said.video.stale = true;
+            /* Size changed, or link was down (`moved`: maybe other route): count anew. */
+            forget: function (moved) {
+                said.audio.mark = null;
+                said.video.mark = null;
+                if (moved) {
+                    best = Infinity;
+                }
             }
         };
     }
