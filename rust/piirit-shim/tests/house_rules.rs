@@ -254,14 +254,19 @@ fn off_for_the_file(text: &str) -> Vec<String> {
     let mut rules = Vec::new();
     // Own line: not the ones in a string here.
     for (at, _) in code.match_indices("\n#") {
-        let Some((attribute, rest)) = code.get(at..).and_then(|tail| tail.split_once(")]")) else {
+        let Some((attribute, rest)) = code.get(at..).and_then(|tail| tail.split_once(']')) else {
             continue;
         };
         let whole_file = attribute.starts_with("\n#![");
-        let module = rest
-            .lines()
-            .find(|line| !line.is_empty() && !line.starts_with('#'))
-            .is_some_and(|line| line.starts_with("mod ") || line.starts_with("pub mod "));
+        // Attributes between, over several lines too.
+        let mut item = rest.trim_start();
+        while item.starts_with('#') {
+            item = item
+                .split_once(']')
+                .map_or("", |(_, after)| after.trim_start());
+        }
+        // `mod x;`, `pub mod x;`, `pub(crate) mod x {`.
+        let module = item.split(' ').take(2).any(|word| word == "mod");
         // Last bracket: `cfg_attr(test, allow(…))` too.
         let Some((kind, names)) = attribute.rsplit_once('(') else {
             continue;
@@ -319,6 +324,8 @@ fn a_rule_switched_off_for_a_file_is_found_and_one_for_a_function_is_not() {
                 #![expect(clippy::todo)]\n\
                 #![cfg_attr(test, allow(clippy::exit))]\n\
                 #[allow(dead_code, clippy::dbg_macro)]\n#[path = \"x.rs\"]\nmod x;\n\
+                #[allow(clippy::disallowed_methods)] // Why.\nmod y;\n\
+                #[allow(clippy::mem_forget)]\n#[cfg(any(\n    unix,\n    test\n))]\npub(crate) mod z;\n\
                 #[allow(clippy::too_many_lines)]\nfn f() {}\n";
     let found = [
         "dead_code",
@@ -326,6 +333,8 @@ fn a_rule_switched_off_for_a_file_is_found_and_one_for_a_function_is_not() {
         "clippy::todo",
         "clippy::exit",
         "clippy::dbg_macro",
+        "clippy::disallowed_methods",
+        "clippy::mem_forget",
     ];
     assert_eq!(off_for_the_file(text), found);
 }
