@@ -60,13 +60,13 @@ fn the_period_is_written_to_each_account_and_the_core_counts_first() {
         .filter_map(|(_, params)| {
             Some((
                 params.pointer("/0").and_then(Value::as_u64)?,
-                params.pointer("/2").and_then(Value::as_str)?.to_string(),
+                params.pointer("/2").and_then(Value::as_str)?.to_owned(),
             ))
         })
         .collect();
     assert_eq!(
         periods,
-        vec![(1, "0".to_string()), (1, "3600".to_string())],
+        vec![(1, "0".to_owned()), (1, "3600".to_owned())],
         "expected the period written to account 1 when the list was read, and \
          again when it changed: {calls:?}"
     );

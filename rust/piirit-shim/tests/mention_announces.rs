@@ -5,8 +5,7 @@
 //!
 //! `PIIRIT_FAKE_SELF_SENT` makes sends the account's own; every send announced as arrival.
 
-// Qt harness: see chat_list_announces.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -69,17 +68,14 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
     let temp = std::env::temp_dir().join(format!("piirit-mentions-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SELF_SENT", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SELF_SENT", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -91,13 +87,13 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -108,7 +104,7 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
@@ -116,24 +112,24 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
 
     // Something of the reader's own in the group, while it is still
     // loud, so there is a message to reply to.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("loaded", call!("loaded"));
         record!("say", call!("say", QString::from("mine")));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-loud", call!("heard"));
         record!("mute", call!("mute", 2u32));
     });
     // Muted: reply gets through, plain message doesn't.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("reply", call!("replyTo", QString::from("answering you")));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-reply", call!("heard"));
         record!("plain", call!("say", QString::from("to everyone")));
     });
     // Setting off: not even the reply.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-plain", call!("heard"));
         record!("mentions-off", call!("setMentions", false));
         record!(
@@ -142,28 +138,29 @@ fn a_reply_to_the_reader_is_announced_from_a_muted_group_and_nothing_else_is() {
         );
     });
     // One-to-one isn't a group: muted is muted.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-off", call!("heard"));
         record!("mentions-on", call!("setMentions", true));
         record!("say-alone", call!("sayAlone", QString::from("just us")));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-alone", call!("heard"));
         record!("mute-alone", call!("mute", 1u32));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "reply-alone",
             call!("replyAlone", QString::from("still us"))
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("heard-end", call!("heard"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -3,8 +3,7 @@
 //! Unread on leaves header alone; list with nothing unread says why empty and how back. Open search: pills give way
 //! to field, since search covers every chat.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -90,16 +89,13 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
     let temp = std::env::temp_dir().join(format!("piirit-unread-switch-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -111,13 +107,13 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -133,13 +129,13 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "ordinary",
             call!(
@@ -151,7 +147,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("switch", get!("unreadFilterButton", "visible"));
         record!("search-pill", get!("chatSearchPill", "visible"));
         record!("field-before", get!("chatSearchField", "visible"));
@@ -165,7 +161,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
     });
 
     // Fake's chats have nothing unread: filtered list empty.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("on-checked", get!("unreadFilterButton", "checked"));
         record!("on-description", get!("chatListHeader", "description"));
         record!("on-count", get!("chats", "count"));
@@ -189,7 +185,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
     });
 
     // Pills fade before going: each look a step later.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("while-searching", get!("unreadFilterButton", "visible"));
         record!("field-while", get!("chatSearchField", "visible"));
         record!(
@@ -202,7 +198,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after-search", get!("unreadFilterButton", "visible"));
         record!("field-after", get!("chatSearchField", "visible"));
         record!(
@@ -212,7 +208,7 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         record!("opened", call!("click", QString::from("chatSearchPill")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("count-after", get!("chats", "count"));
         record!("placeholder-off", get!("chatListPlaceholder", "enabled"));
         record!("placeholder-left", get!("chatListPlaceholder", "visible"));
@@ -222,14 +218,15 @@ fn the_search_and_unread_pills_give_way_to_the_search_field() {
         record!("hidden", call!("hide", QString::from("chatSearchField")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("pill-closed", get!("chatSearchPill", "visible"));
         record!("field-closed", get!("chatSearchField", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

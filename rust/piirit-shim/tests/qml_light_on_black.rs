@@ -2,8 +2,7 @@
 //! ambience (#588); in a light one they are dark on black else. Stub ambience is a light one.
 //! Colours themselves are a device question.
 
-// Qt harness: see qml_gallery.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -94,11 +93,8 @@ const PROBE_QML: &str = r"
 #[test]
 fn what_is_drawn_on_black_is_light_whatever_the_ambience() {
     let temp = common::temp_tree("qml-light-on-black");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(

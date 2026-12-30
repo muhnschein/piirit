@@ -2,10 +2,10 @@
 //! discarded only when reader says. No encoder on test runner: strip's recorder replaced by one in
 //! QML; that real one lets go of the mic is a device question.
 
-// Qt harness: see qml_voice.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -157,16 +157,13 @@ fn run(name: &str, case: Case) -> Outcome {
     std::fs::write(&bar, faked).expect("write VoiceBar.qml");
     std::fs::write(tree.join("components/FakeRecorder.qml"), RECORDER_QML)
         .expect("write FakeRecorder.qml");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -177,12 +174,10 @@ fn run(name: &str, case: Case) -> Outcome {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*])
-            };
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).unwrap_or_default().to_string()
         }};
     }
@@ -194,7 +189,7 @@ fn run(name: &str, case: Case) -> Outcome {
         assert_eq!(call!("load", QString::from(page.as_str())), "ok");
         call!("settle");
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         let path = call!("record");
         std::fs::write(&path, b"not really speech").expect("write recording");
@@ -208,7 +203,7 @@ fn run(name: &str, case: Case) -> Outcome {
         call!("record");
         common::record(&s, "during", call!("state").as_str().into());
     });
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.after(1, move || {
         call!("ring", false);
         match case {
@@ -224,7 +219,7 @@ fn run(name: &str, case: Case) -> Outcome {
             call!("send");
         }
     });
-    plan.after(2, move || unsafe { (*engine_ptr).quit() });
+    plan.after(2, move || engine_handle.quit());
     plan.run();
     engine.exec();
 
@@ -235,15 +230,15 @@ fn run(name: &str, case: Case) -> Outcome {
         .map(|(_, params)| {
             params.pointer("/2/viewtype").map_or_else(
                 || params.to_string(),
-                |kind| kind.as_str().unwrap_or_default().to_string(),
+                |kind| kind.as_str().unwrap_or_default().to_owned(),
             )
         })
         .collect();
     let file = PathBuf::from(common::value_of(&steps, "file"));
     assert!(file.starts_with::<&Path>(&temp), "no recording was started");
     Outcome {
-        during: common::value_of(&steps, "during").to_string(),
-        after: common::value_of(&steps, "after").to_string(),
+        during: common::value_of(&steps, "during").to_owned(),
+        after: common::value_of(&steps, "after").to_owned(),
         sent,
         file: file.exists(),
     }

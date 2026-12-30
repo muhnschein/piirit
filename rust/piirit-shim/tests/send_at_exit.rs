@@ -1,8 +1,7 @@
 //! Closing the app right after Send: core is stopped only once it has stored the message and, with
 //! network, sent it.
 
-// Qt harness: see call_at_exit.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -37,44 +36,40 @@ fn close_after(
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let shut = temp.join("gate");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        if let Some((variable, _)) = gate {
-            std::fs::write(&shut, "").expect("shut the gate");
-            std::env::set_var(variable, &shut);
-        }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    if let Some((variable, _)) = gate {
+        std::fs::write(&shut, "").expect("shut the gate");
+        std::env::set_var(variable, &shut);
     }
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()` on this thread; pointees outlive it.
     let steps = steps.to_vec();
-    plan.until(1, 30, move |last| unsafe {
-        let up = common::ready(&*core_ptr);
+    plan.until(1, 30, move |last| {
+        let up = common::ready(&core_handle.get());
         if up || last {
             for step in &steps {
-                (*engine_ptr).invoke_method((*step).into(), &[]);
+                engine_handle.invoke_method((*step).into(), &[]);
             }
         }
         up || last
     });
     let seen = journal.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let done = until.iter().all(|method| has(&seen, method)) || last;
         if done {
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });

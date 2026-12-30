@@ -2,14 +2,7 @@
 //! Was untouchable once made: `add_contact_to_chat` reachable only from `create_group`.
 //! Each call asserted on wire; model reads back core state.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -144,18 +137,15 @@ fn a_group_can_be_changed_after_it_is_made() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\nBring boots");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_DESCRIPTION", "Walks\nBring boots");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -163,33 +153,35 @@ fn a_group_can_be_changed_after_it_is_made() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut report = String::new();
-    let report_ptr: *mut String = std::ptr::addr_of_mut!(report);
+    let engine_handle = engine.handle();
+    let report = common::Shared::cell(String::new());
+    let report_handle = report.handle();
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only inside `exec()`; `engine` outlives it.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Probe steps itself, each on last answer: wait for its end, not the clock. Out of tries:
     // reads step reached, quits.
-    plan.until(1, 60, move |last| unsafe {
-        let value = (*engine_ptr).invoke_method("report".into(), &[]);
-        *report_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        if !(*report_ptr).starts_with("11#") && !last {
+    plan.until(1, 60, move |last| {
+        let value = engine_handle.invoke_method("report".into(), &[]);
+        report_handle.set(
+            QString::from_qvariant(value)
+                .map(|text| text.to_string())
+                .unwrap_or_default(),
+        );
+        if !report_handle.get().borrow().starts_with("11#") && !last {
             return false;
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let report = report.take();
 
     assert_changes(&common::calls(&journal), &report);
 }

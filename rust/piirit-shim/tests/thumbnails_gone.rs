@@ -1,8 +1,7 @@
 //! Platform's thumbnail of a chat file goes when core removes the file, with its message, and with its profile
 //! (issue #568).
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::fs::FileTimes;
 use std::io::Write;
@@ -70,17 +69,14 @@ fn a_thumbnail_goes_with_its_file_and_with_its_profile() {
     let of_profile = thumbnail(&cache, &kept.to_string_lossy());
     let foreign = thumbnail(&cache, "/home/user/Pictures/mine.jpg");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &cache);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_FAKE_DELETED_BLOB", "/blobs/gone.mp4");
-        std::env::set_var("PIIRIT_FAKE_BLOB_DIR", &blobs);
-        // Core still keeps the file it was sent with: new.
-        std::env::set_var("PIIRIT_FAKE_SEED_EVENTS", "MsgDeleted");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &cache);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_FAKE_DELETED_BLOB", "/blobs/gone.mp4");
+    std::env::set_var("PIIRIT_FAKE_BLOB_DIR", &blobs);
+    // Core still keeps the file it was sent with: new.
+    std::env::set_var("PIIRIT_FAKE_SEED_EVENTS", "MsgDeleted");
     Captures::default().discard(QString::from(capture.to_string_lossy().as_ref()));
     assert!(!capture.exists(), "capture not discarded");
     assert!(
@@ -90,7 +86,7 @@ fn a_thumbnail_goes_with_its_file_and_with_its_profile() {
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
@@ -98,7 +94,7 @@ fn a_thumbnail_goes_with_its_file_and_with_its_profile() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let mut plan = common::Plan::default();
     let (file, new, still) = (gone.clone(), of_recent, of_profile.clone());
     plan.until(1, 20, move |last| {
@@ -111,18 +107,14 @@ fn a_thumbnail_goes_with_its_file_and_with_its_profile() {
             !new.exists(),
             "message went, core keeps its new file: thumbnail stayed"
         );
-        // SAFETY: engine lives till `exec` returns; Qt thread.
-        unsafe {
-            (*engine_ptr).invoke_method("remove".into(), &[QVariant::from(QString::from("2"))]);
-        }
+        engine_handle.invoke_method("remove".into(), &[QVariant::from(QString::from("2"))]);
         true
     });
     let profile = of_profile.clone();
     plan.until(1, 20, move |last| {
         let over = last || !profile.exists();
         if over {
-            // SAFETY: as above.
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         over
     });

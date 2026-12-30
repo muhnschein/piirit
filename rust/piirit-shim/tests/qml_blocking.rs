@@ -5,8 +5,7 @@
 //! it: blocked contacts, the picker its plus opens, and the question each asks before anything is
 //! sent. Drives all vs fake core; test accepts dialogs (as `qml_auto_delete_flow`).
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -145,21 +144,18 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Profile whose block list core won't read.
-        std::env::set_var("PIIRIT_FAKE_BLOCKED_FAIL", "7");
-        // Two profiles: the block list says whose it is.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Profile whose block list core won't read.
+    std::env::set_var("PIIRIT_FAKE_BLOCKED_FAIL", "7");
+    // Two profiles: the block list says whose it is.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -174,14 +170,14 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let journal_ptr: *const PathBuf = std::ptr::addr_of!(journal);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let journal_there = journal.clone();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -192,17 +188,17 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("refresh", call!("refreshAccounts"));
     });
     // Top page: own profile first, opening its page; Privacy and security gets the profile.
-    plan.until(1, 40, move |last| unsafe {
+    plan.until(1, 40, move |last| {
         // Loaded afresh each try: account list fills behind it.
         let loaded = call!(
             "load",
@@ -263,7 +259,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         );
         true
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "privacy-count",
             call!(
@@ -297,7 +293,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
 
     // Nobody blocked yet. Plus is the way to change that, once core has answered (not while list
     // is empty for want of an answer).
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load-blocked",
             call!(
@@ -315,7 +311,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
             )
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "blocked-empty",
             call!("get", QString::from("blocked"), QString::from("count"))
@@ -349,7 +345,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     });
 
     // Tap asks first; nothing sent until answered.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "contacts-before",
             call!("get", QString::from("contacts"), QString::from("count"))
@@ -358,11 +354,11 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         record!("pushed-question", call!("pushed"));
         record!(
             "blocked-before-answer",
-            blocked_calls(&*journal_ptr).to_string()
+            blocked_calls(&journal_there).to_string()
         );
         record!("accept-block", call!("acceptDialog"));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Core keeps blocked contact out of list: row goes by itself once block lands.
         record!(
             "contacts-after",
@@ -377,7 +373,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "privacy-count-after",
             call!(
@@ -397,7 +393,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     });
     // Plus stays under last row. Rereading list leaves rows put: rebuilt rows would jump view to
     // top, away from plus.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "blocked-count",
             call!("get", QString::from("blocked"), QString::from("count"))
@@ -421,13 +417,13 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         record!("keep-row", call!("keep", QString::from("blockedRow10")));
         record!("reload-blocked", call!("reload", QString::from("blocked")));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("row-kept", call!("same", QString::from("blockedRow10")));
         record!("tap-blocked", call!("click", QString::from("blockedRow10")));
         record!("pushed-unblock", call!("pushed"));
         record!("accept-unblock", call!("acceptDialog"));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "blocked-after",
             call!("get", QString::from("blocked"), QString::from("count"))
@@ -446,7 +442,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
             )
         );
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "unreadable-error",
             call!("get", QString::from("errorBanner"), QString::from("text"))
@@ -470,7 +466,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         record!("remove-second", call!("removeAccount", 2));
     });
     // One profile left: no need to say whose block list it is.
-    plan.until(1, 40, move |last| unsafe {
+    plan.until(1, 40, move |last| {
         let loaded = call!(
             "load",
             QString::from(common::page_url("SettingsPrivacyPage.qml")),
@@ -486,12 +482,13 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         }
         record!("load-one-profile", loaded);
         record!("one-profile-label", label);
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -544,8 +541,8 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     assert_eq!(
         (value("profile-row"), value("pushed-profile")),
         (
-            "Your profile".to_string(),
-            "ProfilePage.qml:accountId=1".to_string()
+            "Your profile".to_owned(),
+            "ProfilePage.qml:accountId=1".to_owned()
         ),
         "the settings do not start with the chat list's profile, opening its page. {context}"
     );
@@ -567,8 +564,8 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
         ),
         (
             String::new(),
-            "0 contact(s)".to_string(),
-            "1 contact(s)".to_string()
+            "0 contact(s)".to_owned(),
+            "1 contact(s)".to_owned()
         ),
         "the block list row did not count who is blocked, or counted before the core \
          answered. {context}"
@@ -584,7 +581,7 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
             value("load-one-profile"),
             value("one-profile-label")
         ),
-        ("ok".to_string(), "ok".to_string(), String::new()),
+        ("ok".to_owned(), "ok".to_owned(), String::new()),
         "with one profile left, the block list still names it. {context}"
     );
     assert_eq!(
@@ -600,12 +597,12 @@ fn a_contact_is_blocked_and_let_back_in_from_the_settings() {
     );
     assert_eq!(
         (value("blocked-empty"), value("placeholder")),
-        ("0".to_string(), "true".to_string()),
+        ("0".to_owned(), "true".to_owned()),
         "a profile that has blocked nobody did not say so. {context}"
     );
     assert_eq!(
         (value("plus-before-answer"), value("plus-shown")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "the plus was offered before the core had said who is blocked, or not \
          once it had. {context}"
     );

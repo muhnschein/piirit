@@ -4,8 +4,7 @@
 //! to non-existent property "onShowChats"` took window down (white screen). Grep can't catch
 //! it: handler capitalises signal (`onShowChats`). Loading the file does.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -91,16 +90,13 @@ fn the_application_window_and_what_it_holds_all_load() {
     // No `EnterKey` stub; `ConversationPage` not reached anyway: copy keeps one reason to fail.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -119,13 +115,13 @@ fn the_application_window_and_what_it_holds_all_load() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -144,26 +140,27 @@ fn the_application_window_and_what_it_holds_all_load() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Used phone. dconf outlives test binary: both cases set, not assumed.
-        (*steps_ptr).push(("remember", call!("remember", QString::from("7"))));
-        (*steps_ptr).push(("resumed-load", call!("load", QString::from(root.clone()))));
-        (*steps_ptr).push(("resumed-choice", call!("chosenPage")));
+        steps_handle.push(("remember", call!("remember", QString::from("7"))));
+        steps_handle.push(("resumed-load", call!("load", QString::from(root.clone()))));
+        steps_handle.push(("resumed-choice", call!("chosenPage")));
         // Unused phone.
-        (*steps_ptr).push(("forget", call!("remember", QString::from("0"))));
-        (*steps_ptr).push(("load", call!("load", QString::from(root.clone()))));
-        (*steps_ptr).push(("fresh-choice", call!("chosenPage")));
-        (*steps_ptr).push(("cover", call!("buildCover")));
-        (*steps_ptr).push(("initial-page", call!("buildInitialPage")));
-        (*steps_ptr).push((
+        steps_handle.push(("forget", call!("remember", QString::from("0"))));
+        steps_handle.push(("load", call!("load", QString::from(root.clone()))));
+        steps_handle.push(("fresh-choice", call!("chosenPage")));
+        steps_handle.push(("cover", call!("buildCover")));
+        steps_handle.push(("initial-page", call!("buildInitialPage")));
+        steps_handle.push((
             "caption",
             call!("captionFormat", QString::from(viewer.clone())),
         ));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

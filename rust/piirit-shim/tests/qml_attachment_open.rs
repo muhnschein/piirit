@@ -3,8 +3,7 @@
 //!
 //! Real `FileSaver`, real files. Not proved here: that other app opens it (device).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -49,23 +48,20 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     let url_of = |path: &std::path::Path| format!("file://{}", path.display());
     let downloads = temp.join("Downloads");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -80,8 +76,8 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
     let (first, second) = (url_of(&blob), url_of(&other));
     let missing = url_of(&temp.join("missing.pdf"));
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -98,16 +94,17 @@ fn a_file_opened_in_another_app_goes_there_as_a_named_copy_made_once() {
         call!("open", QString::from(missing.as_str()), name.clone());
         call!("keep", QString::from(first.as_str()), name);
     });
-    plan.until(1, 30, move |_| unsafe {
-        QVariant::to_bool(&(*engine_ptr).invoke_method("idle".into(), &[]))
+    plan.until(1, 30, move |_| {
+        QVariant::to_bool(&engine_handle.invoke_method("idle".into(), &[]))
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("handed", call!("handedOn")));
-        (*steps_ptr).push(("failed", call!("failed")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("handed", call!("handedOn")));
+        steps_handle.push(("failed", call!("failed")));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

@@ -1,8 +1,7 @@
 //! Message field on real page: cursor after text put in it, keyboard kept over a send, word
 //! still being typed counts.
 
-// Qt harness: see qml_quote_jump.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -83,11 +82,8 @@ const PROBE_QML: &str = r"
 fn said(script: &str) -> String {
     let temp = common::temp_tree(&format!("message-field-{script}"));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     let tree = common::qml_tree_without_enter_key();
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());

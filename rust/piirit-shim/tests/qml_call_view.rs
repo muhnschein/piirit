@@ -10,8 +10,7 @@
 //! With page, view cuts engine's audio latency (mic sound queues in engine 8x that long), and
 //! puts usual back when it goes: setting is engine-wide.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -52,24 +51,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn the_page_waits_for_the_engine_and_is_granted_first() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -79,34 +75,32 @@ fn the_page_waits_for_the_engine_and_is_granted_first() {
         }};
     }
 
-    // SAFETY for every block: fire only while `exec()` runs on this thread; all they
-
     let mut plan = common::Plan::default();
 
-    // point at outlives it.
-    plan.after(0, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(0, move || {
+        steps_handle.push((
             "load",
             call!("load", QString::from(common::component_url("CallView.qml"))),
         ));
-        (*steps_ptr).push(("cold", call!("said")));
-        (*steps_ptr).push(("start", call!("start")));
-        (*steps_ptr).push(("up", call!("said")));
+        steps_handle.push(("cold", call!("said")));
+        steps_handle.push(("start", call!("start")));
+        steps_handle.push(("up", call!("said")));
         let url = QString::from(common::component_url("CallView.qml"));
-        (*steps_ptr).push(("held-load", call!("held", url)));
-        (*steps_ptr).push(("held", call!("said")));
-        (*steps_ptr).push(("allowed", call!("allow", true)));
-        (*steps_ptr).push(("kept", call!("allow", false)));
-        (*steps_ptr).push(("drop", call!("drop")));
+        steps_handle.push(("held-load", call!("held", url)));
+        steps_handle.push(("held", call!("said")));
+        steps_handle.push(("allowed", call!("allow", true)));
+        steps_handle.push(("kept", call!("allow", false)));
+        steps_handle.push(("drop", call!("drop")));
     });
     // Own turn: view goes on loop's next turn.
-    plan.after(0, move || unsafe {
-        (*steps_ptr).push(("gone", call!("heard")));
-        (*engine_ptr).quit();
+    plan.after(0, move || {
+        steps_handle.push(("gone", call!("heard")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

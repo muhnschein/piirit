@@ -12,12 +12,7 @@
 //! continuous video focus a search locks lens where it is (issue #122). Tap focuses
 //! on its point in plain autofocus, released after hold.
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // qt_method! params must match dispatcher's by-value params; see piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value,
@@ -196,7 +191,7 @@ fn write_frame(encoded: &str, path: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("no size in {encoded:?}"))?;
     let size: usize = size.parse().map_err(|err| format!("size: {err}"))?;
     if size == 0 {
-        return Err("the code has no modules".to_string());
+        return Err("the code has no modules".to_owned());
     }
     let (quiet, scale) = (4, 4);
     let edge = (size + 2 * quiet) * scale;
@@ -225,27 +220,24 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     std::fs::create_dir_all(&temp).expect("create temp dir");
     let frame = temp.join("frame.pgm");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -261,19 +253,19 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     let frame_path = frame;
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // The picture: page's own encoder, drawn into a file.
         let encoded = call!("encode", QString::from(INVITE));
         record!(
             "frame",
-            write_frame(&encoded, &frame_path).map_or_else(|err| err, |()| "ok".to_string())
+            write_frame(&encoded, &frame_path).map_or_else(|err| err, |()| "ok".to_owned())
         );
         record!(
             "load",
@@ -301,7 +293,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     });
 
     // Decode over: read while running, `heard` is empty.
-    let mut read = Some(move || unsafe {
+    let mut read = Some(move || {
         record!("heard", call!("heardText"));
         record!("camera-after", get!("camera", "running"));
         record!("grabbing-after", get!("grabber", "running"));
@@ -386,10 +378,10 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("asked", call!("askedResolution"));
         record!("offer-nothing", call!("offerNothing"));
         record!("asked-after", call!("askedResolution"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.until(1, 30, move |last| {
-        if unsafe { get!("scanner", "busy") } == "true" && !last {
+        if get!("scanner", "busy") == "true" && !last {
             return false;
         }
         if let Some(read) = read.take() {
@@ -400,6 +392,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_scan(&steps);
     assert_typed(&steps);
@@ -414,27 +407,24 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
     let temp = std::env::temp_dir().join(format!("piirit-scan-failed-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create temp dir");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", &temp);
 
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -450,12 +440,12 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let view = || QString::from(common::component_url("ScanView.qml"));
         record!("load", call!("load", view()));
         record!("asks", call!("recorderAsks"));
@@ -492,10 +482,11 @@ fn a_camera_that_will_not_start_is_said_and_the_link_stays() {
         record!("reload-idle", call!("load", view()));
         call!("cameraError");
         record!("idle-said", get!("cameraFailed", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
     std::fs::remove_dir_all(&temp).ok();
 
     let context = format!("steps: {steps:?}");

@@ -4,8 +4,7 @@
 //! Stub `Audio` and `Slider`: that a sideways drag wins over page and list, and how it looks,
 //! only a phone shows.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -110,8 +109,7 @@ struct Probe(QmlEngine);
 
 impl Probe {
     fn new() -> Self {
-        // SAFETY: single thread; pre-Qt.
-        unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
+        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
         let mut engine = QmlEngine::new();
         engine.add_import_path(QString::from(
             common::stubs_dir().to_string_lossy().into_owned(),

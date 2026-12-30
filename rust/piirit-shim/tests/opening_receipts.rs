@@ -2,8 +2,7 @@
 //! landing while reader is at newest owe read receipts, as rows there at open do; rows landing
 //! while scrolled away don't.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -64,28 +63,25 @@ fn rows_landing_while_the_reader_looks_get_receipts_and_none_while_scrolled_away
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -97,68 +93,71 @@ fn rows_landing_while_the_reader_looks_get_receipts_and_none_while_scrolled_away
 
     let opened: BTreeSet<u64> = (111..=130).collect();
     let landed_looking: BTreeSet<u64> = (101..=110).collect();
-    let mut at_open = BTreeSet::new();
-    let at_open_ptr: *mut BTreeSet<u64> = std::ptr::addr_of_mut!(at_open);
-    let mut after_landing = BTreeSet::new();
-    let after_landing_ptr: *mut BTreeSet<u64> = std::ptr::addr_of_mut!(after_landing);
-    let mut first_fetch = BTreeSet::new();
-    let first_fetch_ptr: *mut BTreeSet<u64> = std::ptr::addr_of_mut!(first_fetch);
+    let at_open = common::Shared::cell(BTreeSet::new());
+    let at_open_handle = at_open.handle();
+    let after_landing = common::Shared::cell(BTreeSet::new());
+    let after_landing_handle = after_landing.handle();
+    let first_fetch = common::Shared::cell(BTreeSet::new());
+    let first_fetch_handle = first_fetch.handle();
 
     let path: PathBuf = journal.clone();
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Chat open; page settles, reader at newest: rows there get receipts.
     let at = path.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if call!("count") != MESSAGES.to_string() && !last {
             return false;
         }
-        *first_fetch_ptr = fetched(&at);
+        first_fetch_handle.set(fetched(&at));
         call!("look", true);
         true
     });
     let at = path.clone();
     let wanted = opened.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let now = seen(&at);
         if !now.is_superset(&wanted) && !last {
             return false;
         }
-        *at_open_ptr = now;
+        at_open_handle.set(now);
         // View asks for rows above screen while reader still at newest.
         call!("hydrate", 99, 109);
         true
     });
     let at = path.clone();
     let wanted = landed_looking.clone();
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let now = seen(&at);
         let done = call!("hydrating") == "false" && fetched(&at).contains(&101);
         let ready = done && now.is_superset(&wanted);
         if !ready && !last {
             return false;
         }
-        *after_landing_ptr = now;
+        after_landing_handle.set(now);
         // Reader scrolls up: rows landing now are history, not seen.
         call!("look", false);
         call!("hydrate", 0, 9);
         true
     });
     let at = path;
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let done = call!("hydrating") == "false" && fetched(&at).contains(&2);
         if !done && !last {
             return false;
         }
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let first_fetch = first_fetch.take();
+    let after_landing = after_landing.take();
+    let at_open = at_open.take();
 
     let finally = seen(&journal);
     let context = format!(

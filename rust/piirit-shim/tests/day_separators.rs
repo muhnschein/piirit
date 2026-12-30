@@ -2,8 +2,7 @@
 //!
 //! Offset in force at each instant. Offset "now" misfiles messages near midnight across DST.
 
-// `set_var` before tz lookup. Unsafe only from edition 2024: `unused_unsafe`.
-#![allow(unsafe_code, unused_unsafe, clippy::arithmetic_side_effects)]
+#![allow(clippy::arithmetic_side_effects)]
 
 use piirit_shim::local_day_number;
 
@@ -34,10 +33,7 @@ fn day(year: i32, month: u32, of_month: u32) -> i64 {
 
 #[test]
 fn a_message_near_midnight_lands_on_its_own_local_day_either_side_of_dst() {
-    // SAFETY: set before zone read; single-threaded.
-    unsafe {
-        std::env::set_var("TZ", "Europe/Berlin");
-    }
+    std::env::set_var("TZ", "Europe/Berlin");
 
     // Berlin: UTC+2 July, UTC+1 January. Near midnight, an hour of error is a day.
     //

@@ -1,8 +1,7 @@
 //! Call comes in over camera page: video being recorded is handed over once page is back, call
 //! page left alone (issue #598). No way out while recording or while a picture is written.
 
-// Qt harness: see qml_capture.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -109,11 +108,8 @@ const MP4: &[u8] = b"\x00\x00\x00\x1cftypisom\x00\x00\x02\x00isomiso2mp41";
 /// Run `test` with probe's functions, `call(name, arguments)`.
 fn with_probe(name: &str, test: impl FnOnce(&mut dyn FnMut(&str, &[&str]) -> String)) {
     let temp = common::temp_tree(name);
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(

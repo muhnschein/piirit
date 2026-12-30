@@ -6,15 +6,7 @@
 //! Also here: plus under list (three ways in), and three row-menu items
 //! (invite, second device, backup).
 
-// Qt harness: see qml_pages.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    non_snake_case,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::needless_pass_by_value
-)]
+#![allow(clippy::expect_used, clippy::needless_pass_by_value)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -22,6 +14,7 @@ use qmetaobject::*;
 mod common;
 
 /// Records navigation, not performed; models stack. Depth is the point.
+#[allow(non_snake_case)] // Silica's names.
 #[derive(QObject, Default)]
 struct StackProbe {
     base: qt_base_class!(trait QObject),
@@ -38,12 +31,13 @@ struct StackProbe {
     pages: Vec<String>,
 }
 
+#[allow(non_snake_case)] // Silica's names.
 impl StackProbe {
     /// File name; for two-flows-in-one-file pages, which flow. Take-over page opens from two
     /// rows: name alone cannot tell them apart.
     fn name_of(page: &QString, properties: &QVariantMap) -> String {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         // `QVariantMap` in qttypes 0.2: queried, not iterated.
         let half = properties.value(QString::from("from"), QVariant::default());
         match QString::from_qvariant(half).map(|text| text.to_string()) {
@@ -169,17 +163,14 @@ fn switching_profile_leaves_one_chat_list_on_the_stack() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-accounts-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -192,14 +183,14 @@ fn switching_profile_leaves_one_chat_list_on_the_stack() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -211,17 +202,17 @@ fn switching_profile_leaves_one_chat_list_on_the_stack() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("seed");
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call!("refresh");
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // *Second* account is current: first row (the one findIn reaches) is one to switch to.
-        (*steps_ptr).push((
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -231,35 +222,50 @@ fn switching_profile_leaves_one_chat_list_on_the_stack() {
         ));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("seeded", (*stack_ptr).pinned().borrow().stack.to_string()));
+    plan.after(2, move || {
+        steps_handle.push((
+            "seeded",
+            stack_handle.get().pinned().borrow().stack.to_string(),
+        ));
         // Another profile made from plus under list, on top of this page.
-        (*steps_ptr).push(("add", call!("addProfile")));
-        (*steps_ptr).push(("added", (*stack_ptr).pinned().borrow().stack.to_string()));
+        steps_handle.push(("add", call!("addProfile")));
+        steps_handle.push((
+            "added",
+            stack_handle.get().pinned().borrow().stack.to_string(),
+        ));
         // Three row-menu items: about this profile only, so profile is picked here.
-        (*steps_ptr).push((
+        steps_handle.push((
             "invite",
             call!("clickOnFirstRow", QString::from("inviteItem")),
         ));
-        (*steps_ptr).push(("invited", (*stack_ptr).pinned().borrow().stack.to_string()));
-        (*steps_ptr).push((
+        steps_handle.push((
+            "invited",
+            stack_handle.get().pinned().borrow().stack.to_string(),
+        ));
+        steps_handle.push((
             "second-device",
             call!("clickOnFirstRow", QString::from("secondDeviceItem")),
         ));
-        (*steps_ptr).push(("offering", (*stack_ptr).pinned().borrow().stack.to_string()));
-        (*steps_ptr).push((
+        steps_handle.push((
+            "offering",
+            stack_handle.get().pinned().borrow().stack.to_string(),
+        ));
+        steps_handle.push((
             "backup",
             call!("clickOnFirstRow", QString::from("backupItem")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "backing-up",
-            (*stack_ptr).pinned().borrow().stack.to_string(),
+            stack_handle.get().pinned().borrow().stack.to_string(),
         ));
-        (*steps_ptr).push(("tap", call!("tapFirstRow")));
+        steps_handle.push(("tap", call!("tapFirstRow")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("after", (*stack_ptr).pinned().borrow().stack.to_string()));
+    plan.after(2, move || {
+        steps_handle.push((
+            "after",
+            stack_handle.get().pinned().borrow().stack.to_string(),
+        ));
         // Reload profiles page, delete from it. Two remain: not last-one case.
         call!(
             "load",
@@ -268,17 +274,18 @@ fn switching_profile_leaves_one_chat_list_on_the_stack() {
         );
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("delete", call!("deleteFirstRow")));
+    plan.after(2, move || {
+        steps_handle.push(("delete", call!("deleteFirstRow")));
     });
 
-    plan.after(3, move || unsafe {
-        (*steps_ptr).push(("deleted", call!("accountsLeft")));
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        steps_handle.push(("deleted", call!("accountsLeft")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

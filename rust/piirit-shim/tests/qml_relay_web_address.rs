@@ -1,7 +1,6 @@
 //! Relay pasted as web address goes to core by name: core would post to the page itself.
 
-// Qt harness: see qml_voice.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -39,11 +38,8 @@ const PROBE_QML: &str = r"
 #[test]
 fn a_relay_typed_as_a_web_address_is_asked_by_its_name() {
     let temp = common::temp_tree("relay-web-address");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(piirit_shim::DeltaChatCore::default());
     let mut engine = QmlEngine::new();

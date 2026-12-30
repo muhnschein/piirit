@@ -124,7 +124,7 @@ fn blocking_moves_a_contact_between_the_two_lists() {
 
     assert_eq!(
         (value("ordinary-after-block"), value("blocked-after-block")),
-        ("11,".to_string(), "10,".to_string()),
+        ("11,".to_owned(), "10,".to_owned()),
         "blocking did not take the contact out of the ordinary list and put \
          them in the blocked one -- the second is reloaded by the core's \
          event alone. {context}"
@@ -134,7 +134,7 @@ fn blocking_moves_a_contact_between_the_two_lists() {
             value("ordinary-after-unblock"),
             value("blocked-after-unblock")
         ),
-        ("10,11,".to_string(), String::new()),
+        ("10,11,".to_owned(), String::new()),
         "unblocking did not put the contact back. {context}"
     );
     // Each way said once, on list call made on.

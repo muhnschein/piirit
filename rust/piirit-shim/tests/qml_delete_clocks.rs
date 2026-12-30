@@ -5,8 +5,7 @@
 //! Each id has own deadline; timer armed for soonest. Pinned: asked a second apart, first gone
 //! while second still waits -- shape a shared countdown can't produce.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -111,24 +110,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_delete_goes_when_its_own_wait_is_up() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -139,14 +135,14 @@ fn a_delete_goes_when_its_own_wait_is_up() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // 1.5 s: a delete a second after another lands between the two deadlines.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -159,13 +155,13 @@ fn a_delete_goes_when_its_own_wait_is_up() {
     });
 
     // First, due at 3.5 s.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("ask-first", call!("deleteRow", 1));
         record!("waiting-after-first", call!("stillWaiting"));
     });
 
     // Second, 1 s later, due at 4.5 s. Must not touch first's deadline.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("nothing-sent-yet", call!("sentSoFar"));
         record!("ask-second", call!("deleteRow", 2));
         record!("waiting-after-second", call!("stillWaiting"));
@@ -173,20 +169,21 @@ fn a_delete_goes_when_its_own_wait_is_up() {
 
     // Between deadlines: first gone, second not. Shared countdown restarted on second ask would
     // send neither yet, both at 4.5 s.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("between", call!("sentSoFar"));
         record!("waiting-between", call!("stillWaiting"));
     });
 
     // Past second deadline: both.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("after-both", call!("sentSoFar"));
         record!("waiting-after-both", call!("stillWaiting"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -200,7 +197,7 @@ fn a_delete_goes_when_its_own_wait_is_up() {
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
     assert_eq!(
         (value("ask-first"), value("ask-second")),
-        ("ok".to_string(), "ok".to_string()),
+        ("ok".to_owned(), "ok".to_owned()),
         "a delete did not reach the row's menu. {context}"
     );
 

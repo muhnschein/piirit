@@ -1,8 +1,7 @@
 //! Page keeps its place under another page (#113): Silica hides it, value buttons lose their
 //! height, column shrinks and flickable would go to the top. Height told to it stays.
 
-// Qt harness: see qml_header.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -37,20 +36,17 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_covered_page_keeps_its_height_and_place() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -59,31 +55,31 @@ fn a_covered_page_keeps_its_height_and_place() {
                 .unwrap_or_default()
         }};
     }
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     let mut plan = common::Plan::default();
-    plan.after(0, move || unsafe {
-        let steps = &mut *steps_ptr;
+    plan.after(0, move || {
         let page = QString::from(common::component_url("PageColumn.qml"));
-        steps.push(("load", call!("load", page)));
-        steps.push(("filled before shown", call!("rows", 1000)));
-        steps.push(("shown", call!("show", true)));
-        steps.push(("rows added", call!("rows", 1200)));
-        steps.push(("scrolled", call!("scroll", 700)));
+        steps_handle.push(("load", call!("load", page)));
+        steps_handle.push(("filled before shown", call!("rows", 1000)));
+        steps_handle.push(("shown", call!("show", true)));
+        steps_handle.push(("rows added", call!("rows", 1200)));
+        steps_handle.push(("scrolled", call!("scroll", 700)));
         call!("show", false);
-        steps.push(("covered", call!("rows", 300)));
+        steps_handle.push(("covered", call!("rows", 300)));
         // Dark screen lays nothing out: rows still without height.
-        steps.push(("shown, not laid out", call!("show", true)));
-        steps.push(("back", call!("rows", 1200)));
+        steps_handle.push(("shown, not laid out", call!("show", true)));
+        steps_handle.push(("back", call!("rows", 1200)));
         // Row gone meanwhile.
         call!("show", false);
         call!("rows", 300);
         call!("show", true);
-        steps.push(("shorter meanwhile", call!("rows", 900)));
-        (*engine_ptr).quit();
+        steps_handle.push(("shorter meanwhile", call!("rows", 900)));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let seen: Vec<(&str, &str)> = steps
         .iter()

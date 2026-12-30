@@ -4,8 +4,7 @@
 //! job waits while the model is missing, switching off hides rows, drops the queue and deletes
 //! the model.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -133,41 +132,37 @@ fn transcripts_follow_messages_profiles_settings_and_power() {
         store.put(&row(7, 13, "gone profile")).expect("row");
     }
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        std::env::set_var("PIIRIT_FAKE_MSG_DELETED", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
-        // Model on phone already at this size; refetch (after off) goes nowhere.
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    std::env::set_var("PIIRIT_FAKE_MSG_DELETED", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
+    // Model on phone already at this size; refetch (after off) goes nowhere.
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     core_box
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let log: Log = Rc::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let report = move || unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method("report".into(), &[]))
+    let report = move || {
+        QString::from_qvariant(engine_handle.invoke_method("report".into(), &[]))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
     // Field of report: 0 model, 1 first, 2 twin, 3 other, 4 counted.
     let field = move |index: usize| {
@@ -179,13 +174,13 @@ fn transcripts_follow_messages_profiles_settings_and_power() {
     };
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     // Each step: wait for `ready`, log report and rows under `label`, then `next` action.
     let mut step = |label: &'static str, ready: Box<dyn Fn() -> bool>, next: &'static str| {
-        let (log, file) = (log.clone(), file.clone());
+        let (log, file) = (Rc::clone(&log), file.clone());
         plan.until(1, 30, move |last| {
             if !ready() && !last {
                 return false;
@@ -193,7 +188,7 @@ fn transcripts_follow_messages_profiles_settings_and_power() {
             log.borrow_mut().push((label, report()));
             log.borrow_mut().push((label, rows(&file)));
             if next == "quit" {
-                unsafe { (*engine_ptr).quit() };
+                engine_handle.quit();
             } else {
                 act(next);
             }

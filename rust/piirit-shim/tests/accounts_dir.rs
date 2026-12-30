@@ -3,8 +3,7 @@
 //! Sailjail grants `~/.local/share/<Org>/<App>` only. App was Postivene; old
 //! `postivene/postivene/accounts` is outside. Never overwrites new profile.
 
-// `set_var`: unsafe from edition 2024 only.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::fs;
 use std::path::Path;
@@ -22,11 +21,8 @@ fn a_profile_from_the_old_name_is_adopted_but_never_overwrites_one() {
     fs::remove_dir_all(&root).ok();
     let data = root.join("share");
 
-    // SAFETY: single-threaded test binary.
-    unsafe {
-        std::env::remove_var("PIIRIT_ACCOUNTS_DIR");
-        std::env::set_var("XDG_DATA_HOME", &data);
-    }
+    std::env::remove_var("PIIRIT_ACCOUNTS_DIR");
+    std::env::set_var("XDG_DATA_HOME", &data);
 
     // Old-name build profile.
     let legacy = data.join("postivene/postivene/accounts");

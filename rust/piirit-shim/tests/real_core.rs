@@ -6,15 +6,7 @@
 //!
 //! Gated on `DELTACHAT_RPC_SERVER`.
 
-// Qt harness: `unsafe` `set_var` pre-Qt (`unused_unsafe`: edition 2024 only);
-// `borrow_as_ptr`.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::print_stderr
-)]
+#![allow(clippy::expect_used, clippy::print_stderr)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -73,17 +65,14 @@ fn the_real_core_accepts_the_shapes_we_send() {
     std::fs::remove_dir_all(&temp).ok();
     std::fs::create_dir_all(&temp).expect("create temp accounts dir");
 
-    // SAFETY: single-threaded; both set before Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", &temp);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", &temp);
 
     // Second-device offer is its own object, not a core method; QML makes one.
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     // Errors reported; plus how core classified a `dcaccount:` payload.
@@ -179,20 +168,14 @@ fn the_real_core_accepts_the_shapes_we_send() {
     // failed has no key to back up; delivery failure, not params. Real provider's
     // behavior is fake core's (`qml_second_device.rs`); this checks what real core
     // makes of the call.
-    let offer_ptr = std::ptr::addr_of_mut!(engine);
+    let offer_handle = engine.handle();
     plan.after(2, move || {
-        // SAFETY: see tests/smoke.rs.
-        unsafe {
-            (*offer_ptr).invoke_method("offerToASecondDevice".into(), &[]);
-        }
+        offer_handle.invoke_method("offerToASecondDevice".into(), &[]);
     });
 
-    let engine_ptr: *const QmlEngine = &engine;
+    let engine_handle = engine.handle();
     plan.after(5, move || {
-        // SAFETY: see tests/smoke.rs.
-        unsafe {
-            (*engine_ptr).quit();
-        }
+        engine_handle.quit();
     });
 
     plan.run();
@@ -202,9 +185,9 @@ fn the_real_core_accepts_the_shapes_we_send() {
         .map(|value| value.to_string())
         .unwrap_or_default();
     let mut parts = report.splitn(3, '#');
-    let created = parts.next().unwrap_or_default().to_string();
-    let qr_kind = parts.next().unwrap_or_default().to_string();
-    let errors = parts.next().unwrap_or_default().to_string();
+    let created = parts.next().unwrap_or_default().to_owned();
+    let qr_kind = parts.next().unwrap_or_default().to_owned();
+    let errors = parts.next().unwrap_or_default().to_owned();
 
     assert_eq!(
         created, "0",

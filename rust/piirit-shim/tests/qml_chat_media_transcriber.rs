@@ -3,8 +3,9 @@
 //! without one. Engine stubbed: runs end failed, which counts as an outcome.
 //! Page's other cases, with a stand-in: `qml_chat_media_transcribe.rs`.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -70,21 +71,18 @@ fn the_pulley_follows_the_apps_transcriber() {
     std::fs::create_dir_all(&speech).expect("create speech dir");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
     std::fs::write(speech.join("ggml-small-q5_1.bin"), [0_u8; 16]).expect("place model");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
-        std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
-        std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_SPEECH_LIBS", temp.join("no-libs"));
+    std::env::set_var("PIIRIT_SPEECH_MODEL_URL", "http://127.0.0.1:9/none.bin");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_SHA256", "00");
+    std::env::set_var("PIIRIT_SPEECH_MODEL_BYTES", "16");
 
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -95,20 +93,19 @@ fn the_pulley_follows_the_apps_transcriber() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
-    // SAFETY for every block: run inside `exec()`; `engine` outlives it.
-    let call = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[])).unwrap_or_default()
+    let call = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[])).unwrap_or_default()
     };
-    let act = move |what: &str| unsafe {
-        (*engine_ptr).invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
+    let act = move |what: &str| {
+        engine_handle.invoke_method("act".into(), &[QString::from(what).to_qvariant()]);
     };
 
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let page = QString::from(common::page_url("ChatMediaPage.qml"));
-        (*engine_ptr).invoke_method("load".into(), &[page.into()]);
+        engine_handle.invoke_method("load".into(), &[page.into()]);
     });
     // Each step: wait for `wanted`, record report under `label`, then `next` action.
     let expected = [
@@ -125,7 +122,7 @@ fn the_pulley_follows_the_apps_transcriber() {
         ("tapped and ended", "failed|hidden".to_owned(), "quit"),
     ];
     for (label, wanted, next) in expected.clone() {
-        let s = steps.clone();
+        let s = Rc::clone(&steps);
         plan.until(1, 20, move |last| {
             let now = call("report").to_string();
             if now != wanted && !last {
@@ -139,14 +136,14 @@ fn the_pulley_follows_the_apps_transcriber() {
         });
     }
     // Once queued, once its outcome is stored.
-    let s = steps.clone();
+    let s = Rc::clone(&steps);
     plan.until(1, 20, move |last| {
         let told = call("told");
         if told.to_string() != "2" && !last {
             return false;
         }
         common::record(&s, "told", told);
-        unsafe { (*engine_ptr).quit() };
+        engine_handle.quit();
         true
     });
     plan.run();

@@ -2,8 +2,7 @@
 //!
 //! Two instances at once: old shared model reset the first on second open.
 
-// Qt harness allows: unsafe `env::set_var`, borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -61,21 +60,18 @@ fn each_chat_has_its_own_model_and_loads_in_one_batch() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Event delayed so send's reply lands first: row already held, refresh fetches nothing.
-        // Undelayed, order raced and flipped on loaded CI. Other order's tests: chat_send_race.rs,
-        // chat_sync_race.rs.
-        std::env::set_var("PIIRIT_FAKE_EVENT_DELAY_MS", "1500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Event delayed so send's reply lands first: row already held, refresh fetches nothing.
+    // Undelayed, order raced and flipped on loaded CI. Other order's tests: chat_send_race.rs,
+    // chat_sync_race.rs.
+    std::env::set_var("PIIRIT_FAKE_EVENT_DELAY_MS", "1500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -83,21 +79,21 @@ fn each_chat_has_its_own_model_and_loads_in_one_batch() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut counts_after_load = String::new();
-    let counts_ptr: *mut String = std::ptr::addr_of_mut!(counts_after_load);
+    let engine_handle = engine.handle();
+    let counts_after_load = common::Shared::cell(String::new());
+    let counts_handle = counts_after_load.handle();
 
     let mut plan = common::Plan::default();
 
     // Models load once QML sets ids: load probe a tick after core is up.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    let mut counts_after_send = String::new();
-    let sent_ptr: *mut String = std::ptr::addr_of_mut!(counts_after_send);
-    let mut ever_sent = String::new();
-    let ever_ptr: *mut String = std::ptr::addr_of_mut!(ever_sent);
+    let counts_after_send = common::Shared::cell(String::new());
+    let sent_handle = counts_after_send.handle();
+    let ever_sent = common::Shared::cell(String::new());
+    let ever_handle = ever_sent.handle();
     // Event (delayed past send's reply) reached model: it asked for the id list after the send.
     let asked = journal.clone();
     plan.until(1, 30, move |_| {
@@ -106,20 +102,23 @@ fn each_chat_has_its_own_model_and_loads_in_one_batch() {
             .skip_while(|name| *name != "misc_send_msg")
             .any(|name| name == "get_message_list_items")
     });
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let read = |name: &str| {
-            QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[]))
+            QString::from_qvariant(engine_handle.invoke_method(name.into(), &[]))
                 .map(|text| text.to_string())
                 .unwrap_or_default()
         };
-        *counts_ptr = read("countsBeforeSend");
-        *sent_ptr = read("counts");
-        *ever_ptr = read("sentYet");
-        (*engine_ptr).quit();
+        counts_handle.set(read("countsBeforeSend"));
+        sent_handle.set(read("counts"));
+        ever_handle.set(read("sentYet"));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let ever_sent = ever_sent.take();
+    let counts_after_send = counts_after_send.take();
+    let counts_after_load = counts_after_load.take();
 
     // Send never happened: rest would show as count mismatch, not cause.
     assert_eq!(

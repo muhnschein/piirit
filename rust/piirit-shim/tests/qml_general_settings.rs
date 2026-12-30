@@ -7,8 +7,7 @@
 //! core here isn't started, so pinned: nothing written, page said why. Full flow, dialog included:
 //! `qml_auto_delete_flow.rs`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -165,17 +164,14 @@ fn probe_qml() -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn the_settings_page_writes_what_the_app_reads() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     // Quick actions look chat up via shim types.
     piirit_shim::register_qml_types();
 
     // Deletion-size question: unstarted core answers not there.
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -185,13 +181,13 @@ fn the_settings_page_writes_what_the_app_reads() {
     let stack = engine.invoke_method("stackObject".into(), &[]);
     engine.set_property("pageStack".into(), stack);
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -207,13 +203,13 @@ fn the_settings_page_writes_what_the_app_reads() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Keys under app's own path.
         record!(
             "app-markdown-key",
@@ -636,13 +632,14 @@ fn the_settings_page_writes_what_the_app_reads() {
         record!("deletion-follows", get!("deletionCombo", "currentIndex"));
     });
     // Core refusal arrives a turn later.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("deletion-error", get!("errorBanner", "text"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

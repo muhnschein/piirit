@@ -2,14 +2,7 @@
 //! came during another or while ringing is off (#574); "Call back" waits for core (#575); goes
 //! once chat is before reader or call returned (#576); says no more than messages' do (#577).
 
-// Qt harness: see qml_quick_actions_window.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -158,14 +151,11 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
     let tree = common::qml_tree_without_enter_key();
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let script = temp.join("script");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        std::env::set_var("PIIRIT_FAKE_REQUESTS", "3");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    std::env::set_var("PIIRIT_FAKE_REQUESTS", "3");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let keep = std::rc::Rc::clone(&seen);
     let steps = steps.to_vec();
@@ -209,7 +199,7 @@ fn window(tree: &std::path::Path, server: &str, steps: impl FnOnce(&mut common::
     common::register_cover_enum();
     common::register_dbus_enum();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     // Window starts core with it, as on the phone.
@@ -217,11 +207,10 @@ fn window(tree: &std::path::Path, server: &str, steps: impl FnOnce(&mut common::
     let components = tree.join("components").display().to_string();
     let probe = PROBE_QML.replace("__COMPONENTS__", &components);
     engine.load_data(probe.as_str().into());
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     // One window per process, asked for as long as test runs.
     let ask: Ask = Box::leak(Box::new(move |name: &str, args: &[QVariant]| {
-        // SAFETY: runs only inside `exec()` on this thread; engine outlives it.
-        let answer = unsafe { (*engine_ptr).invoke_method(name.into(), args) };
+        let answer = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(answer)
             .unwrap_or_default()
             .to_string()
@@ -232,8 +221,7 @@ fn window(tree: &std::path::Path, server: &str, steps: impl FnOnce(&mut common::
         assert_eq!(ask("load", &[QString::from(root.as_str()).into()]), "ok");
     });
     steps(&mut plan, ask);
-    // SAFETY: as above.
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
 }
@@ -432,7 +420,7 @@ fn no_details_leaves_a_swiped_away_one_down() {
     assert_eq!(
         seen,
         [
-            "2: chat 2/📞 Missed call".to_string(),
+            "2: chat 2/📞 Missed call".to_owned(),
             format!("2{NOTED}/ quiet")
         ]
     );
@@ -477,7 +465,7 @@ fn a_missed_call_says_no_more_than_messages_may() {
     assert_eq!(
         seen,
         [
-            "1: chat 1/📞 Missed call".to_string(),
+            "1: chat 1/📞 Missed call".to_owned(),
             format!("1{NOTED}/ quiet"),
             format!("1{NOTED}/ quiet | 2{NOTED}/"),
             String::new(),
@@ -491,11 +479,8 @@ fn call_back_places_the_call_when_the_tap_started_the_app() {
     let temp = common::temp_tree("missed-call-back");
     let tree = common::qml_tree_without_enter_key();
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     let seen = std::rc::Rc::new(std::cell::RefCell::new((String::new(), String::new())));
     let keep = std::rc::Rc::clone(&seen);
     // No core till the tap, however fast this machine starts one.

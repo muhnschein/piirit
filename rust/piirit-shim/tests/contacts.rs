@@ -3,8 +3,7 @@
 //!
 //! Calls had no caller before: app never created chats.
 
-// Qt harness: unsafe set_var pre-Qt; borrow_as_ptr.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -77,17 +76,14 @@ fn a_chat_can_be_started_three_ways() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -95,34 +91,38 @@ fn a_chat_can_be_started_three_ways() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut listed = String::new();
-    let listed_ptr: *mut String = std::ptr::addr_of_mut!(listed);
-    let mut report = String::new();
-    let report_ptr: *mut String = std::ptr::addr_of_mut!(report);
+    let engine_handle = engine.handle();
+    let listed = common::Shared::cell(String::new());
+    let listed_handle = listed.handle();
+    let report = common::Shared::cell(String::new());
+    let report_handle = report.handle();
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: these fire only while `exec()` runs on this
-    // thread, and `engine` outlives it.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
-    plan.after(5, move || unsafe {
-        let value = (*engine_ptr).invoke_method("names".into(), &[]);
-        *listed_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        let value = (*engine_ptr).invoke_method("report".into(), &[]);
-        *report_ptr = QString::from_qvariant(value)
-            .map(|text| text.to_string())
-            .unwrap_or_default();
-        (*engine_ptr).quit();
+    plan.after(5, move || {
+        let value = engine_handle.invoke_method("names".into(), &[]);
+        listed_handle.set(
+            QString::from_qvariant(value)
+                .map(|text| text.to_string())
+                .unwrap_or_default(),
+        );
+        let value = engine_handle.invoke_method("report".into(), &[]);
+        report_handle.set(
+            QString::from_qvariant(value)
+                .map(|text| text.to_string())
+                .unwrap_or_default(),
+        );
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let report = report.take();
+    let listed = listed.take();
 
     assert_routes(&common::calls(&journal), &listed, &report);
 }

@@ -2,8 +2,7 @@
 //! showing it. Opening on newest then seeking would flash today's messages before yanking
 //! reader up. Reaching chat start is `qml_paging`'s.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -113,18 +112,15 @@ fn a_search_result_is_on_the_page_the_moment_it_is_built() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-        std::env::set_var("PIIRIT_FAKE_WORDY", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
+    std::env::set_var("PIIRIT_FAKE_WORDY", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -136,13 +132,13 @@ fn a_search_result_is_on_the_page_the_moment_it_is_built() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -154,15 +150,15 @@ fn a_search_result_is_on_the_page_the_moment_it_is_built() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "prefetch",
             call!("prefetchAt", 1, i32::try_from(FOUND).unwrap_or(0)),
         ));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("prefetched", call!("prefetched")));
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push(("prefetched", call!("prefetched")));
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -174,21 +170,22 @@ fn a_search_result_is_on_the_page_the_moment_it_is_built() {
         ));
         // Same callback as load: what's here was put by page building itself, no turn for a
         // transition or a visible jump.
-        (*steps_ptr).push(("rows-while-arriving", call!("rowCount")));
-        (*steps_ptr).push(("settle", call!("settle")));
+        steps_handle.push(("rows-while-arriving", call!("rowCount")));
+        steps_handle.push(("settle", call!("settle")));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("landed", call!("middleId")));
+    plan.after(2, move || {
+        steps_handle.push(("landed", call!("middleId")));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Rows settle late; keep reader on the message.
-        (*steps_ptr).push(("relayout", call!("relayout")));
-        (*steps_ptr).push(("landed-after", call!("middleId")));
-        (*engine_ptr).quit();
+        steps_handle.push(("relayout", call!("relayout")));
+        steps_handle.push(("landed-after", call!("middleId")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

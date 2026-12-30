@@ -2,8 +2,7 @@
 //! second-device offer, takeover from a device or a file. Cap shortened to [`CAP`] for this
 //! process; fake core holds each call on `PIIRIT_FAKE_SLOW_GATE` till test waited past it.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::time::Duration;
 
@@ -79,22 +78,19 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
     let gate = temp.join("slow-gate");
     std::fs::write(&gate, "").expect("write the gate file");
 
-    // SAFETY: single-threaded; set before Qt init and server spawn.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-        // Device turns up at once, has profile once gate goes.
-        std::env::set_var("PIIRIT_FAKE_TAKEN", "2");
-        std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
+    // Device turns up at once, has profile once gate goes.
+    std::env::set_var("PIIRIT_FAKE_TAKEN", "2");
+    std::env::set_var("PIIRIT_FAKE_SLOW_GATE", &gate);
     deltachat_jsonrpc::set_call_timeout(CAP);
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
     core_box
@@ -103,13 +99,13 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
     let core_ptr: QPointer<DeltaChatCore> = QPointer::from(core_box.pinned().borrow());
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut offer_shows = String::new();
-    let offer_shows_ptr: *mut String = std::ptr::addr_of_mut!(offer_shows);
+    let engine_handle = engine.handle();
+    let offer_shows = common::Shared::cell(String::new());
+    let offer_shows_handle = offer_shows.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -123,7 +119,7 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
 
     let write_to = QString::from(folder.to_string_lossy().into_owned());
     let device = core_ptr.clone();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("write", write_to);
         call!("offer");
         if let Some(this) = device.as_pinned() {
@@ -143,12 +139,12 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
 
     // Code still up past cap: offer alive.
     let first_gate = gate.clone();
-    plan.after_busy(PAST_CAP, move || unsafe {
-        *offer_shows_ptr = call!("offerShows");
+    plan.after_busy(PAST_CAP, move || {
+        offer_shows_handle.set(call!("offerShows"));
         std::fs::remove_file(&first_gate).ok();
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         (call!("get", QString::from("wrote")) != ""
             && call!("get", QString::from("takenCount")) != "0"
             && call!("get", QString::from("restored")) != "0")
@@ -178,16 +174,17 @@ fn backup_offer_and_takeover_outlast_the_call_cap() {
         std::fs::remove_file(&last_gate).ok();
     });
 
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         call!("get", QString::from("restored")) == "2" || last
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let offer_shows = offer_shows.take();
 
     let summary = QString::from_qvariant(engine.invoke_method("summary".into(), &[]))
         .map(|value| value.to_string())

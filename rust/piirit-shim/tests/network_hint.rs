@@ -10,8 +10,7 @@
 //! notification arrives. Component's reading of connman: `qml_network_watch`; here: it reaches
 //! core.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -71,18 +70,15 @@ fn the_core_is_asked_to_reconnect_when_the_app_comes_back_to_the_front() {
     // `EnterKey` has no stub; window reaches pages using it.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -95,12 +91,12 @@ fn the_core_is_asked_to_reconnect_when_the_app_comes_back_to_the_front() {
     );
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let window = format!("file://{}", tree.join("piirit.qml").display());
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -112,49 +108,58 @@ fn the_core_is_asked_to_reconnect_when_the_app_comes_back_to_the_front() {
 
     let mut plan = common::Plan::default();
 
-    let mut loaded = String::new();
-    let loaded_ptr: *mut String = std::ptr::addr_of_mut!(loaded);
-    plan.after(1, move || unsafe {
-        *loaded_ptr = call!("loadWindow", QString::from(window.clone()));
+    let loaded = common::Shared::cell(String::new());
+    let loaded_handle = loaded.handle();
+    plan.after(1, move || {
+        loaded_handle.set(call!("loadWindow", QString::from(window)));
     });
 
     // Switched away, core up: nothing asked.
-    let mut status = String::new();
-    let status_ptr: *mut String = std::ptr::addr_of_mut!(status);
-    let mut while_away = 0usize;
-    let away_ptr: *mut usize = std::ptr::addr_of_mut!(while_away);
+    let status = common::Shared::cell(String::new());
+    let status_handle = status.handle();
+    let while_away = common::Shared::cell(0usize);
+    let away_handle = while_away.handle();
     let away_journal = journal.clone();
-    let mut reached = String::new();
-    let reached_ptr: *mut String = std::ptr::addr_of_mut!(reached);
-    plan.after(3, move || unsafe {
-        *status_ptr = call!("coreStatus");
+    let reached = common::Shared::cell(String::new());
+    let reached_handle = reached.handle();
+    plan.after(3, move || {
+        status_handle.set(call!("coreStatus"));
         call!("away");
-        *away_ptr = common::methods(&away_journal)
-            .into_iter()
-            .filter(|method| method == "maybe_network")
-            .count();
+        away_handle.set(
+            common::methods(&away_journal)
+                .into_iter()
+                .filter(|method| method == "maybe_network")
+                .count(),
+        );
         // Off screen; phone changes network under app.
-        *reached_ptr = call!("connman", QString::from("online"));
+        reached_handle.set(call!("connman", QString::from("online")));
     });
 
     // Watch waits for more announcements (`NetworkWatch.settleMs`); read after that wait.
-    let mut while_off_screen = 0usize;
-    let off_screen_ptr: *mut usize = std::ptr::addr_of_mut!(while_off_screen);
+    let while_off_screen = common::Shared::cell(0usize);
+    let off_screen_handle = while_off_screen.handle();
     let off_screen_journal = journal.clone();
-    plan.after(3, move || unsafe {
-        *off_screen_ptr = common::methods(&off_screen_journal)
-            .into_iter()
-            .filter(|method| method == "maybe_network")
-            .count();
+    plan.after(3, move || {
+        off_screen_handle.set(
+            common::methods(&off_screen_journal)
+                .into_iter()
+                .filter(|method| method == "maybe_network")
+                .count(),
+        );
         call!("back");
     });
 
-    plan.after(2, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(2, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let while_off_screen = while_off_screen.take();
+    let reached = reached.take();
+    let while_away = while_away.take();
+    let status = status.take();
+    let loaded = loaded.take();
 
     assert_eq!(loaded, "ok", "the window did not load");
     assert_eq!(

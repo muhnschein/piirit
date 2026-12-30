@@ -1,8 +1,9 @@
 //! What the phone knows of a sound reaches app's rows: window's player has it, a deleted message
 //! ends its sound, Audio page marks received voice messages not played yet.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -50,18 +51,15 @@ fn answers(
     wanted: &[(&'static str, &'static str)],
 ) -> Vec<String> {
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(temp));
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(temp));
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     common::register_dbus_enum();
     let core = QObjectBox::new(DeltaChatCore::default());
     let stack = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(&*common::stubs_dir().to_string_lossy()));
     engine.set_object_property("core".into(), core.pinned());
     engine.set_object_property("pageStack".into(), stack.pinned());
@@ -73,21 +71,20 @@ fn answers(
     if !server.is_empty() {
         core.pinned().borrow_mut().start(QString::from(server));
     }
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: runs inside `exec()`; `engine` outlives it.
-    let run = move |script: &str| unsafe {
-        let answer = (*engine_ptr).invoke_method("run".into(), &[QString::from(script).into()]);
+    let engine_handle = engine.handle();
+    let run = move |script: &str| {
+        let answer = engine_handle.invoke_method("run".into(), &[QString::from(script).into()]);
         QString::from_qvariant(answer)
             .unwrap_or_default()
             .to_string()
     };
-    let said: std::rc::Rc<std::cell::RefCell<Vec<String>>> = std::rc::Rc::default();
+    let said: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         run(&first);
     });
     for (script, wanted) in wanted.iter().copied() {
-        let said = said.clone();
+        let said = Rc::clone(&said);
         plan.poll(std::time::Duration::from_millis(100), 200, move |last| {
             let now = run(script);
             let done = now == wanted;
@@ -97,7 +94,7 @@ fn answers(
             done
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let said = said.borrow().clone();

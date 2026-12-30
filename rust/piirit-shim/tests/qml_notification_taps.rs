@@ -4,8 +4,7 @@
 //!
 //! Page stack is a stand-in destroying popped pages, as Silica does.
 
-// Qt harness: see qml_capture_cleanup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -109,15 +108,12 @@ fn play(name: &str, middle: &str, photo: Option<&'static str>, steps: Vec<Step>)
     let captures = temp.join("cache/piirit/piirit/captures");
     std::fs::create_dir_all(&captures).expect("create the captures directory");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -127,10 +123,9 @@ fn play(name: &str, middle: &str, photo: Option<&'static str>, steps: Vec<Step>)
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: steps fire inside `exec()`; engine outlives it.
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), args))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
@@ -168,7 +163,7 @@ fn play(name: &str, middle: &str, photo: Option<&'static str>, steps: Vec<Step>)
                 .push(call("moves", &[]) + &call("up", &[]) + lost);
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     moves.take()

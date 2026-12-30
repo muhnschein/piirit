@@ -5,8 +5,7 @@
 //! media quality strip is handed; strip time says nothing of it.
 //! Strip binds only to recorder properties Qt can follow (no `non-NOTIFYable` warning).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::sync::Mutex;
 
@@ -69,27 +68,24 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_machine_that_cannot_record_is_told_so_and_records_nothing() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     install_message_handler(Some(keep_message));
     piirit_shim::register_qml_types();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -101,29 +97,30 @@ fn a_machine_that_cannot_record_is_told_so_and_records_nothing() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!("load", QString::from(common::component_url("VoiceBar.qml"))),
         ));
-        (*steps_ptr).push(("available", call!("get", QString::from("available"))));
-        (*steps_ptr).push(("extension", call!("extension")));
-        (*steps_ptr).push(("hidden", call!("get", QString::from("visible"))));
-        (*steps_ptr).push(("height", call!("get", QString::from("height"))));
-        (*steps_ptr).push(("start", call!("start")));
-        (*steps_ptr).push(("limit-unknown", call!("limit", 0.0_f64, 0_i32)));
+        steps_handle.push(("available", call!("get", QString::from("available"))));
+        steps_handle.push(("extension", call!("extension")));
+        steps_handle.push(("hidden", call!("get", QString::from("visible"))));
+        steps_handle.push(("height", call!("get", QString::from("height"))));
+        steps_handle.push(("start", call!("start")));
+        steps_handle.push(("limit-unknown", call!("limit", 0.0_f64, 0_i32)));
         // Core recommends (30 - 1) MiB * 3/4, at both bit rates.
-        (*steps_ptr).push(("limit-balanced", call!("limit", 22_806_528.0_f64, 0_i32)));
-        (*steps_ptr).push(("limit-less-data", call!("limit", 22_806_528.0_f64, 1_i32)));
-        (*steps_ptr).push(("time", call!("timeText")));
+        steps_handle.push(("limit-balanced", call!("limit", 22_806_528.0_f64, 0_i32)));
+        steps_handle.push(("limit-less-data", call!("limit", 22_806_528.0_f64, 1_i32)));
+        steps_handle.push(("time", call!("timeText")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("heard", call!("heardText")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("heard", call!("heardText")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

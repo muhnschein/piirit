@@ -12,9 +12,12 @@
 
 pub mod http;
 pub mod probe;
+pub mod shared;
 
 #[allow(unused_imports)]
 pub(crate) use probe::{call, Probe, Qml};
+#[allow(unused_imports)]
+pub use shared::{engine, CellHandle, Engine, Handle, Shared};
 
 use std::cell::RefCell;
 use std::ffi::CString;
@@ -98,7 +101,7 @@ pub fn calls(journal: &Path) -> Vec<(String, Value)> {
                 call.get("method")
                     .and_then(Value::as_str)
                     .unwrap_or_default()
-                    .to_string(),
+                    .to_owned(),
                 call.get("params").cloned().unwrap_or(Value::Null),
             )
         })
@@ -343,7 +346,7 @@ pub type Steps = Rc<RefCell<Vec<(String, String)>>>;
 pub fn record(steps: &Steps, label: &str, value: QString) {
     steps
         .borrow_mut()
-        .push((label.to_string(), value.to_string()));
+        .push((label.to_owned(), value.to_string()));
 }
 
 /// What one labelled step recorded, or stand-in if it never ran.

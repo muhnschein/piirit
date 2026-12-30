@@ -9,8 +9,7 @@
 //! Picture and video: no menu offers; their page's pull-down already has Open and Save. Picture
 //! Qt can't decode is a file: both offered (issue #557). Voice: Save, no Open; plays in its row.
 
-// Qt harness: see qml_reactions.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -233,10 +232,7 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     // Drawable picture; the rest needs no file.
     let files = common::temp_tree("attachment-menu");
@@ -247,7 +243,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     .expect("write the picture");
     let files = files.display().to_string();
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -255,13 +251,13 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         PROBE_QML.replace("/tmp/piirit-menu", &files).as_str(),
     ));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -272,13 +268,13 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -288,7 +284,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("file-open", call!("offered", 0, QString::from("openItem")));
         record!("file-save", call!("offered", 0, QString::from("saveItem")));
         record!("open-label", call!("labelOf", 0, QString::from("openItem")));
@@ -309,7 +305,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         record!("apps-on", call!("setApps", true));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Apps on: still keepable, no Open; tap on row runs it.
         record!(
             "xdc-open-on",
@@ -339,11 +335,12 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
         );
         record!("broken-pick", call!("pick", 7, QString::from("openItem")));
         record!("raised", call!("raisedSignal"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -368,7 +365,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     );
     assert_eq!(
         (value("open-label"), value("save-label")),
-        ("Open".to_string(), "Save".to_string()),
+        ("Open".to_owned(), "Save".to_owned()),
         "the two offers do not say what they do. {context}"
     );
     assert_eq!(
@@ -386,7 +383,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
 
     assert_eq!(
         (value("xdc-open-off"), value("xdc-save-off")),
-        ("true".to_string(), "true".to_string()),
+        ("true".to_owned(), "true".to_owned()),
         "with apps off a .xdc is not offered as the file it is, so there \
          is nothing the reader can do with one at all. {context}"
     );
@@ -407,13 +404,13 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
 
     assert_eq!(
         (value("picture-open"), value("picture-save")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a picture's menu offers Open or Save, which the page a tap opens \
          already carries on its pull-down. {context}"
     );
     assert_eq!(
         (value("video-open"), value("video-save")),
-        ("false".to_string(), "false".to_string()),
+        ("false".to_owned(), "false".to_owned()),
         "a video's menu offers Open or Save, which the page a tap opens \
          already carries on its pull-down. {context}"
     );
@@ -421,7 +418,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     // #297: Open handed voice message to other app, which failed.
     assert_eq!(
         (value("voice-open"), value("voice-save")),
-        ("false".to_string(), "true".to_string()),
+        ("false".to_owned(), "true".to_owned()),
         "a voice message's menu offers Open, though it plays in its row, or no \
          longer offers Save. {context}"
     );
@@ -433,7 +430,7 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
 
     assert_eq!(
         (value("broken-save"), value("broken-pick")),
-        ("true".to_string(), "ok".to_string()),
+        ("true".to_owned(), "ok".to_owned()),
         "a picture that cannot be drawn has no page of its own: only the menu can keep it. {context}"
     );
 

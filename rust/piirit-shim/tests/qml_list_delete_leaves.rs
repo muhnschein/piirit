@@ -1,8 +1,9 @@
 //! Delete in the chat list leaves a group first: deleted alone, the next message brings it back.
 //! Not left, or not known whether in it: not deleted, afterwards nobody could leave it.
 
-// Qt harness: see qml_mute_flow.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -57,16 +58,13 @@ fn deleting_a_group_from_the_list_leaves_it() {
     let journal = common::fresh_journal(&temp);
     let refuse = temp.join("refuse");
     std::fs::write(&refuse, r#""get_full_chat_by_id""#).expect("arm the refusal");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &refuse);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_FAKE_FAIL_ONCE", &refuse);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
@@ -76,17 +74,15 @@ fn deleting_a_group_from_the_list_leaves_it() {
         .pinned()
         .borrow_mut()
         .start(env!("CARGO_BIN_EXE_fake-core-server").into());
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: called only while `engine.exec()` runs below; engine outlives it.
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+    let core_handle = core_box.handle();
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), args))
             .unwrap_or_default()
             .to_string()
     };
     let mut plan = common::Plan::default();
-    // SAFETY: as `call`.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     plan.after(0, move || {
         call(
             "load",
@@ -98,9 +94,9 @@ fn deleting_a_group_from_the_list_leaves_it() {
     });
     // Look at the group refused, then leaving it: each countdown, then error. Third try goes
     // through.
-    let failures = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let failures = Rc::new(std::cell::RefCell::new(Vec::new()));
     for next in [Some(r#""leave_group""#), None] {
-        let (told, refuse) = (failures.clone(), refuse.clone());
+        let (told, refuse) = (Rc::clone(&failures), refuse.clone());
         plan.until(1, 30, move |last| {
             let failed = call("failure", &[]);
             if failed.is_empty() && !last {
@@ -115,8 +111,8 @@ fn deleting_a_group_from_the_list_leaves_it() {
         });
     }
     let calls = journal.clone();
-    let words = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-    let said = words.clone();
+    let words = Rc::new(std::cell::RefCell::new(String::new()));
+    let said = Rc::clone(&words);
     // Silica's countdown first.
     plan.until(1, 30, move |last| {
         let deleted = common::methods(&calls)
@@ -124,8 +120,7 @@ fn deleting_a_group_from_the_list_leaves_it() {
             .any(|name| name == "delete_chat");
         if deleted || last {
             *said.borrow_mut() = call("said", &[]);
-            // SAFETY: as `call`.
-            unsafe { (*engine_ptr).quit() };
+            engine_handle.quit();
         }
         deleted
     });

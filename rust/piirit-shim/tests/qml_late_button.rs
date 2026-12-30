@@ -1,8 +1,9 @@
 //! Chat with an unread message above ones already read: page offers the way up to it, until it was
 //! on screen.
 
-// Qt harness: see qml_saved_sender.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -62,19 +63,16 @@ fn the_page_leads_up_to_a_late_message_until_it_was_seen() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Window needs a renderer; no OpenGL here.
-        std::env::set_var("QT_QUICK_BACKEND", "software");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Messages 1 to 60: 2 is fresh, the rest read.
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "60");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Window needs a renderer; no OpenGL here.
+    std::env::set_var("QT_QUICK_BACKEND", "software");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Messages 1 to 60: 2 is fresh, the rest read.
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "60");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -84,21 +82,20 @@ fn the_page_leads_up_to_a_late_message_until_it_was_seen() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()` on this thread; engine outlives it.
-    let ask = move |name: &str| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), &[]))
+    let ask = move |name: &str| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), &[]))
             .unwrap_or_default()
             .to_string()
     };
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
+    plan.after(1, move || {
+        engine_handle.invoke_method("load".into(), &[QVariant::from(QString::from(url))]);
     });
     for (label, wait) in [("opened", "shown"), ("seen", "seen")] {
-        let recorded = steps.clone();
+        let recorded = Rc::clone(&steps);
         plan.until(1, 20, move |last| {
             let done = !ask(wait).is_empty();
             if done || last {
@@ -110,7 +107,7 @@ fn the_page_leads_up_to_a_late_message_until_it_was_seen() {
             done || last
         });
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let steps = steps.borrow();

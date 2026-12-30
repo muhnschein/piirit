@@ -5,8 +5,7 @@
 //! screenful per frame. Pinned: placeholder holds nothing, keeps height, takes tap silently,
 //! holds its message once message arrives.
 
-// Qt harness: see qml_delete_run.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -86,24 +85,21 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn a_placeholder_row_holds_no_message_until_it_has_one() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -114,13 +110,13 @@ fn a_placeholder_row_holds_no_message_until_it_has_one() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -129,19 +125,20 @@ fn a_placeholder_row_holds_no_message_until_it_has_one() {
             )
         );
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("before", call!("rowsNow"));
         record!("tap", call!("tapLast"));
         // Fourth message arrives.
         record!("arrive", call!("arrive", 3));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("after", call!("rowsNow"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -153,8 +150,8 @@ fn a_placeholder_row_holds_no_message_until_it_has_one() {
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
-    let before: Vec<String> = value("before").split(' ').map(str::to_string).collect();
-    let after: Vec<String> = value("after").split(' ').map(str::to_string).collect();
+    let before: Vec<String> = value("before").split(' ').map(str::to_owned).collect();
+    let after: Vec<String> = value("after").split(' ').map(str::to_owned).collect();
     assert_eq!(
         before.len(),
         6,

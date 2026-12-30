@@ -6,8 +6,7 @@
 //! once). Unknown kind: goes nowhere. Notification tap: window's adaptor hands chat to list.
 //! Bus name taken only once share target's objects are up (share sheet starts app, #373).
 
-// Qt harness: see qml_startup.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -168,18 +167,15 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
     // `EnterKey` has no stub; see common::qml_tree_without_enter_key.
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
     common::register_cover_enum();
     common::register_dbus_enum();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -193,13 +189,13 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         probe_qml(&tree.join("components")).as_str(),
     ));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -210,7 +206,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! set {
@@ -229,8 +225,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("room-for-two", call!("count", 2));
         record!("set-left", set!("left", "search", 0, 0));
         record!("set-right", set!("right", "chat", 2, 7));
@@ -238,7 +233,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         record!("call-wired", call!("callWired"));
     });
     // Share target loads in background; bus name waits for it.
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let claims = call!("busClaims");
         if claims.is_empty() && !last {
             return false;
@@ -246,8 +241,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         record!("bus-claims", claims);
         true
     });
-    // SAFETY: as above.
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         // Nothing to land on yet: phone still on way to profile.
         record!("no-list", call!("allowed"));
         record!("no-list-tap", call!("tap", QString::from("left")));
@@ -327,11 +321,12 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         // List going takes actions with it.
         record!("unland", call!("land", QString::from("false")));
         record!("unlisted", call!("allowed"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

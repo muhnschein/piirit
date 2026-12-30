@@ -2,8 +2,7 @@
 //! builds rows near screen only, rest as scrolled to. Built all at page-in (751 members: page slid
 //! in and out at 35 fps on phone).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -83,18 +82,15 @@ fn a_group_of_hundreds_builds_only_the_member_rows_on_screen() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CROWD", CROWD.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_CROWD", CROWD.to_string());
 
     piirit_shim::register_qml_types();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -105,54 +101,54 @@ fn a_group_of_hundreds_builds_only_the_member_rows_on_screen() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
+            let result = engine_handle.invoke_method($name.into(), &[$(QVariant::from($arg)),*]);
             QString::from_qvariant(result).map(|value| value.to_string()).unwrap_or_default()
         }};
     }
 
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let core_handle = core_box.handle();
     let mut plan = common::Plan::default();
-    // SAFETY for every block: fire only inside `exec()`; `engine`, `core_box`, `steps` outlive it.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
-    plan.after(0, move || unsafe {
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
+    plan.after(0, move || {
         let loaded = call!("load", QString::from(common::page_url("GroupPage.qml")));
-        (*steps_ptr).push(("load", loaded));
+        steps_handle.push(("load", loaded));
     });
     // Members in: count says all; three named.
     let expected = format!("{}", CROWD + 2);
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         let heading = call!("heading");
         if !heading.starts_with(&expected) && !last {
             return false;
         }
-        (*steps_ptr).push(("heading", heading));
-        (*steps_ptr).push(("rows-on-group", call!("rowsBuilt")));
-        (*steps_ptr).push(("names-on-group", call!("names")));
+        steps_handle.push(("heading", heading));
+        steps_handle.push(("rows-on-group", call!("rowsBuilt")));
+        steps_handle.push(("names-on-group", call!("names")));
         let loaded = call!(
             "loadMembers",
             QString::from(common::page_url("MembersPage.qml"))
         );
-        (*steps_ptr).push(("load-members", loaded));
+        steps_handle.push(("load-members", loaded));
         true
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("title", call!("title")));
-        (*steps_ptr).push(("built", call!("rowsBuilt")));
-        (*steps_ptr).push(("to-end", call!("toEnd")));
+    plan.after(1, move || {
+        steps_handle.push(("title", call!("title")));
+        steps_handle.push(("built", call!("rowsBuilt")));
+        steps_handle.push(("to-end", call!("toEnd")));
     });
     let last_row = format!("memberRow{}", 1000 + CROWD - 1);
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("last-row", call!("has", QString::from(last_row.as_str()))));
-        (*steps_ptr).push(("built-at-end", call!("rowsBuilt")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("last-row", call!("has", QString::from(last_row.as_str()))));
+        steps_handle.push(("built-at-end", call!("rowsBuilt")));
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let context = format!("steps: {steps:?}");
     let value = |label: &str| {
@@ -176,7 +172,7 @@ fn a_group_of_hundreds_builds_only_the_member_rows_on_screen() {
             names.ends_with(", …"),
             value("load-members")
         ),
-        ("0".to_string(), 3, true, "ok".to_string()),
+        ("0".to_owned(), 3, true, "ok".to_owned()),
         "the group page does not name just three members and say there are more. {context}"
     );
     let built: usize = value("built").parse().unwrap_or(usize::MAX);

@@ -2,8 +2,7 @@
 //! frame-script globals. Proves what script asks of engine and reports back; that Gecko's
 //! clear-data service reaches a frame script and empties the app's storage is phone-only.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -38,10 +37,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn each_deleted_apps_host_is_cleared_whole_and_reported_with_how_it_went() {
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let source = std::fs::read_to_string(root.join("qml/webxdc/sweep.js")).expect("read sweep.js");
     let mut engine = QmlEngine::new();

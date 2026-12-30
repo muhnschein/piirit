@@ -9,8 +9,7 @@
 //! (asks first), off again whenever an action is chosen; per side. Room for one: right
 //! action hidden and kept.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -231,18 +230,15 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         std::env::temp_dir().join(format!("piirit-qml-quick-settings-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Two profiles: an action's chat can be the other one's.
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Two profiles: an action's chat can be the other one's.
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -254,13 +250,13 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -281,14 +277,13 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY: callbacks run only inside `exec()` on this thread.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("clear", call!("clear"));
         record!(
             "load-settings",
@@ -473,7 +468,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         record!("unpicked-on", call!("onKind", QString::from("left")));
     });
 
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         call!("setActive", QString::from("true"));
         record!("asked", call!("stackLog"));
         record!("unpicked", call!("holds", QString::from("left")));
@@ -504,25 +499,25 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
     });
 
     // Chat by the name core has for it, in the choice; then it goes.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("chat-says", get!("leftActionChoice", "value"));
         record!("delete", call!("deleteChat", 1));
     });
 
     // Chosen again, "Chat" picks again: one that has gone.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "change-chat",
             call!("tapKind", QString::from("left"), QString::from("chat"))
         );
     });
 
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("asked-again", call!("stackLog"));
         record!("picked-gone", call!("pick", 1, QString::from("chat 1")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("gone-says", get!("leftActionChoice", "value"));
         record!("left-gone", call!("holds", QString::from("left")));
 
@@ -535,7 +530,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("asked-while-busy", call!("stackLog"));
         call!("setBusy", QString::from("false"));
         record!("asked-here", call!("stackLog"));
@@ -547,7 +542,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
     });
 
     // By the name other profile has; picked again, picker opens on that profile.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("elsewhere-says", get!("leftActionChoice", "value"));
         record!(
             "pick-again",
@@ -555,7 +550,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         );
     });
 
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("asked-there", call!("stackLog"));
 
         // Its profile deleted since: picker opens on one there is.
@@ -566,7 +561,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         );
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("asked-orphan", call!("stackLog"));
 
         // Back to room for one: right hidden and kept.
@@ -575,11 +570,12 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
         record!("right-hidden-again", get!("rightQuickAction", "visible"));
         record!("right-kept", call!("holds", QString::from("right")));
         record!("one-label-again", get!("leftActionChoice", "label"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps
@@ -698,7 +694,7 @@ fn the_quick_actions_are_set_up_on_a_page_of_their_own() {
     for (kind, said, label) in CAMERA_KINDS {
         // Photo: platform's camera; rest own.
         let icon = if kind == "photo" {
-            "icon-cover-camera".to_string()
+            "icon-cover-camera".to_owned()
         } else {
             format!("{kind}-")
         };

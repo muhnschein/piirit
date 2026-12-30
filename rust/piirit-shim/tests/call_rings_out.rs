@@ -4,8 +4,7 @@
 //! on overflow or restart. So call keeps own count, a bit longer than core's. Here: 1.5 s, fed by
 //! hand; fake never ends these calls, the case guarded against.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -74,17 +73,14 @@ fn a_call_the_core_never_ends_stops_ringing_by_itself() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
@@ -93,13 +89,13 @@ fn a_call_the_core_never_ends_stops_ringing_by_itself() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -110,37 +106,37 @@ fn a_call_the_core_never_ends_stops_ringing_by_itself() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    // SAFETY for every block: fire only inside `exec()`; pointees outlive it.
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("start", call!("start"));
     });
 
     // Past first call's count (due 3.5 s); call ringing now is due 4.5 s.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("next", call!("next"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("unanswered", call!("state", QString::from("unanswered")));
         record!("answered", call!("state", QString::from("answered")));
         record!("again-ringing", call!("state", QString::from("again")));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("again-out", call!("state", QString::from("again")));
         record!("hang-up", call!("hangUp"));
         record!("said", call!("said"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

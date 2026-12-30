@@ -1,8 +1,9 @@
 //! Reader at newest message keeps it in view when keyboard, bar or error text takes room, and is
 //! followed however they got there.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -143,20 +144,19 @@ const LIST_QML: &str = r"
 ";
 
 fn list(script: &'static str) -> String {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(LIST_QML));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let mut plan = common::Plan::default();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let url = QString::from(common::component_url("ConversationList.qml"));
-        (*engine_ptr).invoke_method("load".into(), &[url.into(), QString::from(script).into()]);
+        engine_handle.invoke_method("load".into(), &[url.into(), QString::from(script).into()]);
     });
-    let seen = verdict(&mut plan, engine_ptr);
+    let seen = verdict(&mut plan, engine_handle);
     plan.run();
     engine.exec();
     let said = seen.borrow().clone();
@@ -166,18 +166,18 @@ fn list(script: &'static str) -> String {
 /// Last step: what probe says once it is done.
 fn verdict(
     plan: &mut common::Plan,
-    engine_ptr: *mut QmlEngine,
-) -> std::rc::Rc<std::cell::RefCell<String>> {
-    let seen: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
-    let said = seen.clone();
-    plan.until(1, 40, move |last| unsafe {
-        let answer = (*engine_ptr).invoke_method("verdict".into(), &[]);
+    engine_handle: common::Handle<common::Engine>,
+) -> Rc<std::cell::RefCell<String>> {
+    let seen: Rc<std::cell::RefCell<String>> = Rc::default();
+    let said = Rc::clone(&seen);
+    plan.until(1, 40, move |last| {
+        let answer = engine_handle.invoke_method("verdict".into(), &[]);
         *said.borrow_mut() = QString::from_qvariant(answer)
             .map(|value| value.to_string())
             .unwrap_or_default();
         let done = !said.borrow().is_empty() || last;
         if done {
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });
@@ -318,17 +318,14 @@ fn page(script: &'static str) -> (String, Vec<(String, serde_json::Value)>) {
     let temp = common::temp_tree(&format!("newest-in-view-{script}"));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "40");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", "40");
     let tree = common::qml_tree_without_enter_key();
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -338,16 +335,16 @@ fn page(script: &'static str) -> (String, Vec<(String, serde_json::Value)>) {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let mut plan = common::Plan::default();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    plan.after(1, move || unsafe {
-        (*engine_ptr).invoke_method(
+    plan.after(1, move || {
+        engine_handle.invoke_method(
             "load".into(),
             &[QString::from(url).into(), QString::from(script).into()],
         );
     });
-    let seen = verdict(&mut plan, engine_ptr);
+    let seen = verdict(&mut plan, engine_handle);
     plan.run();
     engine.exec();
     let said = seen.borrow().clone();

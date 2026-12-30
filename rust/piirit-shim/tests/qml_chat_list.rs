@@ -3,9 +3,7 @@
 //! Core going away lives in `qml_core_gone.rs`: needs a server that keeps dying, no environment to
 //! read an error banner in.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -72,16 +70,13 @@ fn the_chat_list_shows_what_the_core_reports() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-chat-list-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -93,13 +88,13 @@ fn the_chat_list_shows_what_the_core_reports() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -111,10 +106,10 @@ fn the_chat_list_shows_what_the_core_reports() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("forget", call!("forget")));
-        (*steps_ptr).push(("before", call!("remembered")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("forget", call!("forget")));
+        steps_handle.push(("before", call!("remembered")));
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -123,9 +118,9 @@ fn the_chat_list_shows_what_the_core_reports() {
             ),
         ));
         // Profile next launch opens on, written here: every way to a profile ends on this page.
-        (*steps_ptr).push(("after", call!("remembered")));
+        steps_handle.push(("after", call!("remembered")));
         // Nothing read yet. Empty model means "no answer" this early, "no chats" later: opposites.
-        (*steps_ptr).push((
+        steps_handle.push((
             "placeholder-fresh",
             call!(
                 "get",
@@ -135,17 +130,17 @@ fn the_chat_list_shows_what_the_core_reports() {
         ));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("raise", QString::from("disk full"));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("search", call!("searchForNothing")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("search", call!("searchForNothing")));
+        steps_handle.push((
             "error-shown",
             call!("get", QString::from("errorLabel"), QString::from("text")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "error-timeout",
             call!(
                 "get",
@@ -156,8 +151,8 @@ fn the_chat_list_shows_what_the_core_reports() {
     });
 
     // Core answered, nothing to show: placeholder only thing.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "placeholder-empty",
             call!(
                 "get",
@@ -167,12 +162,13 @@ fn the_chat_list_shows_what_the_core_reports() {
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

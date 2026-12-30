@@ -4,8 +4,9 @@
 //!
 //! `ConversationList.qml` vs stub Silica, stand-ins for `Transcriber` and `Transcript`.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -150,23 +151,20 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_quoted_voice_message_shows_its_transcript() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps: common::Steps = common::Steps::default();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -175,13 +173,13 @@ fn a_quoted_voice_message_shows_its_transcript() {
     }
 
     let mut plan = common::Plan::default();
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         let url = QString::from(common::component_url("ConversationList.qml"));
         common::record(&s, "load", call!("load", url));
     });
-    let s = steps.clone();
-    plan.after(1, move || unsafe {
+    let s = Rc::clone(&steps);
+    plan.after(1, move || {
         common::record(&s, "made", call!("heardMade"));
         common::record(&s, "voice-quote", call!("quote", 1));
         common::record(&s, "text-quote", call!("quote", 2));
@@ -213,13 +211,13 @@ fn a_quoted_voice_message_shows_its_transcript() {
         common::record(&s, "off-quote", call!("quote", 1));
         call!("setEnabled", true);
         common::record(&s, "on-quote", call!("quote", 1));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
 
     let steps = steps.borrow();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
@@ -250,7 +248,7 @@ fn a_quoted_voice_message_shows_its_transcript() {
     );
     assert_eq!(
         (value("reply-before"), value("reply-done")),
-        ("21:;".to_string(), "21:🎤 Running late.;".to_string()),
+        ("21:;".to_owned(), "21:🎤 Running late.;".to_owned()),
         "replying to a voice message hands over other than its done transcript. {context}"
     );
     assert_eq!(

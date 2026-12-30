@@ -2,8 +2,7 @@
 //! case, every occurrence, peer markup stays text, rows mark only where core matched, plain
 //! (not `StyledText`) when nothing found.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 use std::path::PathBuf;
@@ -125,24 +124,21 @@ fn mark(text: &str) -> String {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn search_results_mark_what_was_found() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(String, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(String, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(String, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -153,7 +149,7 @@ fn search_results_mark_what_was_found() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label.to_string(), $value))
+            steps_handle.push(($label.to_string(), $value))
         };
     }
 
@@ -178,12 +174,13 @@ fn search_results_mark_what_was_found() {
         // Lowercase two units long: positions don't map back.
         ("unmappable", "\u{130}stanbul", "stan"),
     ];
-    let cases_ptr = std::ptr::addr_of!(cases);
+    let cases = common::Shared::new(cases);
+    let cases_handle = cases.handle();
 
     let mut plan = common::Plan::default();
 
-    plan.after(0, move || unsafe {
-        for (label, text, query) in &*cases_ptr {
+    plan.after(0, move || {
+        for (label, text, query) in cases_handle.get().iter() {
             record!(
                 *label,
                 call!("marked", QString::from(*text), QString::from(*query))
@@ -191,7 +188,7 @@ fn search_results_mark_what_was_found() {
         }
     });
 
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         // Search result row: title and subtitle each own query.
         record!(
             "result-load",
@@ -266,11 +263,12 @@ fn search_results_mark_what_was_found() {
             "list-subtitles",
             call!("labels", QString::from("resultSubtitle"))
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

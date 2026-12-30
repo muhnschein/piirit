@@ -1,8 +1,7 @@
 //! Video in viewer when app is left (#565), and one the phone can't show (#566). Player is a stub
 //! answering as Qt's does: whether sound stops and picture comes back are device questions.
 
-// Qt harness: see qml_media_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -103,11 +102,8 @@ const PROBE_QML: &str = r"
 #[test]
 fn a_video_stops_when_the_app_is_left_and_says_when_it_cannot_be_shown() {
     let temp = common::temp_tree("qml-video-view");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let mut engine = QmlEngine::new();

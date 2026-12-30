@@ -1,8 +1,7 @@
 //! Share location dialog sends the place it checked, or none: one it refused never goes out, nor
 //! one gone old (#466). Synthetic places only.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -53,10 +52,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn only_a_place_that_is_fresh_now_goes_out() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());

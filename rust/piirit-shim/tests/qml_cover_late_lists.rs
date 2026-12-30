@@ -3,18 +3,12 @@
 //! and stopped, so whoever came after was missing until something else rebuilt it. Here profiles
 //! arrive after cover is up, so rows build one by one while it watches.
 
-// Qt harness: see qml_cover.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::print_stderr
-)]
+#![allow(clippy::expect_used, clippy::print_stderr)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::log::{install_message_handler, QMessageLogContext, QtMsgType};
 use qmetaobject::*;
+use std::rc::Rc;
 use std::sync::Mutex;
 
 mod common;
@@ -84,26 +78,23 @@ fn the_cover_rebuilds_while_profile_lists_are_still_being_built() {
     let temp = std::env::temp_dir().join(format!("piirit-cover-late-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt and before server inherits.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1,2");
 
     install_message_handler(Some(catch_script_errors));
     piirit_shim::register_qml_types();
     common::register_cover_enum();
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let cover = format!(
         "file://{}",
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -113,7 +104,7 @@ fn the_cover_rebuilds_while_profile_lists_are_still_being_built() {
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -124,8 +115,7 @@ fn the_cover_rebuilds_while_profile_lists_are_still_being_built() {
     }
 
     // Before core starts: no profile yet, so rows come later.
-    // SAFETY: engine lives till end of test; nothing else holds it now.
-    let load = unsafe { call!("load", QString::from(cover)) };
+    let load = call!("load", QString::from(cover));
 
     core_box
         .pinned()
@@ -134,24 +124,24 @@ fn the_cover_rebuilds_while_profile_lists_are_still_being_built() {
 
     let steps: common::Steps = common::Steps::default();
     let mut plan = common::Plan::default();
-    let core_ptr = std::ptr::addr_of!(core_box);
-    plan.until(1, 30, move |_| unsafe {
-        if !common::ready(&*core_ptr) {
+    let core_handle = core_box.handle();
+    plan.until(1, 30, move |_| {
+        if !common::ready(&core_handle.get()) {
             return false;
         }
         call!("refresh");
         true
     });
-    let built = steps.clone();
+    let built = Rc::clone(&steps);
     // Both rows built, lists filled: four people.
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         let people = call!("people");
         if people != "4" && !last {
             return false;
         }
         common::record(&built, "people", people.into());
         common::record(&built, "seen", call!("seen").into());
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
     plan.run();

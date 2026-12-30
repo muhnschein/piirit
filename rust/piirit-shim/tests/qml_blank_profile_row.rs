@@ -1,8 +1,9 @@
 //! Account of a failed "Add profile" is no profile: no nameless row in Profiles, not counted where
 //! several profiles are told apart.
 
-// Qt harness: see qml_voice.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -65,15 +66,12 @@ const PROBE_QML: &str = r"
 fn a_failed_attempt_leaves_no_nameless_row_in_profiles() {
     let temp = common::temp_tree("blank-profile-row");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -84,31 +82,30 @@ fn a_failed_attempt_leaves_no_nameless_row_in_profiles() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        let result = (*engine_ptr).invoke_method(name.into(), args);
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        let result = engine_handle.invoke_method(name.into(), args);
         QString::from_qvariant(result)
             .map(|v| v.to_string())
             .unwrap_or_default()
     };
-    let seen: std::rc::Rc<std::cell::RefCell<(String, String, String, String)>> =
-        std::rc::Rc::default();
+    let seen: Rc<std::cell::RefCell<(String, String, String, String)>> = Rc::default();
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         call("add", &[]);
     });
-    let failures = seen.clone();
+    let failures = Rc::clone(&seen);
     plan.after(2, move || {
         let page = QString::from(common::page_url("ProfilesPage.qml"));
         failures.borrow_mut().0 = call("open", &[QVariant::from(page)]);
     });
-    let rows = seen.clone();
-    plan.after(1, move || unsafe {
+    let rows = Rc::clone(&seen);
+    plan.after(1, move || {
         rows.borrow_mut().1 = call("rows", &[]);
         rows.borrow_mut().3 = call("covered", &[]);
         let page = QString::from(common::page_url("SettingsPrivacyPage.qml"));
         rows.borrow_mut().2 = call("named", &[QVariant::from(page)]);
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();

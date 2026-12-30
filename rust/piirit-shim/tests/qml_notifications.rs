@@ -4,8 +4,7 @@
 //! reader's choice (lock screen shows it). Tap returns to its chat, also after second chat list
 //! (archived, other profile) came and went: its notifier must not take tap name with it.
 
-// Qt harness: see qml_chat_row.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -105,25 +104,22 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -134,7 +130,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     macro_rules! arrived {
@@ -164,7 +160,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -226,7 +222,7 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
     });
 
     // Second notifier's destroy() deferred: its teardown lands before this step.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("tap-after-second-list", call!("tap", 13));
 
         // Off: pending drop, arrivals silent. On: news again.
@@ -243,11 +239,12 @@ fn a_message_is_announced_unless_the_reader_is_already_in_that_chat() {
         record!("after-on", call!("published"));
         record!("said-again", call!("saying", 17));
 
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }
@@ -339,7 +336,7 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         (value("ada-picture"), value("hikers-picture")),
-        ("/pictures/ada.jpg".to_string(), String::new()),
+        ("/pictures/ada.jpg".to_owned(), String::new()),
         "the notification does not show the chat's picture, or shows one for \
          a chat that has none. {context}"
     );
@@ -384,13 +381,13 @@ fn assert_outcome(steps: &[(&str, String)]) {
     );
     assert_eq!(
         (value("while-off"), value("nothing-said")),
-        ("0".to_string(), "none".to_string()),
+        ("0".to_owned(), "none".to_owned()),
         "a message arriving with notifications off was announced. {context}"
     );
     // Detail setting "something arrived" only.
     assert_eq!(
         (value("after-on"), value("said-again")),
-        ("1".to_string(), "1 new message(s)/".to_string()),
+        ("1".to_owned(), "1 new message(s)/".to_owned()),
         "notifications turned back on did not announce the next arrival. \
          {context}"
     );

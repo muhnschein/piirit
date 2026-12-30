@@ -1,8 +1,7 @@
 //! Avatar initial is first whole char: emoji whole as picture, letter upper-cased. First UTF-16
 //! unit was half a surrogate pair, drawn "?" (#246).
 
-// Qt harness: see qml_chat_row.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -64,10 +63,7 @@ const CASES: &[(&str, &str)] = &[
 
 #[test]
 fn an_avatar_draws_the_first_whole_character_of_a_name() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(
@@ -100,10 +96,7 @@ fn an_avatar_draws_the_first_whole_character_of_a_name() {
 /// Big page avatars (contact, group, profile) kept list-size letter: tiny in big disc.
 #[test]
 fn a_big_avatar_draws_a_big_initial() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let mut engine = QmlEngine::new();
     engine.add_import_path(QString::from(

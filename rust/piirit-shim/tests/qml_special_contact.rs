@@ -1,8 +1,9 @@
 //! Page of Saved Messages offers nothing core refuses for contact 1, the reader: no Block, Edit
 //! name, encryption info. Named as its chat, not "Me".
 
-// Qt harness: see qml_unencrypted_chats.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -54,16 +55,13 @@ fn saved_messages_page_offers_nothing_core_refuses() {
     let temp = common::temp_tree("special-contact");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SELF_TALK", "1");
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -73,21 +71,21 @@ fn saved_messages_page_offers_nothing_core_refuses() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let engine_handle = engine.handle();
     let steps = common::Steps::default();
     let mut plan = common::Plan::default();
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let url = QString::from(common::page_url("ContactPage.qml"));
-        (*engine_ptr).invoke_method("load".into(), &[QVariant::from(url)]);
+        engine_handle.invoke_method("load".into(), &[QVariant::from(url)]);
     });
-    let recorded = steps.clone();
-    plan.until(1, 30, move |last| unsafe {
-        let offers = QString::from_qvariant((*engine_ptr).invoke_method("offers".into(), &[]))
+    let recorded = Rc::clone(&steps);
+    plan.until(1, 30, move |last| {
+        let offers = QString::from_qvariant(engine_handle.invoke_method("offers".into(), &[]))
             .unwrap_or_default();
         let done = !offers.to_string().is_empty();
         if done || last {
             common::record(&recorded, "offers", offers);
-            (*engine_ptr).quit();
+            engine_handle.quit();
         }
         done
     });

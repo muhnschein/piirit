@@ -6,14 +6,7 @@
 //! `chatSearchField` must pass `Keys.onReturnPressed` and `Keys.onEnterPressed` to
 //! `page.dismissKeyboard()`. The function itself is exercised via probe.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -87,18 +80,15 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
         std::env::temp_dir().join(format!("piirit-chat-search-enter-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Software scene graph: no GL needed (CI has no display).
-        std::env::set_var("QT_QUICK_BACKEND", "software");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Software scene graph: no GL needed (CI has no display).
+    std::env::set_var("QT_QUICK_BACKEND", "software");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -110,13 +100,13 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -128,8 +118,8 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -141,8 +131,8 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
     });
 
     // Text in field; field holds keyboard.
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push((
             "typed",
             call!(
                 "setText",
@@ -150,12 +140,12 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
                 QString::from("chat 2")
             ),
         ));
-        (*steps_ptr).push(("focused", call!("focus", QString::from("chatSearchField"))));
+        steps_handle.push(("focused", call!("focus", QString::from("chatSearchField"))));
     });
 
     // Past 250ms debounce; Enter pressed; result read after.
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push((
             "focus-before",
             call!(
                 "get",
@@ -163,8 +153,8 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
                 QString::from("activeFocus")
             ),
         ));
-        (*steps_ptr).push(("dismiss", call!("dismiss")));
-        (*steps_ptr).push((
+        steps_handle.push(("dismiss", call!("dismiss")));
+        steps_handle.push((
             "focus-after",
             call!(
                 "get",
@@ -172,7 +162,7 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
                 QString::from("activeFocus")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "text-after",
             call!(
                 "get",
@@ -180,22 +170,23 @@ fn enter_closes_the_keyboard_and_keeps_the_search() {
                 QString::from("text")
             ),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "search-open-after",
             call!("page", QString::from("searchOpen")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "query-after",
             call!("get", QString::from("search"), QString::from("query")),
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
     assert_source_wires_enter();

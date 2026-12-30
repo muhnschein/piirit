@@ -2,14 +2,7 @@
 //! (#549), not its row's; muted group's reply to reader through archived too (#550); archived,
 //! blocked, deleted, read chat's one goes (#473); opening quote lines skipped (#496).
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -89,21 +82,18 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
     let gate = temp.join("gate");
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
-        std::env::set_var("PIIRIT_FAKE_ITEMS_GATE", &gate);
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", "8");
-        // Reader's own, in chat 2.
-        std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_SCRIPT", &script);
+    std::env::set_var("PIIRIT_FAKE_ITEMS_GATE", &gate);
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", "8");
+    // Reader's own, in chat 2.
+    std::env::set_var("PIIRIT_FAKE_OWN_MESSAGES", "10");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -114,10 +104,9 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: steps fire inside `exec()`; engine outlives it.
-    let call = move |name: &str, args: &[QVariant]| unsafe {
-        QString::from_qvariant((*engine_ptr).invoke_method(name.into(), args))
+    let engine_handle = engine.handle();
+    let call = move |name: &str, args: &[QVariant]| {
+        QString::from_qvariant(engine_handle.invoke_method(name.into(), args))
             .map(|text| text.to_string())
             .unwrap_or_default()
     };
@@ -168,7 +157,7 @@ fn play(name: &str, steps: &[Do], look: impl Fn(&dyn Fn(&str, &[QVariant]) -> St
             }
         }
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
 }

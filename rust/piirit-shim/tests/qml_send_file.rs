@@ -3,8 +3,7 @@
 //! Pickers not driven (pushed; no page stack here), but `attach()` is what their handlers
 //! call, so all after choosing is covered.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -80,21 +79,21 @@ const PATIENCE: u32 = 8;
 /// Polled once a second, not read once: send delay is wide so earlier reads land mid-send, and a
 /// fixed read 2s later left 0.5s margin a busy runner ate (false regression). Never-clearing page
 /// recorded on last check and fails same assertion.
-unsafe fn settle_pending(
+fn settle_pending(
     plan: &mut common::Plan,
-    engine: *mut QmlEngine,
-    steps: *mut Vec<(&'static str, String)>,
+    engine: common::Handle<common::Engine>,
+    steps: common::CellHandle<Vec<(&'static str, String)>>,
 ) {
-    plan.until(1, PATIENCE, move |last| unsafe {
-        let answer = (*engine).invoke_method("pending".into(), &[]);
+    plan.until(1, PATIENCE, move |last| {
+        let answer = engine.invoke_method("pending".into(), &[]);
         let pending = QString::from_qvariant(answer)
             .map(|value| value.to_string())
             .unwrap_or_default();
         if !pending.is_empty() && !last {
             return false;
         }
-        (*steps).push(("pending-after-send", pending));
-        (*engine).quit();
+        steps.push(("pending-after-send", pending));
+        engine.quit();
         true
     });
 }
@@ -106,19 +105,16 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Wide: reads land mid-send, the state send button must refuse in.
-        std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "1500");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Wide: reads land mid-send, the state send button must refuse in.
+    std::env::set_var("PIIRIT_FAKE_SEND_DELAY_MS", "1500");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -130,13 +126,13 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -149,7 +145,7 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
     /// Record one item's property under `label`.
     macro_rules! probe {
         ($label:expr, $name:expr, $property:expr) => {
-            (*steps_ptr).push((
+            steps_handle.push((
                 $label,
                 call!("get", QString::from($name), QString::from($property)),
             ))
@@ -158,8 +154,8 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -172,16 +168,16 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
         probe!("send-enabled-before", "sendButton", "enabled");
         probe!("tray-closed", "attachTray", "visible");
         probe!("dismiss-before", "trayDismiss", "visible");
-        (*steps_ptr).push(("tray-open", call!("toggleTray")));
+        steps_handle.push(("tray-open", call!("toggleTray")));
         probe!("dismiss-armed", "trayDismiss", "visible");
-        (*steps_ptr).push(("tap-beside", call!("tapBesideTray")));
+        steps_handle.push(("tap-beside", call!("tapBesideTray")));
         probe!("tray-after-tap", "attachTray", "visible");
-        (*steps_ptr).push(("tray-open-again", call!("toggleTray")));
-        (*steps_ptr).push(("settle", call!("settle")));
+        steps_handle.push(("tray-open-again", call!("toggleTray")));
+        steps_handle.push(("settle", call!("settle")));
     });
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(2, move || {
+        steps_handle.push((
             "attach",
             call!(
                 "attach",
@@ -190,22 +186,23 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
         ));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         probe!("bar-after", "attachmentBar", "visible");
         probe!("bar-text", "pendingAttachmentLabel", "text");
         // A file with no caption is still a message.
         probe!("send-enabled-after", "sendButton", "enabled");
         probe!("placeholder", "messageField", "placeholderText");
-        (*steps_ptr).push(("send", call!("send")));
+        steps_handle.push(("send", call!("send")));
         // Same callback: core not answered yet.
         probe!("send-enabled-during", "sendButton", "enabled");
         probe!("busy-during", "sendBusy", "running");
     });
 
-    unsafe { settle_pending(&mut plan, engine_ptr, steps_ptr) };
+    settle_pending(&mut plan, engine_handle, steps_handle);
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_tray(&steps);
     assert_outcome(&steps, &journal);
@@ -304,7 +301,7 @@ fn assert_outcome(steps: &[(&str, String)], journal: &std::path::Path) {
     assert_eq!(
         sends.first(),
         Some(&(
-            "send_msg".to_string(),
+            "send_msg".to_owned(),
             serde_json::json!([
                 1,
                 1,

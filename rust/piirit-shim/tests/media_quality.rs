@@ -58,13 +58,13 @@ fn the_quality_is_written_to_each_account_when_set_and_when_the_list_is_read() {
         .filter_map(|(_, params)| {
             Some((
                 params.pointer("/0").and_then(Value::as_u64)?,
-                params.pointer("/2").and_then(Value::as_str)?.to_string(),
+                params.pointer("/2").and_then(Value::as_str)?.to_owned(),
             ))
         })
         .collect();
     assert_eq!(
         written,
-        vec![(1, "0".to_string()), (1, "1".to_string())],
+        vec![(1, "0".to_owned()), (1, "1".to_owned())],
         "expected the quality written to account 1 when the list was read, \
          and again when it changed: {calls:?}"
     );

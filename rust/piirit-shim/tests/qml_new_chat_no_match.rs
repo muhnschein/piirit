@@ -1,8 +1,9 @@
 //! A search without a hit says so on New chat and on the page that picks a contact to send, not
 //! "No contacts yet"; spaces around the name are not searched for.
 
-// Qt harness: see qml_group_page.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -50,15 +51,12 @@ fn a_search_without_a_hit_does_not_claim_there_are_no_contacts() {
     let temp = common::temp_tree("new_chat_no_match");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
@@ -66,20 +64,18 @@ fn a_search_without_a_hit_does_not_claim_there_are_no_contacts() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_handle = core_box.handle();
+    let engine_handle = engine.handle();
     let call = move |name: &str, args: &[&str]| -> String {
         let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
-        // SAFETY: called only while `engine.exec()` runs below; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &args) };
+        let result = engine_handle.invoke_method(name.into(), &args);
         QString::from_qvariant(result)
             .unwrap_or_default()
             .to_string()
     };
     let seen: common::Steps = common::Steps::default();
     let mut plan = common::Plan::default();
-    // SAFETY: as `call`.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     for page in ["NewChatPage.qml", "AttachContactPage.qml"] {
         plan.after(0, move || {
             call("load", &[&common::page_url(page), r#"{"accountId":1}"#]);
@@ -91,7 +87,7 @@ fn a_search_without_a_hit_does_not_claim_there_are_no_contacts() {
         plan.after(0, move || {
             call("search", &["Ada "]);
         });
-        let at = seen.clone();
+        let at = Rc::clone(&seen);
         plan.until(1, 30, move |last| {
             let query = call("get", &["contacts", "query"]);
             if query.is_empty() && !last {
@@ -101,7 +97,7 @@ fn a_search_without_a_hit_does_not_claim_there_are_no_contacts() {
             call("search", &["zzqq"]);
             true
         });
-        let at = seen.clone();
+        let at = Rc::clone(&seen);
         plan.until(1, 30, move |last| {
             if call("get", &["contactsPlaceholder", "enabled"]) != "true" && !last {
                 return false;
@@ -112,8 +108,7 @@ fn a_search_without_a_hit_does_not_claim_there_are_no_contacts() {
             true
         });
     }
-    // SAFETY: as `call`.
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
     let steps = seen.borrow().clone();

@@ -74,7 +74,7 @@ fn a_picked_file_reaches_the_core_and_comes_back_on_the_row() {
     assert_eq!(
         sends.first(),
         Some(&(
-            "send_msg".to_string(),
+            "send_msg".to_owned(),
             serde_json::json!([
                 1,
                 1,
@@ -95,7 +95,7 @@ fn a_picked_file_reaches_the_core_and_comes_back_on_the_row() {
     assert_eq!(
         sends.get(1),
         Some(&(
-            "misc_send_msg".to_string(),
+            "misc_send_msg".to_owned(),
             serde_json::json!([
                 1,
                 1,

@@ -1,14 +1,7 @@
 //! What the phone itself finds out about a sound: read from the file once, kept over a restart,
 //! forgotten with the message. Real files, real store.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -56,13 +49,10 @@ fn a_sound_is_read_once_kept_over_a_restart_and_forgotten_with_its_message() {
     piirit_video::synth_tone(&tone, 3, 44_100, 1, false).expect("write the tone");
     let broken = temp.join("broken.m4a");
     std::fs::write(&broken, [7_u8; 400]).expect("write the broken file");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.load_data(QByteArray::from(PROBE_QML));
 
     let later = SystemTime::now()
@@ -121,10 +111,9 @@ fn a_sound_is_read_once_kept_over_a_restart_and_forgotten_with_its_message() {
         ),
     ];
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: runs inside `exec()`; `engine` outlives it.
-    let run = move |script: &str| unsafe {
-        let answer = (*engine_ptr).invoke_method("run".into(), &[QString::from(script).into()]);
+    let engine_handle = engine.handle();
+    let run = move |script: &str| {
+        let answer = engine_handle.invoke_method("run".into(), &[QString::from(script).into()]);
         QString::from_qvariant(answer)
             .unwrap_or_default()
             .to_string()
@@ -139,10 +128,10 @@ fn a_sound_is_read_once_kept_over_a_restart_and_forgotten_with_its_message() {
             run("told").matches(';').count() >= wanted.matches(';').count()
         });
         // Anything told too much comes now.
-        let told = told.clone();
+        let told = Rc::clone(&told);
         plan.after(1, move || told.borrow_mut().push(rounded(&run("told"))));
     }
-    plan.after(0, move || unsafe { (*engine_ptr).quit() });
+    plan.after(0, move || engine_handle.quit());
     plan.run();
     engine.exec();
 
@@ -175,24 +164,20 @@ fn rounded(told: &str) -> String {
 fn messages_gone_unsaid_are_forgotten_at_the_next_start() {
     let temp = common::temp_tree("sound-facts-sweep");
     std::fs::create_dir_all(temp.join("accounts")).expect("create accounts dir");
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
-        std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", common::fresh_journal(&temp));
+    std::env::set_var("PIIRIT_FAKE_MEDIA", "1");
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
-    let core = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: runs inside `exec()`; `engine` outlives it.
-    let run = move |script: &str| unsafe {
-        (*engine_ptr).invoke_method("run".into(), &[QString::from(script).into()]);
+    let engine_handle = engine.handle();
+    let run = move |script: &str| {
+        engine_handle.invoke_method("run".into(), &[QString::from(script).into()]);
     };
     let marked = {
         let file = temp.join("sounds.sqlite");
@@ -217,9 +202,10 @@ fn messages_gone_unsaid_are_forgotten_at_the_next_start() {
         assert!(!last, "never written: {:?}", all());
         all().len() == 3
     });
-    let core_ptr = std::ptr::addr_of!(core);
-    plan.after(0, move || unsafe {
-        (*core_ptr)
+    let core_handle = core.handle();
+    plan.after(0, move || {
+        core_handle
+            .get()
             .pinned()
             .borrow_mut()
             .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
@@ -230,7 +216,7 @@ fn messages_gone_unsaid_are_forgotten_at_the_next_start() {
         run("event('Info')");
         left().len() < 3
     });
-    plan.after(1, move || unsafe { (*engine_ptr).quit() });
+    plan.after(1, move || engine_handle.quit());
     plan.run();
     engine.exec();
     assert_eq!(marked(), [(1, 13)]);

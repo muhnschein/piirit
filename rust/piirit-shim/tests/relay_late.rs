@@ -4,8 +4,7 @@
 //! the relay. It belongs to the profile: kept for page to list/remove; profile
 //! not removed as for a cancelled signup. Nothing signalled.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -88,18 +87,15 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_ACCOUNTS", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -111,13 +107,13 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -128,13 +124,13 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -147,7 +143,7 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
     });
 
     // 2s: deaf relay asked; given up at once.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("before", call!("listed"));
         record!(
             "typed",
@@ -165,12 +161,12 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
     });
 
     // Relay answered, to nobody: on profile's list once page asks again.
-    let mut listed = String::new();
-    let listed_ptr: *mut String = std::ptr::addr_of_mut!(listed);
+    let listed = common::Shared::cell(String::new());
+    let listed_handle = listed.handle();
     let mut asked_at = String::new();
-    plan.until(1, 30, move |last| unsafe {
-        *listed_ptr = call!("listed");
-        if (*listed_ptr).starts_with("2:") || last {
+    plan.until(1, 30, move |last| {
+        listed_handle.set(call!("listed"));
+        if listed_handle.get().borrow().starts_with("2:") || last {
             return true;
         }
         let landed = call!("landed");
@@ -182,20 +178,21 @@ fn a_relay_added_after_cancel_is_kept_and_not_announced() {
     });
 
     // Settled: an answer still awaited would have landed.
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         record!("late-busy", call!("pageProperty", QString::from("busy")));
         record!(
             "late-error",
             call!("pageProperty", QString::from("errorMessage"))
         );
         record!("signalled", call!("signalled"));
-        record!("after", (*listed_ptr).clone());
+        record!("after", listed_handle.read());
         record!("navigation", call!("navigation"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

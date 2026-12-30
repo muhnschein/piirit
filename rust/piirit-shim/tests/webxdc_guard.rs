@@ -2,8 +2,7 @@
 //! frame-script globals. Proves what script does to each window it is handed; that Gecko hands
 //! it every window (iframes too) before app code is phone-only.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -65,10 +64,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 fn every_window_loses_webrtc_for_good_and_the_page_is_told() {
-    // SAFETY: single-threaded; set before Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let source = std::fs::read_to_string(root.join("qml/webxdc/guard.js")).expect("read guard.js");
     let mut engine = QmlEngine::new();

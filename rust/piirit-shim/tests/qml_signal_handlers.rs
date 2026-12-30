@@ -5,18 +5,12 @@
 //! Also: qmetaobject writes Rust identifiers verbatim, so handler params are `snake_case`
 //! (`context_id`, not `contextId`).
 
-// Qt harness: `unsafe` env::set_var; `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr)]
-
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 
 #[test]
 fn old_style_handlers_receive_snake_case_signal_parameters() {
-    // SAFETY: as in tests/smoke.rs.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let mut engine = QmlEngine::new();

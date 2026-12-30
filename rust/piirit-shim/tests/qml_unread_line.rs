@@ -3,8 +3,7 @@
 //! Drawn inside row, not as section delegate, as day heading is (`ConversationList.qml`):
 //! row it lands on must grow by it. Line drawn over message below is worse than none.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -107,24 +106,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn one_row_carries_the_line_and_makes_room_for_it() {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -135,14 +131,14 @@ fn one_row_carries_the_line_and_makes_room_for_it() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     let list = common::component_url("ConversationList.qml");
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("load", call!("load", QString::from(list.clone()), 3));
         // Nothing unread: no line, every row same height.
         record!("quiet", call!("pattern"));
@@ -150,7 +146,7 @@ fn one_row_carries_the_line_and_makes_room_for_it() {
         record!("mark", call!("setMark", 2));
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!("marked", call!("pattern"));
         record!("marked-heights", call!("heights"));
         record!("said", call!("said"));
@@ -158,13 +154,14 @@ fn one_row_carries_the_line_and_makes_room_for_it() {
         call!("setMark", 3);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("moved", call!("pattern"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

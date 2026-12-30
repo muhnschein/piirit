@@ -6,16 +6,13 @@
 //! does, which measured as a pull past last fact and carried reader off page untouched. Only a drag
 //! asks now, so a turn (or any move reader didn't make) leaves walk where it is.
 
-// Qt harness: `unsafe` for `env::set_var` pre-Qt. Lints: `unused_unsafe` (edition 2024+),
-// `borrow_as_ptr`.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // `qt_method!` params match dispatcher: piirit-shim/src/lib.rs.
     clippy::needless_pass_by_value
 )]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -52,7 +49,7 @@ struct PageStackProbe {
 impl PageStackProbe {
     fn record(&mut self, action: &str, page: &QString) {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         self.log = format!("{current}{action}:{name}|").into();
         self.log_changed();
@@ -181,42 +178,36 @@ fn the_intro_pictures_are_the_shape_the_shader_reads() {
 
 #[test]
 fn the_introduction_walks_the_facts_and_ends_in_the_setup_path() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let stack_box = QObjectBox::new(PageStackProbe::default());
 
-    let mut engine = QmlEngine::new();
-    piirit_shim::install_pictures(&engine);
+    let engine = common::engine();
+    piirit_shim::install_pictures(engine.qml());
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: callbacks run only inside `exec()`; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
 
-    let steps = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let steps = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     let record = {
-        let steps = steps.clone();
+        let steps = Rc::clone(&steps);
         move |label: &str, value: QString| {
             steps
                 .borrow_mut()
-                .push((label.to_string(), value.to_string()));
+                .push((label.to_owned(), value.to_string()));
         }
     };
 
@@ -260,8 +251,8 @@ fn the_introduction_walks_the_facts_and_ends_in_the_setup_path() {
         r("by-hand-again", call!("pullByHand"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
@@ -274,37 +265,31 @@ fn the_introduction_walks_the_facts_and_ends_in_the_setup_path() {
 /// From About: same facts; a pull past the last goes back to About, once, never into setup.
 #[test]
 fn the_introduction_from_about_returns_there_past_its_last_fact() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     let stack_box = QObjectBox::new(PageStackProbe::default());
 
-    let mut engine = QmlEngine::new();
-    piirit_shim::install_pictures(&engine);
+    let engine = common::engine();
+    piirit_shim::install_pictures(engine.qml());
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: callbacks run only inside `exec()`; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default().to_string()
         }};
     }
 
-    let steps = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(&str, String)>::new()));
-    let r = steps.clone();
+    let steps = Rc::new(std::cell::RefCell::new(Vec::<(&str, String)>::new()));
+    let r = Rc::clone(&steps);
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         let mut r = r.borrow_mut();
@@ -318,8 +303,8 @@ fn the_introduction_from_about_returns_there_past_its_last_fact() {
         r.push(("by-hand", call!("pullByHand")));
         r.push(("by-hand-again", call!("pullByHand")));
     });
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();

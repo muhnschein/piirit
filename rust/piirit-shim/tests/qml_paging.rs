@@ -5,8 +5,7 @@
 //! Model holds a row per message; first is row 0 once id list arrives. Reaching it
 //! is scrolling: nothing to fetch or replace. Filling rows around reader moves nothing.
 
-// Qt harness: see qml_conversation_open.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -132,21 +131,18 @@ fn the_top_of_the_view_is_the_first_message_in_the_chat() {
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
-        // Wrapping messages: filling a row changes its height, which can move reader.
-        std::env::set_var("PIIRIT_FAKE_WORDY", "1");
-        // First row a core notice, as in real chats: date over encryption notice.
-        std::env::set_var("PIIRIT_FAKE_INFO_FIRST", "1");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_LONG_CHAT", MESSAGES.to_string());
+    // Wrapping messages: filling a row changes its height, which can move reader.
+    std::env::set_var("PIIRIT_FAKE_WORDY", "1");
+    // First row a core notice, as in real chats: date over encryption notice.
+    std::env::set_var("PIIRIT_FAKE_INFO_FIRST", "1");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -158,13 +154,13 @@ fn the_top_of_the_view_is_the_first_message_in_the_chat() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -176,8 +172,8 @@ fn the_top_of_the_view_is_the_first_message_in_the_chat() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -187,28 +183,29 @@ fn the_top_of_the_view_is_the_first_message_in_the_chat() {
             ),
         ));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("settle", call!("settle")));
+    plan.after(1, move || {
+        steps_handle.push(("settle", call!("settle")));
     });
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("opened-rows", call!("rowCount")));
+    plan.after(2, move || {
+        steps_handle.push(("opened-rows", call!("rowCount")));
         // Straight to top: no control, fetch or window move.
-        (*steps_ptr).push(("scrolled", call!("toTop")));
-        (*steps_ptr).push(("following", call!("stillFollowing")));
-        (*steps_ptr).push(("top", call!("topId")));
-        (*steps_ptr).push(("fill", call!("fillTop")));
+        steps_handle.push(("scrolled", call!("toTop")));
+        steps_handle.push(("following", call!("stillFollowing")));
+        steps_handle.push(("top", call!("topId")));
+        steps_handle.push(("fill", call!("fillTop")));
     });
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Visible rows gain text and grow; must not take reader with them.
-        (*steps_ptr).push(("relayout", call!("relayout")));
-        (*steps_ptr).push(("geometry", call!("geometry")));
-        (*steps_ptr).push(("top-after", call!("topId")));
-        (*steps_ptr).push(("rows-after", call!("rowCount")));
-        (*engine_ptr).quit();
+        steps_handle.push(("relayout", call!("relayout")));
+        steps_handle.push(("geometry", call!("geometry")));
+        steps_handle.push(("top-after", call!("topId")));
+        steps_handle.push(("rows-after", call!("rowCount")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

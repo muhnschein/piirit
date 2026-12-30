@@ -5,8 +5,7 @@
 //! while menu open (not follow, not arrival, not a hold armed over it); a following view returns
 //! to newest after close.
 
-// Qt harness: see qml_conversation_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -137,24 +136,21 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_context_menu_does_not_move_the_view_under_the_reader() {
-    // SAFETY: single thread; pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -166,9 +162,9 @@ fn a_context_menu_does_not_move_the_view_under_the_reader() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("rows", call!("append", 60)));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("rows", call!("append", 60)));
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -177,91 +173,96 @@ fn a_context_menu_does_not_move_the_view_under_the_reader() {
         ));
     });
     // Down at newest, following: start state.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("following", call!("settleAtEnd")));
+    plan.after(1, move || {
+        steps_handle.push(("following", call!("settleAtEnd")));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("pressed", call!("topIndex")));
+    plan.after(1, move || {
+        steps_handle.push(("pressed", call!("topIndex")));
     });
     // Pressed row read from steps: top row known only mid-run.
     macro_rules! pressed {
         () => {
-            (*steps_ptr)
+            steps_handle
+                .get()
+                .borrow()
                 .iter()
                 .find(|(name, _)| *name == "pressed")
                 .and_then(|(_, value)| value.parse::<f64>().ok())
                 .unwrap_or(-1.0)
         };
     }
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         let index = pressed!();
-        (*steps_ptr).push(("before", call!("place", index)));
-        (*steps_ptr).push(("opened", call!("openMenu", index)));
+        steps_handle.push(("before", call!("place", index)));
+        steps_handle.push(("opened", call!("openMenu", index)));
     });
     // Grown row measured, then a whole event loop: follow runs off a zero-length timer, so if it
     // would throw view to newest, it has by now.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("settle");
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("after-opening", call!("place", pressed!())));
+    plan.after(1, move || {
+        steps_handle.push(("after-opening", call!("place", pressed!())));
         // Message arrives while menu up: other follow mover.
-        (*steps_ptr).push(("arrival", call!("append", 1)));
+        steps_handle.push(("arrival", call!("append", 1)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("after-arrival", call!("place", pressed!())));
-        (*steps_ptr).push(("still-open", call!("closeMenu", pressed!())));
+    plan.after(1, move || {
+        steps_handle.push(("after-arrival", call!("place", pressed!())));
+        steps_handle.push(("still-open", call!("closeMenu", pressed!())));
     });
     // Closed: following view back on newest, arrivals included.
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("closed-at-end", call!("ended")));
-        (*steps_ptr).push(("closed-following", call!("following")));
+    plan.after(1, move || {
+        steps_handle.push(("closed-at-end", call!("ended")));
+        steps_handle.push(("closed-following", call!("following")));
         // Other mover: row held in place, as coming back from a picture leaves it, menu opened on
         // it.
-        (*steps_ptr).push(("held", call!("hold", 12.0, 40.0)));
+        steps_handle.push(("held", call!("hold", 12.0, 40.0)));
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("held-place", call!("place", 12.0)));
-        (*steps_ptr).push(("held-opened", call!("openMenu", 12.0)));
+    plan.after(1, move || {
+        steps_handle.push(("held-place", call!("place", 12.0)));
+        steps_handle.push(("held-opened", call!("openMenu", 12.0)));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("settle");
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("hold-let-go", call!("holding")));
-        (*steps_ptr).push(("held-after", call!("place", 12.0)));
+    plan.after(1, move || {
+        steps_handle.push(("hold-let-go", call!("holding")));
+        steps_handle.push(("held-after", call!("place", 12.0)));
         // Menu still up, tap newest button: it's over list, so tap never reaches row and Silica
         // leaves menu open.
-        (*steps_ptr).push(("jumped", call!("jump")));
+        steps_handle.push(("jumped", call!("jump")));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("settle");
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("jumped-end", call!("ended")));
-        (*steps_ptr).push(("jumped-menu", call!("menuUp")));
-        (*steps_ptr).push(("pressed-again", call!("topIndex")));
+    plan.after(1, move || {
+        steps_handle.push(("jumped-end", call!("ended")));
+        steps_handle.push(("jumped-menu", call!("menuUp")));
+        steps_handle.push(("pressed-again", call!("topIndex")));
     });
-    plan.after(1, move || unsafe {
-        let index = (*steps_ptr)
+    plan.after(1, move || {
+        let index = steps_handle
+            .get()
+            .borrow()
             .iter()
             .find(|(name, _)| *name == "pressed-again")
             .and_then(|(_, value)| value.parse::<f64>().ok())
             .unwrap_or(-1.0);
-        (*steps_ptr).push(("opened-again", call!("openMenu", index)));
+        steps_handle.push(("opened-again", call!("openMenu", index)));
         // Row goes while menu open: nothing says menu closed.
-        (*steps_ptr).push(("row-gone", call!("removeRow", index)));
+        steps_handle.push(("row-gone", call!("removeRow", index)));
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         call!("settle");
     });
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("gone-menu", call!("menuUp")));
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        steps_handle.push(("gone-menu", call!("menuUp")));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

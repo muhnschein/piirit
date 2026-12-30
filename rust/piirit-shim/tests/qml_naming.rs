@@ -1,9 +1,7 @@
 //! `qmetaobject` exposes Rust names to QML verbatim, `snake_case` too. Every `.qml` file depends
 //! on it, so pinned with a real load, not assumed.
 
-// Qt harness: `unsafe` for `env::set_var` pre-Qt. Lints: `unused_unsafe`
-// (edition 2024+), `borrow_as_ptr`.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -12,13 +10,10 @@ mod common;
 
 #[test]
 fn methods_properties_and_signals_are_exposed_verbatim_snake_case() {
-    // SAFETY: same justification as tests/smoke.rs.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     let server_path = QString::from(env!("CARGO_BIN_EXE_fake-health-server"));
@@ -50,17 +45,14 @@ fn methods_properties_and_signals_are_exposed_verbatim_snake_case() {
 
     let mut plan = common::Plan::default();
 
-    let engine_ptr: *const QmlEngine = &engine;
-    let core_ptr = std::ptr::addr_of!(core_box);
+    let engine_handle = engine.handle();
+    let core_handle = core_box.handle();
     // Till QML's own retries landed, not a set time.
     plan.until(1, 30, move |last| {
-        // SAFETY: same lifetime argument as tests/smoke.rs.
-        unsafe {
-            if (*core_ptr).pinned().borrow().system_info.is_empty() && !last {
-                return false;
-            }
-            (*engine_ptr).quit();
+        if core_handle.get().pinned().borrow().system_info.is_empty() && !last {
+            return false;
         }
+        engine_handle.quit();
         true
     });
 

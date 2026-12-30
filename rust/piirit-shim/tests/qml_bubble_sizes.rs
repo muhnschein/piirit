@@ -1,14 +1,9 @@
 //! What a bubble shows of something big: long picture cropped, sticker at sticker size, caption of
 //! a file not here yet with a way to its rest.
 
-// Qt harness: see qml_attachments.rs, qml_long_message.rs.
-#![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
-    clippy::expect_used,
-    clippy::arithmetic_side_effects
-)]
+#![allow(clippy::expect_used, clippy::arithmetic_side_effects)]
+
+use std::rc::Rc;
 
 use qmetaobject::*;
 
@@ -53,31 +48,30 @@ const PROBE_QML: &str = r"
 
 /// What probe's `read` says of a bubble with `properties`.
 fn bubble(properties: &serde_json::Value, read: &'static str) -> String {
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe { std::env::set_var("QT_QPA_PLATFORM", "offscreen") };
-    let mut engine = QmlEngine::new();
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let said: std::rc::Rc<std::cell::RefCell<String>> = std::rc::Rc::default();
+    let engine_handle = engine.handle();
+    let said: Rc<std::cell::RefCell<String>> = Rc::default();
     let mut plan = common::Plan::default();
     let properties = properties.to_string();
-    plan.after(0, move || unsafe {
+    plan.after(0, move || {
         let url = QString::from(common::component_url("MessageDelegate.qml"));
-        (*engine_ptr).invoke_method(
+        engine_handle.invoke_method(
             "load".into(),
             &[url.into(), QString::from(properties).into()],
         );
     });
-    let seen = said.clone();
-    plan.after(1, move || unsafe {
-        let answer = (*engine_ptr).invoke_method(read.into(), &[]);
+    let seen = Rc::clone(&said);
+    plan.after(1, move || {
+        let answer = engine_handle.invoke_method(read.into(), &[]);
         *seen.borrow_mut() = QString::from_qvariant(answer)
             .map(|value| value.to_string())
             .unwrap_or_default();
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();

@@ -4,7 +4,7 @@
 //! Stand-in library built here, preloaded into a child, as phone's QML plugin brings its own.
 //! Real library's symbol, what home screen makes of the hint: phone only.
 
-#![allow(unsafe_code, unused_unsafe, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use std::process::Command;
 
@@ -43,10 +43,7 @@ fn child() {
     if std::env::var_os(CHILD).is_none() {
         return;
     }
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
     let uri = std::ffi::CStr::from_bytes_with_nul(b"Test\0").expect("uri");
     let name = std::ffi::CStr::from_bytes_with_nul(b"Notification\0").expect("name");

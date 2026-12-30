@@ -1,7 +1,6 @@
 //! Text shared into a chat goes after the unsent draft waiting there, not over it.
 
-// Qt harness: see qml_drafts.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -42,15 +41,12 @@ fn text_shared_into_a_chat_keeps_the_draft_waiting_there() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
     let tree = common::qml_tree_without_enter_key();
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     piirit_shim::register_qml_types();
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -60,16 +56,15 @@ fn text_shared_into_a_chat_keeps_the_draft_waiting_there() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut seen: Vec<String> = Vec::new();
-    let seen_ptr: *mut Vec<String> = std::ptr::addr_of_mut!(seen);
+    let engine_handle = engine.handle();
+    let seen = common::Shared::cell(Vec::<String>::new());
+    let seen_handle = seen.handle();
     let page = common::page_url_in(&tree, "ConversationPage.qml");
     let call = move |name: &str, args: &[&str]| {
         let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
-        // SAFETY: fires only while `exec()` runs on this thread; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &args) };
+        let result = engine_handle.invoke_method(name.into(), &args);
         let result = QString::from_qvariant(result).unwrap_or_default();
-        unsafe { (*seen_ptr).push(format!("{name}={result}")) };
+        seen_handle.push(format!("{name}={result}"));
     };
 
     let mut plan = common::Plan::default();
@@ -85,13 +80,14 @@ fn text_shared_into_a_chat_keeps_the_draft_waiting_there() {
     // Past the draft's 1 s debounce; then back without sending, and the chat opened again.
     plan.after(3, move || call("leave", &[]));
     plan.after(1, move || call("open", &[&page, ""]));
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         call("more", &["another"]);
         call("typed", &[]);
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
+    let seen = seen.take();
 
     let drafts: Vec<_> = common::calls(&journal)
         .into_iter()

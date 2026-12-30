@@ -6,8 +6,7 @@
 //! Real 1x1 PNG and two-frame GIF on disk: fallback sizes picture from loaded image; GIF policy
 //! counts movie going round.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -131,24 +130,21 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
     let png = png.to_string_lossy().into_owned();
     let gif = gif.to_string_lossy().into_owned();
 
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -171,8 +167,8 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
     let mut plan = common::Plan::default();
 
     let png_for_load = png;
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push((
             "load",
             call!(
                 "load",
@@ -180,32 +176,32 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
             ),
         ));
         // Nothing attached: preview takes no room, or every text message gains a gap.
-        (*steps_ptr).push(("empty-showing", call!("showing")));
-        (*steps_ptr).push(("empty-height", call!("get", QString::from("height"))));
-        (*steps_ptr).push(("png", show!("Image", png_for_load.as_str(), "dot.png")));
+        steps_handle.push(("empty-showing", call!("showing")));
+        steps_handle.push(("empty-height", call!("get", QString::from("height"))));
+        steps_handle.push(("png", show!("Image", png_for_load.as_str(), "dot.png")));
     });
 
     let gif_for_show = gif.clone();
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("image-showing", call!("showing")));
-        (*steps_ptr).push(("image-height", call!("get", QString::from("height"))));
-        (*steps_ptr).push(("image-wide", call!("get", QString::from("wantsFullWidth"))));
-        (*steps_ptr).push(("image-built", call!("built")));
+    plan.after(1, move || {
+        steps_handle.push(("image-showing", call!("showing")));
+        steps_handle.push(("image-height", call!("get", QString::from("height"))));
+        steps_handle.push(("image-wide", call!("get", QString::from("wantsFullWidth"))));
+        steps_handle.push(("image-built", call!("built")));
         // GIF: core reports no dimensions.
-        (*steps_ptr).push(("gif", show!("Gif", gif_for_show.as_str(), "dot.gif")));
+        steps_handle.push(("gif", show!("Gif", gif_for_show.as_str(), "dot.gif")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Old GIF: still and mark, no movie.
-        (*steps_ptr).push(("gif-showing", call!("showing")));
-        (*steps_ptr).push(("gif-marked", call!("marked")));
-        (*steps_ptr).push(("gif-height", call!("get", QString::from("height"))));
+        steps_handle.push(("gif-showing", call!("showing")));
+        steps_handle.push(("gif-marked", call!("marked")));
+        steps_handle.push(("gif-height", call!("get", QString::from("height"))));
         // Mark tapped: movie over still, mark gone.
-        (*steps_ptr).push(("gif-replay", call!("replay")));
-        (*steps_ptr).push(("gif-replayed", call!("showing")));
-        (*steps_ptr).push(("gif-replayed-marked", call!("marked")));
+        steps_handle.push(("gif-replay", call!("replay")));
+        steps_handle.push(("gif-replayed", call!("showing")));
+        steps_handle.push(("gif-replayed-marked", call!("marked")));
         // Each frame decoded as it comes round; movie not kept whole.
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif-cache",
             call!(
                 "textOf",
@@ -215,7 +211,7 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         ));
         // Held while list moves, carried on when it stops.
         call!("set", QString::from("scrolling"), true);
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif-scrolling-paused",
             call!(
                 "textOf",
@@ -224,7 +220,7 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
             ),
         ));
         call!("set", QString::from("scrolling"), false);
-        (*steps_ptr).push((
+        steps_handle.push((
             "gif-scrolled-paused",
             call!(
                 "textOf",
@@ -234,17 +230,17 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         ));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Three 80 ms runs long over: movie gone, mark back.
-        (*steps_ptr).push(("gif-ran-showing", call!("showing")));
-        (*steps_ptr).push(("gif-ran-marked", call!("marked")));
-        (*steps_ptr).push(("video", show!("Video", "/tmp/clip.mp4", "clip.mp4")));
+        steps_handle.push(("gif-ran-showing", call!("showing")));
+        steps_handle.push(("gif-ran-marked", call!("marked")));
+        steps_handle.push(("video", show!("Video", "/tmp/clip.mp4", "clip.mp4")));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("video-showing", call!("showing")));
+    plan.after(1, move || {
+        steps_handle.push(("video-showing", call!("showing")));
         // Type not handed over yet (row filling in): platform still told video (#495).
-        (*steps_ptr).push((
+        steps_handle.push((
             "video-read-as",
             call!(
                 "textOf",
@@ -264,7 +260,7 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
             QString::from("filePath"),
             QString::from("/tmp/clip.mov")
         );
-        (*steps_ptr).push((
+        steps_handle.push((
             "mov-read-as",
             call!(
                 "textOf",
@@ -273,66 +269,66 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
             ),
         ));
         call!("set", QString::from("fileMime"), QString::from(""));
-        (*steps_ptr).push(("video-height", call!("get", QString::from("height"))));
+        steps_handle.push(("video-height", call!("get", QString::from("height"))));
         // Video's shape (taken upright) given: box stands up.
         call!("set", QString::from("imageWidth"), 720);
         call!("set", QString::from("imageHeight"), 1280);
-        (*steps_ptr).push((
+        steps_handle.push((
             "video-upright-height",
             call!("get", QString::from("height")),
         ));
-        (*steps_ptr).push(("video-width", call!("get", QString::from("contentWidth"))));
-        (*steps_ptr).push(("voice", show!("Voice", "/tmp/note.mp3", "note.mp3")));
+        steps_handle.push(("video-width", call!("get", QString::from("contentWidth"))));
+        steps_handle.push(("voice", show!("Voice", "/tmp/note.mp3", "note.mp3")));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("voice-showing", call!("showing")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("voice-showing", call!("showing")));
+        steps_handle.push((
             "voice-name",
             call!("textOf", QString::from("soundAside"), QString::from("text")),
         ));
         // No duration until player has one: zero is a claim.
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-time",
             call!("textOf", QString::from("audioTime"), QString::from("text")),
         ));
         // No player until play pressed.
-        (*steps_ptr).push(("voice-built", call!("built")));
+        steps_handle.push(("voice-built", call!("built")));
         // Length message carries, said without one.
         call!("set", QString::from("durationMs"), 65_000);
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-known-time",
             call!("textOf", QString::from("audioTime"), QString::from("text")),
         ));
         // Play: player made and loaded by press, then playing.
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-play",
             call!("click", QString::from("audioPlayButton")),
         ));
-        (*steps_ptr).push(("voice-played-built", call!("built")));
-        (*steps_ptr).push((
+        steps_handle.push(("voice-played-built", call!("built")));
+        steps_handle.push((
             "voice-auto-load",
             call!("playerOf", QString::from("autoLoad")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-state",
             call!("playerOf", QString::from("playbackState")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-pause",
             call!("click", QString::from("audioPlayButton")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "voice-paused-state",
             call!("playerOf", QString::from("playbackState")),
         ));
-        (*steps_ptr).push(("sound", show!("Audio", "/tmp/song.mp3", "song.mp3")));
-        (*steps_ptr).push((
+        steps_handle.push(("sound", show!("Audio", "/tmp/song.mp3", "song.mp3")));
+        steps_handle.push((
             "sound-name",
             call!("textOf", QString::from("soundAside"), QString::from("text")),
         ));
-        (*steps_ptr).push(("card", show!("Vcard", "/tmp/ada.vcf", "ada.vcf")));
-        (*steps_ptr).push((
+        steps_handle.push(("card", show!("Vcard", "/tmp/ada.vcf", "ada.vcf")));
+        steps_handle.push((
             "card-name",
             call!(
                 "set",
@@ -342,23 +338,23 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         ));
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("card-showing", call!("showing")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("card-showing", call!("showing")));
+        steps_handle.push((
             "card-label",
             call!("textOf", QString::from("vcardName"), QString::from("text")),
         ));
-        (*steps_ptr).push(("xdc", show!("Webxdc", "/tmp/game.xdc", "game.xdc")));
-        (*steps_ptr).push((
+        steps_handle.push(("xdc", show!("Webxdc", "/tmp/game.xdc", "game.xdc")));
+        steps_handle.push((
             "xdc-bytes",
             call!("set", QString::from("fileBytes"), 2_400_000),
         ));
     });
 
     let gif_for_new = gif;
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("xdc-showing", call!("showing")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("xdc-showing", call!("showing")));
+        steps_handle.push((
             "xdc-label",
             call!(
                 "textOf",
@@ -366,35 +362,35 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
                 QString::from("text")
             ),
         ));
-        (*steps_ptr).push(("sizes", call!("sizeOf", 999)));
-        (*steps_ptr).push(("sizes-mb", call!("sizeOf", 2_400_000)));
-        (*steps_ptr).push(("sizes-none", call!("sizeOf", 0)));
+        steps_handle.push(("sizes", call!("sizeOf", 999)));
+        steps_handle.push(("sizes-mb", call!("sizeOf", 2_400_000)));
+        steps_handle.push(("sizes-none", call!("sizeOf", 0)));
 
         // Picture core sized, nothing decoded: takes shape from core's answer, so row is right
         // height before decode.
         call!("set", QString::from("imageWidth"), 4);
         call!("set", QString::from("imageHeight"), 3);
-        (*steps_ptr).push((
+        steps_handle.push((
             "reserved",
             show!("Image", "/nowhere/to/be/found.jpg", "found.jpg"),
         ));
-        (*steps_ptr).push(("reserved-height", call!("get", QString::from("height"))));
+        steps_handle.push(("reserved-height", call!("get", QString::from("height"))));
 
         // GIF just arrived plays by itself.
         call!("set", QString::from("isNew"), true);
-        (*steps_ptr).push(("new-gif", show!("Gif", gif_for_new.as_str(), "dot.gif")));
-        (*steps_ptr).push(("new-gif-showing", call!("showing")));
-        (*steps_ptr).push(("new-gif-marked", call!("marked")));
+        steps_handle.push(("new-gif", show!("Gif", gif_for_new.as_str(), "dot.gif")));
+        steps_handle.push(("new-gif-showing", call!("showing")));
+        steps_handle.push(("new-gif-marked", call!("marked")));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // And stops by itself.
-        (*steps_ptr).push(("new-gif-ran-showing", call!("showing")));
-        (*steps_ptr).push(("new-gif-ran-marked", call!("marked")));
+        steps_handle.push(("new-gif-ran-showing", call!("showing")));
+        steps_handle.push(("new-gif-ran-marked", call!("marked")));
 
         // Same .xdc after core read app: own card, app's name and self-description. Only where
         // apps are on; off, it's a file with the paperclip row above.
-        (*steps_ptr).push(("app", show!("Webxdc", "/tmp/game.xdc", "game.xdc")));
+        steps_handle.push(("app", show!("Webxdc", "/tmp/game.xdc", "game.xdc")));
         call!(
             "set",
             QString::from("webxdcName"),
@@ -407,20 +403,20 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
         );
     });
 
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("app-off-showing", call!("showing")));
-        (*steps_ptr).push(("app-off-is-app", call!("get", QString::from("isApp"))));
+    plan.after(1, move || {
+        steps_handle.push(("app-off-showing", call!("showing")));
+        steps_handle.push(("app-off-is-app", call!("get", QString::from("isApp"))));
         call!("set", QString::from("appsEnabled"), true);
     });
 
     let broken_for_show = broken.clone();
-    plan.after(1, move || unsafe {
-        (*steps_ptr).push(("app-showing", call!("showing")));
-        (*steps_ptr).push((
+    plan.after(1, move || {
+        steps_handle.push(("app-showing", call!("showing")));
+        steps_handle.push((
             "app-name",
             call!("textOf", QString::from("webxdcName"), QString::from("text")),
         ));
-        (*steps_ptr).push((
+        steps_handle.push((
             "app-state",
             call!(
                 "textOf",
@@ -429,25 +425,25 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
             ),
         ));
         // Tap runs it, not handing file to another app.
-        (*steps_ptr).push(("app-is-app", call!("get", QString::from("isApp"))));
+        steps_handle.push(("app-is-app", call!("get", QString::from("isApp"))));
 
         // Picture Qt can't decode; core gives no size for it.
         call!("set", QString::from("imageWidth"), 0);
         call!("set", QString::from("imageHeight"), 0);
         call!("set", QString::from("fileBytes"), 18);
-        (*steps_ptr).push((
+        steps_handle.push((
             "broken",
             show!("Image", broken_for_show.as_str(), "holiday.png"),
         ));
     });
 
     // Decode fails on Qt's reader thread: wait for it, not the clock.
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if call!("get", QString::from("pictureFailed")) != "true" && !last {
             return false;
         }
-        (*steps_ptr).push(("broken-showing", call!("showing")));
-        (*steps_ptr).push((
+        steps_handle.push(("broken-showing", call!("showing")));
+        steps_handle.push((
             "broken-label",
             call!(
                 "textOf",
@@ -455,8 +451,8 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
                 QString::from("text")
             ),
         ));
-        (*steps_ptr).push(("broken-height", call!("get", QString::from("height"))));
-        (*steps_ptr).push((
+        steps_handle.push(("broken-height", call!("get", QString::from("height"))));
+        steps_handle.push((
             "broken-label-height",
             call!(
                 "textOf",
@@ -464,23 +460,24 @@ fn each_view_type_reaches_the_renderer_meant_for_it() {
                 QString::from("height")
             ),
         ));
-        (*steps_ptr).push(("broken-opens-as", call!("get", QString::from("openAs"))));
-        (*steps_ptr).push(("broken-openable", call!("get", QString::from("openable"))));
-        (*steps_ptr).push(("broken-gif", show!("Gif", broken.as_str(), "holiday.gif")));
+        steps_handle.push(("broken-opens-as", call!("get", QString::from("openAs"))));
+        steps_handle.push(("broken-openable", call!("get", QString::from("openable"))));
+        steps_handle.push(("broken-gif", show!("Gif", broken.as_str(), "holiday.gif")));
         true
     });
 
-    plan.until(1, 20, move |last| unsafe {
+    plan.until(1, 20, move |last| {
         if call!("get", QString::from("pictureFailed")) != "true" && !last {
             return false;
         }
-        (*steps_ptr).push(("broken-gif-showing", call!("showing")));
-        (*engine_ptr).quit();
+        steps_handle.push(("broken-gif-showing", call!("showing")));
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
 }

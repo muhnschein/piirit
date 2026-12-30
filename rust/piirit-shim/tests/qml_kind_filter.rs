@@ -1,8 +1,7 @@
 //! Chat list's Chats and Channels pills: offered once a channel exists, one kind at a time,
 //! either with Unread. Empty list names filter that emptied it and pill that brings chats back.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -94,18 +93,15 @@ fn the_chats_and_channels_pills_filter_by_kind() {
     let temp = std::env::temp_dir().join(format!("piirit-kind-pills-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        // Chat 2 a joined channel, chat 1 a 1:1.
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    // Chat 2 a joined channel, chat 1 a 1:1.
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -117,13 +113,13 @@ fn the_chats_and_channels_pills_filter_by_kind() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -165,13 +161,13 @@ fn the_chats_and_channels_pills_filter_by_kind() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
     // Next step once `chats.count` is `$want` (last try: as it is).
     macro_rules! at_count {
         ($want:expr, $step:expr) => {
-            move |last| unsafe {
+            move |last| {
                 if get!("chats", "count") != $want && !last {
                     return false;
                 }
@@ -183,7 +179,7 @@ fn the_chats_and_channels_pills_filter_by_kind() {
 
     let mut plan = common::Plan::default();
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "loaded",
             call!(
@@ -213,7 +209,7 @@ fn the_chats_and_channels_pills_filter_by_kind() {
         }),
     );
     // Chats replaces Channels: count stays 1, marks tell.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("chats", format!("{} {}", get!("chats", "count"), marks!()));
         click!("unreadFilterButton");
     });
@@ -226,7 +222,7 @@ fn the_chats_and_channels_pills_filter_by_kind() {
         }),
     );
     // Still empty: placeholder words follow rows, so wait on the mark, then the words.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("unread-channels", format!("{} {}", marks!(), empty!()));
         click!("unreadFilterButton");
     });
@@ -260,7 +256,7 @@ fn the_chats_and_channels_pills_filter_by_kind() {
             call!("deleteChat", 2u32);
         }),
     );
-    plan.until(1, 30, move |last| unsafe {
+    plan.until(1, 30, move |last| {
         if get!("chatsFilterButton", "visible") != "false" && !last {
             return false;
         }
@@ -274,12 +270,13 @@ fn the_chats_and_channels_pills_filter_by_kind() {
                 empty!()
             )
         );
-        (*engine_ptr).quit();
+        engine_handle.quit();
         true
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

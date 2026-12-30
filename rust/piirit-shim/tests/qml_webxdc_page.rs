@@ -6,8 +6,7 @@
 //! picker over app at its request, so stopping on deactivate killed that request. Address
 //! asked, not assumed: stopped host refuses connection.
 
-// Qt harness: see qml_pages.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -216,8 +215,8 @@ fn reachable(url: &str) -> String {
         return format!("no-address:{url}");
     };
     match common::http::dial(authority) {
-        Ok(_) => "yes".to_string(),
-        Err(_) => "no".to_string(),
+        Ok(_) => "yes".to_owned(),
+        Err(_) => "no".to_owned(),
     }
 }
 
@@ -228,14 +227,11 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
-        std::env::set_var("XDG_DATA_HOME", temp.join("data"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("XDG_CACHE_HOME", temp.join("cache"));
+    std::env::set_var("XDG_DATA_HOME", temp.join("data"));
     // Apps run earlier: one deleted, one of an account since removed. This one (1 5) not yet.
     let apps = temp.join("data/piirit/piirit/webxdc-apps");
     std::fs::create_dir_all(apps.parent().expect("apps dir")).expect("create data dir");
@@ -244,8 +240,8 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let stack_box = QObjectBox::new(StackProbe::default());
-    let mut engine = QmlEngine::new();
+    let stack_box = common::Shared::new(QObjectBox::new(StackProbe::default()));
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -258,14 +254,14 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let stack_ptr = std::ptr::addr_of!(stack_box);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let stack_handle = stack_box.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -276,13 +272,13 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         record!(
             "load",
             call!(
@@ -307,7 +303,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         );
     });
 
-    plan.after(2, move || unsafe {
+    plan.after(2, move || {
         // Served, but frame script not in: view stays empty.
         record!(
             "unguarded-url",
@@ -403,7 +399,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
     });
 
     // Deleted apps' hosts went to engine with app's address; cleared one leaves the list.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "frames",
             call!(
@@ -439,7 +435,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
             .unwrap_or_default()
             .contains("1 999")
     });
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Covered: app still there and served; app that asked for picker awaits its answer.
         record!(
             "after-cover",
@@ -447,36 +443,42 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         );
         record!(
             "served-covered",
-            reachable(&value_of(&*steps_ptr, "served"))
+            reachable(&value_of(&steps_handle.read(), "served"))
         );
         record!("deleted", call!("deleted"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Not popped while covered: a pop would take the page on top.
         record!(
             "popped-covered",
-            (*stack_ptr).pinned().borrow().log.to_string()
+            stack_handle.get().pinned().borrow().log.to_string()
         );
         call!("uncover");
-        record!("popped", (*stack_ptr).pinned().borrow().log.to_string());
+        record!(
+            "popped",
+            stack_handle.get().pinned().borrow().log.to_string()
+        );
         record!("leave", call!("leave"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         // Left: page and its host gone.
         record!(
             "after-leave",
             call!("get", QString::from("webxdcView"), QString::from("url"))
         );
-        record!("served-after", reachable(&value_of(&*steps_ptr, "served")));
+        record!(
+            "served-after",
+            reachable(&value_of(&steps_handle.read(), "served"))
+        );
         record!(
             "map",
             call!("loadMap", QString::from(common::page_url("WebxdcPage.qml")))
         );
     });
 
-    plan.until(1, 10, move |last| unsafe {
+    plan.until(1, 10, move |last| {
         call!("guard");
         let url = call!("get", QString::from("webxdcView"), QString::from("url"));
         let done = !url.is_empty();
@@ -540,18 +542,18 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
         done
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "silent-load",
             call!("loadMap", QString::from(common::page_url("WebxdcPage.qml")))
         );
         record!("silent", call!("silent"));
     });
-    plan.until(1, 50, move |last| unsafe {
+    plan.until(1, 50, move |last| {
         let shown = call!("shown");
         if shown.starts_with("about:blank|") || last {
             record!("silent-shown", shown);
-            (*engine_ptr).quit();
+            engine_handle.quit();
             return true;
         }
         false
@@ -559,6 +561,7 @@ fn the_page_runs_the_app_the_shim_serves_and_stops_it_on_the_way_out() {
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

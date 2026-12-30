@@ -2,9 +2,7 @@
 //! Reads happen a tick after write: positioner sizes in polish pass, run only while event loop
 //! does.
 
-// Qt harness: `unsafe` env::set_var pre-Qt (`unused_unsafe`: unsafe only from edition 2024),
-// `borrow_as_ptr` for engine pointer.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use qmetaobject::*;
 
@@ -51,26 +49,23 @@ const PROBE_QML: &str = r"
 #[test]
 #[allow(clippy::too_many_lines)]
 fn a_message_shows_its_sender_time_quote_and_attachment() {
-    // SAFETY: single-threaded; set pre-Qt.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        // Fixes `Qt.formatTime` rendering.
-        std::env::set_var("TZ", "UTC");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    // Fixes `Qt.formatTime` rendering.
+    std::env::set_var("TZ", "UTC");
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
     engine.load_data(QByteArray::from(PROBE_QML));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -91,14 +86,14 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
     }
     macro_rules! record {
         ($label:expr, $value:expr) => {
-            (*steps_ptr).push(($label, $value))
+            steps_handle.push(($label, $value))
         };
     }
 
     let mut plan = common::Plan::default();
 
     // Incoming group message, 1970-01-02 03:04 UTC.
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!(
             "load",
             call!(
@@ -113,7 +108,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("sentAt", 97_440.0);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("sender-shown", get!("senderLabel", "visible"));
         record!("sender-name", get!("senderLabel", "text"));
         record!("footer", get!("footerLabel", "text"));
@@ -139,7 +134,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("deliveryState", 26);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("sender-hidden", get!("senderLabel", "visible"));
         record!("delivered-footer", get!("footerLabel", "text"));
         record!("long-height", call!("height"));
@@ -151,7 +146,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("viewType", QString::from("File"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("quote-shown", get!("quoteRow", "visible"));
         record!("quote-text", get!("quoteLabel", "text"));
         record!("file-shown", get!("attachmentLabel", "visible"));
@@ -163,7 +158,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("viewType", QString::from("Image"));
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("image-shown", get!("attachmentImage", "visible"));
         record!("image-not-named", get!("attachmentLabel", "visible"));
 
@@ -171,7 +166,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("isInfo", true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("info-shown", get!("infoLabel", "visible"));
         record!("info-has-no-bubble", get!("bubble", "visible"));
         // Ordinary message again, marked forwarded. Own tick: `set` persists, and info flag hides
@@ -180,7 +175,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("isForwarded", true);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("forwarded-shown", get!("forwardedLabel", "visible"));
         record!("forwarded-text", get!("forwardedLabel", "text"));
         // Sits above quote, not overlapping.
@@ -189,7 +184,7 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         set!("isForwarded", false);
     });
 
-    plan.after(1, move || unsafe {
+    plan.after(1, move || {
         record!("plain-not-forwarded", get!("forwardedLabel", "visible"));
         // Markdown setting: 0 = shim's rendering as StyledText; anything else (incl. 2 an older
         // build stored) = as written.
@@ -224,11 +219,12 @@ fn a_message_shows_its_sender_time_quote_and_attachment() {
         record!("download-text", get!("downloadButton", "text"));
         set!("downloadState", QString::from("Done"));
         record!("download-done", get!("downloadButton", "visible"));
-        (*engine_ptr).quit();
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     assert_outcome(&steps);
     assert_forwarded(&steps);

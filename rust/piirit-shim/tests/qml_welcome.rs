@@ -3,12 +3,7 @@
 //! draws, page loads it over name, nothing drawn before core says whether a chat list comes
 //! instead. Look: manual check (docs/HARBOUR.md).
 
-// Qt harness: `unsafe` `env::set_var` before Qt starts (`unused_unsafe`: unsafe only from
-// edition 2024), `borrow_as_ptr` for engine pointer.
 #![allow(
-    unsafe_code,
-    unused_unsafe,
-    clippy::borrow_as_ptr,
     clippy::expect_used,
     // Match dispatcher's by-value params (`piirit-shim/src/lib.rs`).
     clippy::needless_pass_by_value
@@ -18,6 +13,7 @@ use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
 use std::ffi::CString;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 mod common;
 
@@ -161,18 +157,15 @@ fn the_logo_is_the_launcher_icon_drawn_out() {
 fn the_welcome_page_leads_with_the_mark_and_the_name() {
     let temp = std::env::temp_dir().join(format!("piirit-qml-welcome-{}", std::process::id()));
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
 
     // Core never started: page shows words only once core answered, so first screen is checked
     // with core in error state, which page says under tiles.
     let core_box = QObjectBox::new(DeltaChatCore::default());
     let stack_box = QObjectBox::new(NoStack::default());
 
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.add_import_path(QString::from(
         common::stubs_dir().to_string_lossy().into_owned(),
     ));
@@ -187,27 +180,24 @@ fn the_welcome_page_leads_with_the_mark_and_the_name() {
     engine.set_object_property("pageStack".into(), stack_box.pinned());
     engine.load_data(QByteArray::from(probe_qml().as_str()));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    // SAFETY: callbacks fire only in `exec()`; `engine` outlives it.
+    let engine_handle = engine.handle();
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = unsafe {
-                (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                     $name.into(),
                     &[$(QVariant::from(QString::from($arg))),*],
-                )
-            };
+                );
             QString::from_qvariant(result).unwrap_or_default()
         }};
     }
 
-    let steps = std::rc::Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let steps = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
     let record = {
-        let steps = steps.clone();
+        let steps = Rc::clone(&steps);
         move |label: &str, value: QString| {
             steps
                 .borrow_mut()
-                .push((label.to_string(), value.to_string()));
+                .push((label.to_owned(), value.to_string()));
         }
     };
 
@@ -274,8 +264,8 @@ fn the_welcome_page_leads_with_the_mark_and_the_name() {
         r("left", call!("pageProperty", "leaving"));
     });
 
-    plan.after(1, move || unsafe {
-        (*engine_ptr).quit();
+    plan.after(1, move || {
+        engine_handle.quit();
     });
 
     plan.run();
@@ -470,7 +460,7 @@ impl NoStack {
         _properties: QVariantMap,
     ) -> QVariant {
         let page = page.to_string();
-        let name = page.rsplit('/').next().unwrap_or(&page).to_string();
+        let name = page.rsplit('/').next().unwrap_or(&page).to_owned();
         let current = self.log.to_string();
         let verb = if self.refusing {
             "refused"

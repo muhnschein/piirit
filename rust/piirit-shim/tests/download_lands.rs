@@ -3,8 +3,7 @@
 //! Core announces landing as `MsgsChanged` with id only; id list unchanged, so row stuck on
 //! "Downloading…". Re-read row on that event.
 
-// Qt harness: see qml_chat_list.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -53,18 +52,15 @@ fn a_finished_download_reaches_the_row_without_reopening_the_chat() {
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
 
-    // SAFETY: single-threaded; set before Qt starts and before server inherits env.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_HELD_BACK_MSG", HELD_BACK.to_string());
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_HELD_BACK_MSG", HELD_BACK.to_string());
 
     piirit_shim::register_qml_types();
 
     let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let engine = common::engine();
     engine.set_object_property("core".into(), core_box.pinned());
 
     core_box
@@ -72,20 +68,20 @@ fn a_finished_download_reaches_the_row_without_reopening_the_chat() {
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
 
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
-    let mut steps: Vec<(&str, String)> = Vec::new();
-    let steps_ptr: *mut Vec<(&str, String)> = std::ptr::addr_of_mut!(steps);
+    let engine_handle = engine.handle();
+    let steps = common::Shared::cell(Vec::<(&str, String)>::new());
+    let steps_handle = steps.handle();
 
     let mut plan = common::Plan::default();
 
     // Loaded once the core is up, so the model has something to load from.
-    plan.after(1, move || unsafe {
-        (*engine_ptr).load_data(QByteArray::from(PROBE_QML));
+    plan.after(1, move || {
+        engine_handle.load_data(QByteArray::from(PROBE_QML));
     });
 
     macro_rules! call {
         ($name:expr $(, $arg:expr)*) => {{
-            let result = (*engine_ptr).invoke_method(
+            let result = engine_handle.invoke_method(
                 $name.into(),
                 &[$(QVariant::from($arg)),*],
             );
@@ -95,18 +91,19 @@ fn a_finished_download_reaches_the_row_without_reopening_the_chat() {
         }};
     }
 
-    plan.after(2, move || unsafe {
-        (*steps_ptr).push(("loaded", call!("loaded")));
-        (*steps_ptr).push(("before", call!("stateOf", HELD_BACK)));
+    plan.after(2, move || {
+        steps_handle.push(("loaded", call!("loaded")));
+        steps_handle.push(("before", call!("stateOf", HELD_BACK)));
         call!("download");
     });
-    plan.after(3, move || unsafe {
-        (*steps_ptr).push(("after", call!("stateOf", HELD_BACK)));
-        (*engine_ptr).quit();
+    plan.after(3, move || {
+        steps_handle.push(("after", call!("stateOf", HELD_BACK)));
+        engine_handle.quit();
     });
 
     plan.run();
     engine.exec();
+    let steps = steps.take();
 
     let value = |label: &str| {
         steps

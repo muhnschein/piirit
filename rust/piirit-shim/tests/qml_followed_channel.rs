@@ -2,8 +2,9 @@
 //! members; leaving is worded for a channel, which its invite lets one back into. No edits: core
 //! refuses a reader's.
 
-// Qt harness: see qml_group_page.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
+
+use std::rc::Rc;
 
 use piirit_shim::DeltaChatCore;
 use qmetaobject::*;
@@ -59,16 +60,13 @@ fn a_followed_channel_counts_no_members_and_is_left_as_one() {
     let temp = common::temp_tree("followed_channel_members");
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
-    // SAFETY: single-threaded; set before Qt and server start.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-        std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
-        std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
-        std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
+    std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
+    std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
+    std::env::set_var("PIIRIT_FAKE_CHANNELS", "2");
     piirit_shim::register_qml_types();
-    let core_box = QObjectBox::new(DeltaChatCore::default());
-    let mut engine = QmlEngine::new();
+    let core_box = common::Shared::new(QObjectBox::new(DeltaChatCore::default()));
+    let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.set_object_property("core".into(), core_box.pinned());
     engine.load_data(QByteArray::from(PROBE_QML));
@@ -80,27 +78,25 @@ fn a_followed_channel_counts_no_members_and_is_left_as_one() {
         .pinned()
         .borrow_mut()
         .start(QString::from(env!("CARGO_BIN_EXE_fake-core-server")));
-    let core_ptr = std::ptr::addr_of!(core_box);
-    let engine_ptr = std::ptr::addr_of_mut!(engine);
+    let core_handle = core_box.handle();
+    let engine_handle = engine.handle();
     let call = move |name: &str, args: &[&str]| -> String {
         let args: Vec<QVariant> = args.iter().map(|arg| QString::from(*arg).into()).collect();
-        // SAFETY: called only while `engine.exec()` runs below; engine outlives it.
-        let result = unsafe { (*engine_ptr).invoke_method(name.into(), &args) };
+        let result = engine_handle.invoke_method(name.into(), &args);
         QString::from_qvariant(result)
             .unwrap_or_default()
             .to_string()
     };
     let seen: common::Steps = common::Steps::default();
     let mut plan = common::Plan::default();
-    // SAFETY: as `call`.
-    plan.until(1, 30, move |_| unsafe { common::ready(&*core_ptr) });
+    plan.until(1, 30, move |_| common::ready(&core_handle.get()));
     plan.after(0, move || {
         call(
             "load",
             &[&url, r#"{"accountId":1,"chatId":2,"chatName":"News"}"#],
         );
     });
-    let at = seen.clone();
+    let at = Rc::clone(&seen);
     plan.until(1, 30, move |last| {
         if call("get", &["conversationHeader", "subtitle"]).is_empty() && !last {
             return false;
@@ -111,7 +107,7 @@ fn a_followed_channel_counts_no_members_and_is_left_as_one() {
         call("load", &[&url, r#"{"accountId":1,"chatId":2}"#]);
         true
     });
-    let at = seen.clone();
+    let at = Rc::clone(&seen);
     plan.until(1, 30, move |last| {
         if call("get", &["chat", "loaded"]) != "true" && !last {
             return false;
@@ -137,14 +133,13 @@ fn a_followed_channel_counts_no_members_and_is_left_as_one() {
             );
             common::record(&at, label, call("get", &["leaveText", "text"]).into());
         }
-        // SAFETY: as `call`.
-        unsafe { (*engine_ptr).quit() };
+        engine_handle.quit();
         true
     });
     plan.run();
     engine.exec();
     let steps = seen.borrow().clone();
-    let value = |label: &str| common::value_of(&steps, label).to_string();
+    let value = |label: &str| common::value_of(&steps, label).to_owned();
     assert_eq!(value("subtitle"), "Channel", "under its name. {steps:?}");
     for item in ["editGroup", "deleteChat", "membersRow", "membersHeader"] {
         assert_eq!(value(item), "false", "{item} on its page. {steps:?}");

@@ -1,8 +1,7 @@
 //! WebP picture is drawn where Qt has no plugin of its own, as on Sailfish OS (issue #557):
 //! app's (`src/webp.rs`) answers for `Image` and image provider.
 
-// Qt harness: see qml_share.rs.
-#![allow(unsafe_code, unused_unsafe, clippy::borrow_as_ptr, clippy::expect_used)]
+#![allow(clippy::expect_used)]
 
 use piirit_shim::render_picture;
 use qmetaobject::*;
@@ -43,10 +42,7 @@ fn a_webp_picture_is_drawn_with_the_apps_own_decoder() {
     bytes[21..25].copy_from_slice(&0x1fff_ffff_u32.to_le_bytes());
     std::fs::write(&huge, bytes).expect("huge sticker");
 
-    // SAFETY: single-threaded; set before Qt starts.
-    unsafe {
-        std::env::set_var("QT_QPA_PLATFORM", "offscreen");
-    }
+    std::env::set_var("QT_QPA_PLATFORM", "offscreen");
     piirit_shim::register_qml_types();
     let mut engine = QmlEngine::new();
     engine.load_data(QByteArray::from(PROBE_QML));
