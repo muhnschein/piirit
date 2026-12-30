@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0
 import "../js/Icons.js" as Icons
 
 /*
- * Message menu: one row of icons in a ContextMenu, after Kirjo's edit bar. Face swaps row for
+ * Message menu: one row of icons in a ContextMenu. Face swaps row for
  * emoji, dots for icons that don't fit; each keeps its cell. Pick by tap, or hold, slide, let
  * go; resting on face or dots swaps too. Menu follows finger's height only; bar adds the cell.
  */
@@ -127,7 +127,7 @@ MenuItem {
     Timer {
         id: rest
         objectName: "restTimer"
-        interval: 300
+        interval: 400
         onTriggered: {
             // Silica leaves entry `down` when it ignores a release, or press is cancelled.
             if (bar.menu.pressed || bar.heldArea && bar.heldArea.pressed) {
@@ -177,7 +177,7 @@ MenuItem {
 
     x: 0
     width: parent ? parent.width : 0
-    height: Theme.itemSizeSmall + Theme.paddingSmall
+    height: Theme.itemSizeSmall
     enabled: bar.actions.length > 0
 
     onClicked: {
@@ -219,19 +219,6 @@ MenuItem {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.overlayBackgroundColor
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.rgba(Theme.highlightBackgroundColor, 0.45) }
-            GradientStop { position: 0.6; color: Theme.rgba(Theme.highlightBackgroundColor, 0.2) }
-            GradientStop { position: 1; color: Theme.rgba(Theme.highlightBackgroundColor, 0.45) }
-        }
-    }
-
     Repeater {
         model: bar.layout.cells
 
@@ -251,7 +238,7 @@ MenuItem {
             Rectangle {
                 objectName: "cellMark"
                 anchors.fill: parent
-                visible: place.lit || place.on
+                visible: place.lit
                 color: Theme.rgba(Theme.highlightBackgroundColor, Theme.highlightBackgroundOpacity)
             }
             EmojiGlyph {
@@ -273,17 +260,6 @@ MenuItem {
                         : Icons.source(modelData.icon, place.lit || place.on
                                        ? Theme.highlightColor : Theme.primaryColor)
             }
-        }
-    }
-
-    Repeater {
-        model: 2
-
-        Rectangle {
-            width: bar.width
-            height: Math.max(2, Theme.paddingSmall / 6)
-            y: index * (bar.height - height)
-            color: Theme.highlightColor
         }
     }
 }

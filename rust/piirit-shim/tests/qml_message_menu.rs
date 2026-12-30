@@ -13,12 +13,10 @@ mod common;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
-    import Sailfish.Silica 1.0
     Item {
         width: 540
         height: 900
         property string raised: ''
-        QtObject { id: appWindow; property bool _dimScreen: false }
         property real across: 540
         ListModel { id: rows }
         Loader { id: list; width: parent.across; height: 3000 }
@@ -128,15 +126,14 @@ const PROBE_QML: &str = r"
             return cell.emoji || ('' + findIn(cell, 'cellIcon').source).split('?file=').pop()
                 .split(/[?&]/)[0].split('/').pop().replace('.svg', '')
         }
-        /// Seen left to right; lit in brackets, one with lit mark but unlit ink or reverse as '!'.
+        /// Seen left to right; '*' finger's cell, in brackets if icon is lit.
         function look(menu) {
             var seen = cells(menu).filter(function(cell) { return cell.visible })
             seen.sort(function(a, b) { return a.x - b.x })
             return seen.map(function(cell) {
-                var lit = findIn(cell, 'cellMark').visible
                 var inked = ('' + findIn(cell, 'cellIcon').source).indexOf('80c0ff') > 0
-                return (!cell.emoji && lit !== inked ? '!' : '')
-                       + (lit ? '[' + drawing(cell) + ']' : drawing(cell))
+                return (findIn(cell, 'cellMark').visible ? '*' : '')
+                       + (inked ? '[' + drawing(cell) + ']' : drawing(cell))
             }).join(' ')
         }
         function menuText(id) { return look(menuOf(id)) }
@@ -381,31 +378,6 @@ const PROBE_QML: &str = r"
             shut(menu)
             return out.join(' ') + ' ' + Object.keys(sizes).sort().join(' ')
         }
-        /// Message marked while its menu is open, window undimmed once menu unfolds; menu's own
-        /// ground and bar not drawn. Leaves menu open.
-        function openRow(id) {
-            var menu = menuOf(id)
-            var row = findAll(list.item, 'messageRow', []).filter(function(one) {
-                return one.menu === menu
-            })[0]
-            var before = findIn(row, 'messageDelegate').isHeld
-            row.openMenu()
-            appWindow._dimScreen = true
-            menu.unfold()
-            return before + ' ' + findIn(row, 'messageDelegate').isHeld + ' '
-                   + appWindow._dimScreen + ' ' + menu.backgroundColor.a + ' '
-                   + menu.highlightColor.a
-        }
-        function noticeLit(id) {
-            var row = menuOf(id).parent
-            row.openMenu()
-            var lit = Qt.colorEqual(findIn(row, 'infoLabel').color, Theme.highlightColor)
-            row.closeMenu()
-            return '' + lit
-        }
-        function bubbleGround(id) {
-            return findIn(menuOf(id).parent, 'bubble').color.a.toFixed(2)
-        }
     }
 ";
 
@@ -605,14 +577,14 @@ const SLIDES: [(i32, &str, &str, &str, &str); 15] = [
         1,
         "held",
         "reactItem . reactionOption/2",
-        "react|swapped|react+😂|react:1:😂; closed",
+        "react|swapped|😂|react:1:😂; closed",
         "rest on the face, slide to an emoji",
     ),
     (
         1,
         "held",
         "reactItem . reactionMore",
-        "react|swapped|react+icon-m-add|more:1; closed",
+        "react|swapped|icon-m-add|more:1; closed",
         "rest on the face, slide to +",
     ),
     (
@@ -633,7 +605,7 @@ const SLIDES: [(i32, &str, &str, &str, &str); 15] = [
         1,
         "held",
         "reactItem . reactionOption/0 reactItem . replyItem",
-        "react|swapped|react+👍|react|swapped|reply|reply:1; closed",
+        "react|swapped|👍|react|swapped|reply|reply:1; closed",
         "rest again to go back",
     ),
     (
@@ -654,7 +626,7 @@ const SLIDES: [(i32, &str, &str, &str, &str); 15] = [
         8,
         "held",
         "moreItem . saveItem",
-        "more|swapped|icon-m-downloads+more|file:file:///tmp/piirit-menu/b.pdf:b.pdf; closed",
+        "more|swapped|icon-m-downloads|file:file:///tmp/piirit-menu/b.pdf:b.pdf; closed",
         "rest on the dots, slide to a hidden icon",
     ),
 ];
@@ -769,19 +741,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "channel",
             call!("tap", 1, QString::from("reactItem")),
         );
-        call!("setChannel", false);
-        common::record(&recorded, "notice-held", call!("noticeLit", 6));
-        common::record(&recorded, "openRow", call!("openRow", 1));
-    });
-    let recorded = Rc::clone(&steps);
-    plan.until(1, 30, move |last| {
-        let ground = call!("bubbleGround", 1);
-        let done = last || ground.to_string() == "0.60";
-        if done {
-            common::record(&recorded, "bubble", ground);
-            engine_handle.quit();
-        }
-        done
+        engine_handle.quit();
     });
     plan.run();
     engine.exec();
@@ -838,7 +798,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ("openedAgain", "reactions|react reply forward copy bookmark pin icon-m-delete",
          "a menu opens as it was left"),
         ("pinGoes",
-         "react send-again reply forward edit copy bookmark [icon-m-delete]|delete:2:true; closed",
+         "react send-again reply forward edit copy bookmark *[icon-m-delete]|delete:2:true; closed",
          "another icon is lit than is run once one goes under the finger"),
         (
             "viewGoes",
@@ -847,26 +807,23 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "a view stays with nothing in it",
         ),
         (
-            "openRow",
-            "false true false 0 0",
-            "the message is not marked, the chat is dimmed, or Silica's own colours show",
-        ),
-        (
             "pickedFold",
-            "[react] 👍 [❤️] 😂 😮 😢 🙏 icon-m-add",
+            "[react] 👍 *❤️ 😂 😮 😢 🙏 icon-m-add",
             "another cell flashes while the menu folds",
         ),
         (
             "restWithoutFinger",
-            "swapped|[react] reply forward copy bookmark pin icon-m-delete",
+            "swapped|*[react] reply forward copy bookmark pin icon-m-delete",
             "the row swaps with no finger on it",
         ),
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
         ("last hold", "false", "travel of the hold before counts"),
-        ("notice-held", "true", "a held notice is not marked"),
-        ("bubble", "0.60", "the bubble does not show its mark"),
-        ("channel", " open: [react] 👍 👎 ❤️ 😂 🙁", "a channel takes five reactions, no others"),
+        (
+            "channel",
+            " open: [react] 👍 👎 ❤️ 😂 🙁",
+            "a channel takes five reactions, no others",
+        ),
     ] {
         expect(label, expected, why);
     }

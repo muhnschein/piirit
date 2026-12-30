@@ -120,8 +120,6 @@ Item {
     property bool isPinned: false
     /// Search led here: flash.
     property bool isFound: false
-    /// Its menu is open: marked, as rest of chat stays bright.
-    property bool isHeld: false
     // DC_STATE_*: 20 pending, 24 failed, 26 delivered, 28 read.
     property int deliveryState: 0
     // Unix seconds.
@@ -427,8 +425,8 @@ Item {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSizeExtraSmall
         // Live sharing's notice opens map: lit as tappable.
-        color: root.isHeld || root.showsLocation && root.startsLocation
-               ? Theme.highlightColor : Theme.secondaryColor
+        color: root.showsLocation && root.startsLocation ? Theme.highlightColor
+                                                         : Theme.secondaryColor
         textFormat: Text.PlainText
         // Hidden text is laid out too: body wrapped twice per message.
         text: infoLabel.shown ? root.messageText : ""
@@ -446,9 +444,7 @@ Item {
         height: bubble.shown ? footerLabel.y + footerLabel.height + Theme.paddingMedium : 0
         radius: Theme.paddingMedium
         // Found message lit, not outlined: border would resize, move rows.
-        color: root.isHeld
-               ? Theme.rgba(Theme.highlightBackgroundColor, 0.6)
-               : root.isFound
+        color: root.isFound
                ? Theme.rgba(Theme.highlightColor, 0.5)
                // Sticker on conversation, no bubble.
                : root.isSticker ? "transparent"

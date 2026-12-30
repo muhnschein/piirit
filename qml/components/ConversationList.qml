@@ -553,16 +553,8 @@ SilicaListView {
         menu: Component {
             ContextMenu {
                 id: rowMenu
-                backgroundColor: "transparent"
+                // Bar lights finger's cell, not all of its row.
                 highlightColor: "transparent"
-
-                // Chat stays bright: later than Silica's own `Binding`, which dims from `active`.
-                Binding {
-                    target: typeof appWindow !== "undefined" ? appWindow : null
-                    property: "_dimScreen"
-                    value: false
-                    when: rowMenu.active && rowMenu.height > 0
-                }
 
                 MessageBar {
                     id: messageBar
@@ -873,7 +865,6 @@ SilicaListView {
                 isSaved: (model.saved_message_id || 0) > 0
                          || (model.original_message_id || 0) > 0
                 isFound: root.foundMessageId === model.message_id
-                isHeld: messageRow.menuOpen
                 deliveryState: model.state
                 sentAt: model.timestamp
                 sentOtherDay: model.day_number > 0
