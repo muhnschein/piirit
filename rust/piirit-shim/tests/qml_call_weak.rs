@@ -114,7 +114,7 @@ fn a_weak_connection_is_said_on_the_call_screen() {
     let engine = common::engine();
     engine.add_import_path(common::stubs_dir().to_string_lossy().into_owned().into());
     engine.load_data(QByteArray::from(PROBE_QML));
-    let mut ask = |name: &str, args: &[QVariant]| -> String {
+    let ask = |name: &str, args: &[QVariant]| -> String {
         let answer = engine.invoke_method(name.into(), args);
         QString::from_qvariant(answer)
             .unwrap_or_default()
