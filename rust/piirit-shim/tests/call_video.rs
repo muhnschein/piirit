@@ -19,10 +19,12 @@ const PROBE_QML: &str = r"
     Item {
         property int videoChanges: 0
         property string micSaid: ''
+        property int weakChanges: 0
         Call {
             id: call
             onVideo_changed: videoChanges += 1
             onMuted_changed: micSaid = mic()
+            onWeak_changed: weakChanges += 1
         }
         Connections {
             target: core
@@ -31,6 +33,10 @@ const PROBE_QML: &str = r"
         function video() {
             return 'camera=' + call.camera + ' rear=' + call.rear_camera
                    + ' local=' + call.local_video + ' remote=' + call.remote_video
+        }
+        function weak() {
+            return 'weak=' + call.weak + ' paused=' + call.camera_paused + ' camera=' + call.camera
+                   + ' told=' + weakChanges
         }
         function place(video) { return call.place(1, 1, video) ? 'placed' : 'refused' }
         function url() { return call.url }
@@ -175,7 +181,20 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         Box::new(move || {
             record!("failed", call!("video"));
             record!("unavailable", call!("unavailable"));
+            let url = url_handle.read();
+            // Weak connection: page let camera go, twice reported.
+            call!("camera", true);
+            for _ in 0..2 {
+                report(
+                    &url,
+                    r#"{"local":false,"remote":true,"front":true,"weak":true,"paused":true}"#,
+                );
+            }
+        }),
+        Box::new(move || {
+            record!("weak", call!("weak"));
             record!("hang-up", call!("hangUp"));
+            record!("weak-ended", call!("weak"));
             record!("reset", call!("reset"));
             // Voice call starts camera off.
             record!("place-voice", call!("place", false));
@@ -343,8 +362,18 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         "a camera that would not open is not kept unavailable for that call alone. {context}"
     );
     assert_eq!(
+        value("weak"),
+        "weak=true paused=true camera=true told=1",
+        "a paused camera is not told from one switched off, or told twice. {context}"
+    );
+    assert_eq!(
+        value("weak-ended"),
+        "weak=false paused=false camera=true told=2",
+        "an ended call still has a weak connection. {context}"
+    );
+    assert_eq!(
         value("hang-up"),
-        "ended camera=false rear=false local=false remote=false",
+        "ended camera=true rear=false local=false remote=false",
         "an ended call still has pictures. {context}"
     );
 

@@ -510,6 +510,21 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
         <translation>ಮೈಕ್ರೊಫೋನ್ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಕರೆ ಮಾಡಿ.</translation>
     </message>
+    <message>
+        <source>Your camera is paused.</source>
+        <extracomment>On the call screen: the app switched the user&apos;s camera off, as the internet connection is too slow for a picture. It switches it on again by itself.</extracomment>
+        <translation>ನಿಮ್ಮ ಕ್ಯಾಮೆರಾವನ್ನು ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ.</translation>
+    </message>
+    <message>
+        <source>The connection is good again.</source>
+        <extracomment>On the call screen, for a few seconds, when a weak connection has recovered.</extracomment>
+        <translation>ಸಂಪರ್ಕ ಮತ್ತೆ ಚೆನ್ನಾಗಿದೆ.</translation>
+    </message>
+    <message>
+        <source>The connection is weak.</source>
+        <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
+        <translation>ಸಂಪರ್ಕ ದುರ್ಬಲವಾಗಿದೆ.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

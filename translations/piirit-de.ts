@@ -510,6 +510,21 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
         <translation>Mikrofon nicht verfügbar. Bitte rufe noch einmal an.</translation>
     </message>
+    <message>
+        <source>Your camera is paused.</source>
+        <extracomment>On the call screen: the app switched the user&apos;s camera off, as the internet connection is too slow for a picture. It switches it on again by itself.</extracomment>
+        <translation>Deine Kamera ist pausiert.</translation>
+    </message>
+    <message>
+        <source>The connection is good again.</source>
+        <extracomment>On the call screen, for a few seconds, when a weak connection has recovered.</extracomment>
+        <translation>Die Verbindung ist wieder gut.</translation>
+    </message>
+    <message>
+        <source>The connection is weak.</source>
+        <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
+        <translation>Die Verbindung ist schwach.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

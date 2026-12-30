@@ -1,0 +1,296 @@
+/*
+ * Weak connection: voice before picture. `judge` reads lost sound both ways, says how much
+ * picture to send, when to tell reader, when to knock. `reader` takes lost sound from
+ * engine statistics. `samples` makes warning sounds.
+ *
+ * Needed as Gecko 115 floors video rate by picture size (VideoStreamFactory.cpp: 150 kbit/s
+ * at VGA, 40 at 160x120), and its rate control never sees lost sound: on thin link picture
+ * starves voice. Lower `maxBitrate` lowers floor too, but pins rate there; smaller picture
+ * leaves room above.
+ *
+ * Served ahead of `call_video.js`, which acts on all this.
+ */
+var piiritWeak = (function () {
+    "use strict";
+
+    /* Ms between looks. Rest counts looks, or reports. */
+    var LOOK = 2000;
+    /* Lost share of sound that hurts; above HEAVY half size won't do. */
+    var LOST = 0.08;
+    /* Same for picture: report covers second, few dozen packets, so chance weighs more. */
+    var UNSEEN = 0.12;
+    var HEAVY = 0.25;
+    /* Bad reports in a row that count: one may be chance, or a hiccup long over. */
+    var TWICE = 2;
+    /* Bad looks in a row at their sound before reader is told, then warned. */
+    var TOLD = 2;
+    var WARNED = 3;
+    /* Clean looks before larger picture is tried, doubled each failed try up to most. */
+    var TRY_AFTER = 10;
+    var TRY_MOST = 90;
+    /* Try failed if sound suffers within this many looks. */
+    var TRIAL = 12;
+    /* Clean looks before reader is told connection is good. */
+    var CALM = 4;
+    /* Looks between warnings: 30 s. */
+    var QUIET = 15;
+
+    /* Divisors of picture size, best first; past last: no picture. */
+    var SCALES = [1, 2, 4];
+    var OFF = SCALES.length;
+
+    function judge() {
+        var level = 0;
+        /* Ours: bad reports in a row (sound's rarer, so apart from picture's), looks since last
+         * bad one, any report on this size. */
+        var bad = { out: 0, unseen: 0 };
+        var clean = 0;
+        var heard = false;
+        /* Theirs: bad looks in a row, looks since. */
+        var badHere = 0;
+        var cleanHere = 0;
+        var tryAfter = TRY_AFTER;
+        var trial = 0;
+        var pictured = false;
+        var weak = false;
+        var warned = false;
+        var sinceWarning = QUIET;
+
+        function change(to) {
+            level = to;
+            bad = { out: 0, unseen: 0 };
+            clean = 0;
+            heard = false;
+        }
+
+        /* Count report, if any, against `most`. */
+        function count(which, lost, most) {
+            if (lost !== null) {
+                heard = true;
+                bad[which] = lost >= most ? bad[which] + 1 : 0;
+            }
+        }
+
+        function suffers() {
+            return bad.out >= TWICE || bad.unseen >= TWICE;
+        }
+
+        /* Down on bad sound, up on long clean one. */
+        function resize(heavy) {
+            if ((suffers() || (heavy && level < OFF - 1)) && level < OFF) {
+                if (trial > 0) {
+                    /* Larger picture did harm. */
+                    tryAfter = Math.min(tryAfter * 2, TRY_MOST);
+                    trial = 0;
+                    change(level + 1);
+                } else {
+                    change(heavy ? Math.max(level + 1, OFF - 1) : level + 1);
+                }
+            } else if (level > 0 && heard && clean >= tryAfter) {
+                change(level - 1);
+                trial = TRIAL + 1;
+            }
+            if (trial > 0) {
+                trial -= 1;
+                if (trial === 0) {
+                    tryAfter = TRY_AFTER;
+                }
+            }
+        }
+
+        /*
+         * One look. `out`, `unseen`: share of our sound and picture lost, 0 to 1, or null without
+         * new report; `got`: of their sound, null if nothing came. `picture`: reader wants camera
+         * on; `resting`: so, but app is in background. Answers `level` (index into SCALES, or
+         * OFF), `weak` (tell reader), `sound` ("weak", "good", "").
+         */
+        return function (look) {
+            /* Trial's harm is ours, undone at once: not told. */
+            var trying = trial > 0;
+            var before = level;
+            count("out", look.out, LOST);
+            count("unseen", look.unseen, UNSEEN);
+            if (look.out >= LOST || look.unseen >= UNSEEN) {
+                clean = 0;
+            } else if (look.out !== null || look.unseen !== null || look.got !== null) {
+                clean += 1;
+            }
+            /* Nothing came: neither good nor bad news. */
+            if (look.got !== null) {
+                badHere = look.got >= LOST ? badHere + 1 : 0;
+                cleanHere = look.got >= LOST ? 0 : cleanHere + 1;
+            }
+            sinceWarning += 1;
+            if (look.picture) {
+                if (!pictured && level > 0 && level < OFF) {
+                    /* On again: what was said without picture says nothing of this size. */
+                    change(level);
+                }
+                resize(look.out >= HEAVY || look.unseen >= HEAVY);
+            } else {
+                trial = 0;
+                if (level === OFF && !look.resting) {
+                    /* Switched off by reader: small when on again. */
+                    change(OFF - 1);
+                }
+            }
+            pictured = look.picture;
+            var paused = level === OFF;
+            var smaller = level > before && !trying;
+            var sound = "";
+            if (paused || smaller || suffers() || badHere >= TOLD) {
+                weak = true;
+            } else if (weak && trial === 0 && clean >= CALM && cleanHere >= CALM) {
+                weak = false;
+                if (warned) {
+                    warned = false;
+                    sound = "good";
+                }
+            }
+            /* While picture can shrink, words are enough. */
+            if (!warned && sinceWarning >= QUIET
+                    && (paused || suffers() || badHere >= WARNED)) {
+                warned = true;
+                sinceWarning = 0;
+                sound = "weak";
+            }
+            return { level: level, weak: weak, sound: sound };
+        };
+    }
+
+    /*
+     * Reads one connection's statistics. Our picture's loss stands for our sound's: same queue,
+     * told each second, sound's only every 2.5 to 7.5 s. Late sound of theirs is lost sound:
+     * engine makes up for it (`concealedSamples`).
+     */
+    function reader() {
+        /* Per kind: when last report came, and whether it straddles a change of size. */
+        var said = { audio: {}, video: {} };
+        var before = null;
+
+        /* Loss in their report on ours, or null if known already or about size before. */
+        function reported(one) {
+            var last = said[one.kind || one.mediaType];
+            if (typeof one.fractionLost !== "number" || !last || last.at === one.timestamp) {
+                return null;
+            }
+            var stale = last.stale;
+            last.at = one.timestamp;
+            last.stale = false;
+            return stale ? null : one.fractionLost;
+        }
+
+        /* Share of their sound made up here since any last came; silence made up is not heard.
+         * Null while none comes. */
+        function madeUp(one) {
+            var now = {
+                all: one.totalSamplesReceived || 0,
+                made: (one.concealedSamples || 0) - (one.silentConcealedSamples || 0),
+                packets: one.packetsReceived || 0
+            };
+            var last = before;
+            if (last && (now.all <= last.all || now.packets <= last.packets)) {
+                return null;
+            }
+            before = now;
+            if (!last) {
+                return null;
+            }
+            return Math.max(0, now.made - last.made) / (now.all - last.all);
+        }
+
+        return {
+            /* `camera`: ours is sent; stand-in sends packet or two a second, one lost is half. */
+            read: function (stats, camera) {
+                var seen = { out: null, unseen: null, got: null };
+                stats.forEach(function (one) {
+                    var sound = (one.kind || one.mediaType) === "audio";
+                    if (one.type === "remote-inbound-rtp") {
+                        var lost = reported(one);
+                        if (sound) {
+                            seen.out = lost;
+                        } else if (camera) {
+                            seen.unseen = lost;
+                        }
+                    } else if (one.type === "inbound-rtp" && sound) {
+                        seen.got = madeUp(one);
+                    }
+                });
+                return seen;
+            },
+            /* Size changed, or link was down: next report of each kind covers that too. */
+            forget: function () {
+                said.audio.stale = true;
+                said.video.stale = true;
+            }
+        };
+    }
+
+    /*
+     * Sounds, made here: no file to load over the link in trouble. Notes: start s, Hz, loudness,
+     * ring (1 = short knock). Warning: two knocks, then lower one that rings on. Good again: two
+     * rising, quieter.
+     */
+    var RATE = 24000;
+    var KNOCKS = {
+        weak: [[0, 392, 1, 1], [0.2, 392, 1, 1], [0.44, 294, 1.35, 2.4]],
+        good: [[0, 392, 0.9, 1], [0.16, 587, 1, 1]]
+    };
+    var PEAK = { weak: 0.48, good: 0.39 };
+    /* Overdrive: evens out strike and ring, so small speaker carries it. */
+    var DRIVE = { weak: 16, good: 5 };
+    /* Wooden bar: partials as multiple of Hz, loudness, fade per s. */
+    var WOOD = [[1, 1, 16], [2.76, 0.8, 26], [5.4, 0.5, 45]];
+
+    /* Seconds a knock lasts. */
+    function length(note) {
+        return note[3] > 1 ? 0.85 : 0.32;
+    }
+
+    /* One knock added to `into`. */
+    function strike(into, note) {
+        var from = Math.round(note[0] * RATE);
+        var long = length(note);
+        var count = Math.min(Math.round(long * RATE), into.length - from);
+        var fade = note[3] > 1 ? 0.12 : 0.05;
+        for (var i = 0; i < count; i += 1) {
+            var t = i / RATE;
+            var edge = Math.min(t / 0.001, 1) * Math.min((long - t) / fade, 1);
+            /* Stick's click. */
+            var value = 0.35 * (2 * Math.random() - 1) * Math.exp(-t * 220);
+            for (var part of WOOD) {
+                value += part[1] * Math.sin(2 * Math.PI * note[1] * part[0] * t)
+                    * Math.exp(-t * part[2] / note[3]);
+            }
+            into[from + i] += value * edge * note[2];
+        }
+    }
+
+    /* Samples of sound `which` at RATE, loudest at its PEAK. */
+    function samples(which) {
+        var notes = KNOCKS[which];
+        var last = notes[notes.length - 1];
+        var into = new Float32Array(Math.ceil((last[0] + length(last)) * RATE));
+        notes.forEach(function (note) {
+            strike(into, note);
+        });
+        var top = 0;
+        for (var one of into) {
+            top = Math.max(top, Math.abs(one));
+        }
+        for (var i = 0; i < into.length; i += 1) {
+            into[i] = Math.tanh(DRIVE[which] * into[i] / top) * PEAK[which];
+        }
+        return into;
+    }
+
+    return {
+        LOOK: LOOK,
+        SCALES: SCALES,
+        OFF: OFF,
+        judge: judge,
+        reader: reader,
+        RATE: RATE,
+        samples: samples
+    };
+}());

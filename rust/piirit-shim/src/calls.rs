@@ -180,8 +180,16 @@ pub struct Call {
     /// Camera asked for would not open this call; [`Self::camera`] off again. No sign it
     /// comes back: switch stays greyed till next call.
     pub camera_unavailable: qt_property!(bool; NOTIFY video_changed),
-    /// Emitted on any of seven above.
+    /// Camera let go by page: connection too weak for a picture. [`Self::camera`] stays on;
+    /// page brings picture back.
+    pub camera_paused: qt_property!(bool; NOTIFY video_changed),
+    /// Emitted on any of eight above.
     pub video_changed: qt_signal!(),
+
+    /// Connection loses sound, either way, or camera is paused for it; page warns by sound.
+    pub weak: qt_property!(bool; NOTIFY weak_changed),
+    /// Emitted when connection gets weak or good again.
+    pub weak_changed: qt_signal!(),
 
     /// `WebView` URL with opening command; empty until host up and after call.
     pub url: qt_property!(QString; NOTIFY url_changed),
@@ -308,7 +316,9 @@ impl Call {
         self.remote_video = false;
         self.local_painted = false;
         self.remote_painted = false;
+        self.camera_paused = false;
         self.video_changed();
+        self.set_weak(false);
         self.microphone_unavailable = false;
         if self.muted {
             self.muted = false;
@@ -467,6 +477,13 @@ impl Call {
         }
     }
 
+    fn set_weak(&mut self, weak: bool) {
+        if self.weak != weak {
+            self.weak = weak;
+            self.weak_changed();
+        }
+    }
+
     /// Page's picture state.
     fn take_video(&mut self, video: call_host::Video) {
         if !self.busy() {
@@ -476,13 +493,16 @@ impl Call {
             || self.remote_video != video.remote
             || self.local_painted != video.local_painted
             || self.remote_painted != video.remote_painted
+            || self.camera_paused != video.paused
             || self.rear_camera == video.front;
         self.local_video = video.local;
         self.remote_video = video.remote;
         self.local_painted = video.local_painted;
         self.remote_painted = video.remote_painted;
+        self.camera_paused = video.paused;
         // Page's facing: it turns back if other camera won't open.
         self.rear_camera = !video.front;
+        self.set_weak(video.weak);
         if video.microphone_failed && !self.microphone_unavailable {
             self.microphone_unavailable = true;
             self.muted = true;
@@ -534,7 +554,14 @@ impl Call {
             self.url_changed();
         }
         self.end_reason = QString::default();
-        if self.local_video || self.remote_video || self.local_painted || self.remote_painted {
+        self.set_weak(false);
+        if self.local_video
+            || self.remote_video
+            || self.local_painted
+            || self.remote_painted
+            || self.camera_paused
+        {
+            self.camera_paused = false;
             self.local_video = false;
             self.remote_video = false;
             self.local_painted = false;

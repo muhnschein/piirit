@@ -1,5 +1,5 @@
 /*
- * Call page bridge (`call_video.js` + `calls.js`, as call host serves them)
+ * Call page bridge (`call_weak.js`, `call_video.js`, `calls.js`, as call host serves them)
  * before stand-in page and engine. Engine's camera/peer behaviour is a phone
  * question; here: everything the bridge decides (what page gets for camera,
  * which camera and limits, sender tracks, which page switch is pressed, host
@@ -18,7 +18,7 @@ const v8 = require("node:v8");
 const vm = require("node:vm");
 
 const SRC = path.join(__dirname, "..", "..", "rust", "piirit-shim", "src");
-const FILES = ["call_video.js", "calls.js"].map((name) => {
+const FILES = ["call_weak.js", "call_video.js", "calls.js"].map((name) => {
     const file = path.join(SRC, name);
     return { file, code: fs.readFileSync(file, "utf8") };
 });
@@ -79,6 +79,8 @@ class Stream {
 class AudioContext {
     constructor() {
         this.state = "running";
+        this.destination = {};
+        this.played = [];
     }
     suspend() {
         this.state = "suspended";
@@ -87,6 +89,20 @@ class AudioContext {
     close() {
         this.state = "closed";
         return Promise.resolve();
+    }
+    resume() {
+        this.state = "running";
+        return Promise.resolve();
+    }
+    createBuffer(channels, length, rate) {
+        return { channels, length, rate, copyToChannel(samples) { this.samples = samples; } };
+    }
+    createBufferSource() {
+        const source = {
+            connect(to) { source.to = to; },
+            start: () => this.played.push(source)
+        };
+        return source;
     }
 }
 
@@ -197,8 +213,8 @@ function makeWorld(search, options) {
                 }
                 const given = new Stream([camera(one)]);
                 if (world.cameraDelay) {
-                    return new Promise((resolve) => {
-                        world.cameraDelay = () => resolve(given);
+                    return new Promise((resolve, reject) => {
+                        world.cameraDelay = (failure) => (failure ? reject(failure) : resolve(given));
                     });
                 }
                 return Promise.resolve(given);
@@ -253,6 +269,9 @@ function makeWorld(search, options) {
         },
         getElementsByTagName(tag) {
             return tag === "video" ? videos : [];
+        },
+        querySelectorAll() {
+            return videos;
         }
     };
 
@@ -853,7 +872,7 @@ test("negotiated, every video sender is held to the bitrate and frame caps", asy
     connection.fire("signalingstatechange");
 
     const sets = world.log.filter((line) => line.startsWith("set:"));
-    assert.deepEqual(sets, ['set:[{"maxBitrate":700000,"maxFramerate":24}]'],
+    assert.deepEqual(sets, ['set:[{"maxBitrate":700000,"maxFramerate":24,"scaleResolutionDownBy":1}]'],
         "the video sender, and only it, was not capped: " + sets);
 });
 
@@ -2278,4 +2297,374 @@ test("their picture, drawn by the page just after their word, is said to show on
         runTimers(world);
     }
     assert.equal(world.timers.length, 0, "no box, and still looked for");
+});
+
+/* ---- weak connection */
+
+/* What engine says on a link losing `out` of our sound, `got` of theirs. */
+function lossy(connection) {
+    const link = { out: 0, got: 0 };
+    let at = 0;
+    connection.getStats = () => {
+        at += link.silent ? 0 : 1;
+        const made = link.got * 96000;
+        link.made = (link.made || 0) + made;
+        return Promise.resolve(new Map([
+            ["r", { type: "remote-inbound-rtp", kind: "audio", fractionLost: link.out, timestamp: at }],
+            ["v", { type: "remote-inbound-rtp", kind: "video", fractionLost: link.unseen, timestamp: at }],
+            ["i", {
+                type: "inbound-rtp", kind: "audio", packetsReceived: at * 100,
+                totalSamplesReceived: at * 96000, concealedSamples: link.made
+            }],
+        ]));
+    };
+    return link;
+}
+
+/* Pass `looks` looks at lost sound. */
+async function pass(world, looks) {
+    for (let i = 0; i < looks; i += 1) {
+        const due = world.timers.filter((timer) => timer.delay === 2000);
+        const kept = world.timers.filter((timer) => timer.delay !== 2000);
+        world.timers.splice(0, world.timers.length, ...kept);
+        due.forEach((fn) => fn());
+        await settleAll();
+    }
+}
+
+async function weakCall(search) {
+    const world = makeWorld(search);
+    const { connection, stream, pageSwitch } = await page(world);
+    const link = lossy(connection);
+    connection.signalingState = "stable";
+    connection.fire("signalingstatechange");
+    connection.iceConnectionState = "connected";
+    connection.fire("iceconnectionstatechange");
+    const theirs = new Element("video");
+    theirs.srcObject = new Stream([new Track("audio", "their voice")]);
+    theirs.volume = 1;
+    world.videos.push(theirs);
+    return { world, connection, stream, pageSwitch, link, theirs };
+}
+
+function scaleSent(connection) {
+    return videoSender(connection).parameters.encodings[0].scaleResolutionDownBy;
+}
+
+test("on a weak connection the picture is sent smaller, then the camera is let go and they are told", async () => {
+    const { world, connection, stream, pageSwitch, link } = await weakCall(VIDEO);
+    await pass(world, 5);
+    assert.equal(scaleSent(connection), 1);
+    assert.equal(lastVideo(world).weak, undefined, "a good connection called weak");
+
+    link.out = 0.4;
+    await pass(world, 1);
+    assert.equal(scaleSent(connection), 4);
+    assert.equal(lastVideo(world).weak, true);
+    assert.equal(lastVideo(world).local, true);
+    assert.equal(lastVideo(world).paused, undefined);
+
+    await pass(world, 5);
+    assert.ok(world.log.includes("stop:camera-user"), "the camera was not let go");
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    assert.equal(pageSwitch.on, false, "the other end is not told the camera is off");
+    assert.equal(scaleSent(connection), 1, "the 2x2 stand-in is made smaller still");
+    assert.deepEqual([lastVideo(world).local, lastVideo(world).weak, lastVideo(world).paused],
+        [false, true, true]);
+});
+
+test("the stand-in for a camera switched off is not sent smaller", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 1);
+    link.out = 0;
+    assert.equal(scaleSent(connection), 4);
+    await command(world, "camera-off");
+    assert.equal(scaleSent(connection), 1, "2x2 made smaller still");
+    await command(world, "camera-on");
+    assert.equal(scaleSent(connection), 4, "camera back on forgets the connection is weak");
+});
+
+test("lost picture counts while the camera is on, not that of its stand-in", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    link.unseen = 0.5;
+    await pass(world, 2);
+    assert.equal(scaleSent(connection), 4);
+    const voice = await weakCall(VOICE);
+    voice.link.unseen = 0.5;
+    await pass(voice.world, 10);
+    assert.equal(lastVideo(voice.world)?.weak, undefined);
+});
+
+test("a size is not judged by the report that covers the one before", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    link.out = 0.12;
+    await pass(world, 2);
+    assert.equal(scaleSent(connection), 2);
+    await pass(world, 2);
+    assert.equal(scaleSent(connection), 2);
+    await pass(world, 1);
+    assert.equal(scaleSent(connection), 4);
+});
+
+test("in background a paused camera is not called good again, and does not open on return", async () => {
+    const { world, stream, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    assert.equal(lastVideo(world).paused, true);
+    link.out = 0;
+    await command(world, "hidden", "camera-off");
+    await pass(world, 3);
+    assert.equal(lastVideo(world).weak, true);
+    assert.equal(world.contexts[0].deref().played.length, 1);
+    await command(world, "shown", "camera-on");
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    assert.equal(lastVideo(world).paused, true);
+    await pass(world, 10);
+    assert.equal(stream.getVideoTracks()[0].label, "camera-user");
+    // Off by reader in front: a choice, not a rest.
+    link.out = 0.4;
+    await pass(world, 8);
+    await command(world, "camera-off");
+    link.out = 0;
+    await pass(world, 6);
+    assert.equal(lastVideo(world).weak, undefined);
+});
+
+test("a camera switched off while paused stays the reader's choice in background too", async () => {
+    const { world, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    await command(world, "camera-off", "hidden", "camera-off");
+    link.out = 0;
+    await pass(world, 6);
+    assert.equal(lastVideo(world).weak, undefined);
+});
+
+test("the camera counts as paused till its picture is there again", async () => {
+    const { world, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    link.out = 0;
+    world.cameraDelay = true;
+    await pass(world, 10);
+    assert.equal(world.log.filter((line) => line.startsWith("gum:") && line.includes("video")).length, 2);
+    assert.equal(lastVideo(world).paused, true);
+    world.cameraDelay();
+    await settleAll();
+    assert.deepEqual([lastVideo(world).paused, lastVideo(world).local], [undefined, true]);
+});
+
+test("a camera that will not come back is unavailable, not paused", async () => {
+    const { world, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    world.cameraFails = () => true;
+    link.out = 0;
+    await pass(world, 10);
+    assert.deepEqual([lastVideo(world).paused, lastVideo(world).failed], [undefined, true]);
+});
+
+test("once sound is good again the camera opens by itself, small first", async () => {
+    const { world, connection, pageSwitch, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 6);
+    assert.equal(lastVideo(world).paused, true);
+    link.out = 0;
+    await pass(world, 12);
+    assert.equal(pageSwitch.on, true);
+    assert.equal(videoSender(connection).track.label, "camera-user");
+    assert.equal(scaleSent(connection), 4);
+    assert.equal(lastVideo(world).local, true);
+    assert.equal(lastVideo(world).paused, undefined);
+    await pass(world, 60);
+    assert.equal(scaleSent(connection), 1);
+    assert.equal(lastVideo(world).weak, undefined);
+});
+
+test("a camera switched off while paused stays off, however good the connection gets", async () => {
+    const { world, stream, pageSwitch, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 6);
+    await command(world, "camera-off");
+    assert.equal(lastVideo(world).paused, undefined);
+    link.out = 0;
+    await pass(world, 60);
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    assert.equal(lastVideo(world).paused, undefined);
+    assert.equal(pageSwitch.on, false);
+    await command(world, "camera-on");
+    assert.equal(stream.getVideoTracks()[0].label, "camera-user");
+    assert.equal(pageSwitch.on, true);
+});
+
+test("a camera still opening when the connection gives out is let go, not sent", async () => {
+    const { world, stream, link } = await weakCall(VOICE);
+    link.out = 0.4;
+    world.cameraDelay = true;
+    await command(world, "camera-on");
+    await pass(world, 8);
+    assert.equal(lastVideo(world).paused, true);
+    world.cameraDelay();
+    await settleAll();
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    assert.ok(world.log.includes("stop:camera-user"));
+});
+
+test("a camera is let go at the small size it had: no large picture on the way out", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    const sender = videoSender(connection);
+    const sent = [];
+    const engine = sender.setParameters;
+    sender.setParameters = (given) => {
+        sent.push([sender.track.label, given.encodings[0].scaleResolutionDownBy]);
+        return engine.call(sender, given);
+    };
+    link.out = 0.4;
+    await pass(world, 8);
+    assert.equal(lastVideo(world).paused, true);
+    assert.deepEqual(sent.filter(([label]) => label === "camera-user").map(([, by]) => by), [4]);
+});
+
+test("while the camera is paused it is not opened, nor the page's switch asked about again and again", async () => {
+    const { world, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    await pass(world, 8);
+    const opened = () => world.log.filter((line) => line.startsWith("gum:") && line.includes("video")).length;
+    const before = opened();
+    await command(world, "camera-on");
+    assert.equal(opened(), before);
+    assert.equal(world.timers.filter((timer) => timer.delay === 250).length, 0);
+});
+
+test("a camera that fails to open when the connection has given out is paused, not unavailable", async () => {
+    const { world, link } = await weakCall(VOICE);
+    link.out = 0.4;
+    world.cameraDelay = true;
+    await command(world, "camera-on");
+    await pass(world, 8);
+    const fail = world.cameraDelay;
+    world.cameraDelay = null;
+    world.cameraFails = () => true;
+    fail(new Error("Failed to allocate videosource"));
+    await settleAll();
+    assert.deepEqual([lastVideo(world).paused, lastVideo(world).failed], [true, false]);
+});
+
+test("the notice goes though the camera is switched off, or fails, just as it came back", async () => {
+    for (const end of ["off", "fails"]) {
+        const { world, link } = await weakCall(VIDEO);
+        link.out = 0.4;
+        await pass(world, 8);
+        world.cameraFails = () => end === "fails";
+        link.out = 0;
+        await pass(world, 10);
+        if (end === "off") {
+            await command(world, "camera-off");
+        }
+        await pass(world, 6);
+        assert.equal(lastVideo(world).weak, undefined, end);
+    }
+});
+
+test("an engine that once does not answer is asked again", async () => {
+    const { world, connection, link } = await weakCall(VOICE);
+    const engine = connection.getStats;
+    connection.getStats = () => new Promise(() => {});
+    await pass(world, 3);
+    connection.getStats = engine;
+    link.got = 0.3;
+    await pass(world, 6);
+    assert.equal(lastVideo(world).weak, true);
+});
+
+test("what was lost while the connection was down does not count against it", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    connection.iceConnectionState = "disconnected";
+    await pass(world, 2);
+    connection.iceConnectionState = "completed";
+    link.out = 0.9;
+    await pass(world, 1);
+    link.out = 0;
+    await pass(world, 3);
+    assert.equal(scaleSent(connection), 1);
+    assert.equal(lastVideo(world).weak, undefined);
+});
+
+test("the warning sounds in the call's own audio, over a quieter voice, and is put to rest", async () => {
+    const { world, link, theirs } = await weakCall(VOICE);
+    const held = world.contexts[0].deref();
+    const ours = world.videos[0];
+    ours.volume = 1;
+    link.got = 0.3;
+    await pass(world, 6);
+    assert.equal(world.contexts.length, 1, "a second audio context: a second stream to the sound server");
+    assert.equal(held.played.length, 1);
+    const knocks = held.played[0];
+    assert.equal(knocks.to, held.destination);
+    assert.equal(knocks.buffer.samples.length, knocks.buffer.length);
+    assert.equal(held.state, "running");
+    assert.deepEqual([theirs.volume, ours.volume], [0.3, 1]);
+
+    const over = world.timers.find((timer) => timer.delay > 1290 && timer.delay < 1500);
+    over();
+    assert.equal(held.state, "suspended");
+    assert.equal(theirs.volume, 1, "the other end stays quiet");
+
+    link.got = 0;
+    await pass(world, 20);
+    assert.equal(held.played.length, 2);
+    assert.ok(held.played[1].buffer.length < knocks.buffer.length, "the warning again, not the all-clear");
+});
+
+test("no warning sounds while the sound moves: the microphone is shut", async () => {
+    const { world, link, theirs } = await weakCall(VOICE);
+    await command(world, "microphone-off");
+    link.got = 0.3;
+    await pass(world, 6);
+    assert.equal(world.contexts[0].deref().played.length, 0);
+    assert.equal(theirs.volume, 1);
+});
+
+test("an audio context the engine will not start leaves the voice as loud as it was", async () => {
+    const { world, link, theirs } = await weakCall(VOICE);
+    world.contexts[0].deref().resume = () => new Promise(() => {});
+    link.got = 0.3;
+    await pass(world, 6);
+    assert.equal(theirs.volume, 1);
+});
+
+test("without an audio context a weak connection is still said", async () => {
+    const world = makeWorld(VOICE, { audioContext: undefined });
+    const { connection } = await page(world);
+    lossy(connection).got = 0.3;
+    connection.iceConnectionState = "connected";
+    connection.fire("iceconnectionstatechange");
+    await pass(world, 6);
+    assert.equal(lastVideo(world).weak, true);
+    assert.deepEqual(posts(world, "/log").filter((line) => line.startsWith("weak connection:")), []);
+});
+
+test("sound is looked at only while the call is up, and never after it", async () => {
+    const { world, connection, link } = await weakCall(VOICE);
+    let asked = 0;
+    const engine = connection.getStats;
+    connection.getStats = () => {
+        asked += 1;
+        return engine();
+    };
+    link.got = 0.5;
+    connection.iceConnectionState = "disconnected";
+    await pass(world, 5);
+    assert.equal(asked, 0, "a dropped connection is said by the call screen, not judged");
+    connection.iceConnectionState = "connected";
+    await pass(world, 1);
+    assert.equal(asked, 1);
+    connection.getStats = () => Promise.reject(new Error("no"));
+    await pass(world, 1);
+    assert.ok(posts(world, "/log").includes("weak connection: no"));
+    connection.iceConnectionState = "closed";
+    await pass(world, 1);
+    assert.equal(world.timers.filter((timer) => timer.delay === 2000).length, 0, "looks on after the call");
 });

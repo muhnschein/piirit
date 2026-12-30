@@ -17,6 +17,9 @@ import "../js/Emoji.js" as Emoji
  * ringing video call (answer camera-off). Own picture top right once theirs drawn, with turn
  * button; spinner over black picture until shown.
  *
+ * Weak connection (call_weak.js decides, warns by sound): said under name, or under duration, also
+ * with lines hidden. Camera paused for it: tile in place of own picture.
+ *
  * Loaded, not declared: no browser engine = call lost, page kept (ringing still declinable).
  * Not swipeable while call up (drops media); page goes itself once over.
  */
@@ -126,6 +129,29 @@ Page {
             return qsTr("Call ended")
         }
         return ""
+    }
+
+    /// Connection weak, or just good again: said.
+    readonly property bool weak: page.call !== null && page.call.weak
+    property bool recovered: false
+    readonly property bool lineSaid: page.connected && (page.weak || page.recovered)
+    /// Camera on, but let go while connection is too weak.
+    readonly property bool cameraPaused: page.connected && page.call.camera_paused
+    readonly property string pausedText:
+        //: On the call screen: the app switched the user's camera off, as the internet connection is too slow for a picture. It switches it on again by itself.
+        qsTr("Your camera is paused.")
+    onWeakChanged: {
+        page.recovered = !page.weak && page.connected
+        if (page.recovered) {
+            goodAgain.restart()
+        }
+    }
+
+    Timer {
+        id: goodAgain
+        objectName: "goodAgain"
+        interval: 3000
+        onTriggered: page.recovered = false
     }
 
     // Lines/switches hide when both pictures up, reader idle; back on tap or when pictures go.
@@ -386,12 +412,39 @@ Page {
         readonly property bool cornered: page.video && page.call.local_video
                                          && page.call.remote_video
 
-        visible: ownPicture.cornered
+        /// Camera paused, their picture on: tile.
+        readonly property bool empty: page.cameraPaused && page.call.remote_video
+
+        visible: ownPicture.cornered || ownPicture.empty
         // Corner (call_video.js): 27% wide, 36% tall, 4% right, 10% down.
         width: page.width * 0.27
         height: page.width * 0.36
         x: page.width * 0.69
         y: page.height * 0.1
+
+        // Camera paused: other end sees none, so no picture of it here.
+        Rectangle {
+            objectName: "pausedTile"
+            anchors.fill: parent
+            visible: ownPicture.empty
+            radius: page.width * 0.02
+            color: Theme.rgba("black", 0.8)
+
+            HighlightImage {
+                anchors.centerIn: parent
+                source: "image://theme/icon-m-video"
+                color: page.palette.primaryColor
+            }
+
+            // Struck through: theme has no such icon.
+            Rectangle {
+                anchors.centerIn: parent
+                width: Theme.iconSizeMedium
+                height: Math.max(2, Theme.paddingSmall / 2)
+                rotation: -45
+                color: page.palette.primaryColor
+            }
+        }
 
         // Turn button, lower-left of picture: only while cornered and shown. Hit area > disc.
         Rectangle {
@@ -433,11 +486,14 @@ Page {
             left: parent.left
             right: parent.right
         }
-        height: (statusLine.visible ? statusLine.y : who.y + who.height)
-                + statusLine.height + 2 * Theme.paddingLarge
-        visible: page.video && page.overlay
+        height: Math.max((statusLine.visible ? statusLine.y : who.y + who.height)
+                         + statusLine.height,
+                         line.visible ? line.y + line.height : 0) + 2 * Theme.paddingLarge
+        visible: page.video && (page.overlay || page.lineSaid)
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.rgba("black", 0.6) }
+            // Darker behind connection's small text; else on straight line.
+            GradientStop { position: 0.55; color: Theme.rgba("black", page.lineSaid ? 0.5 : 0.27) }
             GradientStop { position: 1.0; color: "transparent" }
         }
     }
@@ -471,7 +527,7 @@ Page {
             rightMargin: Theme.horizontalPageMargin
         }
         height: name.height
-        visible: page.overlay
+        visible: page.overlay || page.lineSaid
 
         Label {
             id: name
@@ -541,6 +597,67 @@ Page {
         }
     }
 
+    // Connection: over pictures under name, beside own picture; else in gap under duration.
+    Row {
+        id: line
+        objectName: "callLine"
+        visible: page.lineSaid
+        x: page.video ? Theme.horizontalPageMargin : (page.width - width) / 2
+        y: page.video ? who.y + who.height + Theme.paddingSmall
+                      : statusLine.y + statusLine.height
+        spacing: Theme.paddingMedium
+
+        // Signal bars: one, or all once good again.
+        Row {
+            anchors.top: parent.top
+            anchors.topMargin: (lineMetric.height - height) / 2
+            spacing: Math.max(2, Theme.paddingSmall / 2)
+
+            Repeater {
+                model: 3
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: Theme.paddingSmall
+                    height: Theme.fontSizeSmall * (index + 1) / 3
+                    color: page.palette.highlightColor
+                    opacity: index === 0 || !page.weak ? 1.0 : Theme.opacityLow
+                }
+            }
+        }
+
+        // One line's height, measured.
+        Label {
+            id: lineMetric
+            visible: false
+            font.pixelSize: Theme.fontSizeSmall
+            text: "0"
+        }
+
+        Label {
+            objectName: "callLineText"
+            readonly property real room: (page.video && ownPicture.visible
+                                          ? ownPicture.x - Theme.paddingMedium
+                                          : page.width - Theme.horizontalPageMargin)
+                                         - Theme.horizontalPageMargin
+                                         - 3 * Theme.paddingSmall - 2 * Theme.paddingSmall
+                                         - Theme.paddingMedium
+            width: Math.min(implicitWidth, room)
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: page.palette.highlightColor
+            text: {
+                if (!page.weak) {
+                    //: On the call screen, for a few seconds, when a weak connection has recovered.
+                    return qsTr("The connection is good again.")
+                }
+                //: On the call screen, while the voices break up because the internet connection is slow.
+                var weak = qsTr("The connection is weak.")
+                return page.video && page.cameraPaused ? weak + "\n" + page.pausedText : weak
+            }
+        }
+    }
+
     // Switches under clock; over pictures, above red button. Mic, speaker, camera (no keypad or
     // recording: phone calls only). Ringing video: camera alone.
     Row {
@@ -600,7 +717,8 @@ Page {
     Label {
         id: deviceFailure
         objectName: "deviceFailure"
-        visible: switches.visible && (page.microphoneFailed || page.cameraFailed)
+        visible: switches.visible && (page.microphoneFailed || page.cameraFailed
+                                      || (page.cameraPaused && !page.video))
         x: Theme.horizontalPageMargin
         width: parent.width - 2 * Theme.horizontalPageMargin
         y: page.video ? switches.y - height - Theme.paddingLarge
@@ -608,7 +726,8 @@ Page {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: page.palette.highlightColor
-        text: page.microphoneFailed
+        text: page.cameraPaused && !page.microphoneFailed ? page.pausedText
+            : page.microphoneFailed
               //: On the call screen, when the microphone does not start: the other end hears
               //: nothing for the rest of the call.
               ? qsTr("Microphone unavailable. Please call again.")

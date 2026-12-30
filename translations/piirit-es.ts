@@ -510,6 +510,21 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <extracomment>On the call screen, when the microphone does not start: the other end hears nothing for the rest of the call.</extracomment>
         <translation>Micrófono no disponible. Vuelve a llamar.</translation>
     </message>
+    <message>
+        <source>Your camera is paused.</source>
+        <extracomment>On the call screen: the app switched the user&apos;s camera off, as the internet connection is too slow for a picture. It switches it on again by itself.</extracomment>
+        <translation>Tu cámara está en pausa.</translation>
+    </message>
+    <message>
+        <source>The connection is good again.</source>
+        <extracomment>On the call screen, for a few seconds, when a weak connection has recovered.</extracomment>
+        <translation>La conexión vuelve a ser buena.</translation>
+    </message>
+    <message>
+        <source>The connection is weak.</source>
+        <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
+        <translation>La conexión es débil.</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>

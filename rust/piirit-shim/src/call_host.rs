@@ -37,8 +37,12 @@ use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
 /// file package could lose = call failing on phone only.
 const PAGE: &str = include_str!("../../../vendor/calls-webapp/index.html");
 
-/// `window.calls` JS: `call_video.js` (camera) then bridge.
-const BRIDGE: &str = concat!(include_str!("call_video.js"), include_str!("calls.js"));
+/// `window.calls` JS: `call_weak.js` (weak connection), `call_video.js` (camera), bridge.
+const BRIDGE: &str = concat!(
+    include_str!("call_weak.js"),
+    include_str!("call_video.js"),
+    include_str!("calls.js")
+);
 
 /// Page CSP: inline script/style, pictures and fetches on origin.
 const POLICY: &str = "default-src 'self'; \
@@ -118,6 +122,10 @@ pub(crate) struct Video {
     pub(crate) error: String,
     /// Mic would not open: page sends nothing, for good.
     pub(crate) microphone_failed: bool,
+    /// Sound suffers from connection, either way.
+    pub(crate) weak: bool,
+    /// Camera let go for that; comes back by itself.
+    pub(crate) paused: bool,
 }
 
 impl Video {
@@ -133,6 +141,8 @@ impl Video {
             failed: json::flag(&value, "failed"),
             error: json::str_at(&value, "error").to_owned(),
             microphone_failed: json::flag(&value, "microphoneFailed"),
+            weak: json::flag(&value, "weak"),
+            paused: json::flag(&value, "paused"),
         })
     }
 }
@@ -1026,6 +1036,20 @@ mod tests {
             })
         );
         assert_eq!(
+            Video::from_json(r#"{"weak":true}"#),
+            Some(Video {
+                weak: true,
+                ..Video::default()
+            })
+        );
+        assert_eq!(
+            Video::from_json(r#"{"paused":true}"#),
+            Some(Video {
+                paused: true,
+                ..Video::default()
+            })
+        );
+        assert_eq!(
             Video::from_json(r#"{"remotePainted":true}"#),
             Some(Video {
                 remote_painted: true,
@@ -1316,7 +1340,9 @@ mod tests {
 
     #[test]
     fn the_camera_half_is_served_ahead_of_the_bridge_that_uses_it() {
+        let judged = BRIDGE.find("var piiritWeak =");
         let defined = BRIDGE.find("var piiritVideo =");
+        assert!(judged.is_some() && judged < defined);
         let used = BRIDGE.find("piiritVideo.attach(");
         assert!(
             matches!((defined, used), (Some(at), Some(use_at)) if at < use_at),

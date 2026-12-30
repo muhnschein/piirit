@@ -555,6 +555,16 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             report(
                 &url,
                 "/video",
+                r#"{"local":false,"remote":false,"front":false,"weak":true,"paused":true}"#,
+            );
+        }),
+        Box::new(move || {
+            // Camera only paused: dark screen would send app, and camera with it, to background.
+            record!("lit-paused", get!("callDisplay", "preventBlanking"));
+            let url = url_handle.read();
+            report(
+                &url,
+                "/video",
                 r#"{"local":false,"remote":false,"front":false}"#,
             );
         }),
@@ -943,6 +953,11 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
         value("lit-watching"),
         "true",
         "the screen may go dark while their picture is watched. {context}"
+    );
+    assert_eq!(
+        value("lit-paused"),
+        "true",
+        "a camera paused for a weak link lets the screen go dark. {context}"
     );
     assert_eq!(
         value("lit-away"),

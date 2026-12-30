@@ -15,6 +15,9 @@
  *
  * Capture: VGA 24 fps, max 700 kbit/s; software encode, so less = battery kept.
  *
+ * Weak connection (`call_weak.js` judges): picture sent smaller, then camera let go and other
+ * end told off, though reader still wants it; comes back by itself.
+ *
  * Page controls hidden (app draws own); own picture (page: small, mirrored either facing)
  * where call screen leaves room, full screen while no remote picture.
  */
@@ -130,6 +133,12 @@ var piiritVideo = (function () {
     var round = 0;
     /* App backgrounded: nothing drawn. */
     var away = false;
+    /* Size sent (place in piiritWeak.SCALES, or OFF); reader told link is weak. */
+    var level = 0;
+    var weak = false;
+    /* Camera let go for weak link, till one is open again; let go for background. */
+    var paused = false;
+    var resting = false;
     /* Per picture: paint count at last look, put-backs, next look time and round. */
     var paints = { ours: null, theirs: null };
     var putBacks = { ours: 0, theirs: 0 };
@@ -158,14 +167,19 @@ var piiritVideo = (function () {
         return document.querySelector("[aria-label=\"" + label + "\"]");
     }
 
+    /* Camera wanted, and connection carries a picture. */
+    function sendable() {
+        return wanted && level < piiritWeak.OFF;
+    }
+
     /* Press page switch until in wanted state (absent without video track). */
     function syncSwitch() {
-        var press = labelled(wanted ? START_LABEL : STOP_LABEL);
+        var press = labelled(sendable() ? START_LABEL : STOP_LABEL);
         if (press) {
             press.click();
             return;
         }
-        if (labelled(wanted ? STOP_LABEL : START_LABEL) || lookingAgain) {
+        if (labelled(sendable() ? STOP_LABEL : START_LABEL) || lookingAgain) {
             return;
         }
         if (micRefused || stream?.getVideoTracks().length === 0) {
@@ -312,6 +326,11 @@ var piiritVideo = (function () {
         });
     }
 
+    /* Divisor of picture's size. Blank stand-in is 2x2: left whole. */
+    function scale() {
+        return stream?.getVideoTracks()[0] === blank ? 1 : piiritWeak.SCALES[level] || 1;
+    }
+
     /* Hold sender to caps; nothing before negotiation, refusal keeps engine value: no fail. */
     function cap(sender) {
         if (!sender.getParameters || !sender.setParameters) {
@@ -326,6 +345,7 @@ var piiritVideo = (function () {
             for (var encoding of encodings) {
                 encoding.maxBitrate = MAX_BITRATE;
                 encoding.maxFramerate = MAX_FRAMERATE;
+                encoding.scaleResolutionDownBy = scale();
             }
             var done = sender.setParameters(parameters);
             if (done?.catch) {
@@ -789,6 +809,12 @@ var piiritVideo = (function () {
         if (micRefused || micLost) {
             state.microphoneFailed = true;
         }
+        if (weak) {
+            state.weak = true;
+        }
+        if (paused) {
+            state.paused = true;
+        }
         var now = JSON.stringify(state);
         if (now === lastReport) {
             return;
@@ -814,6 +840,7 @@ var piiritVideo = (function () {
         failure = describe(err);
         note("camera would not open: " + (failure || "no reason given"));
         wanted = false;
+        paused = false;
         if (camera) {
             camera.stop();
             camera = null;
@@ -831,7 +858,7 @@ var piiritVideo = (function () {
         opening = true;
         opener().then(function (track) {
             opening = false;
-            if (!wanted || !stream) {
+            if (!sendable() || !stream) {
                 turned = 0;
                 track.stop();
                 return;
@@ -840,13 +867,14 @@ var piiritVideo = (function () {
             use(track);
             camera = track;
             failed = false;
+            paused = false;
             timeDrawing();
             report();
             sampleSoon();
         }, function (err) {
             opening = false;
             turned = 0;
-            if (wanted) {
+            if (sendable()) {
                 otherwise(err);
             }
         });
@@ -854,6 +882,7 @@ var piiritVideo = (function () {
 
     function cameraOn() {
         wanted = true;
+        paused = level === piiritWeak.OFF;
         /* Retry after failure: second failure is news to app. */
         if (failed) {
             failed = false;
@@ -863,16 +892,27 @@ var piiritVideo = (function () {
             giveUp(micRefused);
             return;
         }
+        openWanted();
+        report();
+    }
+
+    function openWanted() {
         syncSwitch();
-        if (camera || opening || !stream) {
-            return;
+        if (sendable() && !camera && !opening && stream) {
+            open(giveUp, captureAny);
         }
-        open(giveUp, captureAny);
     }
 
     function cameraOff() {
+        resting = away && wanted;
         wanted = false;
         failed = false;
+        paused = false;
+        letGo();
+        report();
+    }
+
+    function letGo() {
         syncSwitch();
         if (camera) {
             var old = camera;
@@ -880,7 +920,101 @@ var piiritVideo = (function () {
             use(placeholder());
             old.stop();
         }
-        report();
+    }
+
+    /* Send picture of size `to`, or none. */
+    function resize(to) {
+        level = to;
+        note("weak connection: picture " + (sendable() ? "1/" + piiritWeak.SCALES[level] : "off"));
+        if (!wanted) {
+            return;
+        }
+        if (sendable()) {
+            connections.forEach(function (connection) {
+                videoSenders(connection).forEach(cap);
+            });
+            openWanted();
+        } else {
+            paused = true;
+            letGo();
+        }
+    }
+
+    /* Warning or its end, in call's own sound: same audio graph as voice (`held`), so no second
+     * stream to sound server, and echo canceller keeps it from other end. Voice quieter
+     * meanwhile. Not while sound moves. */
+    function knock(which) {
+        if (!held || micShut) {
+            return;
+        }
+        var samples = piiritWeak.samples(which);
+        var buffer = held.createBuffer(1, samples.length, piiritWeak.RATE);
+        buffer.copyToChannel(samples, 0);
+        var source = held.createBufferSource();
+        source.buffer = buffer;
+        source.connect(held.destination);
+        held.resume().then(function () {
+            var voices = Array.prototype.filter.call(
+                document.querySelectorAll("video, audio"),
+                function (one) {
+                    return one.srcObject && one.srcObject !== stream;
+                }
+            );
+            /* By clock, not `onended`: voice must come back whatever becomes of sound. */
+            window.setTimeout(function () {
+                voices.forEach(function (one) {
+                    one.volume = 1;
+                });
+                held.suspend().catch(noop);
+            }, samples.length / piiritWeak.RATE * 1000 + 100);
+            voices.forEach(function (one) {
+                one.volume = 0.3;
+            });
+            source.start();
+        }).catch(noop);
+        note("weak connection: sound, " + which);
+    }
+
+    /* Look at lost sound every LOOK while `connection` is up, till it closes. */
+    function mind(connection) {
+        if (!connection.getStats) {
+            return;
+        }
+        var judge = piiritWeak.judge();
+        var reader = piiritWeak.reader();
+        function look() {
+            var state = connection.iceConnectionState;
+            if (state === "closed" || state === "failed") {
+                return;
+            }
+            /* Before asking: engine that never answers must not end this. */
+            window.setTimeout(look, piiritWeak.LOOK);
+            if (state !== "connected" && state !== "completed") {
+                reader.forget();
+                return;
+            }
+            connection.getStats(null).then(function (stats) {
+                var seen = reader.read(stats, camera !== null);
+                seen.picture = wanted;
+                seen.resting = resting;
+                var found = judge(seen);
+                if (found.level !== level) {
+                    reader.forget();
+                    resize(found.level);
+                    report();
+                }
+                if (found.weak !== weak) {
+                    weak = found.weak;
+                    report();
+                }
+                if (found.sound) {
+                    knock(found.sound);
+                }
+            }).catch(function (err) {
+                note("weak connection: " + describe(err));
+            });
+        }
+        window.setTimeout(look, piiritWeak.LOOK);
     }
 
     /* Turn: let go, open other; on failure reopen previous. */
@@ -1071,6 +1205,7 @@ var piiritVideo = (function () {
             var state = connection.iceConnectionState;
             if ((state === "connected" || state === "completed") && !connected) {
                 connected = true;
+                mind(connection);
                 sampleSoon();
             }
         });
