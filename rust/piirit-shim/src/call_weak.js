@@ -20,6 +20,8 @@ var piiritWeak = (function () {
     var HEAVY = 0.25;
     /* Larger picture is tried only below this. */
     var EASY = 0.05;
+    /* Share of older packets kept at each report: sums look back some TRY_AFTER looks. */
+    var FADE = 0.9;
     /* Packets that make a verdict; fewer wait for more, unless loss is plain. */
     var ENOUGH = 20;
     /* Round trip this many s over call's best: queue ahead of slow link is full. Best starts at
@@ -58,7 +60,7 @@ var piiritWeak = (function () {
         var bad = { sound: 0, picture: 0 };
         var clean = 0;
         var heard = false;
-        /* Packets of clean stretch. */
+        /* Packets of clean stretch, older ones fading. */
         var lost = 0;
         var all = 0;
         /* Theirs: bad looks in a row, looks since. */
@@ -93,17 +95,22 @@ var piiritWeak = (function () {
                 return "";
             }
             heard = true;
-            lost += report.lost;
-            all += report.all;
+            if (!report.few) {
+                lost = lost * FADE + report.lost;
+                all = all * FADE + report.all;
+            }
             if (report.harm > 0 || (report.late && (look.got < LOST || level < OFF - 1))) {
                 bad[which] += 1;
                 return report.harm > 0 || bad[which] >= TWICE ? "bad" : "odd";
             }
-            if (report.few && look.wanted && level < OFF) {
-                return "odd";
+            if (!report.few && !report.late) {
+                bad[which] = 0;
             }
-            bad[which] = 0;
-            return report.late ? "odd" : "fine";
+            return report.late || (report.few && look.wanted && level < OFF) ? "odd" : "fine";
+        }
+
+        function easy() {
+            return lost <= EASY * all;
         }
 
         function suffers(times) {
@@ -144,20 +151,16 @@ var piiritWeak = (function () {
             var times = last ? [PATIENT, LONG, TWICE][harm] : heavy ? 1 : TWICE;
             if (level < OFF && suffers(times)) {
                 shrink(heavy);
-            } else if (level > 0 && heard && clean >= tryAfter) {
-                if (level === OFF || lost <= EASY * all) {
-                    change(level - 1);
-                    trial = TRIAL + 1;
-                } else if (level < OFF - 1 && lost > LOST * all) {
-                    /* Too thinly spread for any one report. */
-                    shrink(false);
-                } else {
-                    spoil();
-                }
+            } else if (level < OFF - 1 && clean >= TRY_AFTER && lost > LOST * all) {
+                /* Too thinly spread for any one report. */
+                shrink(false);
+            } else if (level > 0 && heard && clean >= tryAfter && (level === OFF || easy())) {
+                change(level - 1);
+                trial = TRIAL + 1;
             }
             if (trial > 0) {
                 trial -= 1;
-                if (trial === 0) {
+                if (trial === 0 && easy()) {
                     tryAfter = TRY_AFTER;
                 }
             }
@@ -233,8 +236,8 @@ var piiritWeak = (function () {
         var before = null;
 
         /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `few` packets to say
-         * so, which next report counts again, `lost` of `all`, `late`. Null if none, or
-         * first on this size: nothing to count from. */
+         * so, which next report counts again, `lost` of `all`, `late`. Null if none, or nothing
+         * to count from yet. */
         function reported(one) {
             var kind = one.kind || one.mediaType;
             if (!(kind in marks)) {
@@ -248,7 +251,8 @@ var piiritWeak = (function () {
             var now = { lost: one.packetsLost || 0, came: one.packetsReceived || 0 };
             now.all = now.lost + now.came;
             now.told = now.all;
-            if (!mark) {
+            if (!mark || now.all < mark.told) {
+                /* First, or counting began anew. */
                 marks[kind] = now;
                 return null;
             }
@@ -269,8 +273,7 @@ var piiritWeak = (function () {
                 marks[kind] = now;
             }
             return {
-                harm: harm, few: few, lost: few ? 0 : lost, all: few ? 0 : all,
-                late: trip >= best + LATE
+                harm: harm, few: few, lost: lost, all: all, late: trip >= best + LATE
             };
         }
 

@@ -929,10 +929,10 @@ var piiritVideo = (function () {
     /* Send picture of size `to`, or none. */
     function resize(to) {
         level = to;
-        note("weak connection: picture " + (sendable() ? "1/" + piiritWeak.SCALES[level] : "off"));
         if (!wanted) {
             return;
         }
+        note("weak connection: picture " + (sendable() ? "1/" + piiritWeak.SCALES[level] : "off"));
         if (sendable()) {
             connections.forEach(function (connection) {
                 videoSenders(connection).forEach(cap);

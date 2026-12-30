@@ -88,6 +88,10 @@ const PROBE_QML: &str = r"
             timer.triggered()
             return said()
         }
+        function statusBelowPicture() {
+            var picture = named(holder.item, 'ownPicture')
+            return '' + (named(holder.item, 'callStatus').parent.y >= picture.y + picture.height)
+        }
         // Line on screen, and clear of what is named.
         function clearOf(name) {
             var line = named(holder.item, 'callLine')
@@ -165,10 +169,24 @@ fn a_weak_connection_is_said_on_the_call_screen() {
     assert_eq!(ask("weak", &[false.into()]), GOOD);
     assert_eq!(ask("weak", &[true.into()]), WEAK);
 
-    // Lost: "Reconnecting…" says it; not good again.
-    assert_eq!(ask("connection", &[word("reconnecting")]), "nothing");
-    ask("weak", &[false.into()]);
+    // Lost: tile and line stay beside "Reconnecting…"; not good again.
+    let paused = format!("{WEAK}\n{PAUSED}");
+    ask("pause", &[true.into()]);
+    assert_eq!(ask("connection", &[word("reconnecting")]), paused);
+    assert_eq!(
+        ["pausedTile", "callStatus"].map(|name| ask("shows", &[word(name)])),
+        ["true", "true"]
+    );
+    assert_eq!(ask("statusBelowPicture", &[]), "true");
+    ask("pause", &[false.into()]);
+    assert_eq!(ask("weak", &[false.into()]), "nothing");
     assert_eq!(ask("connection", &[word("connected")]), "nothing");
+    // Good again, and lost at once.
+    ask("weak", &[true.into()]);
+    assert_eq!(ask("weak", &[false.into()]), GOOD);
+    assert_eq!(ask("connection", &[word("reconnecting")]), "nothing");
+    ask("weak", &[true.into()]);
+    assert_eq!(ask("connection", &[word("ended")]), "nothing");
 
     // Voice call: under duration, clear of switches.
     assert_eq!(

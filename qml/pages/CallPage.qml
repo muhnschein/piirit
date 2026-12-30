@@ -131,12 +131,16 @@ Page {
         return ""
     }
 
+    /// Both have talked: connected, or lost and looked for again.
+    readonly property bool joined: page.connected
+                                   || (page.call !== null && page.call.state === "reconnecting")
     /// Connection weak, or just good again: said.
     readonly property bool weak: page.call !== null && page.call.weak
     property bool recovered: false
-    readonly property bool lineSaid: page.connected && (page.weak || page.recovered)
+    readonly property bool lineSaid: page.joined
+                                     && (page.weak || (page.recovered && page.connected))
     /// Camera on, but let go while connection is too weak.
-    readonly property bool cameraPaused: page.connected && page.call.camera_paused
+    readonly property bool cameraPaused: page.joined && page.call.camera_paused
     readonly property string pausedText:
         //: On the call screen: the app switched the user's camera off, as the internet connection is too slow for a picture. It switches it on again by itself.
         qsTr("Your camera is paused.")
@@ -429,6 +433,9 @@ Page {
             visible: ownPicture.empty
             radius: page.width * 0.02
             color: Theme.rgba("black", 0.8)
+            // Seen on their picture's black bands too.
+            border.width: Math.max(1, Theme.paddingSmall / 4)
+            border.color: Theme.rgba(page.palette.primaryColor, Theme.opacityLow)
 
             HighlightImage {
                 anchors.centerIn: parent
@@ -436,13 +443,21 @@ Page {
                 color: page.palette.primaryColor
             }
 
-            // Struck through: theme has no such icon.
+            // Struck through: theme has no such icon. Dark edge parts stroke from icon's body.
             Rectangle {
                 anchors.centerIn: parent
                 width: Theme.iconSizeMedium
-                height: Math.max(2, Theme.paddingSmall / 2)
+                height: 3 * stroke.height
                 rotation: -45
-                color: page.palette.primaryColor
+                color: "black"
+
+                Rectangle {
+                    id: stroke
+                    anchors.centerIn: parent
+                    width: parent.width
+                    height: Math.max(2, Theme.paddingSmall / 2)
+                    color: page.palette.primaryColor
+                }
             }
         }
 
@@ -564,7 +579,7 @@ Page {
         anchors {
             top: who.bottom
             // Clear of own picture.
-            topMargin: Math.max(Theme.itemSizeLarge, ownPicture.cornered
+            topMargin: Math.max(Theme.itemSizeLarge, ownPicture.visible
                                 ? ownPicture.y + ownPicture.height + Theme.paddingLarge
                                   - who.y - who.height : 0)
         }
