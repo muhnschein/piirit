@@ -1017,6 +1017,71 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Nova sporočila</translation>
     </message>
+    <message>
+        <source>Send again</source>
+        <translation>Pošlji znova</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Pokaži v klepetu</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Odgovori</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Posreduj</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Uredi</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopiraj</translation>
+    </message>
+    <message>
+        <source>Copy transcript</source>
+        <extracomment>Copies the text a voice message was turned into.</extracomment>
+        <translation>Kopiraj prepis</translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <extracomment>Turns a voice message into text on the phone.</extracomment>
+        <translation>Prepiši</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Odstrani iz shranjenih</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Shrani sporočilo</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Odpri</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Shrani na napravo</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Odpni</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Pripni</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Izbriši</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1809,6 +1874,28 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
     <message>
         <source>Nobody matches</source>
         <translation>Nihče ne ustreza</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Odzivi</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Odzovi se</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Drug emoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Več</translation>
     </message>
 </context>
 <context>

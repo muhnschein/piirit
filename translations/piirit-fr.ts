@@ -1009,6 +1009,71 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Nouveaux messages</translation>
     </message>
+    <message>
+        <source>Send again</source>
+        <translation>Renvoyer</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Afficher dans la discussion</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Répondre</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Transférer</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Modifier</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>Copy transcript</source>
+        <extracomment>Copies the text a voice message was turned into.</extracomment>
+        <translation>Copier la transcription</translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <extracomment>Turns a voice message into text on the phone.</extracomment>
+        <translation>Transcrire</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Ne plus enregistrer</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Enregistrer le message</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ouvrir</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Enregistrer sur l&apos;appareil</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Désépingler</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Épingler</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Supprimer</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1789,6 +1854,28 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
     <message>
         <source>Nobody matches</source>
         <translation>Personne ne correspond</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Réactions</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Réagir</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Autre émoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Plus</translation>
     </message>
 </context>
 <context>

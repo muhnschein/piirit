@@ -1009,6 +1009,71 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>புதிய செய்திகள்</translation>
     </message>
+    <message>
+        <source>Send again</source>
+        <translation>மீண்டும் அனுப்பு</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>அரட்டையில் காட்டு</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>பதிலளி</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>முன்னனுப்பு</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>திருத்து</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>நகலெடு</translation>
+    </message>
+    <message>
+        <source>Copy transcript</source>
+        <extracomment>Copies the text a voice message was turned into.</extracomment>
+        <translation>எழுத்தாக்கத்தை நகலெடு</translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <extracomment>Turns a voice message into text on the phone.</extracomment>
+        <translation>எழுத்தாக்கு</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>சேமித்தவற்றிலிருந்து நீக்கு</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>செய்தியைச் சேமி</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>திற</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>சாதனத்தில் சேமி</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>பின்னை நீக்கு</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>பின் செய்</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>நீக்கு</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1789,6 +1854,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>யாரும் பொருந்தவில்லை</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>எதிர்வினைகள்</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>எதிர்வினையாற்று</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>வேறு எமோஜி</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>மேலும்</translation>
     </message>
 </context>
 <context>

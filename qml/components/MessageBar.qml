@@ -3,9 +3,10 @@ import Sailfish.Silica 1.0
 import "../js/Icons.js" as Icons
 
 /*
- * Message menu: one row of icons in a ContextMenu. Face swaps row for
- * emoji, dots for icons that don't fit; each keeps its cell. Pick by tap, or hold, slide, let
- * go; resting on face or dots swaps too. Menu follows finger's height only; bar adds the cell.
+ * Message menu: one row of icons in a ContextMenu. Face swaps row for emoji, dots for icons
+ * that don't fit; each keeps its cell. Pick by tap, or hold, slide, let go; resting on face or
+ * dots swaps too. Finger sliding on icons: grows, name above them, room for finger below.
+ * Menu follows finger's height only; bar adds the cell.
  */
 MenuItem {
     id: bar
@@ -16,7 +17,7 @@ MenuItem {
     property var reactions: []
     /// "+" after emoji.
     property bool moreReactions: false
-    /// `{ name, icon }` in order (see Icons.js); last keeps its place when some don't fit.
+    /// `{ name, icon, label }` in order (see Icons.js); last keeps its place when some don't fit.
     property var actions: []
 
     signal acted(string name)
@@ -33,7 +34,7 @@ MenuItem {
     readonly property real sheet: Theme.iconSizeMedium
     readonly property real glyph: bar.sheet * 44 / 64
 
-    /// Every glyph of every view: `{ name, icon, emoji, x, width, views }`.
+    /// Every glyph of every view: `{ name, icon, label, emoji, x, width, views }`.
     readonly property var layout: {
         var lead = bar.reactions.length > 0 ? 1 : 0
         var fitting = Math.max(5, Math.round(bar.width / Theme.itemSizeSmall))
@@ -48,17 +49,22 @@ MenuItem {
         var cells = []
         function put(names, from, width, views) {
             names.forEach(function(what, at) {
-                cells.push({ name: what.name, icon: what.icon || "", emoji: what.emoji || "",
+                cells.push({ name: what.name, icon: what.icon || "", label: what.label,
+                             emoji: what.emoji || "",
                              x: from + at * width, width: width, views: views })
             })
         }
         if (lead) {
-            put([{ name: "reactItem", icon: bar.own("react") }], 0, cell, ["", "reactions"])
+            //: Message menu: name of the button that shows emoji to react with.
+            put([{ name: "reactItem", icon: bar.own("react"), label: qsTr("Reactions") }],
+                0, cell, ["", "reactions"])
             var emoji = bar.reactions.map(function(one) {
-                return { name: "reactionOption", emoji: one }
+                return { name: "reactionOption", emoji: one, label: qsTr("React") }
             })
             if (bar.moreReactions) {
-                emoji.push({ name: "reactionMore", icon: "icon-m-add" })
+                emoji.push({ name: "reactionMore", icon: "icon-m-add",
+                             //: Message menu: name of the button that opens all emoji.
+                             label: qsTr("Other emoji") })
             }
             put(emoji, cell, (bar.width - cell) / emoji.length, ["reactions"])
         }
@@ -66,8 +72,9 @@ MenuItem {
         if (rest.length > 0) {
             var narrow = Math.min(cell, (bar.width - cell) / rest.length)
             put(rest, bar.width - cell - rest.length * narrow, narrow, ["rest"])
-            put([{ name: "moreItem", icon: bar.own("more") }], bar.width - cell, cell,
-                ["", "rest"])
+            //: Message menu: name of the button that shows the actions that did not fit.
+            put([{ name: "moreItem", icon: bar.own("more"), label: qsTr("More") }],
+                bar.width - cell, cell, ["", "rest"])
         }
         return { cells: cells, rest: rest.length }
     }
@@ -98,6 +105,9 @@ MenuItem {
     readonly property string underName: bar.under ? bar.under.name + bar.under.emoji : ""
     onUnderNameChanged: {
         bar.rested = false
+        if (bar.heldArea && bar.heldArea.pressed) {
+            bar.grow()
+        }
         if (bar.swaps(bar.under)) {
             bar.settle()
         } else {
@@ -110,8 +120,39 @@ MenuItem {
         if (bar.open) {
             bar.shown = ""
             bar.enteredX = -1
+            bar.grown = false
         }
     }
+
+    readonly property real line: Theme.itemSizeSmall
+    /// Three lines high, till menu closes. Taps don't grow it.
+    property bool grown: false
+    /// How far, 0 to 1: Silica unfolds and folds menu, bar hangs from its foot.
+    readonly property real rise: bar.grown
+        ? Math.max(0, Math.min(1, (bar.menu.height - bar.line) / (2 * bar.line))) : 0
+
+    function grow() {
+        if (bar.under !== null) {
+            bar.grown = true
+        }
+    }
+    /// List moves along with a grown menu; Silica would ignore finger after that.
+    function keepHeeding() {
+        if (bar.grown && bar.menu._flickableMoved) {
+            bar.menu._flickableMoved = false
+        }
+    }
+    Component.onCompleted: bar.menu._flickableMovedChanged.connect(bar.keepHeeding)
+
+    // Longer than a tap.
+    Timer {
+        id: press
+        objectName: "pressTimer"
+        interval: 180
+        onTriggered: if (bar.menu.pressed) bar.grow()
+    }
+    property point pressedAt
+
     /// Swapped by resting: letting go must not swap back.
     property bool rested: false
 
@@ -151,11 +192,14 @@ MenuItem {
     function follow(area, x, y) {
         bar.finger = area.mapToItem(null, x, y)
         // A slow pass is no rest.
-        if (rest.running && Math.abs(bar.finger.x - bar.restedFrom.x)
-                            + Math.abs(bar.finger.y - bar.restedFrom.y) > Theme.paddingMedium) {
+        if (rest.running && bar.strayed(bar.restedFrom)) {
             bar.settle()
         }
         bar.fingerX = bar.mapFromItem(area, x, y).x
+    }
+    function strayed(from) {
+        return Math.abs(bar.finger.x - from.x) + Math.abs(bar.finger.y - from.y)
+               > Theme.paddingMedium
     }
     function settle() {
         bar.restedFrom = bar.finger
@@ -177,7 +221,7 @@ MenuItem {
 
     x: 0
     width: parent ? parent.width : 0
-    height: Theme.itemSizeSmall
+    height: bar.line * (bar.grown ? 3 : 1)
     enabled: bar.actions.length > 0
 
     onClicked: {
@@ -205,9 +249,19 @@ MenuItem {
     Connections {
         target: bar.menu
         // Bar may still be `down` from a press that ended unheeded.
-        onPressedChanged: if (bar.menu.pressed) bar.follow(bar.menu, bar.menu.mouseX,
-                                                              bar.menu.mouseY)
-        onPositionChanged: bar.follow(bar.menu, mouse.x, mouse.y)
+        onPressedChanged: {
+            if (bar.menu.pressed) {
+                bar.follow(bar.menu, bar.menu.mouseX, bar.menu.mouseY)
+                bar.pressedAt = bar.finger
+                press.restart()
+            }
+        }
+        onPositionChanged: {
+            bar.follow(bar.menu, mouse.x, mouse.y)
+            if (bar.strayed(bar.pressedAt)) {
+                bar.grow()
+            }
+        }
     }
     Connections {
         target: bar.heldArea
@@ -217,6 +271,32 @@ MenuItem {
             }
             bar.follow(bar.heldArea, mouse.x, mouse.y)
         }
+        // Silica drops a release that comes while menu unfolds, as it does on growing.
+        onReleased: {
+            if (!bar.grown || bar.menu._expanded) {
+                return
+            }
+            var y = bar.menu.mapFromItem(bar.heldArea, mouse.x, mouse.y).y
+            if (y < 0 || y >= bar.menu.height) {
+                bar.menu._setHighlightedItem(null)
+            }
+            bar.menu.released(mouse)
+        }
+    }
+
+    Label {
+        objectName: "underLabel"
+        x: Theme.horizontalPageMargin
+        y: 2 * bar.line * (1 - bar.rise)
+        width: bar.width - 2 * x
+        height: bar.line
+        opacity: bar.rise
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: Theme.fontSizeExtraSmall
+        color: Theme.highlightColor
+        text: bar.under ? bar.under.label : ""
     }
 
     Repeater {
@@ -231,13 +311,15 @@ MenuItem {
             readonly property bool lit: bar.underName === modelData.name + modelData.emoji
             readonly property string emoji: modelData.emoji
             x: modelData.x
+            y: bar.grown ? bar.line * (2 - bar.rise) : 0
             width: modelData.width
-            height: bar.height
+            height: bar.line
             visible: modelData.views.indexOf(bar.view) >= 0
 
             Rectangle {
                 objectName: "cellMark"
-                anchors.fill: parent
+                width: place.width
+                height: bar.height - place.y
                 visible: place.lit
                 color: Theme.rgba(Theme.highlightBackgroundColor, Theme.highlightBackgroundOpacity)
             }

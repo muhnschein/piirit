@@ -27,11 +27,13 @@ Item {
     property real mouseX: 0
     property real mouseY: 0
     signal positionChanged(var mouse)
+    signal released(var mouse)
     // Stays set once let go, till menu closes.
     property Item _parentMouseArea: null
     property Item _highlightedItem: null
     property bool _expanded: true
     // List scrolled as menu opened: finger ignored till it travels (height only; here: never).
+    // While not `_expanded`, menu hears nothing of an area held since before it opened.
     property bool _flickableMoved: false
 
     function entryOf(target) {
@@ -70,13 +72,24 @@ Item {
         area.mouseX = at.x
         // Order of Silica's handler and ours is not ours to pick: ours may come first.
         area.positionChanged({ x: at.x, y: at.y })
+        if (!pressed && !_expanded) { return }
         var entry = entryOf(target)
         if (!_flickableMoved) { _setHighlightedItem(entry.visible && entry.enabled ? entry : null) }
     }
     /// Off every entry.
     function leave() { _setHighlightedItem(null) }
-    function letGo() {
-        pressed = false
+    /// `at`: finger's place in area held, middle of its left edge if not said.
+    function letGo(at) {
+        if (pressed || !_parentMouseArea) {
+            pressed = false
+            released({ x: mouseX, y: 0 })
+            return
+        }
+        var heard = _expanded
+        _parentMouseArea.released(at || mapToItem(_parentMouseArea, 0, height / 2))
+        if (heard) { released(at) }
+    }
+    onReleased: {
         // Unheeded: entry under finger stays lit.
         if (_flickableMoved) {
             _flickableMoved = false

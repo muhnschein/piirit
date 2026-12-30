@@ -1,5 +1,6 @@
 //! Message menu (#506): one row of icons, each as message allows; face swaps it for emoji, dots
 //! for what doesn't fit. Picked by tap, or hold, slide, let go; resting on face or dots swaps.
+//! Under a sliding finger it grows: name on top, room for finger below; list moves along.
 //!
 //! Finger comes from stub `ContextMenu`, modelled on Silica's; real one only on a phone.
 
@@ -29,6 +30,7 @@ const PROBE_QML: &str = r"
             property bool pressed: true
             property real mouseX: 0
             signal positionChanged(var mouse)
+            signal released(var mouse)
         }
 
         function row(id, changes) {
@@ -102,11 +104,17 @@ const PROBE_QML: &str = r"
             return out
         }
         /// Menu of message `id`.
+        /// Row's menu, row as on opening it: Silica's is open till menu has folded, and grows by
+        /// its height.
         function menuOf(id) {
-            return findAll(list.item, 'messageRow', []).filter(function(row) {
+            var row = findAll(list.item, 'messageRow', []).filter(function(row) {
                 var shown = findIn(row, 'messageDelegate')
                 return shown && shown.messageId === id
-            })[0].menu
+            })[0]
+            row.menuHeight = Qt.binding(function() { return row.menu.height })
+            row.closeMenu()
+            row.openMenu()
+            return row.menu
         }
         function setAcross(px) { across = px; return 'ok' }
         function setChannel(on) { list.item.channel = on; return 'ok' }
@@ -140,20 +148,167 @@ const PROBE_QML: &str = r"
         function shut(menu) {
             menu.close()
             menu.folded()
+            menu.parent.closeMenu()
+        }
+        function timerOf(menu, name) {
+            var bar = findIn(menu, 'messageBar')
+            for (var i = 0; i < bar.data.length; i++) {
+                if (bar.data[i].objectName === name) { return bar.data[i] }
+            }
+            return null
         }
         /// Rest timer runs out; 'still' if it was not running.
         function rest(menu) {
+            var timer = timerOf(menu, 'restTimer')
+            if (!timer.running) { return 'still' }
+            if (timer.interval < 200 || timer.repeat) { return 'interval' }
+            timer.stop()
+            timer.triggered()
+            return 'swapped'
+        }
+        /// Whether bar has grown after `how`.
+        function grows(id, how) {
+            var menu = menuOf(id)
             var bar = findIn(menu, 'messageBar')
-            for (var i = 0; i < bar.data.length; i++) {
-                if (bar.data[i].objectName === 'restTimer') {
-                    if (!bar.data[i].running) { return 'still' }
-                    if (bar.data[i].interval < 200 || bar.data[i].repeat) { return 'interval' }
-                    bar.data[i].stop()
-                    bar.data[i].triggered()
-                    return 'swapped'
-                }
+            var reply = findIn(menu, 'replyItem')
+            function pressRunsOut() {
+                var timer = timerOf(menu, 'pressTimer')
+                var ran = timer.running && timer.interval > 100
+                timer.stop()
+                timer.triggered()
+                return ran
             }
-            return 'missing'
+            switch (how) {
+            case 'hold short of it':
+                menu.hold(held)
+                held.positionChanged({ x: 20, y: 5 })
+                break
+            case 'hold, slide on':
+                menu.hold(held)
+                menu.moveTo(reply)
+                break
+            case 'opened again':
+                menu.hold(held)
+                menu.moveTo(reply)
+                shut(menu)
+                menu.unfold()
+                break
+            case 'tap':
+                menu.press(reply)
+                break
+            case 'tap, tremor':
+                menu.press(reply)
+                menu.positionChanged({ x: menu.mouseX + 3, y: 3 })
+                break
+            case 'press, slide':
+                menu.press(reply)
+                menu.positionChanged({ x: menu.mouseX + 9, y: 0 })
+                break
+            case 'press, stay':
+                menu.press(reply)
+                if (!pressRunsOut()) { return 'no timer' }
+                break
+            case 'tapped long ago':
+                menu.press(reply)
+                menu.pressed = false
+                pressRunsOut()
+                break
+            case 'press beside icons':
+                menu.tap(findIn(menu, 'moreItem'))
+                menu.press(bar)
+                menu.mouseX = 20
+                menu.positionChanged({ x: 20, y: 0 })
+                pressRunsOut()
+                break
+            }
+            var grown = bar.grown && bar.height === 180 ? 'grown'
+                        : !bar.grown && bar.height === 60 ? 'flat' : 'neither'
+            menu.pressed = false
+            shut(menu)
+            return grown
+        }
+        /// Grown bar as menu unfolds and folds: menu's height, middle of icons, top of name, name's
+        /// opacity, foot of finger's mark.
+        function layers(id) {
+            var menu = menuOf(id)
+            var bar = findIn(menu, 'messageBar')
+            menu.hold(held)
+            var reply = findIn(menu, 'replyItem')
+            menu.moveTo(reply)
+            var label = findIn(bar, 'underLabel')
+            var mark = findIn(reply, 'cellMark')
+            var icon = findIn(reply, 'cellIcon')
+            var out = [60, 120, 180, 90, 30].map(function(height) {
+                menu.height = height
+                return [height, reply.y + icon.y + icon.height / 2, label.y, label.opacity,
+                        reply.y + mark.y + mark.height].join(',')
+            })
+            shut(menu)
+            return out.join(' ')
+        }
+        /// Names shown as finger goes along `path`, then off.
+        function names(id, path) {
+            var menu = menuOf(id)
+            var label = findIn(menu, 'underLabel')
+            menu.hold(held)
+            var out = path.split(' ').map(function(step) {
+                if (step === '.') { rest(menu) } else { menu.moveTo(named(menu, step)) }
+                return label.text
+            })
+            menu.leave()
+            out.push(label.text)
+            shut(menu)
+            return out.join('|')
+        }
+        function words(id) {
+            return findIn(menuOf(id), 'messageBar').layout.cells.map(function(cell) {
+                return cell.label
+            }).join('|')
+        }
+        /// How far list scrolled as grown menu unfolds, then folds; its bottom margin. Silica
+        /// scrolled 20 to fit the flat one.
+        function listFollows(id) {
+            var view = list.item
+            var menu = menuOf(id)
+            var from = view.contentY
+            menu.hold(held)
+            view.contentY += 20
+            var out = ['margin ' + (view.bottomMargin > 0)]
+            menu.moveTo(findIn(menu, 'replyItem'))
+            out.push('margin ' + (view.bottomMargin >= 120))
+            menu._flickableMoved = true
+            out.push('heeded ' + !menu._flickableMoved)
+            function at(height) {
+                menu.height = height
+                out.push(height + ':' + Math.round(view.contentY - from))
+            }
+            at(120)
+            at(180)
+            menu.close()
+            at(90)
+            at(0)
+            shut(menu)
+            out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuGrown))
+            return out.join(' ')
+        }
+        /// Let go while menu unfolds to its grown height, or (`opening`) to its first.
+        function letGoUnfolding(id, where) {
+            raised = ''
+            var menu = menuOf(id)
+            menu.hold(held)
+            if (where === 'opening') {
+                menu._flickableMoved = true
+            } else {
+                menu.moveTo(findIn(menu, 'replyItem'))
+            }
+            menu._expanded = false
+            var y = where === 'below' ? menu.height + 1 : where === 'above' ? -1 : 5
+            menu.letGo(held.mapFromItem(menu, 100, y))
+            menu._expanded = true
+            var ended = end(menu) + (menu._flickableMoved ? ' unheeded' : '')
+            menu._flickableMoved = false
+            shut(menu)
+            return ended
         }
         function end(menu) { return raised + (menu.active ? ' open: ' + look(menu) : ' closed') }
         /// Taps one after other; menu then: closed, or open and its look.
@@ -222,14 +377,12 @@ const PROBE_QML: &str = r"
             shut(menu)
             return ended
         }
-        /// Slid to bin, letting go went unheeded (list moved): bin stays lit. Then tap elsewhere.
-        function tapAfterUnheeded(id) {
+        /// Slid to bin, hold taken away (no release): bin stays lit. Then tap elsewhere.
+        function tapAfterCancel(id) {
             raised = ''
             var menu = menuOf(id)
             menu.hold(held)
             menu.moveTo(findIn(menu, 'deleteItem'))
-            menu._flickableMoved = true
-            menu.letGo()
             menu.tap(findIn(menu, 'replyItem'))
             return end(menu)
         }
@@ -256,11 +409,7 @@ const PROBE_QML: &str = r"
         /// Finger on face, moved by steps of `path` ('x,y' px): '1' where rest began anew.
         function restarts(id, path) {
             var menu = menuOf(id)
-            var bar = findIn(menu, 'messageBar')
-            var timer = null
-            for (var i = 0; i < bar.data.length; i++) {
-                if (bar.data[i].objectName === 'restTimer') { timer = bar.data[i] }
-            }
+            var timer = timerOf(menu, 'restTimer')
             menu.hold(held)
             menu.moveTo(findIn(menu, 'reactItem'))
             var at = held.mapFromItem(findIn(menu, 'reactItem'), 20, 20)
@@ -639,6 +788,44 @@ const STIRS: [(&str, &str); 4] = [
     ("5,0 5,0 5,0", "010"),
 ];
 
+/// Finger, bar after it. Message 8.
+const GROWS: [(&str, &str); 9] = [
+    ("hold short of it", "flat"),
+    ("hold, slide on", "grown"),
+    ("opened again", "flat"),
+    ("tap", "flat"),
+    ("tap, tremor", "flat"),
+    ("press, slide", "grown"),
+    ("press, stay", "grown"),
+    ("tapped long ago", "flat"),
+    ("press beside icons", "flat"),
+];
+
+/// Message, name of each of its cells. 540 px wide, all fit.
+const WORDS: [(i32, &str); 5] = [
+    (
+        2,
+        "Reactions|React|React|React|React|React|React|Other emoji|\
+         Reply|Forward|Edit|Copy|Save message|Pin|Delete",
+    ),
+    (
+        3,
+        "Reactions|React|React|React|React|React|React|Other emoji|\
+         Reply|Forward|Save message|Save to device|Pin|Delete",
+    ),
+    (
+        4,
+        "Reactions|React|React|React|React|React|React|Other emoji|\
+         Send again|Reply|Forward|Edit|Copy|Save message|Delete",
+    ),
+    (
+        5,
+        "Reactions|React|React|React|React|React|React|Other emoji|\
+         Reply|Forward|Copy|Unsave|Unpin|Delete",
+    ),
+    (6, "Copy|Delete"),
+];
+
 /// Width, view tapped open, finger's x, end. Message 8.
 const EDGES: [(i32, &str, i32, &str); 5] = [
     (540, "", -5, " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add"),
@@ -718,7 +905,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         call!("setAcross", 540);
         for (name, id) in [
             ("letGoNowhere", 1),
-            ("tapAfterUnheeded", 1),
+            ("tapAfterCancel", 1),
             ("openedAgain", 1),
             ("pinGoes", 2),
             ("viewGoes", 8),
@@ -731,6 +918,23 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             let began = call!("restarts", 1, QString::from(path));
             common::record(&recorded, path, began);
         }
+        for (id, _) in WORDS {
+            common::record(&recorded, &format!("words {id}"), call!("words", id));
+        }
+        common::record(&recorded, "layers", call!("layers", 1));
+        common::record(&recorded, "follows", call!("listFollows", 5));
+        for place in ["inside", "below", "above", "opening"] {
+            let ended = call!("letGoUnfolding", 1, QString::from(place));
+            common::record(&recorded, place, ended);
+        }
+        call!("setAcross", 420);
+        for (how, _) in GROWS {
+            let grown = call!("grows", 8, QString::from(how));
+            common::record(&recorded, how, grown);
+        }
+        let path = QString::from("replyItem moreItem . saveItem . moreItem");
+        common::record(&recorded, "names", call!("names", 8, path));
+        call!("setAcross", 540);
         for how in ["off bar", "folded", "last hold"] {
             common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
         }
@@ -784,6 +988,12 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "a slow pass counts as rest, or a tremor doesn't",
         );
     }
+    for (how, expected) in GROWS {
+        expect(how, expected, "a tap grows the menu, or a slide doesn't");
+    }
+    for (id, expected) in WORDS {
+        expect(&format!("words {id}"), expected, "an icon's name is wrong");
+    }
     for (_, view, x, expected) in EDGES {
         expect(
             &format!("{view}@{x}"),
@@ -794,7 +1004,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
     for (label, expected, why) in [
         ("letGoNowhere", " open: react reply forward copy bookmark pin icon-m-delete",
          "let go short of the bar"),
-        ("tapAfterUnheeded", "reply:1; closed", "a tap runs the cell lit before, not the one tapped"),
+        ("tapAfterCancel", "reply:1; closed", "a tap runs the cell lit before, not the one tapped"),
         ("openedAgain", "reactions|react reply forward copy bookmark pin icon-m-delete",
          "a menu opens as it was left"),
         ("pinGoes",
@@ -816,6 +1026,19 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             "swapped|*[react] reply forward copy bookmark pin icon-m-delete",
             "the row swaps with no finger on it",
         ),
+        ("names", "Reply|More|More|Save to device|Save to device|More|",
+         "the name is not that of the icon under the finger"),
+        ("layers", "60,150,120,0,180 120,120,60,0.5,180 180,90,0,1,180 90,135,90,0.25,180 30,150,120,0,180",
+         "icons and name jump as the menu grows or folds"),
+        ("follows", "margin false margin true heeded true 120:80 180:140 90:70 0:0 margin false",
+         "the list doesn't move along with the grown menu, or doesn't come back"),
+        ("inside", "reply:1; closed", "a finger let go while the menu grows picks nothing"),
+        ("below", " open: react reply forward copy bookmark pin icon-m-delete",
+         "a finger let go below a growing menu picks"),
+        ("above", " open: react reply forward copy bookmark pin icon-m-delete",
+         "a finger let go above a growing menu picks"),
+        ("opening", " open: react reply forward copy bookmark pin icon-m-delete unheeded",
+         "a finger let go while the menu opens is passed on"),
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
         ("last hold", "false", "travel of the hold before counts"),

@@ -148,6 +148,11 @@ const PROBE_QML: &str = r"
             var item = findIn(rowsInOrder()[index].menu, name)
             return '' + (item !== null)
         }
+        /// Name of an icon in the menu.
+        function called(index, name) {
+            return findIn(rowsInOrder()[index].menu, 'messageBar').layout.cells
+                .filter(function(cell) { return cell.name === name })[0].label
+        }
         function pick(index, name) {
             var menu = rowsInOrder()[index].menu
             var item = findIn(menu, name)
@@ -304,9 +309,19 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         );
         common::record(&s, "done-copy", menu!(0, "copyItem"));
         common::record(&s, "done-transcribe", menu!(0, "transcribeItem"));
+        common::record(
+            &s,
+            "copy-called",
+            call!("called", 0, QString::from("copyItem")),
+        );
         common::record(&s, "copy-tap", call!("pick", 0, QString::from("copyItem")));
         common::record(&s, "copied", call!("heard"));
         call!("setCaption", QString::from("listen"));
+        common::record(
+            &s,
+            "caption-called",
+            call!("called", 0, QString::from("copyItem")),
+        );
         call!("pick", 0, QString::from("copyItem"));
         common::record(&s, "copied-both", call!("heard"));
         call!("setCaption", QString::from(""));
@@ -464,6 +479,11 @@ fn a_voice_message_draws_and_offers_its_own_transcript() {
         value("copied-both"),
         "copy:listen\n\nRunning ten minutes late.;",
         "Copy did not hand over caption, then transcript. {context}"
+    );
+    assert_eq!(
+        (value("copy-called"), value("caption-called")),
+        ("Copy transcript".into(), "Copy".into()),
+        "copying is called by the wrong name. {context}"
     );
     assert_eq!(
         (

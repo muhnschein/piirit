@@ -238,7 +238,13 @@ SilicaListView {
         // Before menu's room counts as content below.
         root.followIfAtNewest()
         root.openMenuRow = row
+        root.menuRowTop = row.y - root.contentY
     }
+    /// Where row stood on screen before its menu opened.
+    property real menuRowTop: 0
+
+    // Room for a grown menu to push rows up in a chat too short to scroll, or at its end.
+    bottomMargin: root.openMenuRow !== null && root.openMenuRow.menuGrown ? root.height : 0
 
     /// Close open menu. Cleared first: late close answers nothing.
     function closeOpenMenu() {
@@ -545,9 +551,12 @@ SilicaListView {
             if (messageRow.menuOpen) {
                 root.menuOpened(messageRow)
             } else {
+                messageRow.menuGrown = false
                 root.menuClosed(messageRow)
             }
         }
+
+        property bool menuGrown: false
 
         // Built on first open; inline, its 30+ objects would cost every row each flick frame.
         menu: Component {
@@ -556,10 +565,34 @@ SilicaListView {
                 // Bar lights finger's cell, not all of its row.
                 highlightColor: "transparent"
 
+                // Grown menu pushes rows above up, not finger's icons down: its foot stays
+                // where it was on screen. Folding puts row back.
+                property real foot: 0
+                property real foldedFrom: 0
+                property real topAtFold: 0
+                onActiveChanged: {
+                    rowMenu.foldedFrom = rowMenu.height
+                    rowMenu.topAtFold = messageRow.y - root.contentY
+                }
+                onHeightChanged: {
+                    if (messageBar.grown) {
+                        var top = rowMenu.active
+                            ? rowMenu.foot - messageRow.contentHeight - rowMenu.height
+                            : root.menuRowTop + (rowMenu.topAtFold - root.menuRowTop)
+                              * rowMenu.height / rowMenu.foldedFrom
+                        root.contentY = messageRow.y - top
+                    }
+                }
+
                 MessageBar {
                     id: messageBar
                     objectName: "messageBar"
                     menu: rowMenu
+                    onGrownChanged: {
+                        rowMenu.foot = messageRow.y - root.contentY + messageRow.contentHeight
+                                       + rowMenu.height
+                        messageRow.menuGrown = messageBar.grown
+                    }
 
                     readonly property bool notice: model.is_info
                     readonly property bool failed: model.state === 24  // DC_STATE_OUT_FAILED
@@ -579,45 +612,62 @@ SilicaListView {
                     // Download, and Open for all but sound and contact: a tap on the message.
                     actions: {
                         var offered = []
-                        function offer(name, icon, when) {
+                        function offer(name, icon, label, when) {
                             if (when) {
-                                offered.push({ name: name, icon: icon })
+                                offered.push({ name: name, icon: icon, label: label })
                             }
                         }
                         // Core would forward or save a held-back file's name as plain text.
                         var whole = !notice && !messageRow.heldBack
                         var saved = (model.saved_message_id || 0) > 0
-                        offer("resendItem", own("send-again"), root.canSend && failed)
+                        offer("resendItem", own("send-again"), qsTr("Send again"),
+                              root.canSend && failed)
                         offer("originalItem", own("show-in-chat"),
+                              //: Message menu in the "Saved Messages" chat: opens the
+                              //: chat the message was saved from, at that message.
+                              qsTr("Show in chat"),
                               root.selfTalk && (model.original_message_id || 0) > 0)
                         // Chat takes messages; not on core notices.
-                        offer("replyItem", own("reply"), root.canSend && !notice)
-                        offer("forwardItem", own("forward"), whole)
+                        offer("replyItem", own("reply"), qsTr("Reply"), root.canSend && !notice)
+                        offer("forwardItem", own("forward"), qsTr("Forward"), whole)
                         // As deltachat-android: own text, not notice/call/truncated by sender core.
-                        offer("editItem", own("edit"),
+                        offer("editItem", own("edit"), qsTr("Edit"),
                               root.canEdit && model.is_outgoing && !notice
                               && model.text.length > 0 && !model.has_html
                               && model.view_type !== "Call")
                         // Captionless image copy emptied clipboard, claimed success.
-                        offer("copyItem", own("copy"), model.text.length > 0 || heard.length > 0)
+                        offer("copyItem", own("copy"),
+                              model.text.length > 0 ? qsTr("Copy")
+                                  //: Copies the text a voice message was turned into.
+                                  : qsTr("Copy transcript"),
+                              model.text.length > 0 || heard.length > 0)
                         // Not done, not under way; failed tries again.
                         offer("transcribeItem", own("transcribe"),
+                              //: Turns a voice message into text on the phone.
+                              qsTr("Transcribe"),
                               transcript !== null
                               && (transcript.state === 0 || transcript.state === 6
                                   || (transcript.state === 1 && !transcript.manual) || readAgain))
                         // As reference clients: not core notices, not from Saved Messages.
-                        offer("unsaveMessageItem", own("bookmark-on"), saved)
+                        offer("unsaveMessageItem", own("bookmark-on"),
+                              //: Message menu, on a message that was saved before:
+                              //: removes its copy from the "Saved Messages" chat.
+                              qsTr("Unsave"), saved)
                         offer("saveMessageItem", own("bookmark"),
+                              //: Message menu: copies the message into the "Saved Messages" chat.
+                              qsTr("Save message"),
                               !saved && !root.selfTalk && whole)
-                        offer("openItem", own("open"),
+                        offer("openItem", own("open"), qsTr("Open"),
                               model.file_path.length > 0
                               && (model.view_type === "Audio" || model.view_type === "Vcard"))
-                        offer("saveItem", "icon-m-downloads", model.file_path.length > 0)
+                        offer("saveItem", "icon-m-downloads", qsTr("Save to device"),
+                              model.file_path.length > 0)
                         // As core: not notices, not failed sends.
                         offer(model.is_pinned ? "unpinItem" : "pinItem",
                               own(model.is_pinned ? "pin-on" : "pin"),
+                              model.is_pinned ? qsTr("Unpin") : qsTr("Pin"),
                               root.canPin && !notice && !failed)
-                        offer("deleteItem", "icon-m-delete", true)
+                        offer("deleteItem", "icon-m-delete", qsTr("Delete"), true)
                         return offered
                     }
 

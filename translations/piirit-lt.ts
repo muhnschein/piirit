@@ -1013,6 +1013,71 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <extracomment>The line in a conversation above the first message that arrived while the reader was away.</extracomment>
         <translation>Naujos žinutės</translation>
     </message>
+    <message>
+        <source>Send again</source>
+        <translation>Siųsti dar kartą</translation>
+    </message>
+    <message>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Rodyti pokalbyje</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Atsakyti</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Persiųsti</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Redaguoti</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopijuoti</translation>
+    </message>
+    <message>
+        <source>Copy transcript</source>
+        <extracomment>Copies the text a voice message was turned into.</extracomment>
+        <translation>Kopijuoti transkripciją</translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <extracomment>Turns a voice message into text on the phone.</extracomment>
+        <translation>Transkribuoti</translation>
+    </message>
+    <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Pašalinti iš įrašytų</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Įrašyti žinutę</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Atverti</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Išsaugoti įrenginyje</translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation>Atsegti</translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation>Prisegti</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ištrinti</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1799,6 +1864,28 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Nobody matches</source>
         <translation>Niekas neatitinka</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Reakcijos</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Reaguoti</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Kitas jaustukas</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Daugiau</translation>
     </message>
 </context>
 <context>
