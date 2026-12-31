@@ -727,3 +727,49 @@ test("good again rises, is shorter and quieter, and neither sound clips", () => 
     const top = (samples) => samples.reduce((most, one) => Math.max(most, Math.abs(one)), 0);
     assert.ok(top(good) < top(bad) && top(bad) < 0.5);
 });
+
+/* Looks as string: "x" trouble, "." none, capitals ("X", ":") with picture sent. Answers same
+ * length: "s" small, "-" full. */
+function speaking(looks) {
+    const speaker = weak.speaker();
+    return Array.from(looks, (one) => (speaker("xX".includes(one), "X:".includes(one)) ? "s" : "-")).join("");
+}
+
+test("our voice is small from the first trouble until a clean minute, picture first", () => {
+    assert.equal(speaking("..x" + ".".repeat(31)), "--" + "s".repeat(30) + "--");
+    assert.equal(speaking("x" + ".".repeat(29) + "x" + ".".repeat(30)), "s".repeat(60) + "-", "minute starts anew");
+    assert.equal(speaking("XXX:x"), "----s");
+    // Picture back does not make it full any sooner, or later.
+    assert.equal(speaking("x" + ":".repeat(30)), "s".repeat(30) + "-");
+});
+
+test("our voice stays small if full did not work, and has another chance if it did for long", () => {
+    const once = "x" + ".".repeat(30);
+    assert.equal(speaking(once + ".".repeat(59) + "x" + ".".repeat(300)).slice(90), "s".repeat(301));
+    // Trouble that goes on does not wear that off.
+    assert.equal(speaking(once + "x".repeat(100) + ".".repeat(100)).slice(31), "s".repeat(200));
+    assert.equal(speaking(once + ".".repeat(60) + "x" + ".".repeat(31)).slice(91), "s".repeat(30) + "--");
+});
+
+test("sound is asked for in the Opus line alone, whatever was there", () => {
+    const chromium = [
+        "v=0", "m=audio 9 UDP/TLS/RTP/SAVPF 111 63 9", "a=ptime:20", "a=rtpmap:9 G722/8000",
+        "a=rtpmap:111 opus/48000/2",
+        "a=rtcp-fb:111 transport-cc", "a=fmtp:111 minptime=10; maxaveragebitrate=64000; useinbandfec=1", "a=maxptime:120",
+        "a=rtpmap:63 red/48000/2", "a=fmtp:63 111/111", "m=video 9 UDP/TLS/RTP/SAVPF 96", "a=rtpmap:96 VP8/90000", ""
+    ].join("\r\n");
+    const small = [
+        "v=0", "m=audio 9 UDP/TLS/RTP/SAVPF 111 63 9", "a=rtpmap:9 G722/8000", "a=rtpmap:111 opus/48000/2",
+        "a=fmtp:111 minptime=10; useinbandfec=1;stereo=0;maxaveragebitrate=16000", "a=ptime:60", "a=maxptime:60",
+        "a=rtcp-fb:111 transport-cc",
+        "a=rtpmap:63 red/48000/2", "a=fmtp:63 111/111", "m=video 9 UDP/TLS/RTP/SAVPF 96", "a=rtpmap:96 VP8/90000", ""
+    ].join("\r\n");
+    assert.equal(weak.ask(chromium, weak.OURS), small);
+    assert.equal(weak.ask(small, weak.OURS), small);
+    // Other Piirit asks for less already: goes lower, stays as narrow.
+    const piirit = weak.ask("a=rtpmap:109 OPUS/48000/2\n", weak.THEIRS);
+    assert.equal(piirit, "a=rtpmap:109 OPUS/48000/2\r\n"
+        + "a=fmtp:109 stereo=0;maxaveragebitrate=24000;maxplaybackrate=16000\r\na=ptime:60\r\na=maxptime:60\r\n");
+    assert.match(weak.ask(piirit, weak.OURS), /fmtp:109 maxplaybackrate=16000;stereo=0;maxaveragebitrate=16000\r/);
+    assert.equal(weak.ask("a=rtpmap:0 PCMU/8000\na=ptime:20\n", weak.THEIRS), "a=rtpmap:0 PCMU/8000\na=ptime:20\n");
+});

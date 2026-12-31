@@ -136,6 +136,8 @@ var piiritVideo = (function () {
     /* Size sent (place in piiritWeak.SCALES, or OFF); reader told link is weak. */
     var level = 0;
     var weak = false;
+    /* Engine may say "connected" by our doing alone (`sounder`): not believed till link's news. */
+    var doubtful = false;
     /* Camera let go for weak link, till one is open again; let go for background. */
     var paused = false;
     var resting = false;
@@ -983,13 +985,76 @@ var piiritVideo = (function () {
         note("weak connection: sound, " + which);
     }
 
-    /* Look at lost sound every LOOK while `connection` is up, till it closes. */
-    function mind(connection) {
+    function up(connection) {
+        var state = connection.iceConnectionState;
+        return state === "connected" || state === "completed";
+    }
+
+    /*
+     * Own voice small, or as at first. Engine takes that only from their description (no
+     * `maxBitrate` on sound): same offer and answer once more, here alone, theirs asking for
+     * less. They are not told.
+     */
+    function sounder(connection) {
+        var set = connection.setRemoteDescription;
+        var theirs = null;
+        var now = false;
+        var busy = false;
+        connection.setRemoteDescription = function (description) {
+            theirs = description;
+            return set.apply(connection, arguments);
+        };
+        function setTheirs(small) {
+            return set.call(connection, {
+                type: theirs.type,
+                sdp: small ? piiritWeak.ask(theirs.sdp, piiritWeak.OURS) : theirs.sdp
+            });
+        }
+        function setOurs(description) {
+            return connection.setLocalDescription(description);
+        }
+        /* Half done: back to what was agreed. Not tried again: `busy` stays. */
+        function undo(err) {
+            note("weak connection: voice stays: " + describe(err));
+            var back = { type: "rollback" };
+            if (connection.signalingState === "have-local-offer") {
+                return setOurs(back);
+            }
+            return connection.signalingState === "have-remote-offer"
+                ? set.call(connection, back) : null;
+        }
+        return function (small) {
+            if (small === now || busy || !theirs || connection.signalingState !== "stable") {
+                return;
+            }
+            busy = true;
+            /* Gecko calls link up after any negotiation, dead one too, and only once down again. */
+            doubtful = !up(connection);
+            /* Same side offers as at first: roles stay. */
+            var done = theirs.type === "offer"
+                ? setTheirs(small).then(function () {
+                    return connection.createAnswer();
+                }).then(setOurs)
+                : connection.createOffer().then(setOurs).then(function () {
+                    return setTheirs(small);
+                });
+            done.then(function () {
+                now = small;
+                busy = false;
+                note("weak connection: voice " + (small ? "small" : "full"));
+            }).catch(undo).catch(noop);
+        };
+    }
+
+    /* Look at lost sound every LOOK while `connection` is up, till it closes. `speak`: its
+     * `sounder`. */
+    function mind(connection, speak) {
         if (!connection.getStats) {
             return;
         }
         var judge = piiritWeak.judge();
         var reader = piiritWeak.reader();
+        var speaker = piiritWeak.speaker();
         /* Looks without report since link went down. */
         var silent = 0;
         function look() {
@@ -1000,10 +1065,15 @@ var piiritVideo = (function () {
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
             /* Engine calls worst links "disconnected" too, while reports still come. */
-            var down = state !== "connected" && state !== "completed";
+            var down = doubtful || !up(connection);
+            speak(speaker(weak || down, sendable()));
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
                 var news = seen.sound || seen.picture;
+                if (doubtful && news) {
+                    doubtful = false;
+                    send("/state", connection.iceConnectionState);
+                }
                 if (silent > 1 && news) {
                     /* Outage over: what it lost says nothing of link now, and route may be
                      * another. Report may come before engine calls link up. */
@@ -1221,11 +1291,11 @@ var piiritVideo = (function () {
 
     function watch(connection) {
         connections.push(connection);
+        var speak = sounder(connection);
         connection.addEventListener("iceconnectionstatechange", function () {
-            var state = connection.iceConnectionState;
-            if ((state === "connected" || state === "completed") && !connected) {
+            if (up(connection) && !connected) {
                 connected = true;
-                mind(connection);
+                mind(connection, speak);
                 sampleSoon();
             }
         });
@@ -1529,6 +1599,10 @@ var piiritVideo = (function () {
     }
 
     return {
+        /* Bridge is not to pass on this connection's state. */
+        doubts: function (connection) {
+            return doubtful && up(connection);
+        },
         /* Bridge's post(path, body). */
         attach: function (post) {
             send = post;

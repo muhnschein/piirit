@@ -143,7 +143,9 @@
             }
             piiritVideo.watch(connection);
             connection.addEventListener("iceconnectionstatechange", function () {
-                post("/state", connection.iceConnectionState);
+                if (!piiritVideo.doubts(connection)) {
+                    post("/state", connection.iceConnectionState);
+                }
             });
             return connection;
         };
@@ -238,11 +240,11 @@
     window.calls = {
         /* Gathered offer; core places call. */
         startCall: function (offer) {
-            post("/start", preferVp8(offer));
+            post("/start", piiritWeak.ask(preferVp8(offer), piiritWeak.THEIRS));
         },
         /* Page's answer to call it was opened on. */
         acceptCall: function (answer) {
-            post("/accept", answer);
+            post("/accept", piiritWeak.ask(answer, piiritWeak.THEIRS));
         },
         /* Red button, any state; app removes page. */
         endCall: function () {
