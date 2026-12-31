@@ -1066,11 +1066,13 @@ var piiritVideo = (function () {
             window.setTimeout(look, piiritWeak.LOOK);
             /* Engine calls worst links "disconnected" too, while reports still come. */
             var down = doubtful || !up(connection);
+            /* Doubt from this look on: its report may be from before link went down. */
+            var doubted = doubtful;
             speak(speaker(weak || down, sendable()));
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
                 var news = seen.sound || seen.picture;
-                if (doubtful && news) {
+                if (doubted && news) {
                     doubtful = false;
                     send("/state", connection.iceConnectionState);
                 }

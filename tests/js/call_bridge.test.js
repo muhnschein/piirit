@@ -2975,25 +2975,29 @@ test("our voice goes small as soon as the connection drops, not while the pictur
 });
 
 test("a dead connection is not called up for our voice having gone small", async () => {
-    const { world, connection } = await weakCall(VOICE);
-    const states = () => posts(world, "/state").join();
-    const before = states();
-    const end = await outage(connection);
-    connection.fire("iceconnectionstatechange");
-    await pass(world, 10);
-    assert.equal(connection.said.length, 2);
-    assert.equal(connection.iceConnectionState, "connected");
-    assert.equal(states(), before + ",disconnected");
-    end();
-    await pass(world, 1);
-    assert.equal(states(), before + ",disconnected,completed");
-    // What outage lost is not held against link: full again after a clean minute.
-    await pass(world, 32);
-    assert.equal(connection.said.length, 4);
-    assert.equal(states(), before + ",disconnected,completed");
-    connection.iceConnectionState = "failed";
-    connection.fire("iceconnectionstatechange");
-    assert.equal(states(), before + ",disconnected,completed,failed");
+    // Just begun, or under way: then a last report from before the drop is still to be read.
+    for (const [answered, looks] of [[false, 0], [false, 5], [true, 0], [true, 5]]) {
+        const { world, connection } = await weakCall(VOICE, {}, answered);
+        await pass(world, looks);
+        const states = () => posts(world, "/state").join();
+        const before = states();
+        const end = await outage(connection);
+        connection.fire("iceconnectionstatechange");
+        await pass(world, 10);
+        assert.equal(connection.said.length, 2);
+        assert.equal(connection.iceConnectionState, "connected");
+        assert.equal(states(), before + ",disconnected");
+        end();
+        await pass(world, 1);
+        assert.equal(states(), before + ",disconnected,completed");
+        // What outage lost is not held against link: full again after a clean minute.
+        await pass(world, 32);
+        assert.equal(connection.said.length, 4);
+        assert.equal(states(), before + ",disconnected,completed");
+        connection.iceConnectionState = "failed";
+        connection.fire("iceconnectionstatechange");
+        assert.equal(states(), before + ",disconnected,completed,failed");
+    }
 });
 
 test("a dead connection that fails after our voice went small says so", async () => {
