@@ -1000,30 +1000,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Отговор</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Копиране</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Препращане</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Изпращане отново</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Изтегляне</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Изтриване</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Изтрива се</translation>
@@ -1034,16 +1010,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Нови съобщения</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Отвори</translation>
+        <source>Send again</source>
+        <translation>Изпращане отново</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Запази</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Покажи в чата</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Отговор</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Препращане</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Редактиране</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копиране</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1056,6 +1045,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Транскрибиране</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Премахни от запазените</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Запази съобщението</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Отвори</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Запазване на устройството</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Откачане</translation>
     </message>
@@ -1064,19 +1071,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Закачане</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Запази съобщението</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Премахни от запазените</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Покажи в чата</translation>
+        <source>Delete</source>
+        <translation>Изтриване</translation>
     </message>
 </context>
 <context>
@@ -1858,6 +1854,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>Никой не отговаря на търсенето</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Реакции</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Реакция</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Друго емоджи</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Още</translation>
     </message>
 </context>
 <context>

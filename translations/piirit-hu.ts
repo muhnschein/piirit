@@ -996,30 +996,6 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Válasz</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Másolás</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Továbbítás</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Küldés újra</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Letöltés</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Törlés</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Törlés folyamatban</translation>
@@ -1030,16 +1006,29 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <translation>Új üzenetek</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Megnyitás</translation>
+        <source>Send again</source>
+        <translation>Küldés újra</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Mentés</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Megjelenítés a csevegésben</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Válasz</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Továbbítás</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Szerkesztés</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Másolás</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1052,6 +1041,24 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <translation>Átírás</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Mentés megszüntetése</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Üzenet mentése</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Megnyitás</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Mentés az eszközre</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Kitűzés megszüntetése</translation>
     </message>
@@ -1060,19 +1067,8 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <translation>Kitűzés</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Üzenet mentése</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Mentés megszüntetése</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Megjelenítés a csevegésben</translation>
+        <source>Delete</source>
+        <translation>Törlés</translation>
     </message>
 </context>
 <context>
@@ -1848,6 +1844,28 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Nobody matches</source>
         <translation>Senki sem felel meg</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Reakciók</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Reagálás</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Másik emoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Továbbiak</translation>
     </message>
 </context>
 <context>

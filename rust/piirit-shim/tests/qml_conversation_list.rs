@@ -113,15 +113,14 @@ const PROBE_QML: &str = r"
             var row = findIn(loader.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
             var item = findIn(row.menu, 'resendItem')
-            return item ? '' + item.visible : 'missing'
+            return '' + (item !== null)
         }
         // Same question for Pin, in a chat that takes pins.
         function pinVisible() {
             loader.item.canPin = true
             var row = findIn(loader.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var item = findIn(row.menu, 'pinItem')
-            return item ? '' + item.visible : 'missing'
+            return '' + (findIn(row.menu, 'pinItem') !== null)
         }
         function clearRaised() { raised = ''; return 'ok' }
         function setCanDeleteForEveryone(can) {
@@ -138,8 +137,7 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var reply = findIn(row.menu, 'replyItem')
             var resend = findIn(row.menu, 'resendItem')
-            return (reply ? '' + reply.visible : 'missing') + ','
-                   + (resend ? '' + resend.visible : 'missing')
+            return (reply !== null) + ',' + (resend !== null)
         }
         // What the page the menu leads to reports back.
         function confirm(messageId, forEveryone) {
@@ -170,7 +168,7 @@ const PROBE_QML: &str = r"
             if (!row.menu) { return 'no-menu' }
             var item = findIn(row.menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            row.menu.tap(item)
             return 'ok'
         }
         function get(property) { return '' + loader.item[property] }
@@ -322,8 +320,6 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
         record!("reply", call!("raisedSignal"));
         call!("pickMenu", QString::from("copyItem"));
         record!("copy", call!("raisedSignal"));
-        call!("pickMenu", QString::from("resendItem"));
-        record!("resend", call!("raisedSignal"));
         // Delete asks kind; page answers.
         call!("pickMenu", QString::from("deleteItem"));
         record!("delete-ask", call!("raisedSignal"));
@@ -395,6 +391,8 @@ fn a_conversation_opens_at_the_newest_message_and_stays_where_it_is_left() {
 
     plan.after(1, move || {
         record!("resend-when-failed", call!("resendVisible"));
+        call!("pickMenu", QString::from("resendItem"));
+        record!("resend", call!("raisedSignal"));
         record!("pin-when-failed", call!("pinVisible"));
         // Same row is account's own and encrypted: ask says core would take delete for everyone.
         call!("clearRaised");

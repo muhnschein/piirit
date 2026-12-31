@@ -1000,30 +1000,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>ಉತ್ತರಿಸಿ</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>ನಕಲಿಸಿ</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>ಫಾರ್ವರ್ಡ್ ಮಾಡಿ</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>ಮತ್ತೆ ಕಳುಹಿಸಿ</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>ಅಳಿಸಿ</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>ಅಳಿಸಲಾಗುತ್ತಿದೆ</translation>
@@ -1034,16 +1010,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಹೊಸ ಸಂದೇಶಗಳು</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>ತೆರೆಯಿರಿ</translation>
+        <source>Send again</source>
+        <translation>ಮತ್ತೆ ಕಳುಹಿಸಿ</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>ಉಳಿಸಿ</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>ಚಾಟ್‌ನಲ್ಲಿ ತೋರಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>ಉತ್ತರಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>ಫಾರ್ವರ್ಡ್ ಮಾಡಿ</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>ಸಂಪಾದಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>ನಕಲಿಸಿ</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1056,6 +1045,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಲಿಪ್ಯಂತರಿಸಿ</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>ಉಳಿಸಿದವುಗಳಿಂದ ತೆಗೆದುಹಾಕಿ</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>ಸಂದೇಶವನ್ನು ಉಳಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>ತೆರೆಯಿರಿ</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿ</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>ಅನ್‌ಪಿನ್ ಮಾಡಿ</translation>
     </message>
@@ -1064,19 +1071,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಪಿನ್ ಮಾಡಿ</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>ಸಂದೇಶವನ್ನು ಉಳಿಸಿ</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>ಉಳಿಸಿದವುಗಳಿಂದ ತೆಗೆದುಹಾಕಿ</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>ಚಾಟ್‌ನಲ್ಲಿ ತೋರಿಸಿ</translation>
+        <source>Delete</source>
+        <translation>ಅಳಿಸಿ</translation>
     </message>
 </context>
 <context>
@@ -1858,6 +1854,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>ಯಾರೂ ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>ಪ್ರತಿಕ್ರಿಯೆಗಳು</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>ಪ್ರತಿಕ್ರಿಯಿಸಿ</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>ಬೇರೆ ಎಮೋಜಿ</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>ಇನ್ನಷ್ಟು</translation>
     </message>
 </context>
 <context>

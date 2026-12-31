@@ -1000,30 +1000,6 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Svar</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopier</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Videresend</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Send på nytt</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Last ned</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Slett</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Sletter</translation>
@@ -1034,16 +1010,29 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <translation>Nye meldinger</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Åpne</translation>
+        <source>Send again</source>
+        <translation>Send på nytt</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Lagre</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Vis i chatten</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Svar</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Videresend</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Rediger</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopier</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1056,6 +1045,24 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <translation>Transkriber</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Fjern fra lagrede</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Lagre melding</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Åpne</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Lagre på enheten</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Løsne</translation>
     </message>
@@ -1064,19 +1071,8 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <translation>Fest</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Lagre melding</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Fjern fra lagrede</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Vis i chatten</translation>
+        <source>Delete</source>
+        <translation>Slett</translation>
     </message>
 </context>
 <context>
@@ -1858,6 +1854,28 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     <message>
         <source>Nobody matches</source>
         <translation>Ingen passer</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Reaksjoner</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Reager</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Annen emoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Mer</translation>
     </message>
 </context>
 <context>

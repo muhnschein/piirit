@@ -112,14 +112,12 @@ const PROBE_QML: &str = r"
             list.pendingDelay = ms
             return 'ok'
         }
-        /// The row showing this message. A row does not say which message
-        /// it holds, but the menu's reaction strip does.
+        /// The row showing this message.
         function rowFor(messageId) {
             var found = findAll(find('messageList'), 'messageRow', [])
             for (var i = 0; i < found.length; i++) {
-                var menu = found[i].menu
-                var picker = menu ? findIn(menu, 'reactionPicker') : null
-                if (picker && picker.messageId === messageId) {
+                var shown = findIn(found[i], 'messageDelegate')
+                if (shown && shown.messageId === messageId) {
                     return found[i]
                 }
             }
@@ -131,7 +129,7 @@ const PROBE_QML: &str = r"
             if (!row) { return 'missing:row:' + messageId }
             var item = findIn(row.menu, 'deleteItem')
             if (!item) { return 'missing:deleteItem' }
-            item.clicked()
+            row.menu.tap(item)
             return 'ok'
         }
         /// Whether the platform's countdown is up over that message.

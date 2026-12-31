@@ -127,8 +127,8 @@ const PROBE_QML: &str = r"
         // Menu entries that would copy the message elsewhere.
         function copies() {
             var row = findIn(list.item, 'messageRow')
-            return findIn(row.menu, 'forwardItem').visible + ','
-                   + findIn(row.menu, 'saveMessageItem').visible
+            return (findIn(row.menu, 'forwardItem') !== null) + ','
+                   + (findIn(row.menu, 'saveMessageItem') !== null)
         }
         // The row's own tap, as Silica raises it for a press anywhere on
         // the row.
@@ -145,7 +145,9 @@ const PROBE_QML: &str = r"
             var control = findIn(row, name)
             if (!control) { return 'missing:' + name }
             control.pressAndHold()
-            return '' + row.menuOpen
+            var opened = '' + row.menuOpen
+            row.closeMenu()
+            return opened
         }
         // Row's picture Qt gave up on.
         function pictureFailed() {

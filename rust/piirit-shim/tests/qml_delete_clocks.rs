@@ -72,9 +72,8 @@ const PROBE_QML: &str = r"
         function rowFor(messageId) {
             var found = findAll(list.item, 'messageRow', [])
             for (var i = 0; i < found.length; i++) {
-                var menu = found[i].menu
-                var picker = menu ? findIn(menu, 'reactionPicker') : null
-                if (picker && picker.messageId === messageId) {
+                var shown = findIn(found[i], 'messageDelegate')
+                if (shown && shown.messageId === messageId) {
                     return found[i]
                 }
             }
@@ -89,7 +88,7 @@ const PROBE_QML: &str = r"
             if (!row) { return 'missing:row:' + messageId }
             var item = findIn(row.menu, 'deleteItem')
             if (!item) { return 'missing:deleteItem' }
-            item.clicked()
+            row.menu.tap(item)
             list.item.confirmDelete(messageId, false)
             return 'ok'
         }

@@ -7,6 +7,7 @@ import "../js/Format.js" as AppFormat
 import "../js/Calls.js" as Calls
 import "../js/Code.js" as Code
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 import "../js/Links.js" as Links
 
 /*
@@ -107,7 +108,7 @@ Item {
     property int markdownMode: 1
     /// Sender edited: footer says so.
     property bool isEdited: false
-    /// Saved, or a copy in Saved Messages: star in footer (reference clients: bookmark).
+    /// Saved, or a copy in Saved Messages: bookmark in footer, as reference clients.
     property bool isSaved: false
     /// downloadState: Done, Available, InProgress, Failure, Undecipherable. Not Done, not empty:
     /// header only.
@@ -192,8 +193,6 @@ Item {
     property QtObject sounds: null
     property Item soundOwner: null
     property Component transcriptMaker: null
-    /// Kind file opens as (row menu reads it); see AttachmentPreview.
-    readonly property string openAs: attachment.item ? attachment.item.openAs : root.viewType
     /// Voice message's `Transcript`, or null (row menu reads it).
     readonly property QtObject transcript: attachment.item ? attachment.item.transcript : null
 
@@ -288,9 +287,9 @@ Item {
         return note ? note[1] : ""
     }
 
-    /// Star's side, a footer line high.
+    /// Bookmark's side, a footer line high.
     readonly property real savedMarkSize: Theme.fontSizeExtraSmall
-    /// Room star takes beside footer text; 0 unsaved.
+    /// Room bookmark takes beside footer text; 0 unsaved.
     readonly property real savedMarkWidth: root.isSaved
                                            ? root.savedMarkSize + Theme.paddingSmall : 0
 
@@ -932,7 +931,8 @@ Item {
             height: root.savedMarkSize
             sourceSize.width: width
             sourceSize.height: height
-            source: root.isSaved ? "image://theme/icon-s-favorite?" + Theme.secondaryColor : ""
+            source: root.isSaved ? Icons.source(Qt.resolvedUrl("../art/menu/bookmark-on.svg"),
+                                                Theme.secondaryColor) : ""
         }
     }
 

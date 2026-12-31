@@ -91,18 +91,15 @@ const PROBE_QML: &str = r"
             var out = ''
             for (var i = 0; i < rows.length; i++) {
                 var item = findIn(rows[i].menu, 'editItem')
-                out += item ? (item.visible ? 't' : 'f') : '?'
+                out += item ? (item.visible ? 't' : 'f') : 'f'
             }
             return out
         }
-        function labelOf() {
-            var item = findIn(rowsInOrder()[0].menu, 'editItem')
-            return item ? item.text : 'missing'
-        }
         function pick() {
-            var item = findIn(rowsInOrder()[0].menu, 'editItem')
+            var menu = rowsInOrder()[0].menu
+            var item = findIn(menu, 'editItem')
             if (!item) { return 'missing' }
-            item.clicked()
+            menu.tap(item)
             return 'ok'
         }
         function setCanEdit(on) { list.item.canEdit = on; return 'ok' }
@@ -155,7 +152,6 @@ fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
 
     plan.after(1, move || {
         record!("offers", call!("offers"));
-        record!("label", call!("labelOf"));
         record!("picked", call!("pick"));
         record!("raised", call!("raisedSignal"));
         record!("chat-closed", call!("setCanEdit", false));
@@ -186,11 +182,6 @@ fn edit_is_offered_on_what_the_core_would_take_an_edit_of() {
         "Edit is offered on the wrong messages: in order, ours with words, \
          somebody else's, a notice, ours with no words, ours cut by the \
          sending core, a call. {context}"
-    );
-    assert_eq!(
-        value("label"),
-        "Edit",
-        "the offer does not say what it does. {context}"
     );
     assert_eq!(
         value("raised"),
