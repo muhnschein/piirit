@@ -1007,32 +1007,8 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Download</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1041,15 +1017,28 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open</source>
+        <source>Send again</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save</source>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1063,12 +1052,9 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Unpin</source>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pin</source>
-        <translation></translation>
     </message>
     <message>
         <source>Save message</source>
@@ -1076,13 +1062,23 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <source>Open</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <source>Save to device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unpin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1858,6 +1854,28 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
     <message>
         <source>Nobody matches</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>

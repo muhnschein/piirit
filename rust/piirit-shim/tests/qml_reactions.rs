@@ -117,7 +117,8 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var found = findAll(row.menu, 'reactionOption', [])
             if (index >= found.length) { return 'missing' }
-            found[index].choose()
+            row.menu.tap(findIn(row.menu, 'reactItem'))
+            row.menu.tap(found[index])
             return 'ok'
         }
         // The '+' after the emoji: the picker, for the message the menu
@@ -127,14 +128,15 @@ const PROBE_QML: &str = r"
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
             if (!more) { return 'missing' }
-            more.choose()
+            row.menu.tap(findIn(row.menu, 'reactItem'))
+            row.menu.tap(more)
             return 'ok'
         }
         function moreVisible() {
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
             var more = findIn(row.menu, 'reactionMore')
-            return more ? '' + more.visible : 'missing'
+            return '' + (more !== null)
         }
         function setCanReact(on) {
             list.item.canReact = on
@@ -155,14 +157,13 @@ const PROBE_QML: &str = r"
         function slots() {
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var picker = findIn(row.menu, 'reactionPicker')
-            return picker ? '' + picker.slots : 'missing'
+            return '' + (findAll(row.menu, 'reactionOption', []).length
+                         + findAll(row.menu, 'reactionMore', []).length)
         }
         function pickerVisible() {
             var row = findIn(list.item, 'messageRow')
             if (!row || !row.menu) { return 'no-menu' }
-            var picker = findIn(row.menu, 'reactionPicker')
-            return picker ? '' + picker.visible : 'missing'
+            return '' + (findIn(row.menu, 'reactItem') !== null)
         }
     }
 ";

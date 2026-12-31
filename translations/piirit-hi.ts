@@ -1015,30 +1015,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>जवाब दें</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>कॉपी करें</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>अग्रेषित करें</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>फिर से भेजें</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>डाउनलोड करें</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>हटाएँ</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>हटाया जा रहा है</translation>
@@ -1049,16 +1025,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>नए संदेश</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>खोलें</translation>
+        <source>Send again</source>
+        <translation>फिर से भेजें</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>सहेजें</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>चैट में दिखाएँ</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>जवाब दें</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>अग्रेषित करें</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>संपादित करें</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>कॉपी करें</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1071,6 +1060,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>लिप्यंतरण करें</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>सहेजे गए से हटाएँ</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>संदेश सहेजें</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>खोलें</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>डिवाइस में सहेजें</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>अनपिन करें</translation>
     </message>
@@ -1079,19 +1086,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>पिन करें</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>संदेश सहेजें</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>सहेजे गए से हटाएँ</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>चैट में दिखाएँ</translation>
+        <source>Delete</source>
+        <translation>हटाएँ</translation>
     </message>
 </context>
 <context>
@@ -1873,6 +1869,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>कोई मेल नहीं खाता</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>प्रतिक्रियाएँ</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>प्रतिक्रिया दें</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>अन्य इमोजी</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>और</translation>
     </message>
 </context>
 <context>

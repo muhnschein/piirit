@@ -1015,30 +1015,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>ప్రత్యుత్తరం ఇవ్వు</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>కాపీ చేయి</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>ఫార్వర్డ్ చేయి</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>మళ్లీ పంపు</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>డౌన్‌లోడ్ చేయి</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>తొలగించు</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>తొలగిస్తోంది</translation>
@@ -1049,16 +1025,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>కొత్త సందేశాలు</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>తెరువు</translation>
+        <source>Send again</source>
+        <translation>మళ్లీ పంపు</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>భద్రపరచు</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>చాట్‌లో చూపించు</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>ప్రత్యుత్తరం ఇవ్వు</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>ఫార్వర్డ్ చేయి</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>సవరించు</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>కాపీ చేయి</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1071,6 +1060,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>లిప్యంతరీకరించు</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>భద్రపరచిన వాటి నుండి తీసివేయి</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>సందేశాన్ని భద్రపరచు</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>తెరువు</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>పరికరంలో సేవ్ చేయి</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>అన్‌పిన్ చేయి</translation>
     </message>
@@ -1079,19 +1086,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>పిన్ చేయి</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>సందేశాన్ని భద్రపరచు</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>భద్రపరచిన వాటి నుండి తీసివేయి</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>చాట్‌లో చూపించు</translation>
+        <source>Delete</source>
+        <translation>తొలగించు</translation>
     </message>
 </context>
 <context>
@@ -1873,6 +1869,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>ఎవరూ సరిపోలడం లేదు</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>స్పందనలు</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>స్పందించండి</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>వేరే ఎమోజి</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>మరిన్ని</translation>
     </message>
 </context>
 <context>

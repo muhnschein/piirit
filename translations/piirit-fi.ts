@@ -1015,30 +1015,6 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Vastaa</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopioi</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Välitä</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Lähetä uudelleen</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Lataa</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Poista</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Poistetaan</translation>
@@ -1049,16 +1025,29 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <translation>Uudet viestit</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Avaa</translation>
+        <source>Send again</source>
+        <translation>Lähetä uudelleen</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Tallenna</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Näytä keskustelussa</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Vastaa</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Välitä</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Muokkaa</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopioi</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1071,6 +1060,24 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <translation>Litteroi</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Poista tallennetuista</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Tallenna viesti</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Avaa</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Tallenna laitteelle</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Irrota</translation>
     </message>
@@ -1079,19 +1086,8 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <translation>Kiinnitä</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Tallenna viesti</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Poista tallennetuista</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Näytä keskustelussa</translation>
+        <source>Delete</source>
+        <translation>Poista</translation>
     </message>
 </context>
 <context>
@@ -1873,6 +1869,28 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
     <message>
         <source>Nobody matches</source>
         <translation>Ei osumia</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Reaktiot</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Reagoi</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Muu emoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Lisää</translation>
     </message>
 </context>
 <context>

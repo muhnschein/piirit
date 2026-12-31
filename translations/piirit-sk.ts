@@ -1019,30 +1019,6 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Odpovedať</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Kopírovať</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Preposlať</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Poslať znova</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Stiahnuť</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Odstrániť</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Odstraňuje sa</translation>
@@ -1053,16 +1029,29 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Nové správy</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Otvoriť</translation>
+        <source>Send again</source>
+        <translation>Poslať znova</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Uložiť</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Zobraziť v chate</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Odpovedať</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Preposlať</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Upraviť</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopírovať</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1075,6 +1064,24 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Prepísať</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Zrušiť uloženie</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Uložiť správu</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Otvoriť</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Uložiť do zariadenia</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Odopnúť</translation>
     </message>
@@ -1083,19 +1090,8 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <translation>Pripnúť</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Uložiť správu</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Zrušiť uloženie</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Zobraziť v chate</translation>
+        <source>Delete</source>
+        <translation>Odstrániť</translation>
     </message>
 </context>
 <context>
@@ -1883,6 +1879,28 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
     <message>
         <source>Nobody matches</source>
         <translation>Nikto nevyhovuje</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Reakcie</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Reagovať</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Iné emoji</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Viac</translation>
     </message>
 </context>
 <context>

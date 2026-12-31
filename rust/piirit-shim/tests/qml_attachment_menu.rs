@@ -1,13 +1,8 @@
-//! Opening a received file, and keeping it.
+//! Keeping a received file, and handing it to another app, from its message's menu.
 //!
-//! Tap opens what message carries. Long press offers Open and Save; Save keeps a sent file the
-//! reader's. Pinned: both offered on message with file, neither without; each names its file.
-//!
-//! Webxdc app: no Open where apps are on (run, not handed over); off, .xdc offered like a note.
-//! Save always offered. Tap: `qml_row_tap.rs`.
-//!
-//! Picture and video: no menu offers; their page's pull-down already has Open and Save. Picture
-//! Qt can't decode is a file: both offered (issue #557). Voice: Save, no Open; plays in its row.
+//! Save on every message with a file, none without; named as the sender named it. Open only
+//! where a tap on the message does something else (`qml_row_tap.rs`): sound plays in its row,
+//! contact card is only shown.
 
 #![allow(clippy::expect_used)]
 
@@ -159,12 +154,19 @@ const PROBE_QML: &str = r"
                 webxdc_summary: '', webxdc_icon: '', reactions: '',
                 my_reaction: '', loaded: true
             })
+            var contact = JSON.parse(JSON.stringify(rows.get(7)))
+            contact.message_id = 15
+            contact.file_path = '/tmp/piirit-menu/ada.vcf'
+            contact.file_name = 'ada.vcf'
+            contact.file_mime = 'text/vcard'
+            contact.view_type = 'Vcard'
+            contact.vcard_name = 'Ada'
+            rows.append(contact)
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
-            list.item.openRequested.connect(
-                function(fileUrl, fileName, viewType, previewWidth) {
-                    raised += 'open:' + fileName + ':' + viewType + ';'
-                })
+            list.item.openRequested.connect(function(fileUrl, fileName, viewType) {
+                raised += 'open:' + fileUrl + ':' + fileName + ':' + viewType + ';'
+            })
             list.item.saveRequested.connect(function(fileUrl, fileName) {
                 raised += 'save:' + fileUrl + ':' + fileName + ';'
             })
@@ -208,20 +210,14 @@ const PROBE_QML: &str = r"
             var menu = rows[index].menu
             if (!menu) { return 'no-menu' }
             var item = findIn(menu, name)
-            return item ? '' + item.visible : 'missing:' + name
-        }
-        function labelOf(index, name) {
-            var rows = rowsInOrder()
-            if (index >= rows.length) { return 'missing:row' }
-            var item = findIn(rows[index].menu, name)
-            return item ? item.text : 'missing:' + name
+            return '' + (item !== null)
         }
         function pick(index, name) {
             var rows = rowsInOrder()
             if (index >= rows.length) { return 'missing:row' }
             var item = findIn(rows[index].menu, name)
             if (!item) { return 'missing:' + name }
-            item.clicked()
+            rows[index].menu.tap(item)
             return 'ok'
         }
         function raisedSignal() { return raised }
@@ -231,7 +227,7 @@ const PROBE_QML: &str = r"
 
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
+fn a_message_carrying_a_file_offers_to_keep_it_and_a_sound_to_open_it() {
     std::env::set_var("QT_QPA_PLATFORM", "offscreen");
 
     // Drawable picture; the rest needs no file.
@@ -285,19 +281,9 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     });
 
     plan.after(1, move || {
-        record!("file-open", call!("offered", 0, QString::from("openItem")));
         record!("file-save", call!("offered", 0, QString::from("saveItem")));
-        record!("open-label", call!("labelOf", 0, QString::from("openItem")));
-        record!("save-label", call!("labelOf", 0, QString::from("saveItem")));
-        record!("words-open", call!("offered", 1, QString::from("openItem")));
         record!("words-save", call!("offered", 1, QString::from("saveItem")));
-        record!("picked-open", call!("pick", 0, QString::from("openItem")));
         record!("picked-save", call!("pick", 0, QString::from("saveItem")));
-        // .xdc, apps off: a file, both offers.
-        record!(
-            "xdc-open-off",
-            call!("offered", 2, QString::from("openItem"))
-        );
         record!(
             "xdc-save-off",
             call!("offered", 2, QString::from("saveItem"))
@@ -306,34 +292,30 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     });
 
     plan.after(1, move || {
-        // Apps on: still keepable, no Open; tap on row runs it.
-        record!(
-            "xdc-open-on",
-            call!("offered", 2, QString::from("openItem"))
-        );
         record!(
             "xdc-save-on",
             call!("offered", 2, QString::from("saveItem"))
-        );
-        // Picture and video: neither offer; their page has both.
-        record!(
-            "picture-open",
-            call!("offered", 3, QString::from("openItem"))
         );
         record!(
             "picture-save",
             call!("offered", 3, QString::from("saveItem"))
         );
-        record!("video-open", call!("offered", 4, QString::from("openItem")));
         record!("video-save", call!("offered", 4, QString::from("saveItem")));
-        record!("voice-open", call!("offered", 5, QString::from("openItem")));
         record!("voice-save", call!("offered", 5, QString::from("saveItem")));
-        record!("sound-open", call!("offered", 6, QString::from("openItem")));
         record!(
             "broken-save",
             call!("offered", 7, QString::from("saveItem"))
         );
-        record!("broken-pick", call!("pick", 7, QString::from("openItem")));
+        record!("sound-open", call!("offered", 6, QString::from("openItem")));
+        record!("picked-open", call!("pick", 6, QString::from("openItem")));
+        for (label, row) in [
+            ("file-open", 0),
+            ("video-open", 4),
+            ("voice-open", 5),
+            ("contact-open", 8),
+        ] {
+            record!(label, call!("offered", row, QString::from("openItem")));
+        }
         record!("raised", call!("raisedSignal"));
         engine_handle.quit();
     });
@@ -352,93 +334,59 @@ fn a_message_carrying_a_file_offers_to_open_it_and_to_keep_it() {
     let context = format!("steps: {steps:?}");
 
     assert_eq!(value("load"), "ok", "the list did not load. {context}");
-    assert_eq!(
-        value("file-open"),
-        "true",
-        "a message carrying a note does not offer to open it. {context}"
-    );
-    assert_eq!(
-        value("file-save"),
-        "true",
-        "a message carrying a note does not offer to keep a copy, which \
-         is the one thing a tap on it cannot do. {context}"
-    );
-    assert_eq!(
-        (value("open-label"), value("save-label")),
-        ("Open".to_owned(), "Save".to_owned()),
-        "the two offers do not say what they do. {context}"
-    );
-    assert_eq!(
-        value("words-open"),
-        "false",
-        "a message of three words offered to open a file it has not got. \
-         {context}"
-    );
-    assert_eq!(
-        value("words-save"),
-        "false",
-        "a message of three words offered to save a file it has not got. \
-         {context}"
-    );
-
-    assert_eq!(
-        (value("xdc-open-off"), value("xdc-save-off")),
-        ("true".to_owned(), "true".to_owned()),
-        "with apps off a .xdc is not offered as the file it is, so there \
-         is nothing the reader can do with one at all. {context}"
-    );
-    assert_eq!(value("apps-on"), "ok", "apps were not turned on. {context}");
-    assert_eq!(
-        value("xdc-open-on"),
-        "false",
-        "with apps on a webxdc still offers Open, which would hand the \
-         .xdc to whatever the system thinks opens one -- nothing. \
-         {context}"
-    );
-    assert_eq!(
-        value("xdc-save-on"),
-        "true",
-        "an app somebody sent cannot be kept, which every other file can. \
-         {context}"
-    );
-
-    assert_eq!(
-        (value("picture-open"), value("picture-save")),
-        ("false".to_owned(), "false".to_owned()),
-        "a picture's menu offers Open or Save, which the page a tap opens \
-         already carries on its pull-down. {context}"
-    );
-    assert_eq!(
-        (value("video-open"), value("video-save")),
-        ("false".to_owned(), "false".to_owned()),
-        "a video's menu offers Open or Save, which the page a tap opens \
-         already carries on its pull-down. {context}"
-    );
-
-    // #297: Open handed voice message to other app, which failed.
-    assert_eq!(
-        (value("voice-open"), value("voice-save")),
-        ("false".to_owned(), "true".to_owned()),
-        "a voice message's menu offers Open, though it plays in its row, or no \
-         longer offers Save. {context}"
-    );
-    assert_eq!(
-        value("sound-open"),
-        "true",
-        "a sound file someone sent is no longer offered to other apps. {context}"
-    );
-
-    assert_eq!(
-        (value("broken-save"), value("broken-pick")),
-        ("true".to_owned(), "ok".to_owned()),
-        "a picture that cannot be drawn has no page of its own: only the menu can keep it. {context}"
-    );
-
+    for (label, expected, why) in [
+        (
+            "file-save",
+            "true",
+            "a file cannot be kept, which a tap on it does not do",
+        ),
+        (
+            "words-save",
+            "false",
+            "three words offer a file they have not got",
+        ),
+        (
+            "xdc-save-off",
+            "true",
+            "apps off: a .xdc is a file as any other",
+        ),
+        ("apps-on", "ok", "apps were not turned on"),
+        ("xdc-save-on", "true", "an app somebody sent cannot be kept"),
+        (
+            "picture-save",
+            "true",
+            "a picture cannot be kept from its menu",
+        ),
+        ("video-save", "true", "a video cannot be kept from its menu"),
+        ("voice-save", "true", "a voice message cannot be kept"),
+        (
+            "sound-open",
+            "true",
+            "a sound file cannot be handed to another app",
+        ),
+        (
+            "contact-open",
+            "true",
+            "a contact cannot be handed to another app",
+        ),
+        ("file-open", "false", "a tap on a file opens it"),
+        ("video-open", "false", "a tap on a video opens it"),
+        (
+            "voice-open",
+            "false",
+            "a voice message plays here; other apps failed (#297)",
+        ),
+        (
+            "broken-save",
+            "true",
+            "a picture that cannot be drawn cannot be kept",
+        ),
+    ] {
+        assert_eq!(value(label), expected, "{label}: {why}. {context}");
+    }
     assert_eq!(
         value("raised"),
-        format!("open:TODO.md:File;save:file://{files}/TODO.md:TODO.md;open:broken.jpg:File;"),
-        "the menu did not say which file it meant, what the sender called \
-         it, or what kind it is: a page opens a file by its kind, and a \
-         copy is named as the sender named it. {context}"
+        format!("save:file://{files}/TODO.md:TODO.md;open:file://{files}/song.mp3:song.mp3:Audio;"),
+        "wrong file, or not as the sender named it. {context}"
     );
 }

@@ -2,7 +2,6 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../js/Format.js" as AppFormat
 import "../js/Speech.js" as Speech
-import "../js/Transcription.js" as Transcription
 
 /*
  * One chat's messages; own component as ConversationPage won't load headless.
@@ -181,13 +180,6 @@ SilicaListView {
         ? ["👍", "👎", "❤️", "😂", "🙁"]
         : ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
-    /// Picture/video open in PicturePage/VideoPage (ConversationPage.openAttachment),
-    /// which offer Open and Save; row menu omits them. Not one Qt can't draw: opens as "File".
-    function opensOnItsOwnPage(viewType) {
-        return viewType === "Image" || viewType === "Gif"
-               || viewType === "Sticker" || viewType === "Video"
-    }
-
     /// Back to newest message, following again.
     function jumpToNewest() {
         // Button over list: tap doesn't stop a flick; left running, `held` stays true, no scroll.
@@ -246,7 +238,13 @@ SilicaListView {
         // Before menu's room counts as content below.
         root.followIfAtNewest()
         root.openMenuRow = row
+        root.menuRowTop = row.y - root.contentY
     }
+    /// Where row stood on screen before its menu opened.
+    property real menuRowTop: 0
+
+    // Room for a grown menu to push rows up in a chat too short to scroll, or at its end.
+    bottomMargin: root.openMenuRow !== null && root.openMenuRow.menuStretched ? root.height : 0
 
     /// Close open menu. Cleared first: late close answers nothing.
     function closeOpenMenu() {
@@ -478,8 +476,14 @@ SilicaListView {
         root.rememberedFollowing = root.stickToBottom
         root.rememberedRow = -1
         root.rememberedOffset = 0
+        // Moved by open menu, which puts back as it folds.
+        if (root.menuOpen) {
+            root.rememberedRow = root.indexAt(root.width / 2, root.openMenuRow.y)
+            root.rememberedOffset = root.menuRowTop
+        }
         // First row at/below mid-view; walked (one `indexAt` misses gaps).
-        for (var y = root.height / 2; y < root.height; y += Theme.paddingLarge) {
+        for (var y = root.height / 2; y < root.height && root.rememberedRow < 0;
+             y += Theme.paddingLarge) {
             var index = root.indexAt(root.width / 2, root.contentY + y)
             if (index >= 0) {
                 root.rememberedRow = index
@@ -539,7 +543,6 @@ SilicaListView {
     onStickToBottomChanged: if (root.stickToBottom) root.arrivedAtNewest()
     signal arrivedAtNewest()
 
-
     // Day number in viewer timezone. No `section.delegate`: sized from stale height, it overdrew
     // next message; heading lives in row (`dayHeading`).
     section.property: "day_number"
@@ -554,233 +557,197 @@ SilicaListView {
             if (messageRow.menuOpen) {
                 root.menuOpened(messageRow)
             } else {
+                messageRow.menuStretched = false
                 root.menuClosed(messageRow)
             }
         }
+
+        property bool menuStretched: false
 
         // Built on first open; inline, its 30+ objects would cost every row each flick frame.
         menu: Component {
             ContextMenu {
                 id: rowMenu
+                // Bar lights finger's cell, not all of its row.
+                highlightColor: "transparent"
 
-                // Reactions above actions, one tap closes. Not MenuItem (one line).
-                Item {
-                    id: reactionPicker
-                    objectName: "reactionPicker"
+                // Grown menu pushes rows above up, not finger's icons down: its foot stays
+                // where it was on screen, or a menu's height below top. Closing puts row back.
+                property real foot: 0
+                property real foldedFrom: 0
+                property real topAtFold: 0
+                onActiveChanged: {
+                    rowMenu.foldedFrom = rowMenu.height
+                    rowMenu.topAtFold = messageRow.y - root.contentY
+                }
+                onHeightChanged: {
+                    // Not once list jumps to its end over an open menu.
+                    if (messageBar.stretched && root.openMenuRow === messageRow) {
+                        var top = rowMenu.active
+                            ? Math.max(rowMenu.foot - rowMenu.height, 0) - messageRow.contentHeight
+                            : root.menuRowTop + (rowMenu.topAtFold - root.menuRowTop)
+                              * rowMenu.height / rowMenu.foldedFrom
+                        root.contentY = messageRow.y - top
+                    }
+                }
+
+                MessageBar {
+                    id: messageBar
+                    objectName: "messageBar"
+                    menu: rowMenu
+                    onGrownChanged: {
+                        if (messageBar.grown && rowMenu.height <= messageBar.line) {
+                            rowMenu.foot = messageRow.y - root.contentY
+                                           + messageRow.contentHeight + rowMenu.height
+                        }
+                    }
+                    onStretchedChanged: {
+                        messageRow.menuStretched = messageBar.stretched
+                        // Else Silica scrolls list back at each step of growing. Written, not
+                        // bound: stubs can't have attached properties.
+                        if (messageBar.stretched && rowMenu.VerticalAutoScroll) {
+                            rowMenu.VerticalAutoScroll.restorePosition = false
+                        }
+                    }
+
+                    readonly property bool notice: model.is_info
+                    readonly property bool failed: model.state === 24  // DC_STATE_OUT_FAILED
+                    readonly property QtObject transcript: messageRow.transcript
+                    /// 3 = `Transcript` done.
+                    readonly property string heard: transcript !== null && transcript.state === 3
+                                                    ? transcript.text : ""
+                    /// Refused, or read in a language not selected.
+                    readonly property bool readAgain: transcript !== null
+                        && Speech.readAgainIn(transcript.state, transcript.language,
+                                              root.transcriber.languages).length > 0
+
                     // Where core takes reactions; not on core notices.
-                    readonly property bool shown: root.canReact && !model.is_info
-                    visible: reactionPicker.shown
-                    width: parent ? parent.width : 0
-                    height: reactionPicker.shown ? Theme.itemSizeSmall : 0
-                    /// Read now: menu can outlive row.
-                    readonly property int messageId: model.message_id
-                    /// Own reaction for picker to mark; read now likewise.
-                    readonly property string myReaction: model.my_reaction
-                    // Emoji and "+" centred, shrunk if needed; hand-laid (see MessageDelegate).
-                    readonly property int slots: root.quickReactions.length
-                                                 + (root.channel ? 0 : 1)
-                    readonly property real slotGap: Theme.paddingSmall
-                    readonly property real slotSize: Math.min(
-                        Theme.itemSizeSmall,
-                        Math.floor((width - (slots - 1) * slotGap) / slots))
-                    readonly property real slotsX: (width - slots * slotSize
-                                                    - (slots - 1) * slotGap) / 2
+                    reactions: root.canReact && !notice ? root.quickReactions : []
+                    moreReactions: !root.channel
 
-                    Repeater {
-                        model: root.quickReactions
-
-                        MouseArea {
-                            objectName: "reactionOption"
-                            x: reactionPicker.slotsX
-                               + index * (reactionPicker.slotSize + reactionPicker.slotGap)
-                            width: reactionPicker.slotSize
-                            height: reactionPicker.height
-                            readonly property string emoji: modelData
-                            function choose() {
-                                root.reactionRequested(reactionPicker.messageId, emoji)
-                                rowMenu.close()
-                            }
-                            onClicked: choose()
-
-                            EmojiGlyph {
-                                anchors.centerIn: parent
-                                size: Theme.fontSizeLarge
-                                emoji: modelData
+                    // Download, and Open for all but sound and contact: a tap on the message.
+                    actions: {
+                        var offered = []
+                        function offer(name, icon, label, when) {
+                            if (when) {
+                                offered.push({ name: name, icon: icon, label: label })
                             }
                         }
+                        // Core would forward or save a held-back file's name as plain text.
+                        var whole = !notice && !messageRow.heldBack
+                        var saved = (model.saved_message_id || 0) > 0
+                        offer("resendItem", own("send-again"), qsTr("Send again"),
+                              root.canSend && failed)
+                        offer("originalItem", own("show-in-chat"),
+                              //: Message menu in the "Saved Messages" chat: opens the
+                              //: chat the message was saved from, at that message.
+                              qsTr("Show in chat"),
+                              root.selfTalk && (model.original_message_id || 0) > 0)
+                        // Chat takes messages; not on core notices.
+                        offer("replyItem", own("reply"), qsTr("Reply"), root.canSend && !notice)
+                        offer("forwardItem", own("forward"), qsTr("Forward"), whole)
+                        // As deltachat-android: own text, not notice/call/truncated by sender core.
+                        offer("editItem", own("edit"), qsTr("Edit"),
+                              root.canEdit && model.is_outgoing && !notice
+                              && model.text.length > 0 && !model.has_html
+                              && model.view_type !== "Call")
+                        // Captionless image copy emptied clipboard, claimed success.
+                        offer("copyItem", own("copy"),
+                              model.text.length > 0 ? qsTr("Copy")
+                                  //: Copies the text a voice message was turned into.
+                                  : qsTr("Copy transcript"),
+                              model.text.length > 0 || heard.length > 0)
+                        // Not done, not under way; failed tries again.
+                        offer("transcribeItem", own("transcribe"),
+                              //: Turns a voice message into text on the phone.
+                              qsTr("Transcribe"),
+                              transcript !== null
+                              && (transcript.state === 0 || transcript.state === 6
+                                  || (transcript.state === 1 && !transcript.manual) || readAgain))
+                        // As reference clients: not core notices, not from Saved Messages.
+                        offer("unsaveMessageItem", own("bookmark-on"),
+                              //: Message menu, on a message that was saved before:
+                              //: removes its copy from the "Saved Messages" chat.
+                              qsTr("Unsave"), saved)
+                        offer("saveMessageItem", own("bookmark"),
+                              //: Message menu: copies the message into the "Saved Messages" chat.
+                              qsTr("Save message"),
+                              !saved && !root.selfTalk && whole)
+                        offer("openItem", own("open"), qsTr("Open"),
+                              model.file_path.length > 0
+                              && (model.view_type === "Audio" || model.view_type === "Vcard"))
+                        offer("saveItem", "icon-m-downloads", qsTr("Save to device"),
+                              model.file_path.length > 0)
+                        // As core: not notices, not failed sends.
+                        offer(model.is_pinned ? "unpinItem" : "pinItem",
+                              own(model.is_pinned ? "pin-on" : "pin"),
+                              model.is_pinned ? qsTr("Unpin") : qsTr("Pin"),
+                              root.canPin && !notice && !failed)
+                        offer("deleteItem", "icon-m-delete", qsTr("Delete"), true)
+                        return offered
                     }
 
-                    // Other emoji: picker page.
-                    MouseArea {
-                        id: morePicker
-                        objectName: "reactionMore"
-                        visible: !root.channel
-                        x: reactionPicker.slotsX + root.quickReactions.length
-                           * (reactionPicker.slotSize + reactionPicker.slotGap)
-                        width: reactionPicker.slotSize
-                        height: reactionPicker.height
-                        function choose() {
-                            root.reactionPickerRequested(reactionPicker.messageId,
-                                                         reactionPicker.myReaction)
-                            rowMenu.close()
-                        }
-                        onClicked: choose()
-
-                        Image {
-                            anchors.centerIn: parent
-                            source: "image://theme/icon-m-add"
-                                    + (morePicker.pressed ? "?" + Theme.highlightColor : "")
+                    onReacted: root.reactionRequested(model.message_id, emoji)
+                    onOtherReactionAsked: root.reactionPickerRequested(model.message_id,
+                                                                       model.my_reaction)
+                    // Ids read now: row may be gone by chat pick or answer.
+                    onActed: {
+                        switch (name) {
+                        case "resendItem":
+                            root.resendRequested(model.message_id)
+                            break
+                        case "originalItem":
+                            root.originalRequested(model.original_message_id)
+                            break
+                        case "replyItem":
+                            // Voice: done transcript, as chat list previews it.
+                            root.replyRequested(model.message_id,
+                                                heard.length > 0 ? "🎤 " + heard : model.text,
+                                                model.sender_name)
+                            break
+                        case "forwardItem":
+                            root.forwardRequested(model.message_id)
+                            break
+                        case "editItem":
+                            root.editRequested(model.message_id, model.text)
+                            break
+                        case "copyItem":
+                            root.copyRequested([model.text, heard].filter(function(part) {
+                                return part.length > 0
+                            }).join("\n\n"))
+                            break
+                        case "transcribeItem":
+                            if (readAgain) {
+                                transcript.transcribe_selected()
+                            } else {
+                                transcript.transcribe(false)
+                            }
+                            break
+                        case "saveMessageItem":
+                            root.saveMessageRequested(model.message_id)
+                            break
+                        case "unsaveMessageItem":
+                            root.unsaveMessageRequested(model.message_id)
+                            break
+                        case "openItem":
+                            root.openRequested("file://" + model.file_path, model.file_name,
+                                               model.view_type, 0, model.message_id)
+                            break
+                        case "saveItem":
+                            root.saveRequested("file://" + model.file_path, model.file_name)
+                            break
+                        case "pinItem":
+                        case "unpinItem":
+                            root.pinRequested(model.message_id, name === "pinItem")
+                            break
+                        case "deleteItem":
+                            // Kind asked in dialog: side-by-side items got mis-tapped.
+                            root.deleteChoiceRequested(
+                                model.message_id,
+                                root.canDeleteForEveryone && model.is_outgoing && !notice)
+                            break
                         }
                     }
-                }
-
-                MenuItem {
-                    objectName: "replyItem"
-                    // Chat takes messages; not on core notices.
-                    visible: root.canSend && !model.is_info
-                    text: qsTr("Reply")
-                    // Voice: done transcript, as chat list previews it. 3 = `Transcript` done.
-                    onClicked: root.replyRequested(
-                        model.message_id,
-                        messageRow.transcript !== null && messageRow.transcript.state === 3
-                        && messageRow.transcript.text.length > 0
-                        ? "🎤 " + messageRow.transcript.text : model.text,
-                        model.sender_name)
-                }
-                MenuItem {
-                    objectName: "editItem"
-                    // As deltachat-android: own text, not notice/call/truncated by sender core.
-                    visible: root.canEdit && model.is_outgoing && !model.is_info
-                             && model.text.length > 0 && !model.has_html
-                             && model.view_type !== "Call"
-                    text: qsTr("Edit")
-                    onClicked: root.editRequested(model.message_id, model.text)
-                }
-                MenuItem {
-                    objectName: "copyItem"
-                    // Captionless image copy emptied clipboard, claimed success.
-                    visible: model.text.length > 0
-                    text: qsTr("Copy")
-                    onClicked: root.copyRequested(model.text)
-                }
-                MenuItem {
-                    objectName: "copyTranscriptItem"
-                    // 3 = `Transcript` done.
-                    visible: messageRow.transcript !== null && messageRow.transcript.state === 3
-                    //: Copies the text a voice message was turned into.
-                    text: qsTr("Copy transcript")
-                    onClicked: root.copyRequested(messageRow.transcript.text)
-                }
-                MenuItem {
-                    objectName: "transcribeItem"
-                    /// Names, if refused or read in a language not selected; else none.
-                    readonly property var again: messageRow.transcript !== null
-                        ? Speech.readAgainIn(messageRow.transcript.state,
-                                             messageRow.transcript.language,
-                                             root.transcriber.languages) : []
-                    // Not done, not under way; failed tries again.
-                    visible: messageRow.transcript !== null
-                             && (messageRow.transcript.state === 0
-                                 || messageRow.transcript.state === 6
-                                 || (messageRow.transcript.state === 1
-                                     && !messageRow.transcript.manual)
-                                 || again.length > 0)
-                    //: Turns a voice message into text on the phone.
-                    text: again.length > 0 ? Transcription.transcribeIn(again)
-                                           : qsTr("Transcribe")
-                    onClicked: again.length > 0
-                               ? messageRow.transcript.transcribe_selected()
-                               : messageRow.transcript.transcribe(false)
-                }
-                MenuItem {
-                    objectName: "openItem"
-                    // Files only; not pictures/videos (own page), voice (plays in row) or Webxdc
-                    // while apps on.
-                    visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(messageRow.openAs)
-                             && model.view_type !== "Voice"
-                             && !(root.appsEnabled
-                                  && model.view_type === "Webxdc")
-                    text: qsTr("Open")
-                    onClicked: root.openRequested(
-                                   "file://" + model.file_path, model.file_name,
-                                   messageRow.openAs, 0, model.message_id)
-                }
-                MenuItem {
-                    objectName: "saveItem"
-                    // Copy outside app; skipped where own page offers it.
-                    visible: model.file_path.length > 0
-                             && !root.opensOnItsOwnPage(messageRow.openAs)
-                    text: qsTr("Save")
-                    onClicked: root.saveRequested("file://" + model.file_path,
-                                                  model.file_name)
-                }
-                MenuItem {
-                    objectName: "forwardItem"
-                    // Not on core notices.
-                    visible: !model.is_info && !messageRow.heldBack
-                    text: qsTr("Forward")
-                    // Id read now: row may be gone by chat pick.
-                    onClicked: root.forwardRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "saveMessageItem"
-                    // As reference clients: not core notices, not from Saved Messages.
-                    visible: !root.selfTalk && !model.is_info && !messageRow.heldBack
-                             && !((model.saved_message_id || 0) > 0)
-                    //: Message menu: copies the message into the "Saved Messages" chat.
-                    text: qsTr("Save message")
-                    onClicked: root.saveMessageRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "unsaveMessageItem"
-                    visible: (model.saved_message_id || 0) > 0
-                    //: Message menu, on a message that was saved before:
-                    //: removes its copy from the "Saved Messages" chat.
-                    text: qsTr("Unsave")
-                    onClicked: root.unsaveMessageRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "originalItem"
-                    visible: root.selfTalk && (model.original_message_id || 0) > 0
-                    //: Message menu in the "Saved Messages" chat: opens the
-                    //: chat the message was saved from, at that message.
-                    text: qsTr("Show in chat")
-                    // Id read now: row may be gone by answer.
-                    onClicked: root.originalRequested(model.original_message_id)
-                }
-                MenuItem {
-                    objectName: "pinItem"
-                    // As core: not notices, not failed sends (24 = DC_STATE_OUT_FAILED).
-                    visible: root.canPin && !model.is_info && model.state !== 24
-                    text: model.is_pinned ? qsTr("Unpin") : qsTr("Pin")
-                    // Read now: row may be gone by answer.
-                    onClicked: root.pinRequested(model.message_id, !model.is_pinned)
-                }
-                MenuItem {
-                    objectName: "resendItem"
-                    // 24 = DC_STATE_OUT_FAILED, only retryable state.
-                    visible: root.canSend && model.state === 24
-                    text: qsTr("Send again")
-                    onClicked: root.resendRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "downloadItem"
-                    // Row offers same tap.
-                    visible: model.download_state === "Available"
-                             || model.download_state === "Failure"
-                    text: qsTr("Download")
-                    onClicked: root.downloadRequested(model.message_id)
-                }
-                MenuItem {
-                    objectName: "deleteItem"
-                    text: qsTr("Delete")
-                    // Kind asked in dialog: side-by-side items got mis-tapped. Read now; everyone
-                    // only for own.
-                    onClicked: root.deleteChoiceRequested(
-                                   model.message_id,
-                                   root.canDeleteForEveryone && model.is_outgoing
-                                   && !model.is_info)
                 }
             }
         }
@@ -797,7 +764,6 @@ SilicaListView {
 
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null
-        readonly property string openAs: body.item ? body.item.openAs : model.view_type
 
         /// Countdown up: answer and rebuild both raise it; second `execute` resets it.
         property bool countingDown: false
@@ -844,9 +810,10 @@ SilicaListView {
         }
 
         // Row takes press: tap opens message, long press menu. Remorse takes taps while
-        // pending; placeholder opens nothing.
+        // pending; placeholder opens nothing. Menu takes no press while its height changes, row
+        // under it does.
         onClicked: {
-            if (body.item) {
+            if (body.item && !messageRow.menuOpen) {
                 var at = messageRow.mapToItem(body.item, messageRow.mouseX, messageRow.mouseY)
                 body.item.tapped(at.x, at.y)
             }

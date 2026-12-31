@@ -73,6 +73,7 @@ const PROBE_QML: &str = r"
             rows.append(row(30, 'Text', '', 21, true, '🎤 Voice message'))
             rows.append(row(31, 'Text', '', 20, false, 'see you'))
             list.setSource(url, {
+                canSend: true,
                 model: rows, accountId: 5, transcriber: transcriber,
                 transcriptMaker: fakeTranscript
             })
@@ -136,9 +137,10 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function reply(index) {
-            var item = findIn(rowsInOrder()[index].menu, 'replyItem')
+            var menu = rowsInOrder()[index].menu
+            var item = findIn(menu, 'replyItem')
             if (!item) { return 'missing' }
-            item.clicked()
+            menu.tap(item)
             var was = replied
             replied = ''
             return was

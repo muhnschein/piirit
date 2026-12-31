@@ -1011,30 +1011,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>Җавап бирергә</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>Күчереп алырга</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>Җибәрергә</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>Яңадан җибәрергә</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>Йөкләргә</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Бетерергә</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>Бетерелә</translation>
@@ -1045,16 +1021,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Яңа хатлар</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>Ач</translation>
+        <source>Send again</source>
+        <translation>Яңадан җибәрергә</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>Саклау</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>Чатта күрсәтергә</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Җавап бирергә</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Җибәрергә</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>Үзгәртергә</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Күчереп алырга</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1067,6 +1056,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Язуга күчерү</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Сакланганнардан бетерү</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>Хәбәрне саклау</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Ач</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>Җайланмага сакларга</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>Беркетүне алырга</translation>
     </message>
@@ -1075,19 +1082,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>Беркетергә</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Хәбәрне саклау</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>Сакланганнардан бетерү</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>Чатта күрсәтергә</translation>
+        <source>Delete</source>
+        <translation>Бетерергә</translation>
     </message>
 </context>
 <context>
@@ -1863,6 +1859,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>Беркем дә туры килми</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>Реакцияләр</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>Реакция</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>Башка эмодзи</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>Тагын</translation>
     </message>
 </context>
 <context>

@@ -1015,30 +1015,6 @@ Other groups with blocked contacts will still show their messages.</source>
 <context>
     <name>ConversationList</name>
     <message>
-        <source>Reply</source>
-        <translation>മറുപടി നൽകുക</translation>
-    </message>
-    <message>
-        <source>Copy</source>
-        <translation>പകർത്തുക</translation>
-    </message>
-    <message>
-        <source>Forward</source>
-        <translation>ഫോർവേഡ് ചെയ്യുക</translation>
-    </message>
-    <message>
-        <source>Send again</source>
-        <translation>വീണ്ടും അയയ്ക്കുക</translation>
-    </message>
-    <message>
-        <source>Download</source>
-        <translation>ഡൗൺലോഡ് ചെയ്യുക</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>ഇല്ലാതാക്കുക</translation>
-    </message>
-    <message>
         <source>Deleting</source>
         <extracomment>What Silica&apos;s countdown says it is doing, over a message the reader has asked to delete.</extracomment>
         <translation>ഇല്ലാതാക്കുന്നു</translation>
@@ -1049,16 +1025,29 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>പുതിയ സന്ദേശങ്ങൾ</translation>
     </message>
     <message>
-        <source>Open</source>
-        <translation>തുറക്കുക</translation>
+        <source>Send again</source>
+        <translation>വീണ്ടും അയയ്ക്കുക</translation>
     </message>
     <message>
-        <source>Save</source>
-        <translation>സൂക്ഷിക്കുക</translation>
+        <source>Show in chat</source>
+        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
+        <translation>ചാറ്റിൽ കാണിക്കുക</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>മറുപടി നൽകുക</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>ഫോർവേഡ് ചെയ്യുക</translation>
     </message>
     <message>
         <source>Edit</source>
         <translation>തിരുത്തുക</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>പകർത്തുക</translation>
     </message>
     <message>
         <source>Copy transcript</source>
@@ -1071,6 +1060,24 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>എഴുത്താക്കുക</translation>
     </message>
     <message>
+        <source>Unsave</source>
+        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>സൂക്ഷിച്ചവയിൽ നിന്ന് നീക്കുക</translation>
+    </message>
+    <message>
+        <source>Save message</source>
+        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
+        <translation>സന്ദേശം സൂക്ഷിക്കുക</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>തുറക്കുക</translation>
+    </message>
+    <message>
+        <source>Save to device</source>
+        <translation>ഉപകരണത്തിൽ സംരക്ഷിക്കുക</translation>
+    </message>
+    <message>
         <source>Unpin</source>
         <translation>അൺപിൻ ചെയ്യുക</translation>
     </message>
@@ -1079,19 +1086,8 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>പിൻ ചെയ്യുക</translation>
     </message>
     <message>
-        <source>Save message</source>
-        <extracomment>Message menu: copies the message into the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>സന്ദേശം സൂക്ഷിക്കുക</translation>
-    </message>
-    <message>
-        <source>Unsave</source>
-        <extracomment>Message menu, on a message that was saved before: removes its copy from the &quot;Saved Messages&quot; chat.</extracomment>
-        <translation>സൂക്ഷിച്ചവയിൽ നിന്ന് നീക്കുക</translation>
-    </message>
-    <message>
-        <source>Show in chat</source>
-        <extracomment>Message menu in the &quot;Saved Messages&quot; chat: opens the chat the message was saved from, at that message.</extracomment>
-        <translation>ചാറ്റിൽ കാണിക്കുക</translation>
+        <source>Delete</source>
+        <translation>ഇല്ലാതാക്കുക</translation>
     </message>
 </context>
 <context>
@@ -1873,6 +1869,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nobody matches</source>
         <translation>ആരും പൊരുത്തപ്പെടുന്നില്ല</translation>
+    </message>
+</context>
+<context>
+    <name>MessageBar</name>
+    <message>
+        <source>Reactions</source>
+        <extracomment>Message menu: name of the button that shows emoji to react with.</extracomment>
+        <translation>പ്രതികരണങ്ങൾ</translation>
+    </message>
+    <message>
+        <source>React</source>
+        <translation>പ്രതികരിക്കുക</translation>
+    </message>
+    <message>
+        <source>Other emoji</source>
+        <extracomment>Message menu: name of the button that opens all emoji.</extracomment>
+        <translation>മറ്റൊരു ഇമോജി</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <extracomment>Message menu: name of the button that shows the actions that did not fit.</extracomment>
+        <translation>കൂടുതൽ</translation>
     </message>
 </context>
 <context>
