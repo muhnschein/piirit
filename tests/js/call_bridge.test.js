@@ -2506,8 +2506,10 @@ test("a camera that will not open on return from background is not swapped for t
             await command(world, "shown", "camera-on");
             assert.equal(stream.getVideoTracks()[0].label, "blank", "their face, unasked");
             assert.deepEqual([lastVideo(world).failed, lastVideo(world).front], [true, false]);
-            // App then calls it off; by hand the other is fair.
-            await command(world, "camera-off", "camera-on");
+            // App then calls it off: failure is not told twice. By hand the other is fair.
+            await command(world, "camera-off");
+            assert.equal(lastVideo(world).failed, false);
+            await command(world, "camera-on");
             assert.equal(stream.getVideoTracks()[0].label, "camera-user");
             assert.deepEqual([lastVideo(world).failed, lastVideo(world).front], [false, true]);
         }

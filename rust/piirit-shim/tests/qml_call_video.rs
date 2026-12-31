@@ -521,7 +521,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
         }),
         Box::new(move || {
-            // Switched on again, camera will not open: switch off again, and greyed.
+            // Switched on again, camera will not open: switch off again, can be tried again.
             record!("usable-before", get!("cameraSwitch", "enabled"));
             record!("camera-again", tap!("cameraSwitch"));
             record!("switch-again", get!("cameraSwitch", "checked"));
@@ -633,8 +633,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             value("usable-failed"),
             value("notice-failed")
         ],
-        ["false", "false", "missing:cameraNotice"],
-        "a camera that will not start leaves its switch usable, or a notice over the call \
+        ["false", "true", "missing:cameraNotice"],
+        "a camera that will not start cannot be tried again, or leaves a notice over the call \
          screen. {context}"
     );
     assert_eq!(value("ring"), "ringing", "{context}");

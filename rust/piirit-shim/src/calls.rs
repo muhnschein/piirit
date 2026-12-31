@@ -177,8 +177,8 @@ pub struct Call {
     pub local_painted: qt_property!(bool; NOTIFY video_changed),
     /// Same, for other end's picture.
     pub remote_painted: qt_property!(bool; NOTIFY video_changed),
-    /// Camera asked for would not open this call; [`Self::camera`] off again. No sign it
-    /// comes back: switch stays greyed till next call.
+    /// Camera asked for would not open; [`Self::camera`] off again. Till switched on once more:
+    /// other app may have let go of it.
     pub camera_unavailable: qt_property!(bool; NOTIFY video_changed),
     /// Camera let go by page: connection too weak for a picture. [`Self::camera`] stays on;
     /// page brings picture back.
@@ -438,6 +438,9 @@ impl Call {
         }
         let before = self.camera_live();
         self.camera = on;
+        if on {
+            self.camera_unavailable = false;
+        }
         self.video_changed();
         if self.camera_live() != before {
             self.tell(call_host::camera_command(self.camera_live()));
@@ -522,6 +525,8 @@ impl Call {
             self.camera = false;
             self.camera_unavailable = true;
             self.video_changed();
+            // Page forgets failure: old report must not switch next try off here, on there.
+            self.tell(call_host::camera_command(false));
         } else if changed {
             self.video_changed();
         }

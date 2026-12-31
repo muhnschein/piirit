@@ -176,7 +176,7 @@ Page {
             page.controlsShown = true
         }
     }
-    /// Neither camera opens. Lines stay longer: says so.
+    /// Camera does not open. Lines stay longer: says so.
     readonly property bool cameraFailed: page.call !== null && page.call.camera_unavailable
     onCameraFailedChanged: {
         if (page.cameraFailed) {
@@ -718,8 +718,7 @@ Page {
             objectName: "cameraSwitch"
             icon.source: "image://theme/icon-m-video"
             automaticCheck: false
-            enabled: page.call !== null && !page.cameraFailed
-                     && (page.call.camera || !page.microphoneFailed)
+            enabled: page.call !== null && (page.call.camera || !page.microphoneFailed)
             checked: page.call !== null && page.call.camera
             onClicked: {
                 page.touched()

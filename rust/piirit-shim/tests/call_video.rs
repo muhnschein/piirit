@@ -182,8 +182,12 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("failed", call!("video"));
             record!("unavailable", call!("unavailable"));
             let url = url_handle.read();
-            // Weak connection: page let camera go, twice reported.
+            // Page forgets failure; reader tries again.
+            record!("failed-told", commands(&url));
             call!("camera", true);
+            record!("retried", call!("unavailable"));
+            record!("retry-told", commands(&url));
+            // Weak connection: page let camera go, twice reported.
             for _ in 0..2 {
                 report(
                     &url,
@@ -193,6 +197,14 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         }),
         Box::new(move || {
             record!("weak", call!("weak"));
+            // Will not come back: fails until call's end.
+            report(
+                &url_handle.read(),
+                r#"{"local":false,"remote":true,"front":true,"weak":true,"failed":true}"#,
+            );
+        }),
+        Box::new(move || {
+            record!("unavailable-again", call!("unavailable"));
             record!("hang-up", call!("hangUp"));
             record!("weak-ended", call!("weak"));
             record!("reset", call!("reset"));
@@ -362,18 +374,28 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         "a camera that would not open is not kept unavailable for that call alone. {context}"
     );
     assert_eq!(
+        [value("retried"), value("unavailable-again")],
+        ["false", "true"],
+        "a second try is not told from the first one's failure. {context}"
+    );
+    assert_eq!(
+        [value("failed-told"), value("retry-told")],
+        [r#"["camera-off"]"#, r#"["camera-on"]"#],
+        "the page still reports the old failure, or is not asked again. {context}"
+    );
+    assert_eq!(
         value("weak"),
         "weak=true paused=true camera=true told=1",
         "a paused camera is not told from one switched off, or told twice. {context}"
     );
     assert_eq!(
         value("weak-ended"),
-        "weak=false paused=false camera=true told=2",
+        "weak=false paused=false camera=false told=2",
         "an ended call still has a weak connection. {context}"
     );
     assert_eq!(
         value("hang-up"),
-        "ended camera=true rear=false local=false remote=false",
+        "ended camera=false rear=false local=false remote=false",
         "an ended call still has pictures. {context}"
     );
 
