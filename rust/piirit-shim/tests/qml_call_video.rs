@@ -521,7 +521,7 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             );
         }),
         Box::new(move || {
-            // Switched on again, camera will not open: switch off again, and greyed.
+            // Switched on again, camera will not open: switch off again, can be tried again.
             record!("usable-before", get!("cameraSwitch", "enabled"));
             record!("camera-again", tap!("cameraSwitch"));
             record!("switch-again", get!("cameraSwitch", "checked"));
@@ -551,6 +551,16 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("lit-back", get!("callDisplay", "preventBlanking"));
             record!("ticking-back", get!("clock", "running"));
             // No pictures: page unseen.
+            let url = url_handle.read();
+            report(
+                &url,
+                "/video",
+                r#"{"local":false,"remote":false,"front":false,"weak":true,"paused":true}"#,
+            );
+        }),
+        Box::new(move || {
+            // Camera only paused: dark screen would send app, and camera with it, to background.
+            record!("lit-paused", get!("callDisplay", "preventBlanking"));
             let url = url_handle.read();
             report(
                 &url,
@@ -623,8 +633,8 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             value("usable-failed"),
             value("notice-failed")
         ],
-        ["false", "false", "missing:cameraNotice"],
-        "a camera that will not start leaves its switch usable, or a notice over the call \
+        ["false", "true", "missing:cameraNotice"],
+        "a camera that will not start cannot be tried again, or leaves a notice over the call \
          screen. {context}"
     );
     assert_eq!(value("ring"), "ringing", "{context}");
@@ -943,6 +953,11 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
         value("lit-watching"),
         "true",
         "the screen may go dark while their picture is watched. {context}"
+    );
+    assert_eq!(
+        value("lit-paused"),
+        "true",
+        "a camera paused for a weak link lets the screen go dark. {context}"
     );
     assert_eq!(
         value("lit-away"),

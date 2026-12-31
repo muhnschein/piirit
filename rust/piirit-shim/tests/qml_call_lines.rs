@@ -138,6 +138,9 @@ fn a_video_call_says_what_went_wrong_over_its_pictures() {
     ask("idle", &[]);
     assert_eq!(ask("failure", &[]), "Camera unavailable.");
 
+    // Can be tried again.
+    assert_eq!(ask("deviceSwitches", &[]), "false|true false|true");
+
     // Mic won't open: said whatever camera does; camera on can still go off.
     ask("cameraFails", &[false.into()]);
     assert_eq!(ask("deviceSwitches", &[]), "false|true true|true");

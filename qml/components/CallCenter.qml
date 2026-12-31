@@ -71,7 +71,8 @@ Item {
     Component.onCompleted: call.set_background(center.away)
 
     /// Pictures on call screen.
-    readonly property bool watching: center.busy && (call.local_video || call.remote_video)
+    readonly property bool watching: center.busy && (call.local_video || call.remote_video
+                                                 || call.camera_paused)
 
     Connections {
         target: core

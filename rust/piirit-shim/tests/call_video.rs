@@ -19,10 +19,12 @@ const PROBE_QML: &str = r"
     Item {
         property int videoChanges: 0
         property string micSaid: ''
+        property int weakChanges: 0
         Call {
             id: call
             onVideo_changed: videoChanges += 1
             onMuted_changed: micSaid = mic()
+            onWeak_changed: weakChanges += 1
         }
         Connections {
             target: core
@@ -31,6 +33,10 @@ const PROBE_QML: &str = r"
         function video() {
             return 'camera=' + call.camera + ' rear=' + call.rear_camera
                    + ' local=' + call.local_video + ' remote=' + call.remote_video
+        }
+        function weak() {
+            return 'weak=' + call.weak + ' paused=' + call.camera_paused + ' camera=' + call.camera
+                   + ' told=' + weakChanges
         }
         function place(video) { return call.place(1, 1, video) ? 'placed' : 'refused' }
         function url() { return call.url }
@@ -175,7 +181,32 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         Box::new(move || {
             record!("failed", call!("video"));
             record!("unavailable", call!("unavailable"));
+            let url = url_handle.read();
+            // Page forgets failure; reader tries again.
+            record!("failed-told", commands(&url));
+            call!("camera", true);
+            record!("retried", call!("unavailable"));
+            record!("retry-told", commands(&url));
+            // Weak connection: page let camera go, twice reported.
+            for _ in 0..2 {
+                report(
+                    &url,
+                    r#"{"local":false,"remote":true,"front":true,"weak":true,"paused":true}"#,
+                );
+            }
+        }),
+        Box::new(move || {
+            record!("weak", call!("weak"));
+            // Will not come back: fails until call's end.
+            report(
+                &url_handle.read(),
+                r#"{"local":false,"remote":true,"front":true,"weak":true,"failed":true}"#,
+            );
+        }),
+        Box::new(move || {
+            record!("unavailable-again", call!("unavailable"));
             record!("hang-up", call!("hangUp"));
+            record!("weak-ended", call!("weak"));
             record!("reset", call!("reset"));
             // Voice call starts camera off.
             record!("place-voice", call!("place", false));
@@ -341,6 +372,26 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
         ],
         ["false", "true", "false"],
         "a camera that would not open is not kept unavailable for that call alone. {context}"
+    );
+    assert_eq!(
+        [value("retried"), value("unavailable-again")],
+        ["false", "true"],
+        "a second try is not told from the first one's failure. {context}"
+    );
+    assert_eq!(
+        [value("failed-told"), value("retry-told")],
+        [r#"["camera-off"]"#, r#"["camera-on"]"#],
+        "the page still reports the old failure, or is not asked again. {context}"
+    );
+    assert_eq!(
+        value("weak"),
+        "weak=true paused=true camera=true told=1",
+        "a paused camera is not told from one switched off, or told twice. {context}"
+    );
+    assert_eq!(
+        value("weak-ended"),
+        "weak=false paused=false camera=false told=2",
+        "an ended call still has a weak connection. {context}"
     );
     assert_eq!(
         value("hang-up"),
