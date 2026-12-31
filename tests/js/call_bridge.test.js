@@ -2492,6 +2492,39 @@ test("a camera that will not come back by itself is not swapped for the other on
     assert.equal(lastVideo(world).front, false);
 });
 
+test("a camera that will not open on return from background is not swapped for the other one", async () => {
+    for (const cameras of [undefined, NAMED_CAMERAS]) {
+        for (const paused of [false, true]) {
+            const { world, stream, link } = await weakCall(VIDEO, cameras ? { cameras } : {});
+            await command(world, "facing-environment");
+            if (paused) {
+                await mend(world, link);
+            }
+            assert.equal(stream.getVideoTracks()[0].label, "camera-environment");
+            await command(world, "hidden", "camera-off");
+            world.cameraFails = (facing) => facing === "environment";
+            await command(world, "shown", "camera-on");
+            assert.equal(stream.getVideoTracks()[0].label, "blank", "their face, unasked");
+            assert.deepEqual([lastVideo(world).failed, lastVideo(world).front], [true, false]);
+            // App then calls it off; by hand the other is fair.
+            await command(world, "camera-off", "camera-on");
+            assert.equal(stream.getVideoTracks()[0].label, "camera-user");
+            assert.deepEqual([lastVideo(world).failed, lastVideo(world).front], [false, true]);
+        }
+    }
+});
+
+test("only the return itself is held to the same camera, not what the reader does after", async () => {
+    const world = makeWorld(VIDEO, { cameras: NAMED_CAMERAS });
+    const { stream } = await page(world);
+    await command(world, "hidden", "camera-off");
+    world.cameraFails = (facing) => facing === "user";
+    await command(world, "shown", "camera-on");
+    assert.equal(stream.getVideoTracks()[0].label, "blank");
+    await command(world, "camera-on");
+    assert.equal(stream.getVideoTracks()[0].label, "camera-environment");
+});
+
 test("in background a paused camera is not called good again, and does not open on return", async () => {
     const { world, stream, link } = await weakCall(VIDEO);
     link.out = 0.4;

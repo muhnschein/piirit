@@ -885,6 +885,9 @@ var piiritVideo = (function () {
     }
 
     function cameraOn() {
+        /* Back from background: only camera reader had on, never the other. */
+        var opener = resting ? capture : captureAny;
+        resting = false;
         wanted = true;
         paused = level === piiritWeak.OFF;
         /* Retry after failure: second failure is news to app. */
@@ -896,7 +899,7 @@ var piiritVideo = (function () {
             giveUp(micRefused);
             return;
         }
-        openWanted(captureAny);
+        openWanted(opener);
         report();
     }
 
