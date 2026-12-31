@@ -408,8 +408,8 @@ const PROBE_QML: &str = r"
             out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuStretched))
             return out.join(' ')
         }
-        /// Message near top of screen: its foot, then menu's top on screen as menu grows, and
-        /// folds.
+        /// Message near top of screen: how far menu's top moves as menu opens, where it stands
+        /// grown, how far it moved once folded.
         function nearTop(id) {
             var view = list.item
             var menu = menuOf(id)
@@ -419,13 +419,13 @@ const PROBE_QML: &str = r"
             menu.hold(held)
             menu.moveTo(findIn(menu, 'replyItem'))
             function top() { return Math.round(row.y - view.contentY + row.contentHeight) }
-            var foot = top() + 60
+            var before = top()
             var out = [60, 180].map(function(height) { menu.height = height; return top() })
             findIn(menu, 'messageBar').fold()
             menu.height = 60
             out.push(top())
             shut(menu)
-            return foot + ' ' + out.join(' ')
+            return (out[0] - before) + ' ' + out[1] + ' ' + (out[2] - before)
         }
         /// Page covers chat with menu grown, then menu folds: how far off chat is on return.
         function leftGrown(id) {
@@ -1278,7 +1278,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
         ("last hold", "false", "travel of the hold before counts"),
-        ("nearTop", "119 59 0 59", "menu's top leaves the screen, or it folds elsewhere"),
+        ("nearTop", "0 0 0", "menu's top leaves the screen, or it folds elsewhere"),
         ("leftGrown", "0", "a page over the chat leaves it moved by the grown menu"),
         ("endOverGrown", "0", "a folding menu takes the chat back off its end"),
         (
