@@ -5,7 +5,7 @@ import "../js/Icons.js" as Icons
 /*
  * Message menu: one row of icons in a ContextMenu. Face swaps row for emoji, dots for icons
  * that don't fit; each keeps its cell. Pick by tap, or hold, slide, let go; resting on face or
- * dots swaps too. Finger sliding on icons: grows, name above them, room for finger below.
+ * dots swaps too. While finger slides on icons: grown, name above them, room for finger below.
  * Menu follows finger's height only; bar adds the cell.
  */
 MenuItem {
@@ -121,24 +121,59 @@ MenuItem {
             bar.shown = ""
             bar.enteredX = -1
             bar.grown = false
+            bar.stretched = false
         }
     }
 
     readonly property real line: Theme.itemSizeSmall
-    /// Three lines high, till menu closes. Taps don't grow it.
+    /// Three lines high, while finger is on menu. Taps don't grow it.
     property bool grown: false
+    /// Has been, since menu opened: list moves along with it.
+    property bool stretched: false
     /// How far, 0 to 1: Silica unfolds and folds menu, bar hangs from its foot.
-    readonly property real rise: bar.grown
+    readonly property real rise: bar.menu
         ? Math.max(0, Math.min(1, (bar.menu.height - bar.line) / (2 * bar.line))) : 0
 
     function grow() {
         if (bar.under !== null) {
+            bar.stretched = true
             bar.grown = true
         }
     }
-    /// List moves along with a grown menu; Silica would ignore finger after that.
+    function fold() {
+        off.stop()
+        bar.grown = false
+    }
+    /// Finger above or below menu.
+    function isOff() {
+        var y = bar.menu.mapFromItem(null, bar.finger.x, bar.finger.y).y
+        return y < 0 || y >= bar.menu.height
+    }
+    function followOff() {
+        if (!bar.grown || !bar.isOff()) {
+            off.stop()
+        } else {
+            off.start()
+        }
+    }
+    // Slipping over the edge is no leaving. Looked at again: menu may have grown under finger.
+    Timer {
+        id: off
+        objectName: "offTimer"
+        interval: 150
+        onTriggered: {
+            if (bar.isOff()) {
+                // Silica may have missed finger leave: it is deaf while menu unfolds.
+                bar.menu._setHighlightedItem(null)
+                // Once back on, any move grows it.
+                bar.pressedAt = Qt.point(-bar.width, 0)
+                bar.fold()
+            }
+        }
+    }
+    /// List moves along with a stretched menu; Silica would ignore finger after that.
     function keepHeeding() {
-        if (bar.grown && bar.menu._flickableMoved) {
+        if (bar.stretched && bar.menu._flickableMoved) {
             bar.menu._flickableMoved = false
         }
     }
@@ -254,10 +289,13 @@ MenuItem {
                 bar.follow(bar.menu, bar.menu.mouseX, bar.menu.mouseY)
                 bar.pressedAt = bar.finger
                 press.restart()
+            } else {
+                bar.fold()
             }
         }
         onPositionChanged: {
             bar.follow(bar.menu, mouse.x, mouse.y)
+            bar.followOff()
             if (bar.strayed(bar.pressedAt)) {
                 bar.grow()
             }
@@ -270,24 +308,29 @@ MenuItem {
                 bar.heed(mouse)
             }
             bar.follow(bar.heldArea, mouse.x, mouse.y)
+            bar.followOff()
         }
-        // Silica drops a release that comes while menu unfolds, as it does on growing.
+        onPressedChanged: if (!bar.heldArea.pressed) bar.fold()
+        // Silica drops a release that comes while menu unfolds, as it does on growing, and
+        // misses finger leave then. Heard before Silica, which connects anew each time.
         onReleased: {
-            if (!bar.grown || bar.menu._expanded) {
+            if (!bar.grown) {
                 return
             }
-            var y = bar.menu.mapFromItem(bar.heldArea, mouse.x, mouse.y).y
-            if (y < 0 || y >= bar.menu.height) {
+            bar.follow(bar.heldArea, mouse.x, mouse.y)
+            if (bar.isOff()) {
                 bar.menu._setHighlightedItem(null)
             }
-            bar.menu.released(mouse)
+            if (!bar.menu._expanded) {
+                bar.menu.released(mouse)
+            }
         }
     }
 
     Label {
         objectName: "underLabel"
         x: Theme.horizontalPageMargin
-        y: 2 * bar.line * (1 - bar.rise)
+        y: bar.height - bar.line * (1 + 2 * bar.rise)
         width: bar.width - 2 * x
         height: bar.line
         opacity: bar.rise
@@ -311,7 +354,7 @@ MenuItem {
             readonly property bool lit: bar.underName === modelData.name + modelData.emoji
             readonly property string emoji: modelData.emoji
             x: modelData.x
-            y: bar.grown ? bar.line * (2 - bar.rise) : 0
+            y: bar.height - bar.line * (1 + bar.rise)
             width: modelData.width
             height: bar.line
             visible: modelData.views.indexOf(bar.view) >= 0

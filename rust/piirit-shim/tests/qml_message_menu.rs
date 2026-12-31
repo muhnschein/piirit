@@ -82,6 +82,7 @@ const PROBE_QML: &str = r"
             view.saveMessageRequested.connect(log('keep'))
             view.unsaveMessageRequested.connect(log('unkeep'))
             view.saveRequested.connect(log('file'))
+            view.openRequested.connect(function(url) { log('open')(url) })
             view.pinRequested.connect(log('pin'))
             view.deleteChoiceRequested.connect(log('delete'))
             return 'ok'
@@ -228,8 +229,105 @@ const PROBE_QML: &str = r"
             shut(menu)
             return grown
         }
-        /// Grown bar as menu unfolds and folds: menu's height, middle of icons, top of name, name's
-        /// opacity, foot of finger's mark.
+        /// Bar once grown finger did `how`.
+        function folds(id, how) {
+            var menu = menuOf(id)
+            var bar = findIn(menu, 'messageBar')
+            var reply = findIn(menu, 'replyItem')
+            var off = timerOf(menu, 'offTimer')
+            var out = []
+            function note() {
+                out.push((bar.grown ? 'grown' : 'flat') + (off.running ? ' waits' : '')
+                         + (bar.under ? ' ' + bar.under.name : '') )
+            }
+            function waited() {
+                if (off.interval < 50 || off.repeat) { out.push('interval') }
+                off.stop()
+                off.triggered()
+                note()
+            }
+            if (how.indexOf('pressed') === 0) {
+                menu.press(reply)
+                menu.positionChanged({ x: menu.mouseX + 9, y: 0 })
+            } else {
+                menu.hold(held)
+                menu.moveTo(reply)
+            }
+            menu.height = 180
+            switch (how.split(', ')[1]) {
+            case 'off above':
+                menu.leave(-1)
+                note()
+                waited()
+                menu.height = 60
+                menu.leave(-50)
+                note()
+                // Ours may hear a move before menu lights the entry: next one counts.
+                menu.moveTo(reply)
+                menu.moveTo(reply)
+                menu.height = 180
+                menu.moveTo(reply)
+                break
+            case 'back where pressed':
+                var at = menu.mapFromItem(reply, reply.width / 2, 0).x
+                menu.leave(-1)
+                waited()
+                menu.height = 60
+                menu._setHighlightedItem(bar)
+                menu.positionChanged({ x: at, y: 0 })
+                break
+            case 'off below':
+                menu.leave(180)
+                note()
+                menu.leave(300)
+                waited()
+                break
+            case 'at edges':
+                menu.leave(0)
+                note()
+                menu.leave(179)
+                break
+            case 'slip':
+                menu.leave(181)
+                note()
+                menu.moveTo(reply)
+                break
+            case 'before it unfolds':
+                menu.height = 60
+                menu._expanded = false
+                menu.leave(-20)
+                note()
+                menu.height = 180
+                waited()
+                break
+            case 'as it unfolds':
+                menu._expanded = false
+                menu.leave(-20)
+                note()
+                waited()
+                break
+            case 'let go off':
+                menu.leave(200)
+                menu.letGo(held.mapFromItem(menu, 100, 200))
+                break
+            case 'let go on face':
+                menu.moveTo(findIn(menu, 'reactItem'))
+                menu.letGo()
+                out.push(bar.view)
+                break
+            case 'cancelled':
+                menu.leave()
+                held.pressed = false
+                break
+            }
+            note()
+            menu._expanded = true
+            menu.pressed = false
+            shut(menu)
+            return out.join(', ')
+        }
+        /// Grown bar, then folded one, at heights menu goes through: height, then from menu's top
+        /// middle of icons, top of name, foot of finger's mark; name's opacity.
         function layers(id) {
             var menu = menuOf(id)
             var bar = findIn(menu, 'messageBar')
@@ -239,13 +337,19 @@ const PROBE_QML: &str = r"
             var label = findIn(bar, 'underLabel')
             var mark = findIn(reply, 'cellMark')
             var icon = findIn(reply, 'cellIcon')
-            var out = [60, 120, 180, 90, 30].map(function(height) {
-                menu.height = height
-                return [height, reply.y + icon.y + icon.height / 2, label.y, label.opacity,
-                        reply.y + mark.y + mark.height].join(',')
-            })
+            function drawn() {
+                return [60, 120, 180, 90, 30].map(function(height) {
+                    menu.height = height
+                    var top = height - bar.height
+                    return [height, top + reply.y + icon.y + icon.height / 2, top + label.y,
+                            top + reply.y + mark.y + mark.height, label.opacity].join(',')
+                }).join(' ')
+            }
+            var out = [drawn()]
+            bar.fold()
+            out.push(drawn())
             shut(menu)
-            return out.join(' ')
+            return out.join('|')
         }
         /// Names shown as finger goes along `path`, then off.
         function names(id, path) {
@@ -285,12 +389,43 @@ const PROBE_QML: &str = r"
             }
             at(120)
             at(180)
+            findIn(menu, 'messageBar').fold()
+            out.push('folds')
+            at(90)
+            at(60)
+            out.push('margin ' + (view.bottomMargin >= 120))
+            menu._flickableMoved = true
+            out.push('heeded ' + !menu._flickableMoved)
+            menu.leave()
+            // Row above grows.
+            view.contentY -= 5
+            menu.moveTo(findIn(menu, 'replyItem'))
+            at(180)
             menu.close()
             at(90)
             at(0)
             shut(menu)
-            out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuGrown))
+            out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuStretched))
             return out.join(' ')
+        }
+        /// Message near top of screen: its foot, then menu's top on screen as menu grows, and
+        /// folds.
+        function nearTop(id) {
+            var view = list.item
+            var menu = menuOf(id)
+            var row = menu.parent
+            view.contentY = row.y
+            view.menuOpened(row)
+            menu.hold(held)
+            menu.moveTo(findIn(menu, 'replyItem'))
+            function top() { return Math.round(row.y - view.contentY + row.contentHeight) }
+            var foot = top() + 60
+            var out = [60, 180].map(function(height) { menu.height = height; return top() })
+            findIn(menu, 'messageBar').fold()
+            menu.height = 60
+            out.push(top())
+            shut(menu)
+            return foot + ' ' + out.join(' ')
         }
         /// Page covers chat with menu grown, then menu folds: how far off chat is on return.
         function leftGrown(id) {
@@ -338,13 +473,28 @@ const PROBE_QML: &str = r"
                 menu.moveTo(findIn(menu, 'replyItem'))
             }
             menu._expanded = false
-            var y = where === 'below' ? menu.height + 1 : where === 'above' ? -1 : 5
+            var y = where === 'below' ? menu.height + 1 : where === 'inside' ? 5 : -1
+            if (where === 'left before') {
+                menu.leave(y)
+                menu._expanded = true
+            }
             menu.letGo(held.mapFromItem(menu, 100, y))
             menu._expanded = true
             var ended = end(menu) + (menu._flickableMoved ? ' unheeded' : '')
             menu._flickableMoved = false
             shut(menu)
             return ended
+        }
+        /// Taps on row itself, menu closed, then open.
+        function rowTaps(id) {
+            raised = ''
+            var row = menuOf(id).parent
+            row.closeMenu()
+            row.clicked()
+            row.openMenu()
+            row.clicked()
+            row.closeMenu()
+            return raised
         }
         function end(menu) { return raised + (menu.active ? ' open: ' + look(menu) : ' closed') }
         /// Taps one after other; menu then: closed, or open and its look.
@@ -837,6 +987,33 @@ const GROWS: [(&str, &str); 9] = [
     ("press beside icons", "flat"),
 ];
 
+/// Finger once menu grew, bar after each step of it. Message 8.
+const FOLDS: [(&str, &str); 14] = [
+    (
+        "held, off above",
+        "grown waits, flat, flat, grown replyItem",
+    ),
+    ("held, off below", "grown waits, flat, flat"),
+    ("held, at edges", "grown, grown"),
+    ("held, slip", "grown waits, grown replyItem"),
+    (
+        "held, before it unfolds",
+        "grown waits editItem, grown editItem, grown editItem",
+    ),
+    ("held, as it unfolds", "grown waits editItem, flat, flat"),
+    ("held, let go off", "flat"),
+    ("held, let go on face", "reactions, flat"),
+    ("held, cancelled", "flat"),
+    (
+        "pressed, off above",
+        "grown waits, flat, flat, grown replyItem",
+    ),
+    ("pressed, off below", "grown waits, flat, flat"),
+    ("pressed, back where pressed", "flat, grown replyItem"),
+    ("pressed, slip", "grown waits, grown replyItem"),
+    ("pressed, let go on face", "reactions, flat"),
+];
+
 /// Message, name of each of its cells. 540 px wide, all fit.
 const WORDS: [(i32, &str); 5] = [
     (
@@ -959,7 +1136,8 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         }
         common::record(&recorded, "layers", call!("layers", 1));
         common::record(&recorded, "follows", call!("listFollows", 5));
-        for place in ["inside", "below", "above", "opening"] {
+        common::record(&recorded, "rowTaps", call!("rowTaps", 3));
+        for place in ["inside", "below", "above", "left before", "opening"] {
             let ended = call!("letGoUnfolding", 1, QString::from(place));
             common::record(&recorded, place, ended);
         }
@@ -968,6 +1146,10 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             let grown = call!("grows", 8, QString::from(how));
             common::record(&recorded, how, grown);
         }
+        for (how, _) in FOLDS {
+            let folded = call!("folds", 8, QString::from(how));
+            common::record(&recorded, how, folded);
+        }
         let path = QString::from("replyItem moreItem . saveItem . moreItem");
         common::record(&recorded, "names", call!("names", 8, path));
         call!("setAcross", 540);
@@ -975,6 +1157,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
         }
         call!("setTall", 600);
+        common::record(&recorded, "nearTop", call!("nearTop", 5));
         common::record(&recorded, "leftGrown", call!("leftGrown", 5));
         common::record(&recorded, "endOverGrown", call!("endOverGrown", 5));
         call!("setTall", 3000);
@@ -1031,6 +1214,13 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
     for (how, expected) in GROWS {
         expect(how, expected, "a tap grows the menu, or a slide doesn't");
     }
+    for (how, expected) in FOLDS {
+        expect(
+            how,
+            expected,
+            "menu is grown without a finger, or folds under it",
+        );
+    }
     for (id, expected) in WORDS {
         expect(&format!("words {id}"), expected, "an icon's name is wrong");
     }
@@ -1068,20 +1258,27 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ),
         ("names", "Reply|More|More|Save to device|Save to device|More|",
          "the name is not that of the icon under the finger"),
-        ("layers", "60,150,120,0,180 120,120,60,0.5,180 180,90,0,1,180 90,135,90,0.25,180 30,150,120,0,180",
+        ("layers", "60,30,0,60,0 120,60,0,120,0.5 180,90,0,180,1 90,45,0,90,0.25 30,0,-30,30,0|\
+         60,30,0,60,0 120,60,0,120,0.5 180,90,0,180,1 90,45,0,90,0.25 30,0,-30,30,0",
          "icons and name jump as the menu grows or folds"),
-        ("follows", "margin false margin true heeded true 120:80 180:140 90:70 0:0 margin false",
+        ("follows", "margin false margin true heeded true 120:80 180:140 folds 90:50 60:20 margin true heeded true 180:135 \
+         90:68 0:0 margin false",
          "the list doesn't move along with the grown menu, or doesn't come back"),
         ("inside", "reply:1; closed", "a finger let go while the menu grows picks nothing"),
         ("below", " open: react reply forward copy bookmark pin icon-m-delete",
          "a finger let go below a growing menu picks"),
         ("above", " open: react reply forward copy bookmark pin icon-m-delete",
          "a finger let go above a growing menu picks"),
+        ("left before", " open: react reply forward copy bookmark pin icon-m-delete",
+         "a finger that left as the menu grew picks"),
+        ("rowTaps", "open:file:///tmp/piirit-menu/a b.jpg;",
+         "a tap that misses the changing menu opens the message"),
         ("opening", " open: react reply forward copy bookmark pin icon-m-delete unheeded",
          "a finger let go while the menu opens is passed on"),
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
         ("last hold", "false", "travel of the hold before counts"),
+        ("nearTop", "119 59 0 59", "menu's top leaves the screen, or it folds elsewhere"),
         ("leftGrown", "0", "a page over the chat leaves it moved by the grown menu"),
         ("endOverGrown", "0", "a folding menu takes the chat back off its end"),
         (

@@ -50,6 +50,8 @@ Item {
     /// `area` held since before menu opened.
     function hold(area) {
         _parentMouseArea = area
+        _last = null
+        area.pressed = true
         unfold()
     }
     function unfold() {
@@ -65,29 +67,45 @@ Item {
         var entry = entryOf(target)
         _setHighlightedItem(entry.visible && entry.enabled ? entry : null)
     }
-    /// Finger to middle of `target`.
+    /// Finger's last place in area held.
+    property var _last: null
+    /// Finger to `target`, halfway down menu.
     function moveTo(target) {
         var area = pressed ? menu : _parentMouseArea
-        var at = area.mapFromItem(target, target.width / 2, target.height / 2)
+        var at = area.mapFromItem(menu, menu.mapFromItem(target, target.width / 2, 0).x,
+                                  height / 2)
         area.mouseX = at.x
         // Order of Silica's handler and ours is not ours to pick: ours may come first.
+        _last = at
         area.positionChanged({ x: at.x, y: at.y })
         if (!pressed && !_expanded) { return }
         var entry = entryOf(target)
         if (!_flickableMoved) { _setHighlightedItem(entry.visible && entry.enabled ? entry : null) }
     }
-    /// Off every entry.
-    function leave() { _setHighlightedItem(null) }
-    /// `at`: finger's place in area held, middle of its left edge if not said.
+    /// Off every entry; `y`: finger there, from menu's top.
+    function leave(y) {
+        if (y !== undefined) {
+            var area = pressed ? menu : _parentMouseArea
+            var at = area.mapFromItem(menu, width / 2, y)
+            _last = at
+            area.positionChanged({ x: at.x, y: at.y })
+            if (!pressed && !_expanded) { return }
+        }
+        _setHighlightedItem(null)
+    }
+    /// `at`: finger's place in area held; its last if not said, or middle of menu's left edge.
     function letGo(at) {
+        // MouseArea: `pressed` changes after `released`.
         if (pressed || !_parentMouseArea) {
-            pressed = false
             released({ x: mouseX, y: 0 })
+            pressed = false
             return
         }
         var heard = _expanded
-        _parentMouseArea.released(at || mapToItem(_parentMouseArea, 0, height / 2))
+        var area = _parentMouseArea
+        area.released(at || _last || mapToItem(area, 0, height / 2))
         if (heard) { released(at) }
+        area.pressed = false
     }
     onReleased: {
         // Unheeded: entry under finger stays lit.

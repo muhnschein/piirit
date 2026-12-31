@@ -145,7 +145,9 @@ const PROBE_QML: &str = r"
             var control = findIn(row, name)
             if (!control) { return 'missing:' + name }
             control.pressAndHold()
-            return '' + row.menuOpen
+            var opened = '' + row.menuOpen
+            row.closeMenu()
+            return opened
         }
         // Row's picture Qt gave up on.
         function pictureFailed() {

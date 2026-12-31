@@ -244,7 +244,7 @@ SilicaListView {
     property real menuRowTop: 0
 
     // Room for a grown menu to push rows up in a chat too short to scroll, or at its end.
-    bottomMargin: root.openMenuRow !== null && root.openMenuRow.menuGrown ? root.height : 0
+    bottomMargin: root.openMenuRow !== null && root.openMenuRow.menuStretched ? root.height : 0
 
     /// Close open menu. Cleared first: late close answers nothing.
     function closeOpenMenu() {
@@ -557,12 +557,12 @@ SilicaListView {
             if (messageRow.menuOpen) {
                 root.menuOpened(messageRow)
             } else {
-                messageRow.menuGrown = false
+                messageRow.menuStretched = false
                 root.menuClosed(messageRow)
             }
         }
 
-        property bool menuGrown: false
+        property bool menuStretched: false
 
         // Built on first open; inline, its 30+ objects would cost every row each flick frame.
         menu: Component {
@@ -572,7 +572,7 @@ SilicaListView {
                 highlightColor: "transparent"
 
                 // Grown menu pushes rows above up, not finger's icons down: its foot stays
-                // where it was on screen. Folding puts row back.
+                // where it was on screen, or a menu's height below top. Closing puts row back.
                 property real foot: 0
                 property real foldedFrom: 0
                 property real topAtFold: 0
@@ -582,9 +582,9 @@ SilicaListView {
                 }
                 onHeightChanged: {
                     // Not once list jumps to its end over an open menu.
-                    if (messageBar.grown && root.openMenuRow === messageRow) {
+                    if (messageBar.stretched && root.openMenuRow === messageRow) {
                         var top = rowMenu.active
-                            ? rowMenu.foot - messageRow.contentHeight - rowMenu.height
+                            ? Math.max(rowMenu.foot - rowMenu.height, 0) - messageRow.contentHeight
                             : root.menuRowTop + (rowMenu.topAtFold - root.menuRowTop)
                               * rowMenu.height / rowMenu.foldedFrom
                         root.contentY = messageRow.y - top
@@ -596,12 +596,16 @@ SilicaListView {
                     objectName: "messageBar"
                     menu: rowMenu
                     onGrownChanged: {
-                        rowMenu.foot = messageRow.y - root.contentY + messageRow.contentHeight
-                                       + rowMenu.height
-                        messageRow.menuGrown = messageBar.grown
+                        if (messageBar.grown && rowMenu.height <= messageBar.line) {
+                            rowMenu.foot = messageRow.y - root.contentY
+                                           + messageRow.contentHeight + rowMenu.height
+                        }
+                    }
+                    onStretchedChanged: {
+                        messageRow.menuStretched = messageBar.stretched
                         // Else Silica scrolls list back at each step of growing. Written, not
                         // bound: stubs can't have attached properties.
-                        if (messageBar.grown && rowMenu.VerticalAutoScroll) {
+                        if (messageBar.stretched && rowMenu.VerticalAutoScroll) {
                             rowMenu.VerticalAutoScroll.restorePosition = false
                         }
                     }
@@ -806,9 +810,10 @@ SilicaListView {
         }
 
         // Row takes press: tap opens message, long press menu. Remorse takes taps while
-        // pending; placeholder opens nothing.
+        // pending; placeholder opens nothing. Menu takes no press while its height changes, row
+        // under it does.
         onClicked: {
-            if (body.item) {
+            if (body.item && !messageRow.menuOpen) {
                 var at = messageRow.mapToItem(body.item, messageRow.mouseX, messageRow.mouseY)
                 body.item.tapped(at.x, at.y)
             }
