@@ -44,6 +44,14 @@ const PROBE_QML: &str = r"
             }))
             return second()
         }
+        // Core knows no such call: what its event said is all there is.
+        function calls(chat, video) {
+            call.handle_event(1, 'IncomingCall', JSON.stringify({
+                kind: 'IncomingCall', msg_id: 990 + chat, chat_id: chat, has_video: video,
+                place_call_info: 'v=0 more'
+            }))
+            return second()
+        }
         function said() { return log }
     }
 ";
@@ -125,6 +133,30 @@ fn a_second_caller_is_declined_and_the_call_goes_on() {
     assert_eq!(probe.value("after"), "connecting 1|none");
     assert_eq!(probe.value("said"), "", "announced as missed, or rung");
     assert_eq!(ended(&probe), 1);
+}
+
+#[test]
+fn a_second_video_call_is_one_from_the_start() {
+    let mut probe = called("second-video");
+    probe.after(0, |qml| {
+        // Behind chat 2's voice call: another one, then a video call.
+        call!(qml, "calls", 3_u32, false);
+        call!(qml, "calls", 4_u32, true);
+        qml.record("voice", call!(qml, "decline"));
+        qml.record("at-once", call!(qml, "decline"));
+    });
+    probe.until(1, 10, |qml, last| {
+        let second = call!(qml, "second");
+        if !second.starts_with("chat 4") && !last {
+            return false;
+        }
+        qml.record("named", second);
+        true
+    });
+    probe.run();
+    assert_eq!(probe.value("voice"), "");
+    assert_eq!(probe.value("at-once"), " video");
+    assert_eq!(probe.value("named"), "chat 4 video");
 }
 
 #[test]

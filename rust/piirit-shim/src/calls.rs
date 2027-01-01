@@ -281,6 +281,8 @@ pub struct Call {
     stretch: u64,
     /// Calls that came during this one: rung in turn once this is over. This peer's first.
     waiting: Vec<Came>,
+    /// Of `waiting`: video calls, as core's event had it. Known before anything is offered.
+    waiting_video: Vec<Came>,
     /// Of `waiting`: one reader is told of. Another person's: this peer's settles itself.
     second: Option<Came>,
     /// Other half of two calls that crossed, or call its caller placed anew: not missed.
@@ -614,7 +616,9 @@ impl Call {
         self.second = second;
         self.second_id = second.map_or(0, |came| came.2);
         self.second_name = QString::default();
-        self.second_video = false;
+        let waiting = &self.waiting;
+        self.waiting_video.retain(|came| waiting.contains(came));
+        self.second_video = second.is_some_and(|came| self.waiting_video.contains(&came));
         self.second_changed();
         self.tell(call_host::second_command(second.is_some()));
         if let Some(came) = second {
@@ -630,11 +634,10 @@ impl Call {
         let limit = self.ring_limit();
         let ptr: QPointer<Self> = QPointer::from(self);
         let gone_ptr = ptr.clone();
-        let done = queued_callback(move |(name, video): (String, bool)| {
+        let done = queued_callback(move |name: String| {
             let Some(this) = ptr.as_pinned() else { return };
             if this.borrow().second == Some(came) {
                 this.borrow_mut().second_name = name.into();
-                this.borrow_mut().second_video = video;
                 this.borrow().second_changed();
             }
         });
@@ -650,9 +653,7 @@ impl Call {
         });
         runtime.spawn_untracked(async move {
             let face = face(&rpc, came.0, came.1).await;
-            let call = summary(&rpc, came.0, came.2).await;
-            let name = face.map(|(name, ..)| name).unwrap_or_default();
-            done((name, call.is_ok_and(|call| call.has_video)));
+            done(face.map(|(name, ..)| name).unwrap_or_default());
             tokio::time::sleep(limit).await;
             gone(());
         });
@@ -1305,6 +1306,9 @@ impl Call {
             let camera = has_video && (self.camera || !self.has_video);
             self.begin_again(came.2, has_video, camera);
             return true;
+        }
+        if has_video {
+            self.waiting_video.push(came);
         }
         if !same {
             self.waiting.push(came);
