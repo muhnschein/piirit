@@ -1,11 +1,10 @@
 //! Message info page: when sent and received, error, who read it and when.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 use qmetaobject::*;
 
-use crate::contacts::contact_row;
+use crate::contacts::{concerns_one_of, contact_row, contacts_by_id, ContactsById};
 use crate::core::{connection, reconcile_rows};
 use crate::json;
 use crate::models::{ReaderItem, ReaderListModel};
@@ -84,40 +83,6 @@ impl MessageInfo {
         }
     }
 
-    /// This message changed or was read, or a reader was renamed.
-    pub fn handle_event(&mut self, context_id: u32, kind: QString, payload_json: QString) {
-        if context_id != self.account_id {
-            return;
-        }
-        let payload: serde_json::Value =
-            serde_json::from_str(&payload_json.to_string()).unwrap_or_default();
-        let ours = json::u32_opt(&payload, "msgId") == Some(self.message_id);
-        let concerns = match kind.to_string().as_str() {
-            // `MsgRead` tells of the first reader alone.
-            "MsgReadCountChanged" => ours && !self.channel,
-            "MsgDelivered" | "MsgFailed" | "MsgsChanged" => ours,
-            // Facts stay; core would answer any reload with an error.
-            "MsgDeleted" if ours => {
-                self.generation = self.generation.wrapping_add(1);
-                self.message_id = 0;
-                false
-            }
-            // Also each time a contact writes (last seen): only those listed.
-            "ContactsChanged" => json::u32_opt(&payload, "contactId").map_or(true, |contact_id| {
-                self.readers
-                    .borrow()
-                    .iter()
-                    .any(|row| row.contact_id == contact_id)
-            }),
-            // Dropped events: may be wrong, nothing will say.
-            "EventChannelOverflow" => true,
-            _ => false,
-        };
-        if concerns {
-            self.reload();
-        }
-    }
-
     /// Ask core about the message.
     pub fn reload(&mut self) {
         let (account_id, message_id) = (self.account_id, self.message_id);
@@ -157,11 +122,7 @@ impl MessageInfo {
                     .iter()
                     .map(|receipt| json::u32_at(receipt, "contactId"))
                     .collect();
-                let contacts = if ids.is_empty() {
-                    BTreeMap::new()
-                } else {
-                    rpc.call("get_contacts_by_ids", (account_id, ids)).await?
-                };
+                let contacts = contacts_by_id(&rpc, account_id, ids).await?;
                 Ok(Answer {
                     message,
                     receipts,
@@ -174,6 +135,37 @@ impl MessageInfo {
                     .map_err(|err: deltachat_jsonrpc::RpcError| err.to_string()),
             );
         });
+    }
+
+    /// This message changed or was read, or a reader was renamed.
+    pub fn handle_event(&mut self, context_id: u32, kind: QString, payload_json: QString) {
+        if context_id != self.account_id {
+            return;
+        }
+        let payload: serde_json::Value =
+            serde_json::from_str(&payload_json.to_string()).unwrap_or_default();
+        let ours = json::u32_opt(&payload, "msgId") == Some(self.message_id);
+        let concerns = match kind.to_string().as_str() {
+            // `MsgRead` tells of the first reader alone.
+            "MsgReadCountChanged" => ours && !self.channel,
+            "MsgDelivered" | "MsgFailed" | "MsgsChanged" => ours,
+            // Facts stay; core would answer any reload with an error.
+            "MsgDeleted" if ours => {
+                self.generation = self.generation.wrapping_add(1);
+                self.message_id = 0;
+                false
+            }
+            "ContactsChanged" => concerns_one_of(
+                &payload,
+                self.readers.borrow().iter().map(|row| row.contact_id),
+            ),
+            // Dropped events: may be wrong, nothing will say.
+            "EventChannelOverflow" => true,
+            _ => false,
+        };
+        if concerns {
+            self.reload();
+        }
     }
 
     /// Answer into properties.
@@ -193,7 +185,7 @@ impl MessageInfo {
 struct Answer {
     message: serde_json::Value,
     receipts: Vec<serde_json::Value>,
-    contacts: BTreeMap<u32, serde_json::Value>,
+    contacts: ContactsById,
 }
 
 /// When an incoming message came. Mini app: core has its last update there, own ones too.
@@ -207,10 +199,7 @@ fn received(message: &serde_json::Value) -> i64 {
 }
 
 /// Rows, earliest reader first.
-fn readers(
-    receipts: &[serde_json::Value],
-    contacts: &BTreeMap<u32, serde_json::Value>,
-) -> Vec<ReaderItem> {
+fn readers(receipts: &[serde_json::Value], contacts: &ContactsById) -> Vec<ReaderItem> {
     let mut rows: Vec<ReaderItem> = receipts
         .iter()
         .filter_map(|receipt| {
