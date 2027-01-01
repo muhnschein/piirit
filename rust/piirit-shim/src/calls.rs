@@ -443,7 +443,7 @@ impl Call {
             0 => limit,
             ms => std::time::Duration::from_millis(u64::from(ms)),
         };
-        let Some((_, runtime)) = connection().or_else(|| self.line.clone()) else {
+        let Some((_, runtime)) = self.line() else {
             return;
         };
         let stretch = self.stretch;
@@ -666,7 +666,7 @@ impl Call {
 
     /// Decline second caller.
     pub fn decline_second(&mut self) {
-        let (Some(came), Some((rpc, runtime))) = (self.second, connection()) else {
+        let (Some(came), Some((rpc, runtime))) = (self.second, self.line()) else {
             return;
         };
         self.waiting.retain(|waiting| *waiting != came);
@@ -876,6 +876,11 @@ impl Call {
         }
     }
 
+    /// Core, or while it restarts the one call began with.
+    fn line(&self) -> Option<(Arc<RpcClient>, CoreRuntime)> {
+        connection().or_else(|| self.line.clone())
+    }
+
     /// Page gone, if any.
     fn unload(&mut self) {
         self.host = None;
@@ -892,7 +897,7 @@ impl Call {
 
     /// Page kept for [`CLOSING`] to play `sound`; core told now.
     fn linger(&mut self, sound: &str) {
-        let (Some(host), Some((_, runtime))) = (&self.host, connection()) else {
+        let (Some(host), Some((_, runtime))) = (&self.host, self.line()) else {
             self.unload();
             return;
         };
@@ -979,7 +984,7 @@ impl Call {
         if message_id == 0 {
             return;
         }
-        let Some((rpc, runtime)) = connection().or_else(|| self.line.clone()) else {
+        let Some((rpc, runtime)) = self.line() else {
             return;
         };
         // Ending reaches page as core's event.

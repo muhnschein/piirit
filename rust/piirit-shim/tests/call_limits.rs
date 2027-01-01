@@ -13,9 +13,13 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         property string log: ''
+        property bool lingers: false
         Call {
             id: call
-            onEnded: log += 'ended:' + reason + ';'
+            onEnded: {
+                log += 'ended:' + reason + ';'
+                lingers = closing
+            }
         }
         Connections {
             target: core
@@ -27,6 +31,16 @@ const PROBE_QML: &str = r"
         function message() { return '' + call.message_id }
         function url() { return call.url }
         function said() { return log }
+        function lingered() { return '' + lingers }
+        // Another person's call, during this one.
+        function second() {
+            call.handle_event(1, 'IncomingCall', JSON.stringify({
+                kind: 'IncomingCall', msg_id: 9200, chat_id: 2,
+                place_call_info: 'v=0', has_video: false
+            }))
+            return '' + call.second_id
+        }
+        function declineSecond() { call.decline_second(); return '' + call.second_id }
         function coreStatus() { return core.status }
         function hangUp() { call.hang_up(); return state() }
         function ask() { core.set_stock_strings(JSON.stringify({ 1: 'word' })); return '' }
@@ -388,11 +402,40 @@ fn a_limit_counts_while_core_restarts_too() {
     probe.until(1, 10, |qml, last| !call!(qml, "said").is_empty() || last);
     probe.after_busy(0, move |qml| {
         qml.record("said", call!(qml, "said"));
+        qml.record("lingered", call!(qml, "lingered"));
         back();
     });
     probe.run();
     assert_eq!(probe.value("core"), "reconnecting");
-    assert_eq!(probe.value("said"), "ended:failed;", "{:?}", probe.steps());
+    assert_eq!(probe.value("said"), "ended:lost;", "{:?}", probe.steps());
+    assert_eq!(probe.value("lingered"), "true", "no sound of the end");
+}
+
+#[test]
+fn a_second_caller_declined_while_core_restarts_is_told_once_it_is_back() {
+    let (probe, die, back) = mortal("second-away");
+    let mut probe = (probe.env("PIIRIT_FAKE_OLD_CALL", "Alerting").core().start()).load(PROBE_QML);
+    placed(&mut probe, "v=0 answer-me", 0);
+    probe.after(1, move |qml| {
+        qml.record("second", call!(qml, "second"));
+        die(qml);
+    });
+    until_core(&mut probe, false);
+    probe.after_busy(0, move |qml| {
+        qml.record("core", call!(qml, "coreStatus"));
+        qml.record("declined", call!(qml, "declineSecond"));
+        back();
+    });
+    until_core(&mut probe, true);
+    // Long poll's look or two.
+    probe.after_busy(2, |qml| qml.record("state", call!(qml, "state")));
+    probe.run();
+    assert_eq!(probe.value("second"), "9200");
+    assert_eq!(probe.value("core"), "reconnecting");
+    assert_eq!(probe.value("declined"), "0");
+    let told = probe.methods();
+    assert_eq!(told.iter().filter(|name| *name == "end_call").count(), 1);
+    assert!(probe.value("state").starts_with("connecting|"), "own call");
 }
 
 /// Decline lost with core, or `late`: made while core restarts. Back, core counts call as `state`
