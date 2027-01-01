@@ -1034,6 +1034,11 @@ Page {
         onUnsaveMessageRequested: messages.unsave_message(messageId)
         // Found as a quote's original is: other chat opens over this one; gone: said so.
         onOriginalRequested: messages.show_quoted(originalId)
+        onInfoRequested: pageStack.push(Qt.resolvedUrl("MessageInfoPage.qml"), {
+            accountId: page.accountId,
+            messageId: messageId,
+            channel: messages.is_channel
+        })
         onForwardRequested: {
             // Message id captured here for picker's report.
             var travelling = messageId

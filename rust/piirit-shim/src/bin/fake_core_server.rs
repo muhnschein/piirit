@@ -131,6 +131,10 @@ struct State {
     stopped: std::collections::BTreeSet<u32>,
     /// IO stopped, not restarted: reports not connected, no relays.
     io_stopped: bool,
+    /// Read receipts by message: contact, time, as they came.
+    receipts: std::collections::BTreeMap<u32, Vec<(u32, i64)>>,
+    /// Errors by message.
+    failures: std::collections::BTreeMap<u32, String>,
     /// Seconds until chat messages vanish.
     timers: std::collections::BTreeMap<u32, u32>,
     /// Config values per account.
@@ -358,6 +362,27 @@ impl State {
                     .insert(10, vec!["👍".to_owned()]);
             }
         }
+    }
+
+    /// Peer read own message: contact, time. `MsgRead` for the first alone, as core.
+    fn receipt(&mut self, msg: u32, text: &str) {
+        let mut words = text.split_whitespace();
+        let contact = words.next().and_then(|id| id.parse().ok()).unwrap_or(10);
+        let at = words.next().and_then(|at| at.parse().ok()).unwrap_or(0);
+        let receipts = self.receipts.entry(msg).or_default();
+        receipts.push((contact, at));
+        if receipts.len() == 1 {
+            self.tell_of_message("MsgRead", msg);
+        }
+        self.tell_of_message("MsgReadCountChanged", msg);
+    }
+
+    fn tell_of_message(&mut self, kind: &str, msg: u32) {
+        let chat = self.chat_of(msg);
+        self.events.push_back(json!({
+            "contextId": script_owner(chat),
+            "event": {"kind": kind, "chatId": chat, "msgId": msg},
+        }));
     }
 
     /// Reactions as core: counted, most frequent first; null if none. Pinned in
@@ -847,9 +872,16 @@ impl State {
         if self.scripted {
             message["state"] = json!(self.state_of(msg));
         }
-        if self.late_calls.contains(&msg) {
-            message["receivedTimestamp"] =
-                json!(message["timestamp"].as_i64().unwrap_or_default() + 300);
+        // Own messages too: core has a mini app's last update there.
+        let took = if self.late_calls.contains(&msg) {
+            300
+        } else {
+            5
+        };
+        message["receivedTimestamp"] =
+            json!(message["timestamp"].as_i64().unwrap_or_default() + took);
+        if let Some(words) = self.failures.get(&msg) {
+            message["error"] = json!(words);
         }
         message
     }
@@ -897,7 +929,8 @@ impl State {
     }
 
     /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
-    /// (TEXT: quoted id), `edit`, `delete`. Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
+    /// (TEXT: quoted id), `edit`, `delete`, `receipt MSG` (TEXT: contact, time), `fail MSG` (TEXT:
+    /// core's words). Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
     /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
     /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
     /// MSG` peer hangs up, `refuse MSG` declined on another device.
@@ -927,6 +960,11 @@ impl State {
                 self.content_changed("MsgsChanged", id, msg);
             }
             "garble" => self.garbled = id,
+            "receipt" => self.receipt(id, &text.unwrap_or_default()),
+            "fail" => {
+                self.failures.insert(id, text.unwrap_or_default());
+                self.tell_of_message("MsgFailed", id);
+            }
             "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
             "draft" => {
                 self.drafts.insert(id, text.unwrap_or_default());
@@ -2726,6 +2764,22 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     ok(&id, &state.full_message(msg))
+                }
+                "get_message_read_receipts" => {
+                    let msg = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let state = state.lock().await;
+                    let receipts: Vec<Value> = state
+                        .receipts
+                        .get(&msg)
+                        .into_iter()
+                        .flatten()
+                        .map(|(contact, at)| json!({"contactId": contact, "timestamp": at}))
+                        .collect();
+                    drop(state);
+                    ok(&id, &json!(receipts))
                 }
                 // As core: message's own words, sender in groups; deleted one is an error.
                 "get_message_notification_info" => {

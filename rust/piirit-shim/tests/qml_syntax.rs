@@ -216,7 +216,7 @@ fn delegates_bind_only_roles_their_models_have() {
     }
 
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let cases: [(&str, Vec<String>); 16] = [
+    let cases: [(&str, Vec<String>); 17] = [
         (
             "qml/components/ConversationList.qml",
             names_of::<piirit_shim::MessageListItem>(),
@@ -264,6 +264,10 @@ fn delegates_bind_only_roles_their_models_have() {
         (
             "qml/pages/MembersPage.qml",
             names_of::<piirit_shim::ContactItem>(),
+        ),
+        (
+            "qml/pages/MessageInfoPage.qml",
+            names_of::<piirit_shim::ReaderItem>(),
         ),
         (
             "qml/pages/AddMembersPage.qml",
@@ -3409,7 +3413,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 17, "not every own icon was checked");
+    assert_eq!(checked, 18, "not every own icon was checked");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)

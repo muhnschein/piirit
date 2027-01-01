@@ -35,6 +35,7 @@ mod location;
 mod maps;
 mod markdown;
 mod media;
+mod message_info;
 mod mic_watch;
 mod models;
 mod mute;
@@ -99,6 +100,7 @@ debug_by_name!(
     FullText,
     LiveLocation,
     LocationMap,
+    MessageInfo,
     MessageListItem,
     MicWatch,
     MicWatcher,
@@ -108,6 +110,7 @@ debug_by_name!(
     Profile,
     QrCode,
     QrScanner,
+    ReaderItem,
     SearchItem,
     SearchResults,
     SecondDevice,
@@ -141,6 +144,7 @@ pub use crate::encryption::EncryptionInfo;
 pub use crate::full_text::FullText;
 pub use crate::location::LiveLocation;
 pub use crate::maps::LocationMap;
+pub use crate::message_info::MessageInfo;
 pub use crate::mic_watch::{MicState, MicWatch, MicWatcher};
 pub use crate::mute::MuteState;
 pub use crate::notification_hints::NotificationHints;
@@ -235,7 +239,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let Ok(notification_hints) = std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0") else {
+    let (Ok(notification_hints), Ok(message_info)) = (
+        std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"MessageInfo\0"),
+    ) else {
         return;
     };
     qmetaobject::qml_register_type::<ChatMessages>(uri, 1, 0, messages);
@@ -271,9 +278,11 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<AttachedFile>(uri, 1, 0, attached_file);
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
     qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
+    qmetaobject::qml_register_type::<MessageInfo>(uri, 1, 0, message_info);
 }
 pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
-    MessageListModel, SearchItem, SearchListModel, TransportItem, TransportListModel,
+    MessageListModel, ReaderItem, ReaderListModel, SearchItem, SearchListModel, TransportItem,
+    TransportListModel,
 };
