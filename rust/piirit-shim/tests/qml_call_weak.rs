@@ -73,6 +73,12 @@ const PROBE_QML: &str = r"
         }
         function theirs(yes) { phoneCall.remote_video = yes; return said() }
         function tap() { named(holder.item, 'callViewShield').clicked(null); return 'ok' }
+        // Source and size asked for: own drawing has no size of its own.
+        function icon(name) {
+            var item = named(holder.item, name)
+            var image = item.icon !== undefined ? item.icon : item
+            return image.sourceSize.width + 'x' + image.sourceSize.height + ' ' + image.source
+        }
         function shows(name) { return '' + named(holder.item, name).visible }
         // Five seconds without a touch.
         function idle() {
@@ -139,6 +145,14 @@ fn a_weak_connection_is_said_on_the_call_screen() {
         ["true", "true", "false", "false"],
         "the line stands alone, or brought the controls back"
     );
+    for name in ["cameraSwitch", "pausedIcon"] {
+        let icon = ask("icon", &[word(name)]);
+        assert!(
+            icon.starts_with("64x64 image://piirit/ink?file=")
+                && icon.contains("/qml/art/video-call.svg&ink=%23ffffff&"),
+            "{name} is not the outlined video call icon, white: {icon}"
+        );
+    }
     for other in ["callWho", "ownPicture"] {
         assert_eq!(ask("clearOf", &[word(other)]), "clear", "{other}");
     }

@@ -1,13 +1,14 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Icons.js" as Icons
 
 // Silica Button, icon and word drawn here: Silica centres the icon's box, whose empty left
 // edge pushes what shows right. Small icon; icon and word centred on what shows.
 Button {
     id: button
 
-    /// Theme icon, such as "image://theme/icon-m-call".
-    property string iconSource
+    /// Theme icon name or own drawing (see Icons.js).
+    property string iconName
     property string label
     /// Glyph's empty left edge less word's trailing edge, halved: measured on the phone.
     property real inkShift: 0
@@ -23,7 +24,8 @@ Button {
             objectName: "callButtonIcon"
             anchors.verticalCenter: parent.verticalCenter
             sourceSize: Qt.size(Theme.iconSizeSmallPlus, Theme.iconSizeSmallPlus)
-            source: button.iconSource + (button.highlighted ? "?" + Theme.highlightColor : "")
+            source: Icons.source(button.iconName, button.highlighted ? Theme.highlightColor
+                                                                     : Theme.primaryColor)
         }
         Label {
             objectName: "callButtonLabel"

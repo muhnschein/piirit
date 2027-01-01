@@ -141,6 +141,9 @@ const PROBE_QML: &str = r"
         }
         // Which pills are up, as `mic|camera`.
         function notes() { return shown('micNote') + '|' + shown('cameraNote') }
+        function noteIcon(name) {
+            return '' + findIn(findIn(loader.item, name), 'callNoteIcon').source
+        }
         function noteText(name) {
             return '' + findIn(findIn(loader.item, name), 'callNoteText').text
         }
@@ -526,6 +529,14 @@ fn the_cover_shows_the_call_while_one_is_up() {
             "camera-note-text",
             call!("noteText", QString::from("cameraNote"))
         );
+        record!(
+            "note-icons",
+            format!(
+                "{} {}",
+                call!("noteIcon", QString::from("micNote")),
+                call!("noteIcon", QString::from("cameraNote"))
+            )
+        );
         record!("both", call!("setMuted", QString::from("true")));
         record!("both-notes", call!("notes"));
         record!("both-drawn", call!("drawn"));
@@ -859,6 +870,12 @@ fn the_cover_shows_the_call_while_one_is_up() {
         "the camera being paused is not said. {context}"
     );
     assert_eq!(value("camera-note-text"), "Camera paused", "{context}");
+    let icons = value("note-icons");
+    assert!(
+        icons.starts_with("image://theme/icon-m-mic-mute?#")
+            && icons.contains("/qml/art/video-call.svg&ink=%23"),
+        "the notes' icons are not microphone and outlined camera. {context}"
+    );
     assert_eq!(
         value("both-notes"),
         "true|true",
