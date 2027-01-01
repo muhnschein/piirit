@@ -1,6 +1,7 @@
 //! "Delete chat" on the contact or group page, swiped back during the countdown: page is off the
 //! stack when core answers, the chat below closes all the same. So does a chat under a page of
-//! people (message info), where the contact page was opened from; another chat stays open.
+//! people (who reacted, message info), where the contact page was opened from; another chat stays
+//! open.
 
 #![allow(clippy::expect_used)]
 

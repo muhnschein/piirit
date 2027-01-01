@@ -216,7 +216,7 @@ fn delegates_bind_only_roles_their_models_have() {
     }
 
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let cases: [(&str, Vec<String>); 17] = [
+    let cases: [(&str, Vec<String>); 18] = [
         (
             "qml/components/ConversationList.qml",
             names_of::<piirit_shim::MessageListItem>(),
@@ -268,6 +268,10 @@ fn delegates_bind_only_roles_their_models_have() {
         (
             "qml/pages/MessageInfoPage.qml",
             names_of::<piirit_shim::ReaderItem>(),
+        ),
+        (
+            "qml/pages/ReactionsPage.qml",
+            names_of::<piirit_shim::ReactorItem>(),
         ),
         (
             "qml/pages/AddMembersPage.qml",

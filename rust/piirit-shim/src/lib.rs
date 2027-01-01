@@ -48,6 +48,7 @@ mod pinned;
 mod prefetch;
 mod profile;
 mod qr;
+mod reactions;
 mod reasons;
 mod recorder;
 mod runtime;
@@ -102,6 +103,7 @@ debug_by_name!(
     LocationMap,
     MessageInfo,
     MessageListItem,
+    MessageReactions,
     MicWatch,
     MicWatcher,
     MuteState,
@@ -111,6 +113,7 @@ debug_by_name!(
     QrCode,
     QrScanner,
     ReaderItem,
+    ReactorItem,
     SearchItem,
     SearchResults,
     SecondDevice,
@@ -153,6 +156,7 @@ pub use crate::pinned::PinnedMessages;
 pub use crate::prefetch::ChatPrefetch;
 pub use crate::profile::Profile;
 pub use crate::qr::{QrCode, QrScanner};
+pub use crate::reactions::MessageReactions;
 pub use crate::recorder::VoiceRecorder;
 pub use crate::saver::FileSaver;
 pub use crate::search::SearchResults;
@@ -239,9 +243,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(notification_hints), Ok(message_info)) = (
+    let (Ok(notification_hints), Ok(message_info), Ok(reactions)) = (
         std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0"),
         std::ffi::CStr::from_bytes_with_nul(b"MessageInfo\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"MessageReactions\0"),
     ) else {
         return;
     };
@@ -279,10 +284,11 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
     qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
     qmetaobject::qml_register_type::<MessageInfo>(uri, 1, 0, message_info);
+    qmetaobject::qml_register_type::<MessageReactions>(uri, 1, 0, reactions);
 }
 pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
-    MessageListModel, ReaderItem, ReaderListModel, SearchItem, SearchListModel, TransportItem,
-    TransportListModel,
+    MessageListModel, ReactorItem, ReactorListModel, ReaderItem, ReaderListModel, SearchItem,
+    SearchListModel, TransportItem, TransportListModel,
 };

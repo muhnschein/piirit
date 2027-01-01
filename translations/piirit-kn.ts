@@ -2676,6 +2676,22 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n ಪ್ರತಿಕ್ರಿಯೆ</numerusform>
+            <numerusform>%n ಪ್ರತಿಕ್ರಿಯೆಗಳು</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>ಯಾರು ಪ್ರತಿಕ್ರಿಯಿಸಿದ್ದಾರೆ ಎಂಬುದನ್ನು ಚಾನಲ್‌ಗಳು ತೋರಿಸುವುದಿಲ್ಲ.</translation>
+    </message>
+</context>
+<context>
     <name>ReplyBar</name>
     <message>
         <source>Replying to %1</source>

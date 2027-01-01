@@ -10,7 +10,7 @@ function leave(stack, infoPage) {
     if (!top) {
         return
     }
-    // To the lowest: pages of no chat may lie between (who reacted).
+    // To the lowest: pages of no chat may lie between (who reacted, message info).
     var below = null
     for (var page = top; page; page = stack.previousPage(page)) {
         if (page === infoPage || page.chatId === infoPage.chatId) {
