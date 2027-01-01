@@ -55,9 +55,9 @@ QtObject {
         root._hold({ kind: "pop" })
     }
 
-    /// Pop down to `target`, no slide, once owner on top.
-    function popTo(target) {
-        root._hold({ kind: "popTo", target: target })
+    /// Pop down to `target`, once owner on top. No slide unless `sliding`.
+    function popTo(target, sliding) {
+        root._hold({ kind: "popTo", target: target, sliding: sliding === true })
     }
 
     function _hold(move) {
@@ -94,7 +94,8 @@ QtObject {
         if (move.kind === "pop") {
             root.stack.pop()
         } else if (move.kind === "popTo") {
-            root.stack.pop(move.target, PageStackAction.Immediate)
+            root.stack.pop(move.target, move.sliding ? PageStackAction.Animated
+                                                     : PageStackAction.Immediate)
         } else if (move.kind === "push") {
             root.stack.push(move.page, move.properties)
         } else if (move.kind === "replace") {
