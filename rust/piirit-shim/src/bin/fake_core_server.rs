@@ -2457,6 +2457,13 @@ async fn serve() {
                 | "set_stock_strings"
                 // Noted before journal.
                 | "stop_ongoing_process" => ok(&id, &Value::Null),
+                "stop_io" => {
+                    let account = account_id();
+                    let mut state = state.lock().await;
+                    state.realtime.retain(|(known, _)| *known != account);
+                    drop(state);
+                    ok(&id, &Value::Null)
+                }
                 "start_io_for_all_accounts" | "stop_io_for_all_accounts" => {
                     let mut state = state.lock().await;
                     state.io_stopped = method == "stop_io_for_all_accounts";

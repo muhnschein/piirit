@@ -199,9 +199,6 @@ pub struct WebxdcApp {
     pub stop: qt_method!(fn(&mut self)),
     /// Delete handed-over file once page saved it.
     pub discard: qt_method!(fn(&mut self, file_path: QString)),
-    /// Piirit long in background, or back: app's realtime channel rests. See
-    /// `webxdc_realtime::Channel::set_away`.
-    pub set_away: qt_method!(fn(&mut self, away: bool)),
     /// Host's storage cleared: drop it from the sweep list.
     pub forget: qt_method!(fn(&mut self, host: QString)),
     /// Apply core event touching this app.
@@ -401,13 +398,6 @@ impl WebxdcApp {
             // New update: wake app's waiting request. Name unchanged: no reload.
             "WebxdcStatusUpdate" => self.poke(),
             _ => {}
-        }
-    }
-
-    /// See field `set_away`.
-    pub fn set_away(&mut self, away: bool) {
-        if let Some(host) = &self.host {
-            host.set_away(away);
         }
     }
 

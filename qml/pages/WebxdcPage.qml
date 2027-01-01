@@ -108,31 +108,12 @@ Page {
         }
     }
 
-    // Live games: connections to other phones end a minute after Piirit leaves the screen (not at
-    // once: each return is told to chat by a hidden message), come back with it.
-    property bool inFront: Qt.application.state === Qt.ApplicationActive
-    onInFrontChanged: {
-        if (page.inFront) {
-            page.away = false
-        }
-    }
-    property bool away: false
-    onAwayChanged: app.set_away(page.away)
-    Timer {
-        objectName: "awayWait"
-        interval: 60000
-        running: !page.inFront
-        onTriggered: page.away = true
-    }
-
     WebxdcApp {
         id: app
         objectName: "app"
         account_id: page.accountId
         message_id: page.messageId
         onError: page.errorMessage = message
-        // Served from now: may have taken longer than reader stayed.
-        onUrl_changed: app.set_away(page.away)
         // Message deleted (any device): nothing to run.
         onGone: navigation.pop()
         // Handed-over file kept, not sent to a chat (see `offer`).

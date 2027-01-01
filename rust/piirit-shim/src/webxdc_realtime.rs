@@ -7,14 +7,14 @@
 //! App picks neither peers nor relay: core does, members of the message's chat only. Peers learn
 //! this phone's internet address, as in other clients: none before reader accepted the chat.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
-use deltachat_jsonrpc::{log_line, CoreEvent, RpcClient};
+use deltachat_jsonrpc::{log_line, CoreEvent, RpcClient, RpcError};
 use tokio::runtime::Handle;
-use tokio::sync::{Notify, OwnedMutexGuard};
+use tokio::sync::{Notify, OwnedMutexGuard, RwLock};
 
 use crate::json;
 use crate::runtime::Working;
@@ -87,8 +87,6 @@ pub(crate) struct Channel {
     inbox: Mutex<Inbox>,
     /// Woken on data, join, leave, close.
     changed: Notify,
-    /// Piirit long in background: core out, app none the wiser.
-    away: AtomicBool,
     /// App closed.
     closed: AtomicBool,
 }
@@ -130,7 +128,6 @@ impl Channel {
             core,
             inbox: Mutex::default(),
             changed: Notify::new(),
-            away: AtomicBool::new(false),
             closed: AtomicBool::new(false),
         });
         open.push(Arc::downgrade(&channel));
@@ -205,16 +202,15 @@ impl Channel {
 
     /// This page would have core in.
     fn wanted(&self) -> bool {
-        self.accepted
-            && self.joined.load(Ordering::SeqCst)
-            && !self.away.load(Ordering::SeqCst)
-            && !self.closed.load(Ordering::SeqCst)
+        self.accepted && self.joined.load(Ordering::SeqCst) && !self.closed.load(Ordering::SeqCst)
     }
 
-    /// Core in or out, as app's pages, chat and network have it now. `anew`: told to join though
-    /// in.
+    /// Core in or out, as app's pages, chat, network and screen have it now. `anew`: told to join
+    /// though in.
     async fn settle(&self, core: &mut bool, anew: bool) {
+        let io = IO.read().await;
         let wanted = !PAUSED.load(Ordering::SeqCst)
+            && !AWAY.load(Ordering::SeqCst)
             && channels()
                 .iter()
                 .any(|page| page.is_of(self.account_id, self.message_id) && page.wanted());
@@ -225,7 +221,8 @@ impl Channel {
         *core = wanted;
         let app = (self.account_id, self.message_id);
         let (method, done) = if wanted {
-            // Untimed: core stays busy with it past any timeout, and `settle_all` must know.
+            live().insert(self.account_id);
+            // Untimed: core stays busy with it past any timeout, and IO stop must wait.
             let method = "send_webxdc_realtime_advertisement";
             let call = self.rpc.call_untimed::<_, serde_json::Value>(method, app);
             (method, call.await)
@@ -233,6 +230,7 @@ impl Channel {
             let method = "leave_webxdc_realtime";
             (method, self.rpc.call(method, app).await)
         };
+        drop(io);
         if let Err(err) = done {
             log_line!("piirit: webxdc: {method}: {err}");
         }
@@ -245,28 +243,16 @@ impl Channel {
         drop(core);
     }
 
-    /// [`Self::settle_now`] from Qt thread.
-    fn settle_later(self: &Arc<Self>) {
+    /// App closed: waiting ask answers, core leaves.
+    pub(crate) fn close(self: &Arc<Self>) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.changed.notify_waiters();
         let this = Arc::clone(self);
         let working = Working::new();
         self.runtime.spawn(async move {
             this.settle_now().await;
             drop(working);
         });
-    }
-
-    /// Piirit in background for good while, or back: core leaves, joins again.
-    pub(crate) fn set_away(self: &Arc<Self>, away: bool) {
-        if self.away.swap(away, Ordering::SeqCst) != away {
-            self.settle_later();
-        }
-    }
-
-    /// App closed: waiting ask answers, core leaves.
-    pub(crate) fn close(self: &Arc<Self>) {
-        self.closed.store(true, Ordering::SeqCst);
-        self.changed.notify_waiters();
-        self.settle_later();
     }
 
     /// What arrived since last ask, or wait for some. Empty after [`DATA_WAIT`], or once stay it
@@ -322,19 +308,70 @@ fn channels() -> Vec<Arc<Channel>> {
 /// IO stopped for no network, see [`set_paused`].
 static PAUSED: AtomicBool = AtomicBool::new(false);
 
-/// All accounts' IO is to stop, or to start. Core's stop drops its channels with no word, and
-/// waits for a running advertisement with every other call behind it. So: pause,
-/// [`settle_all`], stop; or unpause, start, `settle_all`.
+/// Piirit off screen for good while, see [`set_away`].
+static AWAY: AtomicBool = AtomicBool::new(false);
+
+/// Accounts core keeps live endpoint open for: left channels or not, it talks to relay every few
+/// seconds till account's IO stops.
+static LIVE: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+fn live() -> MutexGuard<'static, BTreeSet<u32>> {
+    LIVE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Join and leave read, IO stop writes: core's stop waits for a running advertisement, for all
+/// accounts with every other call behind it.
+static IO: RwLock<()> = RwLock::const_new(());
+
+/// All accounts' IO is to stop ([`stop_io`]), or started again ([`settle_all`] after).
 pub(crate) fn set_paused(paused: bool) {
     PAUSED.store(paused, Ordering::SeqCst);
 }
 
-/// Each running app's channel left or joined, as [`set_paused`] last said; what that is once done.
-pub(crate) async fn settle_all() -> bool {
+/// Piirit off screen for good while ([`rest`]), or back ([`settle_all`]).
+pub(crate) fn set_away(away: bool) {
+    AWAY.store(away, Ordering::SeqCst);
+}
+
+/// Each running app's channel left or joined, as [`set_paused`] and [`set_away`] last said.
+pub(crate) async fn settle_all() {
     for channel in channels() {
         channel.settle_now().await;
     }
-    PAUSED.load(Ordering::SeqCst)
+}
+
+/// All accounts' IO stops, channels left before: core drops them with no word. Not if
+/// [`set_paused`] was taken back meanwhile.
+pub(crate) async fn stop_io(rpc: &RpcClient) -> Result<(), RpcError> {
+    settle_all().await;
+    let io = IO.write().await;
+    if !PAUSED.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    live().clear();
+    let stopped = rpc.call_unit::<()>("stop_io_for_all_accounts").await;
+    drop(io);
+    stopped
+}
+
+/// Channels left and live endpoints closed: IO of their accounts stops, starts at once (messages
+/// go on arriving). Not if Piirit is back meanwhile, or IO is to stay stopped.
+pub(crate) async fn rest(rpc: &RpcClient) {
+    settle_all().await;
+    let io = IO.write().await;
+    if !AWAY.load(Ordering::SeqCst) || PAUSED.load(Ordering::SeqCst) {
+        return;
+    }
+    let accounts = std::mem::take(&mut *live());
+    for account_id in accounts {
+        // Start whatever stop said: account without IO gets no message.
+        for method in ["stop_io", "start_io"] {
+            if let Err(err) = rpc.call::<_, ()>(method, (account_id,)).await {
+                log_line!("piirit: webxdc: {method}: {err}");
+            }
+        }
+    }
+    drop(io);
 }
 
 /// Core event to the app it is for, if realtime data; any other event untouched.

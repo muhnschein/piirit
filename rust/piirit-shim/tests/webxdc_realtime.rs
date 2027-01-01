@@ -24,7 +24,7 @@ const PROBE_QML: &str = r"
         WebxdcApp { id: stranger; account_id: 1; message_id: 10 }
         function open() { known.start(); stranger.start() }
         function url(which) { return which === 'known' ? known.url : stranger.url }
-        function away(yes) { known.set_away(yes) }
+        function away(yes) { core.set_live_away(yes) }
         function start() { known.start() }
         function online(yes) {
             if (yes) { core.start_all_account_io() } else { core.stop_all_account_io() }
@@ -43,7 +43,7 @@ fn answered(poll: &mpsc::Receiver<String>) -> String {
 fn channel_calls(calls: &[(String, Value)]) -> Vec<(String, Value)> {
     calls
         .iter()
-        .filter(|(method, _)| method.contains("realtime"))
+        .filter(|(method, _)| method.contains("realtime") || method.ends_with("_io"))
         .map(|(method, params)| {
             let size = params.get(2).and_then(Value::as_array).map(Vec::len);
             match size {
@@ -144,7 +144,7 @@ fn an_app_joins_hears_the_others_and_leaves_and_a_strangers_app_reaches_nobody()
         qml.record("send-left", app.post("send", &[9]));
         qml.record("rejoin", app.post("join", &[]));
     });
-    // Piirit long in background: core out, app not told. Back: in again.
+    // Piirit long in background: core out, its endpoint closed, app not told. Back: in again.
     probe.after(0, |qml| {
         call!(qml, "away", true);
     });
@@ -211,6 +211,8 @@ fn an_app_joins_hears_the_others_and_leaves_and_a_strangers_app_reaches_nobody()
             told("leave_webxdc_realtime", json!([1, 1])),
             told("send_webxdc_realtime_advertisement", json!([1, 1])),
             told("leave_webxdc_realtime", json!([1, 1])),
+            told("stop_io", json!([1])),
+            told("start_io", json!([1])),
             told("send_webxdc_realtime_advertisement", json!([1, 1])),
             told("send_webxdc_realtime_data", json!([1, 1, [4, 5]])),
             told("send_webxdc_realtime_advertisement", json!([1, 1])),
@@ -232,6 +234,8 @@ fn told_core(journal: &std::path::Path) -> String {
             "send_webxdc_realtime_data" => Some("send"),
             "stop_io_for_all_accounts" => Some("stop"),
             "start_io_for_all_accounts" => Some("start"),
+            "stop_io" => Some("rest"),
+            "start_io" => Some("wake"),
             _ => None,
         })
         .collect::<Vec<_>>()
@@ -243,12 +247,14 @@ fn told_core(journal: &std::path::Path) -> String {
 fn a_game_is_back_in_after_a_closed_page_and_a_lost_network() {
     let probe = Probe::new("webxdc-realtime-back");
     let hold = probe.temp().join("hold");
+    let fail = probe.temp().join("fail");
     let journal = probe.journal().to_owned();
     let caches = (probe.temp().join("cache"), probe.temp().join("data"));
     let mut probe = probe
         .env("XDG_CACHE_HOME", caches.0)
         .env("XDG_DATA_HOME", caches.1)
         .env("PIIRIT_FAKE_HOLD", &hold)
+        .env("PIIRIT_FAKE_FAIL_ONCE", &fail)
         .core()
         .start();
     let app = Rc::new(RefCell::new(App::default()));
@@ -268,8 +274,9 @@ fn a_game_is_back_in_after_a_closed_page_and_a_lost_network() {
             false
         });
     };
+    let file = hold.clone();
     let let_go = |probe: &mut Probe| {
-        let hold = hold.clone();
+        let hold = file.clone();
         probe.after_busy(1, move |_| {
             std::fs::remove_file(&hold).expect("let core go");
         });
@@ -355,6 +362,87 @@ fn a_game_is_back_in_after_a_closed_page_and_a_lost_network() {
         &mut probe,
         "join leave join send join leave stop start join send join start",
     );
+
+    // Long in background while core joins: account's IO restarts after that, once; back while it
+    // does, core joins after.
+    joined(
+        &mut probe,
+        "join leave join send join leave stop start join send join start send join",
+    );
+    probe.after_busy(0, |qml| {
+        call!(qml, "away", true);
+    });
+    let_go(&mut probe);
+    probe.after(0, |qml| {
+        call!(qml, "away", true);
+    });
+    probe.after(0, |qml| {
+        call!(qml, "away", false);
+    });
+    let stop = hold.clone();
+    probe.after(0, move |qml| {
+        std::fs::write(&stop, "stop_io").expect("hold core");
+        call!(qml, "away", true);
+    });
+    let resting = journal.clone();
+    probe.until(1, 30, move |_, last| {
+        last || told_core(&resting).ends_with("rest wake join leave rest")
+    });
+    probe.after_busy(0, |qml| {
+        call!(qml, "away", false);
+    });
+    let_go(&mut probe);
+    check(
+        &mut probe,
+        "join leave join send join leave stop start join send join start send join \
+         leave rest wake join leave rest wake join",
+    );
+
+    // Back before core was done: nothing restarts. Nor in background with network gone as well.
+    joined(
+        &mut probe,
+        "join leave join send join leave stop start join send join start send join \
+         leave rest wake join leave rest wake join send join",
+    );
+    probe.after_busy(0, |qml| {
+        call!(qml, "away", true);
+        call!(qml, "away", false);
+    });
+    let_go(&mut probe);
+    joined(
+        &mut probe,
+        "join leave join send join leave stop start join send join start send join \
+         leave rest wake join leave rest wake join send join join",
+    );
+    probe.after_busy(0, |qml| {
+        call!(qml, "away", true);
+        call!(qml, "online", false);
+    });
+    let_go(&mut probe);
+    for (method, yes) in [("online", true), ("away", true), ("away", false)] {
+        probe.after(0, move |qml| {
+            call!(qml, method, yes);
+        });
+    }
+    check(
+        &mut probe,
+        "join leave join send join leave stop start join send join start send join \
+         leave rest wake join leave rest wake join send join join leave stop start join",
+    );
+
+    // App closed: endpoint is still open, closes all the same. Stop fails: IO starts even so.
+    probe.after(0, |qml| {
+        call!(qml, "stop");
+    });
+    probe.after(0, move |qml| {
+        std::fs::write(&fail, "stop_io").expect("make core refuse");
+        call!(qml, "away", true);
+    });
+    let end = journal.clone();
+    probe.after(0, move |qml| {
+        let told = told_core(&end);
+        qml.record("end", told.rsplit("join ").next().unwrap_or_default());
+    });
     probe.run();
 
     for (label, value) in probe.steps() {
@@ -362,9 +450,11 @@ fn a_game_is_back_in_after_a_closed_page_and_a_lost_network() {
             assert_eq!(value, "200 OK [[2,1]]", "{label}");
         } else if label.ends_with("-offline") {
             assert_eq!(value, "204 No Content", "{label}");
+        } else if label == "end" {
+            assert_eq!(value, "send leave rest wake");
         } else {
             assert_eq!(value, label);
         }
     }
-    assert_eq!(probe.steps().len(), 11, "{:?}", probe.steps());
+    assert_eq!(probe.steps().len(), 19, "{:?}", probe.steps());
 }

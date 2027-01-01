@@ -537,6 +537,10 @@ pub struct DeltaChatCore {
     /// Stop-IO result, for tests.
     pub io_stopped: qt_signal!(success: bool, error: QString),
 
+    /// Piirit off screen for good while, or back: web apps' live channels rest, join again; see
+    /// `webxdc_realtime::rest`.
+    pub set_live_away: qt_method!(fn(&mut self, away: bool)),
+
     /// Core `maybe_network` hint: wi-fi/mobile switch kills connection silently, noticed only at
     /// IDLE timeout (5 min); this reconnects now.
     pub maybe_network: qt_method!(fn(&mut self)),
@@ -1525,16 +1529,23 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
-            // Started again while channels settled: no stop any more.
-            if !crate::webxdc_realtime::settle_all().await {
-                done(Ok(()));
-                return;
+            let stopped = crate::webxdc_realtime::stop_io(&rpc).await;
+            done(stopped.map_err(|err| err.to_string()));
+        });
+    }
+
+    /// See field `set_live_away`.
+    pub fn set_live_away(&mut self, away: bool) {
+        crate::webxdc_realtime::set_away(away);
+        let Some((rpc, runtime)) = self.connection() else {
+            return;
+        };
+        runtime.spawn(async move {
+            if away {
+                crate::webxdc_realtime::rest(&rpc).await;
+            } else {
+                crate::webxdc_realtime::settle_all().await;
             }
-            done(
-                rpc.call_unit::<()>("stop_io_for_all_accounts")
-                    .await
-                    .map_err(|err| err.to_string()),
-            );
         });
     }
 

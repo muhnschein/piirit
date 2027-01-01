@@ -157,11 +157,6 @@ impl Host {
     pub(crate) fn poke(&self) {
         self.changed.notify_waiters();
     }
-
-    /// See [`Channel::set_away`].
-    pub(crate) fn set_away(&self, away: bool) {
-        self.realtime.set_away(away);
-    }
 }
 
 impl Drop for Host {
