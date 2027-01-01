@@ -180,6 +180,32 @@ const PROBE_QML: &str = r"
         function cameraOff() { return center.item.cameraOff + ' ' + center.item.cameraFree }
         function cameraOn() { center.item.call.set_camera(true); return cameraOff() }
         function cameraMoves() { item('cameraMoves').triggered(); return cameraOff() }
+        // What mce was asked since: sensor held off (+), let go (-).
+        function guarded() {
+            var said = item('handGuardMce').called
+            item('handGuardMce').called = ''
+            var named = { type: 's', value: 'piirit-call' }
+            var now = { type: 'i', value: 0 }
+            var begin = 'notification_begin_req '
+                    + JSON.stringify([named, { type: 'i', value: 30000 }, now])
+            var end = 'notification_end_req ' + JSON.stringify([named, now])
+            return said.split('\n').slice(0, -1).map(function (line) {
+                return line === begin ? '+' : line === end ? '-' : line
+            }).join('') + (item('handGuardRenews').running ? ' held' : '')
+        }
+        function loudly(on) {
+            item('callAudio').chosen = true
+            item('callAudio').speaker = on
+            return guarded()
+        }
+        function theirPicture(on) { center.item.call.remote_video = on; return guarded() }
+        function ownCamera(on) { center.item.call.set_camera(on); return guarded() }
+        function inFront(on) { center.item.away = !on; return guarded() }
+        function renew() { item('handGuardRenews').triggered(); return guarded() }
+        function display(status) {
+            item('handGuardSignals').display_status_ind(status)
+            return guarded()
+        }
         function taken(on) { center.item.cameraTaken = on; return cameraOff() }
         // Time given; whether loudspeaker makes way; camera free.
         function makesWay() {
@@ -428,6 +454,72 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("placed-free", "true true"),
             ("placed-gone", "true true"),
             ("no-call", "true true"),
+        ],
+    );
+}
+
+/// mce switches display off by its sensor in a call on earpiece: right at the ear, not with
+/// reader's hand near the small picture.
+#[test]
+fn a_hand_near_the_small_picture_leaves_the_display_on() {
+    let mut probe = in_call("call-hand");
+    probe.after(0, |qml| {
+        qml.record("earpiece", call!(qml, "loudly", false));
+        qml.record("call-page", call!(qml, "theirPicture", true));
+        call!(qml, "swipe");
+        ask(qml, "chat", "guarded");
+        ask(qml, "renewed", "renew");
+        qml.record("loud", call!(qml, "loudly", true));
+        qml.record("quiet", call!(qml, "loudly", false));
+        // App in background, display on: phone may go to the ear.
+        qml.record("home", call!(qml, "inFront", false));
+        ask(qml, "home-later", "renew");
+        qml.record("home-over", call!(qml, "inFront", true));
+        // Display switched off: let go now, mce would light it.
+        call!(qml, "inFront", false);
+        qml.record("dark", call!(qml, "display", "off"));
+        ask(qml, "dark-later", "renew");
+        qml.record("dark-no-picture", call!(qml, "theirPicture", false));
+        qml.record("lit", call!(qml, "display", "on"));
+        qml.record("no-picture", call!(qml, "inFront", true));
+        qml.record("own-camera", call!(qml, "ownCamera", true));
+        // Camera let go for background, or for another page: no gap.
+        call!(qml, "inFront", false);
+        qml.record("own-back", call!(qml, "inFront", true));
+        call!(qml, "tap", "pictureTap");
+    });
+    probe.after(1, |qml| {
+        ask(qml, "back", "where");
+        ask(qml, "back-page", "guarded");
+        call!(qml, "swipe");
+        call!(qml, "inFront", false);
+        call!(qml, "display", "off");
+        call!(qml, "ownCamera", false);
+        call!(qml, "endThere");
+        ask(qml, "over", "guarded");
+    });
+    check(
+        &mut probe,
+        &[
+            ("earpiece", ""),
+            ("call-page", ""),
+            ("chat", "+ held"),
+            ("renewed", "+ held"),
+            ("loud", "-"),
+            ("quiet", "+ held"),
+            ("home", " held"),
+            ("home-later", "-"),
+            ("home-over", "+ held"),
+            ("dark", " held"),
+            ("dark-later", "+ held"),
+            ("dark-no-picture", "+ held"),
+            ("lit", " held"),
+            ("no-picture", "-"),
+            ("own-camera", "+ held"),
+            ("own-back", "+ held"),
+            ("back", "starting call page"),
+            ("back-page", "-"),
+            ("over", "-"),
         ],
     );
 }

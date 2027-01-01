@@ -545,6 +545,15 @@ Item {
         preventBlanking: call.state === "ringing" || (center.watching && !center.away)
     }
 
+    // Picture over another page, sound on earpiece: hand that moves it is no ear.
+    HandGuard {
+        objectName: "handGuard"
+        inCall: center.inCall
+        wanted: center.inCall && !center.pageUp && !callAudio.speaker
+                && (call.camera || call.remote_video)
+        away: center.away
+    }
+
     // Notification taps. Own path under chat notifications' name (NotifierTaps.qml):
     // neither drops other's calls.
     DBusAdaptor {
