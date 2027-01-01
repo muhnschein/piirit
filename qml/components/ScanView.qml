@@ -426,11 +426,11 @@ Item {
         }
     }
 
-    // Read; host acting on it.
+    // Read, host acting on it; or call letting camera go.
     BusyIndicator {
         objectName: "acting"
         anchors.centerIn: parent
-        running: root.done
+        running: root.done || (root.active && !root.cameraFree)
         size: BusyIndicatorSize.Large
     }
 

@@ -867,7 +867,8 @@ Page {
     BusyIndicator {
         objectName: "writing"
         anchors.centerIn: frame
-        running: page.done || page.stopping || page.taking
+        // Also while call lets camera go: seconds.
+        running: page.done || page.stopping || page.taking || (page.shown && !page.cameraFree)
         size: BusyIndicatorSize.Large
     }
 

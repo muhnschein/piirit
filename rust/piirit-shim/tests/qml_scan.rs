@@ -282,6 +282,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("camera-active", get!("camera", "running"));
         record!("camera-in-call", call!("free", false));
         record!("grabbing-in-call", get!("grabber", "running"));
+        record!("waiting-in-call", get!("acting", "running"));
         record!("camera-after-call", call!("free", true));
         record!("grabbing-active", get!("grabber", "running"));
         // Continuous focus, left running: camera not told to search.
@@ -686,7 +687,7 @@ fn assert_waits_for_call(steps: &[(&str, String)]) {
         .collect();
     assert_eq!(
         in_call,
-        ["false", "false", "true"],
+        ["false", "false", "true", "true"],
         "the scanner takes the camera from a call that has not let go yet. steps: {steps:?}"
     );
 }
