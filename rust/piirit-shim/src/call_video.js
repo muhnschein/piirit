@@ -34,6 +34,8 @@ var piiritVideo = (function () {
     /* Max send per encoding. */
     var MAX_BITRATE = 700000;
     var MAX_FRAMERATE = 24;
+    /* Stand-in's size: small, but one phone decoders take. */
+    var BLANK = { width: 160, height: 120 };
     /* Page camera switch label. */
     var START_LABEL = "Start camera";
     var STOP_LABEL = "Stop camera";
@@ -91,6 +93,10 @@ var piiritVideo = (function () {
     var stream = null;
     /* Blank stand-in track. */
     var blank = null;
+    /* Its copy, on senders. */
+    var still = null;
+    /* Blank one goes out although camera is open. */
+    var quiet = false;
     /* Camera track while open; camera on its way. */
     var camera = null;
     var opening = false;
@@ -212,17 +218,31 @@ var piiritVideo = (function () {
         if (!canvas.captureStream) {
             return null;
         }
-        canvas.width = 2;
-        canvas.height = 2;
+        canvas.width = BLANK.width;
+        canvas.height = BLANK.height;
         var context = canvas.getContext("2d");
         if (context) {
-            context.fillRect(0, 0, 2, 2);
+            context.fillRect(0, 0, BLANK.width, BLANK.height);
         }
         blank = canvas.captureStream(0).getVideoTracks()[0] || null;
         if (blank) {
             blank.enabled = false;
         }
         return blank;
+    }
+
+    /*
+     * What senders send for `track`: for blank one a copy that is on. Engine's own black frames
+     * for a track that is off carry wrong times (Gecko 115): other end, holding voice back to
+     * keep step with picture, plays it up to 1 s late. Page switches its own track off.
+     */
+    function sent(track) {
+        if (!track || (track !== blank && !quiet) || !blank?.clone) {
+            return track;
+        }
+        still = blank.clone();
+        still.enabled = true;
+        return still;
     }
 
     /* Camera name says it faces `which`. */
@@ -340,9 +360,9 @@ var piiritVideo = (function () {
         });
     }
 
-    /* Divisor of picture's size. Blank stand-in is 2x2: left whole. */
+    /* Divisor of picture's size. Blank stand-in is small: left whole. */
     function scale() {
-        return stream?.getVideoTracks()[0] === blank ? 1 : piiritWeak.SCALES[level] || 1;
+        return quiet || stream?.getVideoTracks()[0] === blank ? 1 : piiritWeak.SCALES[level] || 1;
     }
 
     /* Hold sender to caps; nothing before negotiation, refusal keeps engine value: no fail. */
@@ -505,6 +525,16 @@ var piiritVideo = (function () {
         return null;
     }
 
+    function put(sender, track) {
+        var old = sender.track === still ? still : null;
+        var done = sender.replaceTrack(sent(track));
+        if (done?.then) {
+            done.then(function () {
+                old?.stop();
+            }).catch(noop);
+        }
+    }
+
     /* Set `track` on page stream and every video sender. */
     function use(track) {
         for (var old of stream.getVideoTracks()) {
@@ -515,10 +545,7 @@ var piiritVideo = (function () {
         }
         connections.forEach(function (connection) {
             videoSenders(connection).forEach(function (sender) {
-                var done = sender.replaceTrack(track);
-                if (done?.catch) {
-                    done.catch(noop);
-                }
+                put(sender, track);
                 cap(sender);
             });
         });
@@ -939,6 +966,18 @@ var piiritVideo = (function () {
         }
     }
 
+    /* Black picture goes out while camera stays open, or camera's again. */
+    function holdBack(yes) {
+        quiet = yes;
+        placeholder();
+        connections.forEach(function (connection) {
+            videoSenders(connection).forEach(function (sender) {
+                put(sender, stream?.getVideoTracks()[0] || null);
+                cap(sender);
+            });
+        });
+    }
+
     /* Send picture of size `to`, or none. */
     function resize(to) {
         level = to;
@@ -1054,6 +1093,98 @@ var piiritVideo = (function () {
         };
     }
 
+    /* Of all clients only Piirit has Gecko; its SDP says so. */
+    function gecko(connection) {
+        return /^o=mozilla/m.test(connection.remoteDescription?.sdp);
+    }
+
+    /* Tells app by each look whether link lives. Engine may say "disconnected" on worst links, or
+     * stay at "checking" after an outage, and never say "connected". */
+    function pulses() {
+        /* While engine has no link: looks without sign of life, and without any sound of theirs. */
+        var unheard = 0;
+        var gone = 0;
+        /* They have sent a report. */
+        var heard = false;
+        /* `unsure`: app was told of no link before look; `down`: engine has none. */
+        return function (seen, unsure, down) {
+            var news = seen.sound || seen.picture;
+            heard = heard || Boolean(news);
+            /* Report: sound goes both ways. Where none ever came (microphone refused), their
+             * sound must do. */
+            var alive = heard ? news : seen.came;
+            if (unsure && based && alive) {
+                doubtful = false;
+                dropped = false;
+                send("/state", "connected");
+            }
+            based = unsure;
+            unheard = down && !alive ? unheard + 1 : 0;
+            gone = unheard && !seen.came ? gone + 1 : 0;
+            if ((gone > SILENT || unheard > UNHEARD) && !dropped) {
+                dropped = true;
+                send("/state", "disconnected");
+            }
+        };
+    }
+
+    /* Tells by each look whether it falls in an outage: "on", "over" with first report after it
+     * ("back" if nothing came for long), or "" if link is to be judged. */
+    function outages(reader) {
+        /* Looks without report since link went down, or in which nothing of theirs came. */
+        var silent = 0;
+        /* Among those: how many in which nothing came, any with engine's link down. */
+        var empty = 0;
+        var broke = false;
+        var sounded = false;
+        /* Last report was good: one empty look is a gap then, else engine must say so too. */
+        var fine = false;
+        return function (seen, news, down) {
+            sounded = sounded || seen.came;
+            empty = (silent > 0 ? empty : 0) + (seen.came ? 0 : 1);
+            broke = down || (broke && silent > 0);
+            var enough = silent >= (fine && empty ? 1 : 2);
+            if (news && enough && (fine || broke)) {
+                silent = 0;
+                fine = false;
+                return empty >= piiritWeak.HOLE ? "back" : "over";
+            }
+            /* After an outage first sound back looks full too: it counts what was lost. */
+            if (news || (reader.full(seen) && !enough)) {
+                silent = 0;
+            } else if ((down || (sounded && !seen.came)) && !reader.full(seen)) {
+                silent += 1;
+                return "on";
+            }
+            fine = news ? !seen.sound?.harm && !seen.picture?.harm : fine;
+            return "";
+        };
+    }
+
+    /* What judge `found`. */
+    function obey(found, reader) {
+        if (found.own) {
+            note("long way: " + Math.round(found.own * 1000) + " ms there and back");
+            reader.accept(found.own);
+        }
+        if (found.quiet !== quiet) {
+            holdBack(found.quiet);
+        }
+        if (found.level !== level) {
+            /* Trip still long without picture: route's own, not our queue. */
+            reader.forget(found.level === piiritWeak.OFF ? Infinity : undefined);
+            resize(found.level);
+            report();
+        }
+        if (found.weak !== weak) {
+            weak = found.weak;
+            report();
+        }
+        if (found.sound) {
+            knock(found.sound);
+        }
+    }
+
     /* Look at lost sound every LOOK while `connection` is up, till it closes. `speak`: its
      * `sounder`. */
     function mind(connection, speak) {
@@ -1063,12 +1194,10 @@ var piiritVideo = (function () {
         var judge = piiritWeak.judge();
         var reader = piiritWeak.reader();
         var speaker = piiritWeak.speaker();
-        /* Looks without report since link went down. */
-        var silent = 0;
-        /* Looks without a sign of life while engine has no link. */
-        var gone = 0;
-        /* They have sent a report. */
-        var heard = false;
+        var outage = outages(reader);
+        var pulse = pulses();
+        /* Link is back after long silence; till judge hears of it. */
+        var back = false;
         function look() {
             var state = connection.iceConnectionState;
             if (state === "closed" || state === "failed") {
@@ -1082,51 +1211,27 @@ var piiritVideo = (function () {
                 var seen = reader.read(stats);
                 var news = seen.sound || seen.picture;
                 var down = doubtful || !up(connection);
-                heard = heard || Boolean(news);
-                /* Engine may say "disconnected" on worst links, or stay at "checking" after an
-                 * outage, and never say "connected". Report: sound goes both ways. Where none
-                 * ever came (microphone refused), their sound must do. */
-                var alive = heard ? news : seen.came;
-                if (unsure && based && alive) {
-                    doubtful = false;
-                    dropped = false;
-                    send("/state", "connected");
+                pulse(seen, unsure, down);
+                var gap = outage(seen, news, down);
+                back = back || gap === "back";
+                if (gap && gap !== "on") {
+                    /* What it lost says nothing of link now, and route may be another. Report
+                     * may come before engine calls link up. */
+                    if (quiet) {
+                        /* Nothing learnt: judge may not be asked for long. */
+                        holdBack(false);
+                    }
+                    reader.renew(level === piiritWeak.OFF ? Infinity : piiritWeak.TRIP);
                 }
-                based = unsure;
-                gone = down && !alive ? gone + 1 : 0;
-                if (gone > (seen.came ? UNHEARD : SILENT) && !dropped) {
-                    dropped = true;
-                    send("/state", "disconnected");
-                }
-                if (silent > 1 && news) {
-                    /* Outage over: what it lost says nothing of link now, and route may be
-                     * another. Report may come before engine calls link up. */
-                    silent = 0;
-                    reader.forget(level === piiritWeak.OFF ? Infinity : piiritWeak.TRIP);
+                if (gap) {
                     return;
                 }
-                if (news) {
-                    silent = 0;
-                } else if (down) {
-                    silent += 1;
-                    return;
-                }
+                seen.kin = gecko(connection);
+                seen.back = back;
+                back = false;
                 seen.wanted = wanted;
                 seen.resting = resting;
-                var found = judge(seen);
-                if (found.level !== level) {
-                    /* Trip still long without picture: route's own, not our queue. */
-                    reader.forget(found.level === piiritWeak.OFF ? Infinity : undefined);
-                    resize(found.level);
-                    report();
-                }
-                if (found.weak !== weak) {
-                    weak = found.weak;
-                    report();
-                }
-                if (found.sound) {
-                    knock(found.sound);
-                }
+                obey(judge(seen), reader);
             }).catch(function (err) {
                 note("weak connection: " + describe(err));
             });
@@ -1218,7 +1323,7 @@ var piiritVideo = (function () {
         var which = "other";
         if (track === camera) {
             which = "camera";
-        } else if (track === blank) {
+        } else if (track === blank || track === still) {
             which = "blank";
         }
         return which + " " + (track.enabled ? "on" : "off") + " " + track.readyState;
@@ -1322,6 +1427,19 @@ var piiritVideo = (function () {
                 mind(connection, speak);
                 sampleSoon();
             }
+        });
+        /* Times of a copy put on before packets flow (DTLS, after ICE) are wrong too. */
+        var flowing = false;
+        connection.addEventListener("connectionstatechange", function () {
+            if (connection.connectionState !== "connected" || flowing) {
+                return;
+            }
+            flowing = true;
+            videoSenders(connection).forEach(function (sender) {
+                if (sender.track && (sender.track === blank || sender.track === still)) {
+                    put(sender, blank);
+                }
+            });
         });
         connection.addEventListener("track", function (event) {
             if (event.streams?.[0]) {
