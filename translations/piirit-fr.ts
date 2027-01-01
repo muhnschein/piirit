@@ -1432,6 +1432,11 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
         <translation>La connexion n&apos;a pas pu être établie. Un autre réseau peut aider.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Vous ne pouvez pas écrire à ce contact, car la carte de contact ne contient pas de clé valide.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

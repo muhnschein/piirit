@@ -1438,6 +1438,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
         <translation>Не удалось установить соединение. Может помочь другая сеть.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Вы не можете написать этому контакту, потому что в карточке контакта нет действительного ключа.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

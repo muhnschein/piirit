@@ -5,6 +5,8 @@ use deltachat_jsonrpc::log_line;
 
 /// Scanned or pasted text leads to no chat.
 pub(crate) const NOT_AN_INVITE: &str = "not an invite";
+/// Contact card holds no key core can use: nobody to write to.
+pub(crate) const CARD_WITHOUT_KEY: &str = "card without key";
 /// Existing group took some of the picked people, or none.
 pub(crate) const PEOPLE_NOT_ADDED: &str = "people not added";
 /// File could not be written.
@@ -31,6 +33,7 @@ mod tests {
         let words = include_str!("../../../qml/js/Errors.js");
         for reason in [
             NOT_AN_INVITE,
+            CARD_WITHOUT_KEY,
             PEOPLE_NOT_ADDED,
             NOT_SAVED,
             STORAGE_FULL,

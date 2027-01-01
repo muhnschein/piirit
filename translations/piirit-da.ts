@@ -1432,6 +1432,11 @@ I andre grupper med blokerede kontakter vises deres beskeder stadig.</translatio
         <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
         <translation>Der kunne ikke oprettes forbindelse. Et andet netværk kan måske hjælpe.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Du kan ikke skrive til denne kontakt, fordi kontaktkortet ikke har en gyldig nøgle.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
