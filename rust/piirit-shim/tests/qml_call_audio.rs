@@ -27,6 +27,7 @@
 use qmetaobject::*;
 
 mod common;
+use common::probe::Probe;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -1045,5 +1046,98 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
     ];
     for (label, want, why) in expected {
         assert_eq!(value(label), want, "{label}: {why}. {context}");
+    }
+}
+
+/// Platform gives a page's camera nothing while call has video playback: loudspeaker waits for the
+/// page, by the same way round an open mic, and comes back after.
+#[test]
+fn the_loudspeaker_makes_way_for_a_page_with_a_camera() {
+    use common::probe::call;
+    common::register_dbus_enum();
+    let mut probe = Probe::new("call-audio-camera")
+        .core()
+        .stubs()
+        .start()
+        .load(PROBE_QML);
+    probe.after(0, |qml| {
+        let url = common::component_url("CallAudio.qml");
+        call!(qml, "load", QString::from(url.as_str()), "1234");
+        let set = |name: &str, on: bool| call!(qml, "set", name, on);
+        let moved = || {
+            set("micOpen", false);
+            let sent = call!(qml, "fire", "quieting");
+            call!(qml, "fire", "settling");
+            set("micOpen", true);
+            sent
+        };
+        set("micKnown", true);
+        set("video", true);
+        set("talking", true);
+        call!(qml, "fire", "settling");
+        set("micOpen", true);
+
+        qml.record("page", set("cameraAside", true));
+        qml.record("page-state", call!(qml, "state"));
+        qml.record("page-moved", moved());
+        qml.record("page-moved-state", call!(qml, "state"));
+        call!(qml, "choose", false);
+        set("cameraAside", false);
+        qml.record("gone-state", call!(qml, "state"));
+        qml.record("gone-moved", moved());
+        qml.record("gone-moved-state", call!(qml, "state"));
+
+        // Gone again before mic is back.
+        set("cameraAside", true);
+        set("micOpen", false);
+        call!(qml, "fire", "quieting");
+        call!(qml, "fire", "settling");
+        set("cameraAside", false);
+        set("micOpen", true);
+        qml.record("quick-state", call!(qml, "state"));
+        moved();
+        qml.record("quick-moved-state", call!(qml, "state"));
+
+        // Mic never shuts, or nobody can tell: sound stays, switch too.
+        set("cameraAside", true);
+        call!(qml, "fire", "stalled");
+        qml.record("stuck-state", call!(qml, "state"));
+        set("cameraAside", false);
+        set("micKnown", false);
+        set("cameraAside", true);
+        qml.record("blind-state", call!(qml, "state"));
+    });
+    probe.run();
+    let quiet = "1|ear|speaker|ready|open|mic|still|fixed";
+    let loud = "1|loud|speaker|ready|open|mic|still|switchable";
+    for (label, want) in [
+        ("page", String::new()),
+        (
+            "page-state",
+            "1|loud|speaker|ready|open|no-mic|switching|fixed".into(),
+        ),
+        ("page-moved", changed(1, 5, false)),
+        ("page-moved-state", quiet.into()),
+        (
+            "gone-state",
+            "1|ear|speaker|ready|open|no-mic|switching|fixed".into(),
+        ),
+        ("gone-moved", changed(1, 7, true)),
+        ("gone-moved-state", loud.into()),
+        (
+            "quick-state",
+            "1|ear|speaker|ready|open|no-mic|switching|fixed".into(),
+        ),
+        ("quick-moved-state", loud.into()),
+        (
+            "stuck-state",
+            "1|loud|speaker|ready|open|mic|still|fixed".into(),
+        ),
+        (
+            "blind-state",
+            "1|loud|speaker|ready|open|mic|still|fixed".into(),
+        ),
+    ] {
+        assert_eq!(probe.value(label), want, "{label}: {:?}", probe.steps());
     }
 }

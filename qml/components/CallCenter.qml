@@ -96,7 +96,9 @@ Item {
     property bool cameraLent: false
     /// Lent, and engine had its moment to close it.
     property bool cameraHanded: false
-    readonly property bool cameraFree: !center.inCall || !call.camera || center.cameraHanded
+    readonly property bool cameraFree: !center.inCall
+                                       || (!callAudio.switching
+                                           && (!call.camera || center.cameraHanded))
     onCameraTakenChanged: {
         center.cameraHanded = false
         if (center.cameraTaken) {
@@ -107,8 +109,9 @@ Item {
     Timer {
         id: cameraMoves
         objectName: "cameraMoves"
-        // Back: ScanView.qml unloads its own 1 s after.
-        interval: center.cameraTaken ? 500 : 1200
+        // Engine closes camera 1.1-1.3 s after (OnePlus 6); asked sooner, page's camera dies at
+        // first picture. Back: ScanView.qml unloads its own 1 s after.
+        interval: center.cameraTaken ? 2000 : 1200
         onTriggered: {
             center.cameraHanded = center.cameraTaken
             center.cameraLent = center.cameraTaken
@@ -504,6 +507,7 @@ Item {
         video: call.has_video
         watching: center.watching
         appId: call.audio_id()
+        cameraAside: center.cameraLent
         micKnown: micWatch.known
         micOpen: micWatch.open
         onMicWantedChanged: call.set_microphone(callAudio.micWanted)

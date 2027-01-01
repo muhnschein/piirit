@@ -167,6 +167,14 @@ const PROBE_QML: &str = r"
         function cameraOn() { center.item.call.set_camera(true); return cameraOff() }
         function cameraMoves() { item('cameraMoves').triggered(); return cameraOff() }
         function taken(on) { center.item.cameraTaken = on; return cameraOff() }
+        // Time given; whether loudspeaker makes way; camera free while sound moves, and after.
+        function makesWay() {
+            var audio = item('callAudio')
+            audio.switching = true
+            var moving = center.item.cameraFree
+            audio.switching = false
+            return [item('cameraMoves').interval, audio.cameraAside, moving, center.item.cameraFree].join(' ')
+        }
     }
 ";
 
@@ -348,8 +356,10 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         ask(qml, "camera-on", "cameraOn");
         qml.record("camera-page", call!(qml, "taken", true));
         ask(qml, "camera-let-go", "cameraMoves");
+        ask(qml, "camera-way", "makesWay");
         qml.record("camera-page-gone", call!(qml, "taken", false));
         ask(qml, "camera-back", "cameraMoves");
+        ask(qml, "camera-way-back", "makesWay");
         call!(qml, "endThere");
         ask(qml, "ended", "where");
         ask(qml, "ended-says", "lineSays");
@@ -374,8 +384,10 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("camera-on", "false false"),
             ("camera-page", "true false"),
             ("camera-let-go", "true true"),
+            ("camera-way", "2000 true false true"),
             ("camera-page-gone", "true false"),
             ("camera-back", "false false"),
+            ("camera-way-back", "1200 false false false"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
             ("forgotten", "none chat"),

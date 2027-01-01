@@ -59,6 +59,10 @@ Item {
     /// Sound meant for loudspeaker.
     property bool speaker: false
 
+    /// Page opens phone's camera: platform gives camera nothing while call has video playback
+    /// (sharing refused too), so loudspeaker waits till page is gone.
+    property bool cameraAside: false
+
     /// Reader switched this call: pictures stop deciding.
     property bool chosen: false
 
@@ -81,7 +85,7 @@ Item {
     property bool switching: false
 
     /// Switchable: sound on phone, under call's set, mic seen shut.
-    readonly property bool switchable: talking && !denied && !elsewhere && !switching
+    readonly property bool switchable: talking && !denied && !elsewhere && !switching && !cameraAside
                                        && (micKnown || !open)
 
     /// Held set number; 0 none.
@@ -247,13 +251,22 @@ Item {
     }
 
     onSpeakerChanged: audio.settle()
+    onCameraAsideChanged: audio.settle()
     onMicKnownChanged: audio.look()
     onMicOpenChanged: {
-        if (audio.micOpen && audio.switching && audio.open && audio.micWanted) {
+        if (audio.micOpen && audio.open && audio.micWanted) {
             audio.switching = false
             stalled.stop()
+            // Camera page came or went meanwhile.
+            audio.settle()
         }
         audio.look()
+    }
+
+    /// Sound goes to loudspeaker now. Not a binding: switch given up sets `speaker` within its
+    /// own change, and a binding would miss that.
+    function loud() {
+        return audio.speaker && !audio.cameraAside
     }
 
     /// Mic told to go: call over or sound moving.
@@ -298,7 +311,7 @@ Item {
     function settle() {
         if (audio.open) {
             if (audio.talking && audio.ready && audio.held !== 0
-                    && audio.heldLoud !== audio.speaker && !audio.switching) {
+                    && audio.heldLoud !== audio.loud() && !audio.switching) {
                 audio.startSwitch()
             }
             return
@@ -309,7 +322,7 @@ Item {
             if (!audio.denied && audio.appId.length > 0) {
                 audio.hold()
             }
-        } else if (audio.heldLoud !== audio.speaker) {
+        } else if (audio.heldLoud !== audio.loud()) {
             audio.change()
         }
         audio.ring()
@@ -335,7 +348,9 @@ Item {
     /// Page stops mic, then sound moves. No watcher: sound stays.
     function startSwitch() {
         if (!audio.micKnown) {
-            audio.speaker = audio.heldLoud
+            if (!audio.cameraAside) {
+                audio.speaker = audio.heldLoud
+            }
             return
         }
         audio.switching = true
@@ -354,7 +369,9 @@ Item {
             return
         }
         if (audio.open) {
-            audio.speaker = audio.heldLoud
+            if (!audio.cameraAside) {
+                audio.speaker = audio.heldLoud
+            }
             audio.micWanted = true
             audio.look()
         } else {
@@ -373,7 +390,7 @@ Item {
                    audio.record(audio.msgRegister, naming, "aliencall", audio.audioPlayback))
         audio.nameStreams(naming, "call")
         audio.held = id
-        audio.heldLoud = audio.speaker
+        audio.heldLoud = audio.loud()
         audio.send(id, "register",
                    audio.record(audio.msgRegister, id, "aliencall", audio.callResources()))
         audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
@@ -382,7 +399,7 @@ Item {
     /// Video playback added or dropped; acquire again.
     function change() {
         var id = audio.held
-        audio.heldLoud = audio.speaker
+        audio.heldLoud = audio.loud()
         audio.send(id, "update",
                    audio.record(audio.msgUpdate, id, "aliencall", audio.callResources()))
         audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
