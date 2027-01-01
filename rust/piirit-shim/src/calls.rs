@@ -633,7 +633,7 @@ impl Call {
 
     /// Who calls; and gone past [`RING_LIMIT`], should core not say.
     fn load_second(&self, came: Came) {
-        let Some((rpc, runtime)) = connection() else {
+        let Some((rpc, runtime)) = self.line() else {
             return;
         };
         let limit = self.ring_limit();
