@@ -94,13 +94,16 @@ Item {
     /// Page up that opens phone's camera (window binds it): one camera at a time.
     property bool cameraTaken: false
     property bool cameraLent: false
-    /// Lent, and engine had its moment to close it.
+    /// Lent, and engine and platform had their moment to let go.
     property bool cameraHanded: false
-    readonly property bool cameraFree: !center.inCall
-                                       || (!callAudio.switching
-                                           && (!call.camera || center.cameraHanded))
+    /// That moment; goes on if call ends.
+    property bool cameraDue: false
+    readonly property bool cameraHeld: center.inCall && (call.camera || callAudio.heldLoud)
+    readonly property bool cameraFree: center.cameraHanded
+                                       || !(center.cameraHeld || center.cameraDue)
     onCameraTakenChanged: {
         center.cameraHanded = false
+        center.cameraDue = center.cameraTaken && center.cameraHeld
         if (center.cameraTaken) {
             center.cameraLent = true
         }
@@ -181,7 +184,9 @@ Item {
         if (center.busy) {
             return false
         }
+        center.placing = true
         if (!call.place(accountId, chatId, video === true)) {
+            center.placing = false
             return false
         }
         center.show()
@@ -197,6 +202,9 @@ Item {
         call.pick_up(accountId, chatId, messageId)
     }
 
+    /// Call placed, its page on the way: no line meanwhile (CallStage.qml).
+    property bool placing: false
+
     /// Show call, page to front.
     function show() {
         if (!center.busy && call.state !== "ended") {
@@ -207,6 +215,8 @@ Item {
             center.pageOwed = true
         } else if (!center.pageUp) {
             pushLater.restart()
+        } else {
+            center.placing = false
         }
     }
 
@@ -349,6 +359,7 @@ Item {
         onTriggered: {
             if (center.stack === null || center.pageUp) {
                 pushLater.stop()
+                center.placing = false
                 return
             }
             if (center.stack.busy === true) {
@@ -357,6 +368,7 @@ Item {
             pushLater.stop()
             // Under other pages.
             if (center.page !== null) {
+                center.placing = false
                 center.stack.pop(center.page)
                 return
             }
@@ -367,6 +379,7 @@ Item {
             if (shown) {
                 center.page = shown
             }
+            center.placing = false
         }
     }
 

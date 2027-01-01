@@ -161,19 +161,29 @@ const PROBE_QML: &str = r"
                     + (item('callLineBar').visible ? ' line' : '')
                     + (view && center.item.busy && item('callView') !== view ? ' other view' : '')
         }
+        // Call placed: page is on its way, line stays away.
+        function place() {
+            var placed = center.item.place(1, 1, false)
+            return placed + ' ' + center.item.inCall + ' ' + stage.item.lineUp
+        }
+        function hangUp() { center.item.call.hang_up(); return cameraOff() }
+        // Loudspeaker alone holds camera back too.
+        function loud() {
+            item('callAudio').heldLoud = true
+            var said = cameraOff()
+            item('callAudio').heldLoud = false
+            return said
+        }
+        function lineUp() { return center.item.placing + ' ' + stage.item.lineUp }
         function lineSays() { return item('callLineStatus').text + item('callLineName').text }
         // Call's camera off; free for a page.
         function cameraOff() { return center.item.cameraOff + ' ' + center.item.cameraFree }
         function cameraOn() { center.item.call.set_camera(true); return cameraOff() }
         function cameraMoves() { item('cameraMoves').triggered(); return cameraOff() }
         function taken(on) { center.item.cameraTaken = on; return cameraOff() }
-        // Time given; whether loudspeaker makes way; camera free while sound moves, and after.
+        // Time given; whether loudspeaker makes way; camera free.
         function makesWay() {
-            var audio = item('callAudio')
-            audio.switching = true
-            var moving = center.item.cameraFree
-            audio.switching = false
-            return [item('cameraMoves').interval, audio.cameraAside, moving, center.item.cameraFree].join(' ')
+            return [item('cameraMoves').interval, item('callAudio').cameraAside, center.item.cameraFree].join(' ')
         }
     }
 ";
@@ -353,6 +363,7 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         call!(qml, "swipe");
         ask(qml, "missed-tap", "missedTap");
         ask(qml, "camera", "cameraOff");
+        ask(qml, "camera-loud", "loud");
         ask(qml, "camera-on", "cameraOn");
         qml.record("camera-page", call!(qml, "taken", true));
         ask(qml, "camera-let-go", "cameraMoves");
@@ -375,24 +386,48 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         call!(qml, "endThere");
         call!(qml, "tap", "callLineTap");
         ask(qml, "put-away", "where");
+        ask(qml, "placed", "place");
+    });
+    probe.after(1, |qml| {
+        ask(qml, "placed-page", "where");
+        call!(qml, "swipe");
+        ask(qml, "placed-left", "lineUp");
+        // Ends while a page waits for the camera: engine and platform still need their moment.
+        ask(qml, "placed-camera", "cameraOn");
+        qml.record("placed-taken", call!(qml, "taken", true));
+        ask(qml, "placed-ended", "hangUp");
+        ask(qml, "placed-free", "cameraMoves");
+        qml.record("placed-gone", call!(qml, "taken", false));
+        // No call: camera at once.
+        qml.record("no-call", call!(qml, "taken", true));
     });
     check(
         &mut probe,
         &[
             ("missed-tap", "1|7;"),
             ("camera", "false true"),
+            ("camera-loud", "false false"),
             ("camera-on", "false false"),
             ("camera-page", "true false"),
             ("camera-let-go", "true true"),
-            ("camera-way", "2000 true false true"),
+            ("camera-way", "2000 true true"),
             ("camera-page-gone", "true false"),
             ("camera-back", "false false"),
-            ("camera-way-back", "1200 false false false"),
+            ("camera-way-back", "1200 false false"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
             ("forgotten", "none chat"),
             ("next", "ringing call page"),
             ("put-away", "none chat"),
+            ("placed", "true true false"),
+            ("placed-page", "starting call page"),
+            ("placed-left", "false true"),
+            ("placed-camera", "false false"),
+            ("placed-taken", "true false"),
+            ("placed-ended", "true false"),
+            ("placed-free", "true true"),
+            ("placed-gone", "true true"),
+            ("no-call", "true true"),
         ],
     );
 }

@@ -33,6 +33,7 @@ Item {
     /// Camera lent to another page: no pictures drawn, line in their place.
     readonly property bool small: stage.video && !stage.inPage && !stage.center.cameraLent
     readonly property bool lineWanted: stage.center !== null && !stage.center.pageUp
+                                   && !stage.center.placing
                                    && (stage.center.endUnseen
                                        || (stage.inCall && (!stage.video
                                                             || stage.center.cameraLent)))
