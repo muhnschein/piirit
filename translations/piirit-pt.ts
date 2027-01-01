@@ -1089,6 +1089,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Adicionar à coleção de autocolantes</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1144,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Guardado</translation>
     </message>
 </context>
 <context>
@@ -2216,6 +2226,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Save to device</source>
         <translation>Guardar no dispositivo</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Adicionar à coleção de autocolantes</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3197,6 +3212,23 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>A partilhar localização</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Autocolantes</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>A eliminar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
     </message>
 </context>
 <context>

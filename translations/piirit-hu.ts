@@ -1085,6 +1085,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Delete</source>
         <translation>Törlés</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Hozzáadás a matricagyűjteményhez</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1134,6 +1139,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Csatorna</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Mentve</translation>
     </message>
 </context>
 <context>
@@ -2202,6 +2212,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Save to device</source>
         <translation>Mentés az eszközre</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Hozzáadás a matricagyűjteményhez</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3182,6 +3197,23 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Hely megosztása</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Matricák</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Törlés folyamatban</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Törlés</translation>
     </message>
 </context>
 <context>

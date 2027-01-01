@@ -1089,6 +1089,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Añadir a la colección de stickers</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1144,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Guardado</translation>
     </message>
 </context>
 <context>
@@ -2216,6 +2226,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>Save to device</source>
         <translation>Guardar en el dispositivo</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Añadir a la colección de stickers</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3197,6 +3212,23 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Compartiendo ubicación</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Stickers</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Eliminando</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Eliminar</translation>
     </message>
 </context>
 <context>

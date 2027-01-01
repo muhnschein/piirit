@@ -2574,6 +2574,17 @@ async fn serve() {
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
+                // Made if missing, as core.
+                "misc_get_sticker_folder" => {
+                    let folder =
+                        std::path::PathBuf::from(std::env::var_os("DC_ACCOUNTS_PATH").unwrap_or_default())
+                            .join(account_id().to_string())
+                            .join("stickers");
+                    match std::fs::create_dir_all(&folder) {
+                        Ok(()) => ok(&id, &json!(folder.to_string_lossy())),
+                        Err(error) => err(&id, &error.to_string()),
+                    }
+                }
                 // Card as core writes it: address, then name they chose (never reader's nickname).
                 "make_vcard" => {
                     let mut state = state.lock().await;

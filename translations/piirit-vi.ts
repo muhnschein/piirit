@@ -1085,6 +1085,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Delete</source>
         <translation>Xóa</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Thêm vào bộ sưu tập hình dán</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1134,6 +1139,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kênh</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Đã lưu</translation>
     </message>
 </context>
 <context>
@@ -2202,6 +2212,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Save to device</source>
         <translation>Lưu vào thiết bị</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Thêm vào bộ sưu tập hình dán</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3182,6 +3197,23 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Đang chia sẻ vị trí</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Hình dán</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Đang xóa</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Xóa</translation>
     </message>
 </context>
 <context>

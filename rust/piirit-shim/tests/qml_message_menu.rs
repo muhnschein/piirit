@@ -1303,7 +1303,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         );
         drawn += 1;
     }
-    assert_eq!(drawn, 14, "not every own menu icon was measured");
+    assert_eq!(drawn, 16, "not every own menu icon was measured");
 }
 
 /// Longer side of what is drawn (red on black).

@@ -1089,6 +1089,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Delete</source>
         <translation>Poista</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Lisää tarrakokoelmaan</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1144,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanava</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Tallennettu</translation>
     </message>
 </context>
 <context>
@@ -2216,6 +2226,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Save to device</source>
         <translation>Tallenna laitteelle</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Lisää tarrakokoelmaan</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3197,6 +3212,23 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Sijaintia jaetaan</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Tarrat</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Poistetaan</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Poista</translation>
     </message>
 </context>
 <context>

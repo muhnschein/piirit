@@ -1093,6 +1093,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Delete</source>
         <translation>Smazat</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Přidat do sbírky nálepek</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1144,6 +1149,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanál</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Uloženo</translation>
     </message>
 </context>
 <context>
@@ -2230,6 +2240,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Save to device</source>
         <translation>Uložit do zařízení</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Přidat do sbírky nálepek</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3212,6 +3227,23 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Sdílení polohy</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Nálepky</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Mazání</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Smazat</translation>
     </message>
 </context>
 <context>

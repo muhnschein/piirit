@@ -1093,6 +1093,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Delete</source>
         <translation>Șterge</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Adaugă la colecția de abțibilduri</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1144,6 +1149,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Canal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Salvat</translation>
     </message>
 </context>
 <context>
@@ -2230,6 +2240,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Save to device</source>
         <translation>Salvează pe dispozitiv</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Adaugă la colecția de abțibilduri</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3212,6 +3227,23 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Se partajează locația</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Abțibilduri</translation>
+    </message>
+    <message>
+        <source>Deleting</source>
+        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
+        <translation>Se șterge</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Șterge</translation>
     </message>
 </context>
 <context>

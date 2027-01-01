@@ -52,6 +52,9 @@ Item {
     /// down to close.
     property bool menuEnabled: true
 
+    /// Reader's `StickerCollection`, if picture is a sticker to add; chat below says it is in.
+    property QtObject stickers: null
+
     /// Single tap (no second follows): GalleryPage shows or hides its controls.
     signal tapped()
 
@@ -155,6 +158,11 @@ Item {
         onError: failure.show(message)
     }
 
+    Connections {
+        target: root.stickers
+        onError: failure.show(message)
+    }
+
     // Behind picture: photos read better on black.
     Rectangle {
         anchors.fill: parent
@@ -189,6 +197,13 @@ Item {
                 // No second copy while one is made.
                 enabled: !saver.busy
                 onClicked: saver.keep(root.fileUrl, root.fileName)
+            }
+            MenuItem {
+                objectName: "addSticker"
+                visible: root.stickers !== null
+                //: Pulley over a sticker: keeps it, for sending it later.
+                text: qsTr("Add to sticker collection")
+                onClicked: root.stickers.add(root.fileUrl)
             }
         }
 

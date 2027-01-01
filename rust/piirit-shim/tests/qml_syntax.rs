@@ -3409,7 +3409,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 17, "not every own icon was checked");
+    assert_eq!(checked, 19, "not every own icon was checked");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)
