@@ -957,6 +957,7 @@ impl DeltaChatCore {
                         // Here, before filter (drops `SmtpMessageSent`): read at exit, after Qt
                         // thread stopped.
                         crate::call_host::note_sent(kind);
+                        crate::webxdc_realtime::deliver(event);
                         is_relayed(kind)
                     })
                     .collect();
@@ -1482,6 +1483,7 @@ impl DeltaChatCore {
     pub fn start_all_account_io(&mut self) {
         // Remembered before call, as above.
         self.io_all = true;
+        crate::webxdc_realtime::set_paused(false);
         let Some((rpc, runtime)) = self.connection() else {
             self.io_started(0, false, QString::from("not started"));
             return;
@@ -1498,6 +1500,7 @@ impl DeltaChatCore {
 
         runtime.spawn(async move {
             done(start_io(&rpc, None).await);
+            crate::webxdc_realtime::settle_all().await;
         });
     }
 
@@ -1506,6 +1509,7 @@ impl DeltaChatCore {
         // Forgotten before call: offline restart must not run IO.
         self.io_all = false;
         self.io_accounts.clear();
+        crate::webxdc_realtime::set_paused(true);
         let Some((rpc, runtime)) = self.connection() else {
             self.io_stopped(false, QString::from("not started"));
             return;
@@ -1521,6 +1525,11 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
+            // Started again while channels settled: no stop any more.
+            if !crate::webxdc_realtime::settle_all().await {
+                done(Ok(()));
+                return;
+            }
             done(
                 rpc.call_unit::<()>("stop_io_for_all_accounts")
                     .await

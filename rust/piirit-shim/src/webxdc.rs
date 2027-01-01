@@ -13,7 +13,7 @@ use qmetaobject::*;
 use crate::core::connection;
 use crate::json;
 use crate::qr::cache_file;
-use crate::webxdc_host::{decode_base64, Host, Instance};
+use crate::webxdc_host::{decode_base64, Host, Instance, Role};
 
 /// Cache dir for picked apps awaiting send.
 const STORE_DIR: &str = "webxdc/store";
@@ -41,6 +41,8 @@ pub(crate) struct Info {
     pub(crate) send_update_max_size: u64,
     /// Core lets app online: maps integration.
     pub(crate) internet_access: bool,
+    /// This profile's part in app.
+    pub(crate) role: Role,
 }
 
 /// What a message row shows for a webxdc.
@@ -76,10 +78,11 @@ async fn fetch_info(rpc: &RpcClient, account_id: u32, message_id: u32) -> Result
         send_update_max_size: json::i64_at(&answer, "sendUpdateMaxSize")
             .try_into()
             .unwrap_or(0),
-        internet_access: answer
-            .get("internetAccess")
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or_default(),
+        internet_access: json::flag(&answer, "internetAccess"),
+        role: Role {
+            app_sender: json::flag(&answer, "isAppSender"),
+            broadcast: json::flag(&answer, "isBroadcast"),
+        },
     })
 }
 
@@ -196,6 +199,9 @@ pub struct WebxdcApp {
     pub stop: qt_method!(fn(&mut self)),
     /// Delete handed-over file once page saved it.
     pub discard: qt_method!(fn(&mut self, file_path: QString)),
+    /// Piirit long in background, or back: app's realtime channel rests. See
+    /// `webxdc_realtime::Channel::set_away`.
+    pub set_away: qt_method!(fn(&mut self, away: bool)),
     /// Host's storage cleared: drop it from the sweep list.
     pub forget: qt_method!(fn(&mut self, host: QString)),
     /// Apply core event touching this app.
@@ -398,6 +404,13 @@ impl WebxdcApp {
         }
     }
 
+    /// See field `set_away`.
+    pub fn set_away(&mut self, away: bool) {
+        if let Some(host) = &self.host {
+            host.set_away(away);
+        }
+    }
+
     /// Wake waiting update request, if running.
     fn poke(&self) {
         if let Some(host) = &self.host {
@@ -542,11 +555,28 @@ async fn host_for(
             send_update_interval: info.send_update_interval,
             send_update_max_size: info.send_update_max_size,
             internet_access: info.internet_access,
+            role: info.role,
+            accepted: accepted(rpc, account_id, message_id).await,
         },
         to_chat,
         not_sent,
     )?;
     Ok((host, stale))
+}
+
+/// Message's chat is no contact request. Core unsure: not accepted.
+async fn accepted(rpc: &RpcClient, account_id: u32, message_id: u32) -> bool {
+    let message: Result<serde_json::Value, _> =
+        rpc.call("get_message", (account_id, message_id)).await;
+    let Some(chat_id) = message
+        .ok()
+        .and_then(|message| json::u32_opt(&message, "chatId"))
+    else {
+        return false;
+    };
+    rpc.call::<_, serde_json::Value>("get_basic_chat_info", (account_id, chat_id))
+        .await
+        .is_ok_and(|chat| !json::flag(&chat, "isContactRequest"))
 }
 
 #[cfg(test)]

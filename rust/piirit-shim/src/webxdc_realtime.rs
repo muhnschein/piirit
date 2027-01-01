@@ -1,0 +1,406 @@
+//! Realtime channel of an open webxdc app (`joinRealtimeChannel`): data between phones that have
+//! the app open right now, kept nowhere. Core connects them; app's way there is `webxdc_host.rs`.
+//!
+//! Out: app's POST, then core. In: core event, [`deliver`] on event loop (never Qt thread: a game
+//! sends many a second), [`Inbox`], app's long poll.
+//!
+//! App picks neither peers nor relay: core does, members of the message's chat only. Peers learn
+//! this phone's internet address, as in other clients: none before reader accepted the chat.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::Duration;
+
+use deltachat_jsonrpc::{log_line, CoreEvent, RpcClient};
+use tokio::runtime::Handle;
+use tokio::sync::{Notify, OwnedMutexGuard};
+
+use crate::json;
+use crate::runtime::Working;
+
+/// Largest piece app may send, bytes: specification's. Core's 128 KiB holds its own additions too.
+pub(crate) const MAX_DATA: usize = 128_000;
+
+/// Data kept for an app that has not collected it, bytes; then oldest goes (none is promised).
+const MAX_WAITING: usize = 4 * 1024 * 1024;
+
+/// Counted for each piece beside its bytes: empty ones take room too.
+const PIECE_COST: usize = 64;
+
+/// Max wait for data before empty answer: quiet channel's ask rate. As `webxdc_host.rs` updates.
+const DATA_WAIT: Duration = Duration::from_secs(20);
+
+/// What others sent, waiting for app to ask.
+#[derive(Default)]
+struct Inbox {
+    data: VecDeque<Vec<u8>>,
+    /// [`Self::cost`] of all in `data`.
+    size: usize,
+    /// Moves with each join and leave: older ask must not take newer stay's data.
+    stay: u64,
+}
+
+impl Inbox {
+    fn cost(piece: &[u8]) -> usize {
+        piece.len().saturating_add(PIECE_COST)
+    }
+
+    /// Keep `piece`, oldest dropped for room.
+    fn push(&mut self, piece: Vec<u8>) {
+        self.size = self.size.saturating_add(Self::cost(&piece));
+        self.data.push_back(piece);
+        while self.size > MAX_WAITING {
+            let Some(oldest) = self.data.pop_front() else {
+                break;
+            };
+            self.size = self.size.saturating_sub(Self::cost(&oldest));
+        }
+    }
+
+    fn take(&mut self) -> Vec<Vec<u8>> {
+        self.size = 0;
+        self.data.drain(..).collect()
+    }
+
+    fn restart(&mut self) {
+        self.take();
+        self.stay = self.stay.wrapping_add(1);
+    }
+}
+
+/// Core told to join, not to leave. Lock held across core's calls: core wants leave after last
+/// send. One per app, not per page: closed page's leave must come before next page's join.
+type InCore = Arc<tokio::sync::Mutex<bool>>;
+
+/// One running app's channel.
+pub(crate) struct Channel {
+    rpc: Arc<RpcClient>,
+    runtime: Handle,
+    account_id: u32,
+    message_id: u32,
+    /// Chat is no contact request.
+    accepted: bool,
+    /// App joined, not left. Moves under `core`'s lock.
+    joined: AtomicBool,
+    core: InCore,
+    inbox: Mutex<Inbox>,
+    /// Woken on data, join, leave, close.
+    changed: Notify,
+    /// Piirit long in background: core out, app none the wiser.
+    away: AtomicBool,
+    /// App closed.
+    closed: AtomicBool,
+}
+
+/// How a send went.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Sent {
+    /// Gone out, or to nobody: channel promises neither.
+    Done,
+    /// App is not in channel.
+    NotIn,
+    /// Core refused.
+    Refused,
+}
+
+impl Channel {
+    /// Channel of app `message_id`, not joined; [`deliver`] finds it. Call on runtime.
+    pub(crate) fn new(
+        rpc: Arc<RpcClient>,
+        account_id: u32,
+        message_id: u32,
+        accepted: bool,
+    ) -> Arc<Self> {
+        let mut open = open();
+        open.retain(|known| known.strong_count() > 0);
+        let core = open
+            .iter()
+            .filter_map(Weak::upgrade)
+            .find(|known| known.is_of(account_id, message_id))
+            .map(|known| Arc::clone(&known.core))
+            .unwrap_or_default();
+        let channel = Arc::new(Self {
+            rpc,
+            runtime: Handle::current(),
+            account_id,
+            message_id,
+            accepted,
+            joined: AtomicBool::new(false),
+            core,
+            inbox: Mutex::default(),
+            changed: Notify::new(),
+            away: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+        });
+        open.push(Arc::downgrade(&channel));
+        drop(open);
+        channel
+    }
+
+    fn is_of(&self, account_id: u32, message_id: u32) -> bool {
+        self.account_id == account_id && self.message_id == message_id
+    }
+
+    fn inbox(&self) -> MutexGuard<'_, Inbox> {
+        self.inbox.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn restart(&self) {
+        self.inbox().restart();
+        self.changed.notify_waiters();
+    }
+
+    /// App joins. Answered before core is done: its advertisement waits for an address, for as
+    /// long as there is no network. Sends and leave queue behind it.
+    pub(crate) async fn join(self: &Arc<Self>) {
+        let mut core = self.enter().await;
+        let this = Arc::clone(self);
+        let working = Working::new();
+        self.runtime.spawn(async move {
+            // Again too: page loaded anew joins without leave, others get told.
+            this.settle(&mut core, true).await;
+            drop(core);
+            drop(working);
+        });
+    }
+
+    /// App is in; lock kept for core's call.
+    async fn enter(&self) -> OwnedMutexGuard<bool> {
+        let core = Arc::clone(&self.core).lock_owned().await;
+        self.joined.store(true, Ordering::SeqCst);
+        self.restart();
+        core
+    }
+
+    /// One piece from app to whoever is in.
+    pub(crate) async fn send(&self, data: &[u8]) -> Sent {
+        let core = self.core.lock().await;
+        if !self.joined.load(Ordering::SeqCst) {
+            return Sent::NotIn;
+        }
+        // Core joins by itself on send: out means no call.
+        if !*core || self.closed.load(Ordering::SeqCst) {
+            return Sent::Done;
+        }
+        let sent = self
+            .rpc
+            .call::<_, serde_json::Value>(
+                "send_webxdc_realtime_data",
+                (self.account_id, self.message_id, data),
+            )
+            .await;
+        drop(core);
+        sent.map_or(Sent::Refused, |_| Sent::Done)
+    }
+
+    /// App leaves.
+    pub(crate) async fn leave(&self) {
+        let mut core = self.core.lock().await;
+        self.joined.store(false, Ordering::SeqCst);
+        self.restart();
+        self.settle(&mut core, false).await;
+        drop(core);
+    }
+
+    /// This page would have core in.
+    fn wanted(&self) -> bool {
+        self.accepted
+            && self.joined.load(Ordering::SeqCst)
+            && !self.away.load(Ordering::SeqCst)
+            && !self.closed.load(Ordering::SeqCst)
+    }
+
+    /// Core in or out, as app's pages, chat and network have it now. `anew`: told to join though
+    /// in.
+    async fn settle(&self, core: &mut bool, anew: bool) {
+        let wanted = !PAUSED.load(Ordering::SeqCst)
+            && channels()
+                .iter()
+                .any(|page| page.is_of(self.account_id, self.message_id) && page.wanted());
+        if wanted == *core && !(wanted && anew) {
+            return;
+        }
+        // Before the call: a failed join may have joined, and is owed a leave.
+        *core = wanted;
+        let app = (self.account_id, self.message_id);
+        let (method, done) = if wanted {
+            // Untimed: core stays busy with it past any timeout, and `settle_all` must know.
+            let method = "send_webxdc_realtime_advertisement";
+            let call = self.rpc.call_untimed::<_, serde_json::Value>(method, app);
+            (method, call.await)
+        } else {
+            let method = "leave_webxdc_realtime";
+            (method, self.rpc.call(method, app).await)
+        };
+        if let Err(err) = done {
+            log_line!("piirit: webxdc: {method}: {err}");
+        }
+    }
+
+    /// [`Self::settle`], after whatever holds the lock.
+    async fn settle_now(&self) {
+        let mut core = self.core.lock().await;
+        self.settle(&mut core, false).await;
+        drop(core);
+    }
+
+    /// [`Self::settle_now`] from Qt thread.
+    fn settle_later(self: &Arc<Self>) {
+        let this = Arc::clone(self);
+        let working = Working::new();
+        self.runtime.spawn(async move {
+            this.settle_now().await;
+            drop(working);
+        });
+    }
+
+    /// Piirit in background for good while, or back: core leaves, joins again.
+    pub(crate) fn set_away(self: &Arc<Self>, away: bool) {
+        if self.away.swap(away, Ordering::SeqCst) != away {
+            self.settle_later();
+        }
+    }
+
+    /// App closed: waiting ask answers, core leaves.
+    pub(crate) fn close(self: &Arc<Self>) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.changed.notify_waiters();
+        self.settle_later();
+    }
+
+    /// What arrived since last ask, or wait for some. Empty after [`DATA_WAIT`], or once stay it
+    /// asked for is over; `None`: app closed.
+    pub(crate) async fn receive(&self) -> Option<Vec<Vec<u8>>> {
+        let now = tokio::time::Instant::now();
+        let deadline = now.checked_add(DATA_WAIT).unwrap_or(now);
+        let asked = self.inbox().stay;
+        loop {
+            // Listen before look: data landing between still wakes.
+            let changed = self.changed.notified();
+            let mut changed = std::pin::pin!(changed);
+            changed.as_mut().enable();
+            if self.closed.load(Ordering::SeqCst) {
+                return None;
+            }
+            {
+                let mut inbox = self.inbox();
+                if inbox.stay != asked {
+                    return Some(Vec::new());
+                }
+                if !inbox.data.is_empty() {
+                    return Some(inbox.take());
+                }
+            }
+            if tokio::time::timeout_at(deadline, changed).await.is_err() {
+                return Some(Vec::new());
+            }
+        }
+    }
+
+    /// Data of no stay (sent before join, after leave) is dropped with next [`Inbox::restart`].
+    fn arrived(&self, piece: Vec<u8>) {
+        if self.closed.load(Ordering::SeqCst) {
+            return;
+        }
+        self.inbox().push(piece);
+        self.changed.notify_waiters();
+    }
+}
+
+/// Channels of running apps. Weak: host's end is theirs.
+static OPEN: Mutex<Vec<Weak<Channel>>> = Mutex::new(Vec::new());
+
+fn open() -> MutexGuard<'static, Vec<Weak<Channel>>> {
+    OPEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn channels() -> Vec<Arc<Channel>> {
+    open().iter().filter_map(Weak::upgrade).collect()
+}
+
+/// IO stopped for no network, see [`set_paused`].
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// All accounts' IO is to stop, or to start. Core's stop drops its channels with no word, and
+/// waits for a running advertisement with every other call behind it. So: pause,
+/// [`settle_all`], stop; or unpause, start, `settle_all`.
+pub(crate) fn set_paused(paused: bool) {
+    PAUSED.store(paused, Ordering::SeqCst);
+}
+
+/// Each running app's channel left or joined, as [`set_paused`] last said; what that is once done.
+pub(crate) async fn settle_all() -> bool {
+    for channel in channels() {
+        channel.settle_now().await;
+    }
+    PAUSED.load(Ordering::SeqCst)
+}
+
+/// Core event to the app it is for, if realtime data; any other event untouched.
+pub(crate) fn deliver(event: &CoreEvent) {
+    if json::str_at(&event.event, "kind") != "WebxdcRealtimeData" {
+        return;
+    }
+    let message_id = json::u32_opt(&event.event, "msgId");
+    // List of numbers; one that is no byte: not core's, dropped whole.
+    let piece = event
+        .event
+        .get("data")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|data| {
+            data.iter()
+                .map(|byte| byte.as_u64().and_then(|byte| u8::try_from(byte).ok()))
+                .collect::<Option<Vec<u8>>>()
+        });
+    let Some(piece) = piece else {
+        return;
+    };
+    for channel in channels() {
+        if Some(channel.message_id) == message_id && channel.account_id == event.context_id {
+            channel.arrived(piece.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Inbox, MAX_WAITING, PIECE_COST};
+
+    #[test]
+    fn an_app_that_stopped_asking_loses_the_oldest_data_first() {
+        let mut inbox = Inbox::default();
+        let half = MAX_WAITING / 2 - PIECE_COST;
+        for mark in 1..=3_u8 {
+            inbox.push(vec![mark; half]);
+        }
+        assert_eq!(inbox.size, MAX_WAITING);
+        let kept: Vec<u8> = inbox
+            .take()
+            .iter()
+            .filter_map(|piece| piece.first().copied())
+            .collect();
+        assert_eq!(kept, [2, 3]);
+        assert_eq!(inbox.size, 0);
+    }
+
+    #[test]
+    fn empty_pieces_take_room_too() {
+        let mut inbox = Inbox::default();
+        let most = MAX_WAITING / PIECE_COST;
+        for _ in 0..=most {
+            inbox.push(Vec::new());
+        }
+        assert_eq!(inbox.take().len(), most);
+    }
+
+    #[test]
+    fn a_new_stay_starts_empty() {
+        let mut inbox = Inbox::default();
+        inbox.push(vec![1]);
+        let before = inbox.stay;
+        inbox.restart();
+        assert_eq!(inbox.take(), Vec::<Vec<u8>>::new());
+        assert_ne!(inbox.stay, before);
+    }
+}

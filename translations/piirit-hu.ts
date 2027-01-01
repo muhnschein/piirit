@@ -2190,6 +2190,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>Do you want to open this link?</source>
         <translation>Biztosan megnyitja ezt a hivatkozást?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Ez a hivatkozás egy alkalmazáson kívüli webhelyre vezet. A webhely láthatja az Ön IP-címét és mindent, ami a hivatkozásban van.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

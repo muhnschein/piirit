@@ -13,6 +13,10 @@
     var MAX_SIZE = __MAX_SIZE__;
     /* Ms before re-asking after failure; answered asks follow at once. */
     var RETRY = __RETRY__;
+    /* Largest piece of realtime data, bytes. */
+    var MAX_REALTIME = __MAX_REALTIME__;
+    /* Of these waiting behind one in flight; then oldest goes: newest says what is now. */
+    var MAX_REALTIME_WAITING = 64 * MAX_REALTIME;
 
     /* Listener, and how far it has been fed. */
     var listener = null;
@@ -22,6 +26,14 @@
     /* Update request in flight; one at a time, so a send can't race it. */
     var current = null;
     var timer = null;
+
+    /* Realtime channel app is in. */
+    var channel = null;
+    /* Its join, sends, leave: one at a time, as asked. Requests side by side arrive in any order. */
+    var realtimeQueue = [];
+    var realtimeBusy = false;
+    /* `weight` of all in it. */
+    var realtimeWaiting = 0;
 
     function request(method, path, body, onDone, onFail, type) {
         var xhr = new XMLHttpRequest();
@@ -117,9 +129,120 @@
         current = mine;
     }
 
+    /* Bytes of a send; small ones count for more, else a slow start brings thousands of old moves. */
+    function weight(next) {
+        return next.path === "/realtime/send" ? Math.max(next.body.length, MAX_REALTIME / 4) : 0;
+    }
+
+    function realtime(path, body, done) {
+        realtimeQueue.push({ path: path, body: body, done: done });
+        realtimeWaiting += weight(realtimeQueue[realtimeQueue.length - 1]);
+        for (var i = 0; realtimeWaiting > MAX_REALTIME_WAITING; i++) {
+            if (weight(realtimeQueue[i]) > 0) {
+                realtimeWaiting -= weight(realtimeQueue.splice(i--, 1)[0]);
+            }
+        }
+        nextRealtime();
+    }
+
+    function nextRealtime() {
+        if (realtimeBusy || realtimeQueue.length === 0) {
+            return;
+        }
+        realtimeBusy = true;
+        var next = realtimeQueue.shift();
+        realtimeWaiting -= weight(next);
+        function finished() {
+            realtimeBusy = false;
+            if (next.done) {
+                next.done();
+            }
+            nextRealtime();
+        }
+        request("POST", next.path, next.body, finished, function (err) {
+            if (window.console) {
+                window.console.error(err);
+            }
+            finished();
+        }, "application/octet-stream");
+    }
+
+    /* One stay in the channel. Left: spent, next join makes a new one. */
+    function RealtimeChannel() {
+        var self = this;
+        var listener = null;
+        var left = false;
+
+        /* Host holds each ask until there is data: no busy loop. */
+        function listen() {
+            if (left) {
+                return;
+            }
+            request("GET", "/realtime/receive", null, function (text) {
+                var pieces = [];
+                try {
+                    pieces = JSON.parse(text);
+                } catch (err) {
+                    /* As for updates: unreadable answer must not end the listening. */
+                    window.setTimeout(listen, RETRY);
+                    return;
+                }
+                for (var i = 0; i < pieces.length && !left; i++) {
+                    if (listener) {
+                        try {
+                            listener(new Uint8Array(pieces[i]));
+                        } catch (err) {
+                            /* As for updates: keep listening. */
+                            if (window.console) {
+                                window.console.error(err);
+                            }
+                        }
+                    }
+                }
+                listen();
+            }, function () {
+                window.setTimeout(listen, RETRY);
+            });
+        }
+
+        self.setListener = function (callback) {
+            listener = callback;
+        };
+
+        /* To whoever is in; maybe nobody. */
+        self.send = function (data) {
+            if (left) {
+                throw new Error("webxdc: the realtime channel has been left");
+            }
+            if (!(data instanceof Uint8Array)) {
+                throw new Error("webxdc: realtime data must be a Uint8Array");
+            }
+            if (data.length > MAX_REALTIME) {
+                throw new Error("webxdc: realtime data is larger than " + MAX_REALTIME + " bytes");
+            }
+            /* Copy: app may refill its array before this goes. */
+            realtime("/realtime/send", new Uint8Array(data), null);
+        };
+
+        self.leave = function () {
+            if (left) {
+                return;
+            }
+            left = true;
+            channel = null;
+            realtime("/realtime/leave", "", null);
+        };
+
+        /* Listens once joined: earlier ask would be last stay's. */
+        realtime("/realtime/join", "", listen);
+    }
+
     window.webxdc = {
         selfAddr: SELF_ADDR,
         selfName: SELF_NAME,
+        /* App sent by this user; app in a channel (readers' updates reach its owner only). */
+        isAppSender: __IS_APP_SENDER__,
+        isBroadcast: __IS_BROADCAST__,
         /* Core's limits; apps should respect them. */
         sendUpdateInterval: __INTERVAL__,
         sendUpdateMaxSize: MAX_SIZE,
@@ -160,6 +283,46 @@
                     waiting.abort();
                 }
                 poll();
+            });
+        },
+
+        /*
+         * Deprecated, still first call of older apps. Empty, as other clients: such an app also
+         * sets a listener, which gets every update; a list here too would apply each twice.
+         */
+        getAllUpdates: function () {
+            return Promise.resolve([]);
+        },
+
+        /* Data to whoever has the app open now, stored nowhere (`webxdc_realtime.rs`). */
+        joinRealtimeChannel: function () {
+            if (channel !== null) {
+                throw new Error("webxdc: already in the realtime channel, leave it first");
+            }
+            channel = new RealtimeChannel();
+            return channel;
+        },
+
+        /*
+         * Files from phone, through engine's own picker as for `<input type="file">`. Left without
+         * a pick: empty list where engine says so, else no answer, as in other clients.
+         */
+        importFiles: function (filter) {
+            var wanted = filter || {};
+            var input = document.createElement("input");
+            input.type = "file";
+            input.accept = (wanted.extensions || []).concat(wanted.mimeTypes || []).join(",");
+            input.multiple = Boolean(wanted.multiple);
+            input.style.display = "none";
+            return new Promise(function (resolve) {
+                function picked() {
+                    input.remove();
+                    resolve(Array.prototype.slice.call(input.files));
+                }
+                input.addEventListener("change", picked);
+                input.addEventListener("cancel", picked);
+                document.documentElement.appendChild(input);
+                input.click();
             });
         },
 
@@ -217,6 +380,31 @@
                 "application/octet-stream");
     }
 
+    /* Ways out a tapped link's click does not show: page asks about them too, see `links.js`. */
+    function askedOutside(link) {
+        if (!/^(https?|mailto):/.test(link.href) || link.host === window.location.host) {
+            return false;
+        }
+        window.dispatchEvent(new window.CustomEvent("piirit:open", { detail: link.href }));
+        return true;
+    }
+
+    /* Engine opens no second window. */
+    var openWindow = window.open;
+    window.open = function (url) {
+        var link = document.createElement("a");
+        link.href = url;
+        return askedOutside(link) ? null : openWindow.apply(window, arguments);
+    };
+
+    /* Link never put in document: engine follows it all the same. */
+    var linkClick = window.HTMLAnchorElement.prototype.click;
+    window.HTMLAnchorElement.prototype.click = function () {
+        if (this.isConnected || !askedOutside(this)) {
+            linkClick.call(this);
+        }
+    };
+
     /* base64 -> bytes via `atob` (char per byte) into Uint8Array for Blob. */
     function fromBase64(encoded) {
         var binary = window.atob(encoded);
@@ -226,6 +414,4 @@
         }
         return new Blob([bytes]);
     }
-
-    /* No importFiles/joinRealtimeChannel: absent, so feature tests fall back. */
 }());

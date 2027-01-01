@@ -1645,6 +1645,14 @@ async fn offline_round_trip_against_real_core() {
             .is_some_and(|addr| !addr.is_empty()),
         "no selfAddr, which is what the app sees as its own identity: {app_info:?}"
     );
+    // Own app, one-to-one chat: `isAppSender`, `isBroadcast`.
+    for (field, wanted) in [("isAppSender", true), ("isBroadcast", false)] {
+        assert_eq!(
+            app_info.get(field).and_then(Value::as_bool),
+            Some(wanted),
+            "{field}: {app_info:?}"
+        );
+    }
     for field in ["sendUpdateInterval", "sendUpdateMaxSize"] {
         assert!(
             app_info.get(field).and_then(Value::as_u64).is_some(),
@@ -1748,6 +1756,23 @@ async fn offline_round_trip_against_real_core() {
         "no max_serial, which the webxdc API passes to the app as it is \
          spelled here: {collected:?}"
     );
+
+    // Realtime channel (`webxdc_realtime.rs`): shapes only, a real join goes to public relays. No
+    // such account: refused past decoding.
+    for (method, params) in [
+        (
+            "send_webxdc_realtime_advertisement",
+            serde_json::json!([9999, app_id]),
+        ),
+        (
+            "send_webxdc_realtime_data",
+            serde_json::json!([9999, app_id, [1, 2, 255]]),
+        ),
+        ("leave_webxdc_realtime", serde_json::json!([9999, app_id])),
+    ] {
+        let refused = refusal(&client, method, params).await;
+        assert!(refused.contains("account"), "{method}: {refused}");
+    }
 
     // Chat kind decides if message names sender.
     let group: u32 = client

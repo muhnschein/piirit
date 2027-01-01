@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import Sailfish.WebView 1.0
 import "../components"
 import "../js/Errors.js" as Errors
+import "../js/Links.js" as Links
 import Piirit 1.0
 
 /*
@@ -85,12 +86,53 @@ Page {
         view.url = Qt.binding(function () { return page.address })
     }
 
+    InviteFollower {
+        id: invites
+        accountId: page.accountId
+        stack: pageStack
+        ready: page.status === PageStatus.Active
+        onFailed: page.errorMessage = message
+    }
+
+    /// Link to outside, tapped in app (`webxdc/links.js`): address shown first, opened in browser
+    /// on accept; invite as from a message. Not while another page is over app or on its way.
+    function follow(url) {
+        if (page.status !== PageStatus.Active || page.blocked) {
+            return
+        }
+        if (Links.isInvite(url)) {
+            page.errorMessage = ""
+            invites.ask(url)
+        } else {
+            pageStack.push(Qt.resolvedUrl("OpenLinkDialog.qml"), { url: url, fromApp: true })
+        }
+    }
+
+    // Live games: connections to other phones end a minute after Piirit leaves the screen (not at
+    // once: each return is told to chat by a hidden message), come back with it.
+    property bool inFront: Qt.application.state === Qt.ApplicationActive
+    onInFrontChanged: {
+        if (page.inFront) {
+            page.away = false
+        }
+    }
+    property bool away: false
+    onAwayChanged: app.set_away(page.away)
+    Timer {
+        objectName: "awayWait"
+        interval: 60000
+        running: !page.inFront
+        onTriggered: page.away = true
+    }
+
     WebxdcApp {
         id: app
         objectName: "app"
         account_id: page.accountId
         message_id: page.messageId
         onError: page.errorMessage = message
+        // Served from now: may have taken longer than reader stayed.
+        onUrl_changed: app.set_away(page.away)
         // Message deleted (any device): nothing to run.
         onGone: navigation.pop()
         // Handed-over file kept, not sent to a chat (see `offer`).
@@ -172,8 +214,10 @@ Page {
         view.addMessageListener("piirit:guarded")
         view.addMessageListener("piirit:unguarded")
         view.addMessageListener("piirit:cleared")
+        view.addMessageListener("piirit:link")
         view.loadFrameScript(Qt.resolvedUrl("../webxdc/guard.js"))
         view.loadFrameScript(Qt.resolvedUrl("../webxdc/sweep.js"))
+        view.loadFrameScript(Qt.resolvedUrl("../webxdc/links.js"))
         // View already taken (page built late): asked here; else dropped, asked on init.
         view.sendAsyncMessage("piirit:guard", {})
         page.run()
@@ -231,6 +275,8 @@ Page {
                 page.block()
             } else if (message === "piirit:cleared" && data && data.failed === 0) {
                 app.forget(data.host)
+            } else if (message === "piirit:link" && data) {
+                page.follow(data.url)
             }
         }
     }

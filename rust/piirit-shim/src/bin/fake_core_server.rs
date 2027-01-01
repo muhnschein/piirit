@@ -131,6 +131,8 @@ struct State {
     stopped: std::collections::BTreeSet<u32>,
     /// IO stopped, not restarted: reports not connected, no relays.
     io_stopped: bool,
+    /// Realtime channels core is in, by account and message. IO stop ends all, as core's.
+    realtime: std::collections::BTreeSet<(u32, u64)>,
     /// Seconds until chat messages vanish.
     timers: std::collections::BTreeMap<u32, u32>,
     /// Config values per account.
@@ -2456,7 +2458,12 @@ async fn serve() {
                 // Noted before journal.
                 | "stop_ongoing_process" => ok(&id, &Value::Null),
                 "start_io_for_all_accounts" | "stop_io_for_all_accounts" => {
-                    state.lock().await.io_stopped = method == "stop_io_for_all_accounts";
+                    let mut state = state.lock().await;
+                    state.io_stopped = method == "stop_io_for_all_accounts";
+                    if state.io_stopped {
+                        state.realtime.clear();
+                    }
+                    drop(state);
                     ok(&id, &Value::Null)
                 }
                 // Core picks relays: first answering, second once up (background). Keyed on
@@ -4018,9 +4025,12 @@ async fn serve() {
                         .as_u64()
                         .and_then(|value| u32::try_from(value).ok())
                         .unwrap_or_default();
-                    let state_now = state.lock().await;
+                    let mut state_now = state.lock().await;
+                    state_now.seed_chats();
                     let sent = state_now.webxdc_updates.get(&msg).map_or(0, Vec::len);
                     let map = state_now.integrations.values().any(|app| *app == msg);
+                    let own = state_now.full_message(u64::from(msg))["fromId"] == json!(SELF);
+                    let chat = state_now.chat_type(state_now.chat_of(msg));
                     drop(state_now);
                     let answer = if map {
                         // Integration: core lets it online.
@@ -4044,8 +4054,8 @@ async fn serve() {
                             "sourceCodeUrl": "https://example.org/checkers",
                             "internetAccess": false,
                             "selfAddr": "self@example.org",
-                            "isAppSender": true,
-                            "isBroadcast": false,
+                            "isAppSender": own,
+                            "isBroadcast": chat.ends_with("Broadcast"),
                             "sendUpdateInterval": 1000,
                             "sendUpdateMaxSize": 22_806_528,
                         })
@@ -4134,6 +4144,37 @@ async fn serve() {
                         drop(state);
                         ok(&id, &Value::Null)
                     }
+                }
+                // Peer always in channel; answers each piece with its bytes backwards (what comes
+                // back went through core), heard while in.
+                "send_webxdc_realtime_advertisement" => {
+                    let app = (account_id(), positional(1).as_u64().unwrap_or_default());
+                    state.lock().await.realtime.insert(app);
+                    ok(&id, &Value::Null)
+                }
+                "leave_webxdc_realtime" => {
+                    let app = (account_id(), positional(1).as_u64().unwrap_or_default());
+                    state.lock().await.realtime.remove(&app);
+                    ok(&id, &Value::Null)
+                }
+                "send_webxdc_realtime_data" => {
+                    let app = (account_id(), positional(1).as_u64().unwrap_or_default());
+                    let mut data: Vec<Value> =
+                        positional(2).as_array().cloned().unwrap_or_default();
+                    data.reverse();
+                    let mut state = state.lock().await;
+                    if state.realtime.contains(&app) {
+                        state.events.push_back(json!({
+                            "contextId": app.0,
+                            "event": {
+                                "kind": "WebxdcRealtimeData",
+                                "msgId": app.1,
+                                "data": data,
+                            },
+                        }));
+                    }
+                    drop(state);
+                    ok(&id, &Value::Null)
                 }
                 // Call methods as core (upstream src/calls.rs): every state move announced.
                 "ice_servers" => ok(
