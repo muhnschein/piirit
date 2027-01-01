@@ -18,6 +18,8 @@ Item {
     property int accountId: 0
     /// Chat on screen; 0 for none.
     property int viewingChatId: 0
+    /// Another page (picture, contact) over it: not seen either. Page binds it.
+    property bool covered: false
     /// False in background: on screen isn't seen.
     property bool appActive: Qt.application.state === Qt.ApplicationActive
     /// 0 chat and message, 1 chat only, 2 arrival only. Page binds it: no setting read here,
@@ -87,14 +89,9 @@ Item {
     readonly property string busName: "piirit.piirit"
     readonly property string busPath: "/"
 
-    // Read chat = seen: drop its notification.
+    // Read chat = seen: drop its notification. Reader back at it: page's `tellSeen`.
     onViewingChatIdChanged: {
-        if (viewingChatId !== 0 && appActive) {
-            notifier.clear(viewingChatId)
-        }
-    }
-    onAppActiveChanged: {
-        if (appActive && viewingChatId !== 0) {
+        if (viewingChatId !== 0 && notifier.seeing(viewingChatId)) {
             notifier.clear(viewingChatId)
         }
     }
@@ -209,12 +206,17 @@ Item {
         }
     }
 
+    /// Reader has that chat before them, or it is just opening.
+    function seeing(chatId) {
+        return appActive && !covered && chatId === viewingChatId
+    }
+
     /// Announce message unless seen. `picture`: chat's picture file, "" none.
     function arrived(chatId, chatName, sender, preview, picture) {
         if (!notifier.enabled) {
             return
         }
-        if (appActive && chatId === viewingChatId) {
+        if (notifier.seeing(chatId)) {
             return
         }
         notifier.adopt()
