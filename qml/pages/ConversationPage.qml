@@ -1309,8 +1309,8 @@ Page {
             voiceAvailable: voiceBar.available
             appsAvailable: Settings.webxdcEnabled === true
             locationAvailable: Settings.locationStreamingEnabled === true
-            // One send at a time: none to pick while one is out.
-            stickersAvailable: stickers.count > 0 && !messages.sending
+            // One send at a time: none to pick while one is out, or starts by itself meanwhile.
+            stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
             onStickerRequested: page.pickSticker()
             onCameraRequested: page.pickWith("CapturePage.qml")
             onLibraryRequested: page.pickWith("AttachLibraryPage.qml")

@@ -81,6 +81,13 @@ const PROBE_QML: &str = r"
         function keep(url) { find('messageList').stickerRequested(url); return 'ok' }
         function pick(path) { picker.picked(path); return 'ok' }
         function type(text) { find('messageField').text = text; return 'ok' }
+        // Shared video still shrinking, goes out once done; then given up.
+        function trayWhileWaiting() {
+            loader.item.sendWhenReady = true
+            var seen = find('attachButton').stickersAvailable
+            loader.item.sendWhenReady = false
+            return seen + ':' + find('attachButton').stickersAvailable
+        }
         function send() { loader.item.sendCurrentText(); return 'ok' }
         function quote(id) { find('messages').quoted_message_id = id; return 'ok' }
         function own(property) { return '' + loader.item[property] }
@@ -242,6 +249,7 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
     });
     let other = pack;
     probe.after(1, move |qml| {
+        qml.record("tray-while-waiting", call!(qml, "trayWhileWaiting"));
         qml.record("newest", call!(qml, "own", "newestWanted"));
         qml.record("field", call!(qml, "get", "messageField", "text"));
         qml.record("quote", call!(qml, "get", "messages", "quoted_message_id"));
@@ -288,6 +296,11 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
         ("field", "half a thought", "sticker took the typed text"),
         ("quote", "0", "reply stays on after the sticker took it"),
         ("newest", "true", "sent sticker may be out of sight"),
+        (
+            "tray-while-waiting",
+            "false:true",
+            "a shared video may go out while a sticker is picked, and the sticker be lost",
+        ),
         (
             "tray-while-sending",
             "false",
