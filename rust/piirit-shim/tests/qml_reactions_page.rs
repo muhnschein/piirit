@@ -1,5 +1,5 @@
 //! Who reacted: holding a reaction in a chat opens the page (#249), which names everybody with
-//! their emoji, follows core while open, adds and removes the reader's own. Channel: counts alone.
+//! their emoji, follows core while open, changes nothing itself. Channel: counts alone.
 //!
 //! Not covered: how it looks, and the finger on the chip (signals are raised by hand).
 
@@ -29,7 +29,6 @@ const PROBE_QML: &str = r"
         }
         ChatInfo { id: elsewhere; account_id: 1; chat_id: 2 }
         function rename(id, name) { elsewhere.rename_contact(id, name) }
-        function leave() { elsewhere.leave() }
         Loader { id: chat; width: 540; height: 960 }
         Loader { id: opened; width: 540; height: 960 }
         function load(url, chatId) {
@@ -62,28 +61,32 @@ const PROBE_QML: &str = r"
             return all(chip, function(one) { return one.pressAndHold !== undefined }, [])[0]
         }
         // A chip on a message in the chat.
-        function hold(messageId, emoji) {
+        function hold(messageId, emoji) { return press(messageId, emoji, false) }
+        function tap(messageId, emoji) { return press(messageId, emoji, true) }
+        function press(messageId, emoji, tap) {
             var row = named(chat.item, 'messageDelegate').filter(function(one) {
                 return one.messageId === messageId
             })[0]
             if (!row || !chip(row, emoji)) { return 'missing' }
+            if (tap) {
+                touch(chip(row, emoji)).clicked(null)
+                return 'ok'
+            }
             touch(chip(row, emoji)).pressAndHold(null)
             return 'menu:' + named(chat.item, 'messageRow').some(function(one) {
                 return one.menuOpen
             })
         }
-        // A chip on the page.
-        function tap(emoji) {
-            var found = touch(chip(opened.item, emoji))
-            if (!found.enabled) { return 'off' }
-            found.clicked(null)
-            return 'ok'
-        }
         function tapPerson(id) { named(opened.item, 'reactor' + id)[0].clicked() }
-        function chips() {
-            return named(opened.item, 'reactionChip').map(function(one) {
-                return one.emoji + named(one, 'chipCount')[0].text + (one.mine ? '*' : '')
-            }).join(' ')
+        function counts() {
+            return named(opened.item, 'reactionCounts')[0].said.replace(/\u00a0/g, '')
+                                                                .replace(/ +/g, ' ')
+        }
+        // Page has nothing that reacts: only people and their menus take a touch.
+        function touchable() {
+            return all(named(opened.item, 'reactorList')[0].headerItem, function(one) {
+                return one.pressAndHold !== undefined
+            }, []).length
         }
         function people() {
             named(opened.item, 'reactorList')[0].forceLayout()
@@ -106,7 +109,7 @@ fn script(qml: &common::probe::Qml, path: &std::path::Path, lines: &str) {
     qml.record("scripted", lines);
 }
 
-/// Title, chips, people under `label`, once `people` says `wanted` (or tries ran out).
+/// Title, counts, people under `label`, once `people` says `wanted` (or tries ran out).
 fn shows(probe: &mut Probe, label: &'static str, wanted: &'static str) {
     probe.until(1, 20, move |qml, last| {
         let people = call!(qml, "people");
@@ -118,7 +121,7 @@ fn shows(probe: &mut Probe, label: &'static str, wanted: &'static str) {
             format!(
                 "{} | {} | {people}",
                 call!(qml, "get", "reactionsHeader", "title"),
-                call!(qml, "chips")
+                call!(qml, "counts")
             ),
         );
         true
@@ -174,29 +177,17 @@ fn holding_a_reaction_names_everybody_who_reacted() {
     });
     shows(&mut probe, "peer-changed", "ada 👍, member0 👍, member1 👍");
 
-    probe.after(0, |qml| qml.record("join", call!(qml, "tap", "👍")));
+    // Counts look like no filter and take no finger.
+    probe.after(0, |qml| qml.record("touchable", call!(qml, "touchable")));
+    // Own reaction, in the chat.
+    probe.after(0, |qml| qml.record("join", call!(qml, "tap", 10, "👍")));
     shows(
         &mut probe,
         "joined",
         "me* 👍, ada 👍, member0 👍, member1 👍",
     );
-    probe.after(0, |qml| qml.record("leave", call!(qml, "tap", "👍")));
+    probe.after(0, |qml| qml.record("leave", call!(qml, "tap", 10, "👍")));
     shows(&mut probe, "left", "ada 👍, member0 👍, member1 👍");
-
-    // Core refuses a reaction: its words, nothing else changes.
-    let refuse = refusal.clone();
-    probe.after(0, move |qml| {
-        std::fs::write(&refuse, "send_reaction").expect("ask for a refusal");
-        call!(qml, "tap", "👍");
-    });
-    probe.until(1, 20, |qml, last| {
-        let shown = call!(qml, "get", "errorBanner", "visible");
-        if shown != "true" && !last {
-            return false;
-        }
-        qml.record("refused", format!("{shown} {}", call!(qml, "chips")));
-        true
-    });
 
     probe.after(0, |qml| {
         // Stranger to this page first: not asked again for.
@@ -215,19 +206,6 @@ fn holding_a_reaction_names_everybody_who_reacted() {
             return false;
         }
         qml.record("person", open);
-        true
-    });
-
-    // Group left: nothing to send, names stay.
-    probe.after(0, |qml| {
-        call!(qml, "leave");
-    });
-    probe.until(1, 20, |qml, last| {
-        let tapped = call!(qml, "tap", "👍");
-        if tapped != "off" && !last {
-            return false;
-        }
-        qml.record("outside", format!("{tapped} {}", call!(qml, "people")));
         true
     });
 
@@ -265,7 +243,7 @@ fn holding_a_reaction_names_everybody_who_reacted() {
             format!(
                 "{} | {} | {} | {}",
                 call!(qml, "get", "reactionsHeader", "title"),
-                call!(qml, "chips"),
+                call!(qml, "counts"),
                 call!(qml, "people"),
                 call!(qml, "get", "countsOnly", "visible")
             ),
@@ -274,13 +252,15 @@ fn holding_a_reaction_names_everybody_who_reacted() {
     });
 
     // Channel joined: own reaction all the same.
-    probe.after(0, |qml| qml.record("channel-tap", call!(qml, "tap", "😮")));
+    probe.after(0, |qml| {
+        qml.record("channel-tap", call!(qml, "tap", 1, "😮"));
+    });
     probe.until(1, 10, |qml, last| {
-        let chips = call!(qml, "chips");
-        if chips != "😮2*" && !last {
+        let counts = call!(qml, "counts");
+        if counts != "😮2" && !last {
             return false;
         }
-        qml.record("channel-joined", chips);
+        qml.record("channel-joined", counts);
         true
     });
     // Core dies; the next one has other reactions (`PIIRIT_FAKE_REACTED`).
@@ -289,11 +269,11 @@ fn holding_a_reaction_names_everybody_who_reacted() {
         call!(qml, "rename", 10, "Ada");
     });
     probe.until(1, 20, |qml, last| {
-        let chips = call!(qml, "chips");
-        if chips != "👍1" && !last {
+        let counts = call!(qml, "counts");
+        if counts != "👍1" && !last {
             return false;
         }
-        qml.record("restarted", chips);
+        qml.record("restarted", counts);
         true
     });
     probe.after(0, move |qml| script(qml, &path, "delete 1"));
@@ -302,7 +282,7 @@ fn holding_a_reaction_names_everybody_who_reacted() {
         if title != "0 reaction(s)" && !last {
             return false;
         }
-        qml.record("deleted", format!("{title} {}", call!(qml, "chips")));
+        qml.record("deleted", format!("{title} {}", call!(qml, "counts")));
         true
     });
 
@@ -324,7 +304,7 @@ fn holding_a_reaction_names_everybody_who_reacted() {
     );
     assert_eq!(
         value("joined"),
-        "4 reaction(s) | 👍4* | me* 👍, ada 👍, member0 👍, member1 👍",
+        "4 reaction(s) | 👍4 | me* 👍, ada 👍, member0 👍, member1 👍",
         "{steps}"
     );
     assert_eq!(
@@ -332,17 +312,12 @@ fn holding_a_reaction_names_everybody_who_reacted() {
         "3 reaction(s) | 👍3 | ada 👍, member0 👍, member1 👍",
         "{steps}"
     );
-    assert_eq!(value("refused"), "true 👍3", "{steps}");
     assert_eq!(
         value("renamed"),
         "3 reaction(s) | 👍3 | member0 👍, member1 👍, Zed 👍",
         "{steps}"
     );
-    assert_eq!(
-        value("outside"),
-        "off member0 👍, member1 👍, Zed 👍",
-        "{steps}"
-    );
+    assert_eq!(value("touchable"), "0", "{steps}");
     assert_eq!(value("person"), "true", "{steps}");
     assert_eq!(value("nobody"), "0 reaction(s) |  | ", "{steps}");
     assert_eq!(value("unanswered"), "true ", "{steps}");
@@ -355,21 +330,20 @@ fn holding_a_reaction_names_everybody_who_reacted() {
     );
 
     assert_eq!(value("channel-tap"), "ok", "{steps}");
-    assert_eq!(value("channel-joined"), "😮2*", "{steps}");
+    assert_eq!(value("channel-joined"), "😮2", "{steps}");
     assert_eq!(value("restarted"), "👍1", "{steps}");
     assert_eq!(value("deleted"), "0 reaction(s) ", "{steps}");
 
-    // Own reaction on, off, and the refused one: whole list each time.
+    // Own reaction on, off: whole list each time.
     let sent: Vec<String> = probe
         .calls()
         .iter()
         .filter(|(method, _)| method == "send_reaction")
         .map(|(_, params)| params.to_string())
         .collect();
-    let joined = r#"[1,10,["👍"]]"#;
     assert_eq!(
         sent,
-        [joined, "[1,10,[]]", joined, r#"[1,1,["😮"]]"#],
+        [r#"[1,10,["👍"]]"#, "[1,10,[]]", r#"[1,1,["😮"]]"#],
         "{steps}"
     );
 
