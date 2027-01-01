@@ -191,7 +191,7 @@
             speakConnectionState(connection);
             piiritVideo.watch(connection);
             connection.addEventListener("iceconnectionstatechange", function () {
-                if (!piiritVideo.doubts(connection)) {
+                if (piiritVideo.passes(connection)) {
                     post("/state", connection.iceConnectionState);
                 }
             });

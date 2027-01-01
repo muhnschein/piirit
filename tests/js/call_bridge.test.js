@@ -2432,7 +2432,7 @@ test("their picture, drawn by the page just after their word, is said to show on
 /* ---- weak connection */
 
 /* What phone's engine says on a link losing `out` of ours, `got` of their sound, round trip `trip`
- * s: nothing on our sound itself (other end not Gecko), or `about` that. */
+ * s: nothing on our sound itself (other end not Gecko), or `about` that. `old`: engine 91. */
 function lossy(connection) {
     const link = { out: 0, got: 0, trip: 0.05, about: "video", made: 0, lost: 0, came: 0 };
     let at = 0;
@@ -2448,19 +2448,20 @@ function lossy(connection) {
             }],
             ["i", {
                 type: "inbound-rtp", kind: "audio", packetsReceived: at * 100,
-                totalSamplesReceived: at * 96000, concealedSamples: link.made
+                ...(link.old ? {} : { totalSamplesReceived: at * 96000, concealedSamples: link.made })
             }],
         ]));
     };
     return link;
 }
 
-/* No report comes through: engine keeps showing what it had. Answers how to end it: `early`,
- * reports are back before engine calls link up. */
-async function outage(connection) {
+/* Nothing comes through, or only their `sound`: engine keeps showing what it had. Answers how to
+ * end it: `early`, reports are back before engine calls link up. */
+async function outage(connection, sound) {
     const flowing = connection.getStats;
     const last = await flowing();
-    connection.getStats = () => flowing().then((now) => new Map([["v", last.get("v")], ["i", now.get("i")]]));
+    connection.getStats = () => flowing().then((now) => (sound
+        ? new Map([["v", last.get("v")], ["i", now.get("i")]]) : last));
     connection.iceConnectionState = "disconnected";
     return (early) => {
         connection.getStats = flowing;
@@ -2884,7 +2885,7 @@ test("an outage while the camera is paused does not keep it off for a route's ow
 test("their sound is judged without any report on ours, unless the link is down", async () => {
     for (const [state, said] of [["connected", true], ["disconnected", undefined]]) {
         const { world, connection, link } = await weakCall(VOICE);
-        await outage(connection);
+        await outage(connection, true);
         connection.iceConnectionState = state;
         link.got = 0.5;
         await pass(world, 6);
@@ -3046,6 +3047,7 @@ test("our voice goes small as soon as the connection drops, not while the pictur
     for (const [search, times] of [[VOICE, 2], [VIDEO, 0]]) {
         const { world, connection } = await weakCall(search);
         await outage(connection);
+        connection.fire("iceconnectionstatechange");
         await pass(world, 1);
         assert.equal(connection.said.length, times);
     }
@@ -3066,21 +3068,213 @@ test("a dead connection is not called up for our voice having gone small", async
         assert.equal(states(), before + ",disconnected");
         end();
         await pass(world, 1);
-        assert.equal(states(), before + ",disconnected,completed");
+        assert.equal(states(), before + ",disconnected,connected");
         // What outage lost is not held against link: full again after a clean minute.
         await pass(world, 32);
         assert.equal(connection.said.length, 4);
-        assert.equal(states(), before + ",disconnected,completed");
+        assert.equal(states(), before + ",disconnected,connected");
         // Once more, now from full again.
         await pass(world, 5);
         await outage(connection);
         connection.fire("iceconnectionstatechange");
         await pass(world, 10);
         assert.equal(connection.said.length, 6);
-        assert.equal(states(), before + ",disconnected,completed,disconnected");
+        assert.equal(states(), before + ",disconnected,connected,disconnected");
         connection.iceConnectionState = "failed";
         connection.fire("iceconnectionstatechange");
-        assert.equal(states(), before + ",disconnected,completed,disconnected,failed");
+        assert.equal(states(), before + ",disconnected,connected,disconnected,failed");
+    }
+});
+
+test("the app is told that sound is back, and gone again, where the engine never says so", async () => {
+    for (const search of [VOICE, VIDEO]) {
+        for (const state of ["checking", "disconnected"]) {
+            const { world, connection } = await weakCall(search);
+            await pass(world, 5);
+            const before = posts(world, "/state").length;
+            const told = () => posts(world, "/state").slice(before)
+                .filter((one) => one !== "checking").join();
+            const drop = async () => {
+                const end = await outage(connection);
+                return () => {
+                    end();
+                    connection.iceConnectionState = state;
+                };
+            };
+            let end = await drop();
+            connection.fire("iceconnectionstatechange");
+            await pass(world, 5);
+            assert.equal(told(), "disconnected");
+            end();
+            connection.fire("iceconnectionstatechange");
+            await pass(world, 2);
+            assert.match(told(), /^disconnected,(disconnected,)?connected$/, state);
+            await pass(world, 40);
+            assert.match(told(), /,connected$/, state);
+            // Good link, whatever engine calls it: our voice is full again.
+            assert.equal(connection.said.length, search === VOICE ? 4 : 0, state);
+
+            const here = told();
+            end = await drop();
+            connection.iceConnectionState = state;
+            // First look still finds news from before.
+            await pass(world, 4);
+            end();
+            await pass(world, 2);
+            assert.equal(told(), here, "a few reports lost are no outage");
+            end = await drop();
+            connection.iceConnectionState = state;
+            await pass(world, 5);
+            assert.equal(told(), here + ",disconnected");
+            await pass(world, 10);
+            assert.equal(told(), here + ",disconnected", "said once");
+            end();
+            await pass(world, 2);
+            assert.equal(told(), here + ",disconnected,connected");
+        }
+    }
+});
+
+/* What the app was told since the call began, without what it ignores. */
+function toldStates(world) {
+    return posts(world, "/state").filter((one) => one !== "checking").slice(1).join();
+}
+
+function engineSays(connection, state) {
+    connection.iceConnectionState = state;
+    connection.fire("iceconnectionstatechange");
+}
+
+test("a report from before the link went down calls nothing up, after an earlier drop neither", async () => {
+    for (const [looks, between] of [[0, 0], [1, 0], [1, 3]]) {
+        const { world, connection } = await weakCall(VIDEO);
+        await pass(world, 5);
+        engineSays(connection, "disconnected");
+        await pass(world, looks);
+        engineSays(connection, "connected");
+        await pass(world, between);
+        await outage(connection);
+        engineSays(connection, "disconnected");
+        await pass(world, 9);
+        assert.equal(toldStates(world), "disconnected,connected,disconnected");
+    }
+});
+
+test("their sound tells where no report ever comes", async () => {
+    for (const old of [false, true]) {
+        const { world, connection, link } = await weakCall(VOICE);
+        Object.assign(link, { about: "nothing", old });
+        await pass(world, 3);
+        engineSays(connection, "checking");
+        await pass(world, 20);
+        assert.equal(toldStates(world), "");
+        const end = await outage(connection);
+        engineSays(connection, "disconnected");
+        await pass(world, 9);
+        assert.equal(toldStates(world), "disconnected");
+        end();
+        connection.iceConnectionState = "checking";
+        await pass(world, 3);
+        assert.equal(toldStates(world), "disconnected,connected");
+    }
+});
+
+test("while their sound comes, reports are waited for longer", async () => {
+    for (const old of [false, true]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        link.old = old;
+        await pass(world, 5);
+        await outage(connection, true);
+        engineSays(connection, "checking");
+        // First look still finds news from before.
+        await pass(world, 8);
+        assert.equal(toldStates(world), "");
+        await pass(world, 1);
+        assert.equal(toldStates(world), "disconnected");
+    }
+});
+
+test("looks in vain are counted anew once the engine has its link back", async () => {
+    const { world, connection } = await weakCall(VIDEO);
+    await pass(world, 5);
+    await outage(connection);
+    engineSays(connection, "checking");
+    await pass(world, 4);
+    engineSays(connection, "connected");
+    await pass(world, 1);
+    engineSays(connection, "checking");
+    await pass(world, 3);
+    assert.equal(toldStates(world), "connected");
+
+    // Back while statistics are on their way.
+    const last = await connection.getStats();
+    let late;
+    connection.getStats = () => new Promise((resolve) => {
+        late = resolve;
+    });
+    await pass(world, 1);
+    engineSays(connection, "connected");
+    late(last);
+    await settleAll();
+    assert.equal(toldStates(world), "connected,connected");
+});
+
+test("an engine that is right about the link is believed at once", async () => {
+    const { world, connection } = await weakCall(VIDEO);
+    const before = posts(world, "/state").length;
+    const fire = (state) => {
+        connection.iceConnectionState = state;
+        connection.fire("iceconnectionstatechange");
+    };
+    await pass(world, 5);
+    fire("disconnected");
+    fire("connected");
+    await pass(world, 3);
+    assert.deepEqual(posts(world, "/state").slice(before), ["disconnected", "connected"]);
+
+    // Looks for a route while sound flows: no outage.
+    const voice = await weakCall(VOICE);
+    await pass(voice.world, 5);
+    voice.connection.iceConnectionState = "checking";
+    voice.connection.fire("iceconnectionstatechange");
+    await pass(voice.world, 3);
+    assert.deepEqual(voice.connection.said, []);
+});
+
+test("once our voice has changed without the engine's blessing, reports tell, then the engine again", async () => {
+    for (const dies of [true, false]) {
+        const { world, connection, link } = await weakCall(VOICE);
+        const engine = (state) => {
+            connection.iceConnectionState = state;
+            connection.fire("iceconnectionstatechange");
+        };
+        await pass(world, 5);
+        engine("disconnected");
+        await pass(world, 40);
+        assert.equal(posts(world, "/state").pop(), "connected");
+        connection.iceConnectionState = "disconnected";
+        connection.said.length = 0;
+        link.out = 0.4;
+        const flowing = connection.getStats;
+        let last;
+        connection.getStats = async () => {
+            last = await flowing();
+            return last;
+        };
+        for (let at = 0; at < 9 && connection.said.length < 2; at += 1) {
+            await pass(world, 1);
+        }
+        assert.equal(connection.iceConnectionState, "connected");
+        if (dies) {
+            connection.getStats = () => Promise.resolve(last);
+            await pass(world, 6);
+            assert.equal(posts(world, "/state").pop(), "disconnected");
+        } else {
+            await pass(world, 3);
+            engine("disconnected");
+            engine("connected");
+            assert.equal(posts(world, "/state").pop(), "connected");
+        }
     }
 });
 
