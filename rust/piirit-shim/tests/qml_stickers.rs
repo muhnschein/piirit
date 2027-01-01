@@ -120,6 +120,7 @@ const PROBE_QML: &str = r"
         function countdownBox(at) {
             var remorse = findAll(tiles()[at], 'stickerRemorse', [])[0]
             return (remorse.width === tiles()[at].contentWidth) + ':' + remorse.text
+                   + ':' + (remorse.horizontalAlignment === Text.AlignLeft)
         }
         function setDelay(ms) { find('doomedStickers').delay = ms; return 'ok' }
         function status(value) { loader.item.status = value; return 'ok' }
@@ -380,7 +381,7 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
         ("countdown", "true", "no countdown over the deleted one"),
         (
             "countdown-box",
-            "true:",
+            "true::true",
             "countdown's words don't fit its tile",
         ),
         ("waiting", "3", "deleted before the countdown ran out"),

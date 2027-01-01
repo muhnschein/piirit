@@ -98,11 +98,11 @@ Page {
                 id: remorse
                 active: false
                 // "Undo" alone, small: tile holds no more. Silica's page margins leave it half.
+                // Not centred: German is wider still, would lose its start.
                 sourceComponent: RemorseItem {
                     objectName: "stickerRemorse"
                     leftMargin: Theme.paddingMedium
                     rightMargin: Theme.paddingMedium
-                    horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.NoWrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     onCanceled: doomedStickers.spare(model.sticker_id)
