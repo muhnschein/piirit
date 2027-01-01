@@ -2659,6 +2659,23 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     </message>
 </context>
 <context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reacție</numerusform>
+            <numerusform>%n reacții</numerusform>
+            <numerusform>%n de reacții</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Canalele nu arată cine a reacționat.</translation>
+    </message>
+</context>
+<context>
     <name>ReplyBar</name>
     <message>
         <source>Replying to %1</source>
