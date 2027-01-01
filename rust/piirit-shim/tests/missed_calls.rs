@@ -385,13 +385,17 @@ fn a_call_from_while_offline_is_told_once_under_a_page_over_its_chat() {
             Do::Script("late 2\ngiveup 102\nmark 2\n"),
             Do::LookTold,
             Do::Script("late 1\ngiveup 103\nmark 3\n"),
+            Do::Look,
+            Do::LookTold,
+            Do::Call("swipe", &[1]),
+            Do::Call("swipe", &[2]),
             Do::Call("front", &[0]),
             Do::Script("late 2\ngiveup 104\nmark 4\n"),
             Do::Look,
             Do::LookTold,
         ],
     );
-    assert_eq!(seen, ["", "", "2", "", "2 | 1"]);
+    assert_eq!(seen, ["", "", "2", "", "2 | 1", "", "2"]);
 }
 
 #[test]

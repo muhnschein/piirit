@@ -166,10 +166,11 @@ fn a_message_for_a_chat_just_opening_is_not_notified() {
         vec![
             Do::Move(|qml| call!(qml, "tapRow", 4)),
             Do::Arrive(4, "As it opens"),
+            Do::Arrive(2, "Another chat"),
             Do::Look,
         ],
     );
-    assert_eq!(seen, [""]);
+    assert_eq!(seen, ["Ada Lovelace: Another chat"]);
 }
 
 #[test]

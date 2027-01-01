@@ -239,7 +239,8 @@ Page {
         pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }
 
-    /// Chat page of this profile on screen, however opened: its arrivals not announced.
+    /// Chat page of this profile on screen, however opened: its arrivals not announced
+    /// till another page covers it.
     function chatOnScreen(chatId) {
         // Reader went on elsewhere: late jump would surprise.
         page.tapWaiting = null
