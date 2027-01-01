@@ -108,6 +108,37 @@ const PAGES: [(&str, &str, &str); 2] = [
     ),
 ];
 
+/// Yes to question, then back on page: what stack did, before and after.
+fn say_yes(probe: &mut Probe, label: &'static str, step: String) {
+    probe.after(1, |qml| {
+        call!(qml, "accept");
+    });
+    probe.after(1, move |qml| {
+        // Dialog still leaving: Silica would drop push.
+        qml.record(&format!("{label}-under{step}"), call!(qml, "pushed"));
+        call!(qml, "back");
+        qml.record(&format!("{label}-opened{step}"), call!(qml, "pushed"));
+        qml.record(&format!("{label}-failure{step}"), call!(qml, "failure"));
+    });
+}
+
+/// Chat open further down: back to it, no second page with a draft of its own. Page with
+/// voice recording in between must stay.
+fn ask_with_chat_open(probe: &mut Probe, label: &'static str) {
+    for recording in [false, true] {
+        probe.after(0, move |qml| {
+            call!(qml, "openBelow", 1, recording);
+            call!(qml, "tap", 20);
+            call!(qml, "pushed");
+        });
+        let step = if recording { "-recording" } else { "-below" };
+        say_yes(probe, label, step.to_owned());
+        probe.after(0, |qml| {
+            call!(qml, "openBelow", 2, false);
+        });
+    }
+}
+
 #[test]
 fn a_received_contact_card_opens_a_chat_with_its_contact() {
     let probe = Probe::new("contact-card");
@@ -144,36 +175,9 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
                     call!(qml, "pushed");
                 }
             });
-            probe.after(1, move |qml| {
-                call!(qml, "accept");
-            });
-            probe.after(1, move |qml| {
-                // Dialog still leaving: Silica would drop push.
-                qml.record(&key(&format!("under{message}")), call!(qml, "pushed"));
-                call!(qml, "back");
-                qml.record(&key(&format!("opened{message}")), call!(qml, "pushed"));
-                qml.record(&key(&format!("failure{message}")), call!(qml, "failure"));
-            });
+            say_yes(&mut probe, label, message.to_string());
         }
-        // Chat open further down: back to it, no second page with a draft of its own. Page with
-        // voice recording in between must stay.
-        for recording in [false, true] {
-            probe.after(0, move |qml| {
-                call!(qml, "openBelow", 1, recording);
-                call!(qml, "tap", 20);
-                call!(qml, "pushed");
-            });
-            probe.after(1, |qml| {
-                call!(qml, "accept");
-            });
-            probe.after(1, move |qml| {
-                let step = if recording { "recording" } else { "open" };
-                qml.record(&key(&format!("under-{step}")), call!(qml, "pushed"));
-                call!(qml, "back");
-                qml.record(&key(step), call!(qml, "pushed"));
-                call!(qml, "openBelow", 2, false);
-            });
-        }
+        ask_with_chat_open(&mut probe, label);
     }
     probe.run();
 
@@ -187,23 +191,30 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
                 "ask:Chat with Bob?|",
                 "a tap on a contact card did not ask. {context}"
             );
-            assert_eq!(value(&format!("under{message}")), "", "{context}");
         }
-        assert_eq!(
-            value("opened20"),
-            "ConversationPage.qml(account=1,opened=true,name=Bob)|",
-            "the contact's chat did not open. {context}"
-        );
-        assert_eq!(
-            (value("under-open").as_str(), value("open").as_str()),
-            ("", "back(conversation=true,same=true,slides=true)|"),
-            "a chat open further down was not returned to. {context}"
-        );
-        assert_eq!(
-            (value("under-recording"), value("recording")),
-            (String::new(), value("opened20")),
-            "a page with a voice recording was closed. {context}"
-        );
+        for step in ["20", "21", "-below", "-recording"] {
+            assert_eq!(value(&format!("under{step}")), "", "{context}");
+        }
+        let chat = "ConversationPage.qml(account=1,opened=true,name=Bob)|";
+        for (step, expected, wrong) in [
+            ("20", chat, "the contact's chat did not open"),
+            (
+                "-below",
+                "back(conversation=true,same=true,slides=true)|",
+                "a chat open further down was not returned to",
+            ),
+            (
+                "-recording",
+                chat,
+                "a page with a voice recording was closed",
+            ),
+        ] {
+            assert_eq!(
+                value(&format!("opened{step}")),
+                expected,
+                "{wrong}. {context}"
+            );
+        }
         assert_eq!(
             (value("opened21").as_str(), value("failure21").as_str()),
             ("", "card without key"),
@@ -226,14 +237,6 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
         ("import_vcard".to_owned(), json!([1, path]))
     };
     let chat = || ("create_chat_by_contact_id".to_owned(), json!([1, 77]));
-    let once = [
-        import(21),
-        import(20),
-        chat(),
-        import(20),
-        chat(),
-        import(20),
-        chat(),
-    ];
-    assert_eq!(asked, [once.clone(), once].concat(), "{context}");
+    let once = [vec![import(21)], vec![[import(20), chat()]; 3].concat()].concat();
+    assert_eq!(asked, vec![once; PAGES.len()].concat(), "{context}");
 }
