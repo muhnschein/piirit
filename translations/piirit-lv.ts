@@ -1413,6 +1413,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Neizdevās izveidot savienojumu ar serveri. Lūdzu, pārbaudiet interneta savienojumu.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Jūs nevarat rakstīt šim kontaktam, jo kontakta kartītē nav derīgas atslēgas.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2656,6 +2661,23 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>Emocijzīmju nosaukumi ir angliski, piem., “heart”</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reakcija</numerusform>
+            <numerusform>%n reakcijas</numerusform>
+            <numerusform>%n reakciju</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Kanāli nerāda, kurš ir reaģējis.</translation>
     </message>
 </context>
 <context>

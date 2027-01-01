@@ -34,6 +34,10 @@ function words(reason) {
         //: Shown after scanning a QR code or opening a link that leads to no contact, group or
         //: channel.
         return qsTr("This is not an invite code or invite link.")
+    case "card without key":
+        //: Shown after opening a contact card from a message, when the card has no key that
+        //: messages to this contact could be encrypted with. "Key" as in "Key missing".
+        return qsTr("You cannot write to this contact because the contact card has no valid key.")
     case "people not added":
         return qsTr("Some people could not be added.")
     case "nothing was recorded":

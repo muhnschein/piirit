@@ -1413,6 +1413,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Serverul nu a putut fi contactat. Verifică conexiunea la internet.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Nu poți scrie acestui contact, deoarece cartea de vizită nu conține o cheie validă.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2656,6 +2661,23 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>Numele emoji sunt în engleză, de ex. „heart”</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reacție</numerusform>
+            <numerusform>%n reacții</numerusform>
+            <numerusform>%n de reacții</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Canalele nu arată cine a reacționat.</translation>
     </message>
 </context>
 <context>
