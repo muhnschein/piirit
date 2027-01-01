@@ -19,6 +19,9 @@ Item {
     /// Page on screen, app in front.
     property bool shown: true
 
+    /// How page is turned.
+    property int orientation: Qt.PortraitOrientation
+
     /// Call up: page runs shown or not.
     property bool holding: false
 
@@ -160,7 +163,7 @@ Item {
         // Own, not page's found around it: it moves between call page and window, each move
         // would cover it till engine answers. No touch: else keyboard pushes its page up.
         webViewPage: null
-        orientation: Qt.PortraitOrientation
+        orientation: root.orientation
         viewportHeight: height
         enabled: false
         url: root.target

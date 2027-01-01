@@ -73,7 +73,7 @@ Rectangle {
             font.pixelSize: Theme.fontSizeSmall
             color: root.ink
             textFormat: Text.PlainText
-            text: root.status + " · "
+            text: root.status.length > 0 ? root.status + " · " : ""
         }
 
         // Own label: time never fades away.

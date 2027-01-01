@@ -32,10 +32,31 @@ Item {
     readonly property bool inPage: !!stage.page && stage.page.holdsMedia === true
     /// Camera lent to another page: no pictures drawn, line in their place.
     readonly property bool small: stage.video && !stage.inPage && !stage.center.cameraLent
-    readonly property bool lineUp: stage.center !== null && !stage.center.pageUp
+    readonly property bool lineWanted: stage.center !== null && !stage.center.pageUp
                                    && (stage.center.endUnseen
                                        || (stage.inCall && (!stage.video
                                                             || stage.center.cameraLent)))
+
+    /// Not while pages move: both would jump.
+    property bool lineUp: false
+    onLineWantedChanged: stage.followPages()
+    Connections {
+        target: stage.stack
+        onBusyChanged: stage.followPages()
+    }
+    function followPages() {
+        if (stage.stack.busy !== true) {
+            stage.lineUp = stage.lineWanted
+        }
+    }
+
+    /// Line's way in, 0 to 1.
+    property real lineShare: stage.lineUp ? 1 : 0
+    Behavior on lineShare {
+        NumberAnimation { duration: stage.lineTime; easing.type: Easing.InOutQuad }
+    }
+    /// ms. Writable: tests.
+    property int lineTime: 200
 
     /// Pages' turn, clockwise.
     readonly property int turn: stage.stack && stage.stack.currentPage
@@ -52,13 +73,15 @@ Item {
         interval: 1000
         repeat: true
         triggeredOnStart: true
-        running: stage.appActive && (stage.small || stage.lineUp) && stage.inCall
+        running: stage.appActive && (stage.small || line.visible) && stage.inCall
                  && stage.call.connected_at > 0
         onTriggered: stage.now = Date.now()
     }
 
-    /// Pages start under line, on whichever side their top is. Notch: theirs to keep clear of.
-    readonly property real room: stage.lineUp ? line.height - line.topInset : 0
+    /// Pages start under line, on whichever side their top is. Notch's strip: covered, theirs to
+    /// keep clear of.
+    readonly property real room: Math.round((line.height - line.topInset) * stage.lineShare)
+    readonly property real covered: Math.round(line.topInset * stage.lineShare)
     onRoomChanged: stage.makeRoom()
     onTurnChanged: stage.makeRoom()
     onBelowChanged: stage.makeRoom()
@@ -101,7 +124,8 @@ Item {
             id: line
             objectName: "callLineBar"
             width: parent.width
-            visible: stage.lineUp
+            y: stage.room + stage.covered - height
+            visible: stage.lineShare > 0
             call: stage.call
             audio: stage.center !== null ? stage.center.audio : null
             over: !stage.inCall
@@ -163,6 +187,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
+                z: -2
                 color: "black"
             }
 
@@ -170,6 +195,8 @@ Item {
             Item {
                 id: media
                 objectName: "callMedia"
+                // Last child each time it comes back from call page.
+                z: -1
                 parent: stage.inPage ? stage.page.mediaSlot : frame
                 width: Screen.width
                 height: Screen.height
@@ -195,6 +222,14 @@ Item {
                             return stage.appActive
                                     && (!stage.inPage
                                         || stage.page.status !== PageStatus.Activating)
+                        })
+                        // Engine draws by it, whatever item around it is turned.
+                        view.item.orientation = Qt.binding(function () {
+                            return stage.inPage ? Qt.PortraitOrientation
+                                 : stage.turn === 90 ? Qt.LandscapeOrientation
+                                 : stage.turn === 180 ? Qt.InvertedPortraitOrientation
+                                 : stage.turn === 270 ? Qt.InvertedLandscapeOrientation
+                                                      : Qt.PortraitOrientation
                         })
                         view.item.url = Qt.binding(function () {
                             return stage.call ? stage.call.url : ""

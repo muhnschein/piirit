@@ -103,7 +103,7 @@ const PROBE_QML: &str = r"
             item('callAudio').micKnown = true
             item('callAudio').micOpen = false
             stage.setSource(('' + url).replace('CallCenter', 'CallStage'),
-                            { center: center.item, stack: stack, appActive: true })
+                            { center: center.item, stack: stack, appActive: true, lineTime: 0 })
             if (stage.status !== Loader.Ready) { return 'stage-failed' }
             center.item.chatRequested.connect(function (accountId, chatId) {
                 requested += accountId + '|' + chatId + ';'

@@ -282,6 +282,8 @@ ApplicationWindow {
     readonly property bool callBusy: callCenter.busy
     /// Call waits for an answer: notifications, quick actions keep its page up.
     readonly property bool callRinging: callCenter.busy && !callCenter.inCall
+    /// Top of pages under call's line, px.
+    readonly property real callLineCovers: callStage.covered
     /// Call has no hold on phone's camera.
     readonly property bool cameraFree: callCenter.cameraFree
 

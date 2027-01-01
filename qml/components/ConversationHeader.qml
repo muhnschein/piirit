@@ -33,6 +33,11 @@ Item {
     /// Page upright, notch at its top. Landscape: Silica clears it.
     property bool portrait: false
 
+    /// Top of page that call's line covers, notch's strip (CallStage.qml).
+    readonly property real _covered:
+        root.portrait && typeof appWindow !== "undefined" && appWindow.callLineCovers > 0
+        ? appWindow.callLineCovers : root._centredY
+
     /// Lines centred, as with no notch.
     readonly property real _centredY:
         Math.floor((Theme.itemSizeLarge - titleLabel.height
@@ -83,8 +88,9 @@ Item {
         width: Math.min(implicitWidth, root.width - 2 * Theme.horizontalPageMargin)
         // PageHeader's first-line spot; with subtitle, pair centred there. Below notch only once
         // lines ran into it (PageHeader: always); header grows by as much.
-        y: root.portrait && (root._meetsNotch || root._metNotch)
-           ? Math.max(root._centredY, Screen.topCutout.height) : root._centredY
+        y: Math.max(root._centredY,
+                    root.portrait && (root._meetsNotch || root._metNotch)
+                    ? Screen.topCutout.height : root._covered)
         anchors {
             right: parent.right
             rightMargin: Theme.horizontalPageMargin

@@ -20,6 +20,7 @@ fn probe_qml(components: &std::path::Path) -> String {
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     import Nemo.DBus 2.0
     import 'file://__COMPONENTS__'
     Item {
@@ -137,6 +138,13 @@ const PROBE_QML: &str = r"
         Item { id: callPage; property int status: PageStatus.Active }
         function callPageUp(on) { part('callCenter').page = on ? callPage : null; return turn(false) }
         function profile() { loader.item.accountId = 1; return 'ok' }
+        // Line whole, over a notch of 60.
+        function covers() {
+            Screen.topCutout = Qt.rect(0, 0, 100, 60)
+            part('callStage').lineTime = 0
+            part('callStage').lineShare = 1
+            return '' + loader.item.callLineCovers
+        }
         function callSays() {
             var window = loader.item
             return (window.quiet ? 'quiet ' : '') + (window.callBusy ? 'busy ' : '')
@@ -404,6 +412,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         call!("hangUp");
         record!("share-declined", call!("callPageUp", true));
         record!("share-after", call!("callPageUp", false));
+        record!("line-covers", call!("covers"));
 
         // List going takes actions with it.
         record!("unland", call!("land", QString::from("false")));
@@ -450,6 +459,7 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         ("share-in-call", "2"),
         ("share-declined", "2 waits soon"),
         ("share-after", "3"),
+        ("line-covers", "60"),
     ] {
         assert_eq!(value(label), said, "{label}. {context}");
     }

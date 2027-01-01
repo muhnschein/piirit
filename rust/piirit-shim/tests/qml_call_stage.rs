@@ -65,6 +65,7 @@ const PROBE_QML: &str = r"
         }
         QtObject {
             id: stack
+            property bool busy: false
             property QtObject currentPage: QtObject { property int orientation: Orientation.Portrait }
         }
         Item { id: pages; anchors.fill: parent }
@@ -82,7 +83,7 @@ const PROBE_QML: &str = r"
         }
         function item(name) { return named(stage.item, name) || named(callPage, name) }
         function load(url) {
-            stage.setSource(url, { center: center, stack: stack, below: [pages], appActive: true })
+            stage.setSource(url, { center: center, stack: stack, below: [pages], appActive: true, lineTime: 0 })
             if (stage.status !== Loader.Ready) { return 'load-failed' }
             view = item('callView')
             return view ? 'ok' : 'no-view'
@@ -112,7 +113,7 @@ const PROBE_QML: &str = r"
         // Notch: line under it, pages keep clear of it themselves.
         function notch(size) {
             Screen.topCutout = Qt.rect(0, 0, 100, size)
-            return item('callLineBar').height + ' ' + margins()
+            return item('callLineBar').height + ' ' + margins() + ' ' + stage.item.covered
         }
         // Keyboard is a phone's; words that fit beside buttons.
         function squeezed() {
@@ -136,6 +137,27 @@ const PROBE_QML: &str = r"
                     ? 'small' : 'lost') + ' ' + at.width + 'x' + at.height + ' x' + at.scale
                     + (item('callView') === view ? '' : ' loaded again')
         }
+        // Drawn over live picture: by z, then by order.
+        function overMedia(name) {
+            var kids = item('callPicture').children
+            var mine = -1
+            var media = -1
+            for (var i = 0; i < kids.length; i++) {
+                if (kids[i] === item(name)) { mine = i }
+                if (kids[i] === item('callMedia')) { media = i }
+            }
+            var gap = item(name).z - item('callMedia').z
+            return '' + (gap > 0 || (gap === 0 && mine > media))
+        }
+        // What engine draws by, pages turned.
+        function engineTurn(orientation) {
+            stack.currentPage.orientation = orientation
+            return '' + [Qt.PortraitOrientation, Qt.LandscapeOrientation,
+                         Qt.InvertedPortraitOrientation, Qt.InvertedLandscapeOrientation]
+                        .indexOf(view.orientation)
+        }
+        // Pages on the move.
+        function moving(on) { stack.busy = on; return line() + ' ' + margins() }
         function tap(name) { item(name).clicked(null); return center.asked }
         function told() { var said = phoneCall.told; phoneCall.told = ''; return said }
         function drop(x, y) {
@@ -201,7 +223,10 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
         |qml| {
             ask(qml, "page-up", "line", &[]);
             ask(qml, "page-up-room", "margins", &[]);
-            ask(qml, "leave", "leave", &[]);
+            qml.record("leaving", call!(qml, "moving", true));
+            ask(qml, "", "leave", &[]);
+            qml.record("on-the-way", call!(qml, "moving", true));
+            qml.record("arrived", call!(qml, "moving", false));
             ask(qml, "line", "line", &[]);
             ask(qml, "height", "get", &["callLineBar", "height"]);
             ask(qml, "room", "margins", &[]);
@@ -248,12 +273,15 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
         &[
             ("page-up", "none"),
             ("page-up-room", "0,0,0,0"),
+            ("leaving", "none 0,0,0,0"),
+            ("on-the-way", "none 0,0,0,0"),
+            ("arrived", "04:12 · Anna 40,0,0,0"),
             ("line", "04:12 · Anna"),
             ("height", "40"),
             ("room", "40,0,0,0"),
             ("no-picture", "none"),
-            ("notch", "100 40,0,0,0"),
-            ("no-notch", "40 40,0,0,0"),
+            ("notch", "100 40,0,0,0 60"),
+            ("no-notch", "40 40,0,0,0 0"),
             ("right", "0,40,0,0"),
             ("right-turn", "90"),
             ("bottom", "0,0,40,0"),
@@ -329,6 +357,18 @@ fn a_video_call_left_is_a_small_picture_of_the_same_web_view() {
             ask(qml, "back", "media", &[]);
             ask(qml, "back-picture", "picture", &[]);
             ask(qml, "told-whole", "told", &[]);
+            // Left again: media is frame's last child now.
+            ask(qml, "", "leave", &[]);
+            ask(qml, "", "gone", &[]);
+            for name in ["pictureTime", "pictureSpinner", "pictureBars", "pictureTap"] {
+                ask(qml, name, "overMedia", &[name]);
+            }
+            for (label, orientation) in [("right", 2), ("bottom", 4), ("left", 8), ("top", 1)] {
+                qml.record(label, call!(qml, "engineTurn", orientation));
+            }
+            qml.record("sideways", call!(qml, "engineTurn", 2));
+            ask(qml, "", "back", &[]);
+            qml.record("sideways-page", call!(qml, "engineTurn", 2));
         },
     );
     check(
@@ -362,6 +402,15 @@ fn a_video_call_left_is_a_small_picture_of_the_same_web_view() {
             ("back", "page 540x960 x1"),
             ("back-picture", "none"),
             ("told-whole", "false;"),
+            ("pictureTime", "true"),
+            ("pictureSpinner", "true"),
+            ("pictureBars", "true"),
+            ("pictureTap", "true"),
+            ("right", "1"),
+            ("bottom", "2"),
+            ("left", "3"),
+            ("top", "0"),
+            ("sideways-page", "0"),
         ],
     );
 }

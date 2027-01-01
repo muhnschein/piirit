@@ -9,6 +9,9 @@ const PROBE_QML: &str = r"
     import Sailfish.Silica 1.0
     Item {
         width: 1080
+        // Call's line over the pages, notch's strip under it.
+        property QtObject appWindow: QtObject { property real callLineCovers: 0 }
+        function covered(height) { appWindow.callLineCovers = height; return place() }
         Loader { id: loader; width: 1080 }
         function findIn(node, name) {
             if (!node) { return null }
@@ -99,6 +102,12 @@ fn only_a_line_long_enough_to_reach_the_notch_goes_below_it() {
             "notch in title's corner: down",
             load(qml, "Ada", (980, 100, 80)),
         );
+        load(qml, "Ada", MIDDLE);
+        qml.record("under call's line: down", call!(qml, "covered", 80));
+        call!(qml, "turn", false);
+        qml.record("under call's line, turned: up", call!(qml, "covered", 80));
+        call!(qml, "turn", true);
+        qml.record("line gone: up", call!(qml, "covered", 0));
         qml.record("notch above lines: up", load(qml, LONG, (440, 200, 5)));
         qml.record("long title: down", load(qml, LONG, MIDDLE));
         qml.record("turned: up", call!(qml, "turn", false));
