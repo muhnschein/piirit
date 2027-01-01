@@ -149,6 +149,8 @@ var piiritVideo = (function () {
     var doubtful = false;
     /* App connects call (calls.js) and says link is down; engine can't tell. */
     var cut = false;
+    /* App says link is too weak for what goes over it: knows before reports do. */
+    var slow = false;
     /* App was last told that link is down. */
     var dropped = false;
     /* Statistics read since: what came before link went down is known. */
@@ -1083,7 +1085,7 @@ var piiritVideo = (function () {
             }
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
-            speak(speaker(weak || dropped, sendable()));
+            speak(speaker(weak || dropped || slow, sendable()));
             var unsure = doubtful || dropped;
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
@@ -1403,6 +1405,10 @@ var piiritVideo = (function () {
         case "link-down":
         case "link-up":
             cut = command === "link-down";
+            return true;
+        case "link-slow":
+        case "link-well":
+            slow = command === "link-slow";
             return true;
         case "microphone-off":
             micOff();

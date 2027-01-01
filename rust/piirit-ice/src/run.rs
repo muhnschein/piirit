@@ -21,6 +21,8 @@ const LOOK: Ms = 500;
 /// Description waits this long for a relay address, and then for a second one.
 const GATHER: Ms = 10_000;
 const GATHER_MORE: Ms = 300;
+/// Addresses offered beside that of phone's main network.
+const OTHERS: usize = 4;
 /// Over any packet of a call.
 const PACKET: usize = 4_096;
 
@@ -29,6 +31,8 @@ const PACKET: usize = 4_096;
 pub enum Event {
     /// Connection's state changed.
     State(State),
+    /// Link is too weak for what goes over it, or no longer: own queue is full.
+    Slow(bool),
     /// Phone is on another network: servers' logins may have run out ([`Link::servers`]).
     Moved,
     /// For call log; no addresses.
@@ -276,6 +280,14 @@ impl<F: Fn(Event)> Runner<F> {
         }
     }
 
+    /// IPv4 alone: phone has several IPv6 addresses a network, some of them meant to last.
+    fn others(&self) -> Vec<SocketAddr> {
+        let port = self.four.local_addr().map_or(0, |bound| bound.port());
+        let table = std::fs::read_to_string("/proc/net/fib_trie").unwrap_or_default();
+        let found = phone_addresses(&table).into_iter().take(OTHERS);
+        found.map(|ip| SocketAddr::new(ip.into(), port)).collect()
+    }
+
     fn give_ours(&mut self, now: Ms) {
         if self.agent.relayed() {
             self.relayed_at.get_or_insert(now);
@@ -287,6 +299,7 @@ impl<F: Fn(Event)> Runner<F> {
             return;
         }
         if let Some((sdp, reply)) = self.ours.take() {
+            self.agent.others(self.others());
             drop(reply.send(self.agent.ours(now, &sdp)));
         }
     }
@@ -309,6 +322,7 @@ impl<F: Fn(Event)> Runner<F> {
                     }
                 }
                 Out::State(state) => (self.report)(Event::State(state)),
+                Out::Slow(slow) => (self.report)(Event::Slow(slow)),
                 Out::Note(note) => (self.report)(Event::Note(note)),
             }
         }
@@ -339,6 +353,22 @@ fn own_address(servers: &[SocketAddr], four: bool) -> Option<IpAddr> {
         let ip = socket.local_addr().ok()?.ip();
         (!ip.is_unspecified() && !ip.is_loopback()).then_some(ip)
     })
+}
+
+/// Phone's own IPv4 addresses in kernel's routing table (`/proc/net/fib_trie`), but those of use
+/// inside it or on one cable alone. `getifaddrs` would be `unsafe`, or a crate more.
+fn phone_addresses(table: &str) -> Vec<Ipv4Addr> {
+    let mut found = Vec::new();
+    let mut last = None;
+    for line in table.lines().map(str::trim) {
+        if let Some(address) = line.strip_prefix("|-- ") {
+            last = address.parse::<Ipv4Addr>().ok();
+        } else if line == "/32 host LOCAL" {
+            let usable = last.filter(|ip| !ip.is_loopback() && !ip.is_link_local());
+            found.extend(usable.filter(|ip| !found.contains(ip)));
+        }
+    }
+    found
 }
 
 /// Relay servers over UDP in core's JSON: `[{"urls": ["turn:IP:PORT"], "username", "credential"}]`.
@@ -380,6 +410,39 @@ mod tests {
 
     use super::*;
     use crate::stun::{self, Builder, Message};
+
+    #[test]
+    fn every_address_of_the_phone_is_found() {
+        let table = "\
+Main:
+  +-- 0.0.0.0/0 3 0 5
+     |-- 0.0.0.0
+        /0 universe UNICAST
+     +-- 192.168.1.0/24 2 0 2
+        |-- 192.168.1.0
+           /24 link UNICAST
+        |-- 192.168.1.7
+           /32 host LOCAL
+        |-- 192.168.1.255
+           /32 link BROADCAST
+     |-- 10.8.0.3
+        /32 host LOCAL
+     |-- 169.254.3.3
+        /32 host LOCAL
+     |-- 127.0.0.1
+        /32 host LOCAL
+Local:
+     |-- 192.168.1.7
+        /32 host LOCAL
+";
+        let found = phone_addresses(table);
+        assert_eq!(found, [[192, 168, 1, 7], [10, 8, 0, 3]].map(Ipv4Addr::from));
+        // Kernel's own words are as above.
+        let here = phone_addresses(&std::fs::read_to_string("/proc/net/fib_trie").unwrap());
+        if let Some(IpAddr::V4(own)) = own_address(&[], true) {
+            assert!(here.contains(&own));
+        }
+    }
 
     #[test]
     fn core_servers_are_read() {

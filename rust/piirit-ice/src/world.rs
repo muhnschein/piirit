@@ -57,6 +57,7 @@ struct End {
     heard: Vec<Ms>,
     states: Vec<(Ms, State)>,
     notes: Vec<(Ms, &'static str)>,
+    slows: Vec<(Ms, bool)>,
     /// DTLS that came.
     flights: usize,
     sent: u64,
@@ -114,6 +115,7 @@ impl World {
                 heard: Vec::new(),
                 states: Vec::new(),
                 notes: Vec::new(),
+                slows: Vec::new(),
                 flights: 0,
                 sent: 0,
                 checks_to_relays: 0,
@@ -273,6 +275,7 @@ impl World {
                 }
                 Out::Engine(packet) => self.engine_gets(place, &packet),
                 Out::State(state) => self.ends[place].states.push((now, state)),
+                Out::Slow(slow) => self.ends[place].slows.push((now, slow)),
                 Out::Note(note) => self.ends[place].notes.push((now, note)),
             }
         }
@@ -736,7 +739,7 @@ fn sound_alone_does_not_keep_a_way() {
         end.agent.net_sent(now, from, &[128, 111, 1]);
         end.agent.tick(now);
         let relayed = end.agent.drain().into_iter().filter(|out| match out {
-            Out::Engine(_) | Out::State(_) | Out::Note(_) => false,
+            Out::Engine(_) | Out::State(_) | Out::Slow(_) | Out::Note(_) => false,
             Out::Net(_, packet) => Message::parse(packet).is_some_and(|one| one.kind == stun::SEND),
         });
         let asked = relayed.count();
@@ -903,6 +906,12 @@ fn address_gone_is_offered_to_nobody() {
     assert_eq!(offers(500, &own[..1]), [true, false]);
     assert_eq!(offers(1_000, &own[1..]), [false, true]);
     assert_eq!(offers(1_500, &own), [true, true]);
+
+    // Hotspot beside main network; main one is named once.
+    agent.others(vec![at("192.168.1.2:4001"), at("192.168.43.1:4001")]);
+    let offer = agent.ours(2_000, sdp).unwrap();
+    assert_eq!(offer.matches(" 192.168.1.2 4001 typ host").count(), 1);
+    assert!(offer.contains(" 192.168.43.1 4001 typ host"));
 }
 
 #[test]
@@ -972,6 +981,31 @@ fn peer_may_move_all_day() {
         assert_eq!(world.state(0), Some(State::Connected), "{step}");
     }
     world.both_talk();
+}
+
+#[test]
+fn full_queue_is_told_and_nothing_else_is() {
+    // No relay: there is no other way to take.
+    let mut world = World::new(29);
+    world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+    world.look();
+    world.connect(100);
+    world.run(10_000);
+    world.loss = 10;
+    world.run(60_000);
+    world.loss = 0;
+    assert_eq!(world.ends[0].slows, []);
+    // Answers late, or none.
+    for extra in [400, Ms::MAX] {
+        let from = world.now;
+        world.slow(HOME[0], HOME[1], extra);
+        world.run(6_000);
+        world.slow.clear();
+        world.run(4_000);
+        let (when, what): (Vec<Ms>, Vec<bool>) = world.ends[0].slows.drain(..).unzip();
+        assert_eq!(what, [true, false]);
+        assert!(when[0] < from + 5_000, "{extra}");
+    }
 }
 
 #[test]

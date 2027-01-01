@@ -429,6 +429,11 @@ fn take_link_event(shared: &Arc<Shared>, event: Event) {
             }
             (shared.report)(Report::Connection(word.to_owned()));
         }
+        Event::Slow(slow) => {
+            let command = if slow { "link-slow" } else { "link-well" };
+            shared.log.write(&format!("link: {command}"));
+            shared.command(command.to_owned());
+        }
         Event::Moved => {
             shared.log.write("link: phone is on another network");
             let shared = Arc::clone(shared);

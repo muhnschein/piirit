@@ -3169,6 +3169,20 @@ test("our voice goes small as soon as the connection drops, not while the pictur
     }
 });
 
+test("our voice goes small once the app says the link is slow, not while the picture is sent", async () => {
+    for (const [search, times] of [[VOICE, 2], [VIDEO, 0]]) {
+        const { world, connection } = await weakCall(search);
+        await pass(world, 2);
+        assert.equal(connection.said.length, 0);
+        await command(world, "link-slow");
+        await pass(world, 1);
+        assert.equal(connection.said.length, times);
+        await command(world, "link-well");
+        await pass(world, 35);
+        assert.equal(connection.said.length, 2 * times);
+    }
+});
+
 test("a dead connection is not called up for our voice having gone small", async () => {
     // Just begun, or under way: then a last report from before the drop is still to be read.
     for (const [answered, looks] of [[false, 0], [false, 5], [true, 0], [true, 5]]) {

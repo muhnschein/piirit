@@ -15,6 +15,11 @@ use crate::Ms;
 const FRESH: Ms = 5_000;
 /// Older than this: asked for more often.
 const LATE: Ms = 2_000;
+/// Queue ahead of a weak link is full: answers take this much longer than they can, several in a
+/// row, or none came for so long.
+const LONGER: Ms = 300;
+const LONG: u32 = 3;
+const UNANSWERED: Ms = 4_000;
 /// Nothing heard for this long: ways are asked anew.
 const QUIET: Ms = 2_500;
 /// RFC 7675: no answer, no more sending.
@@ -62,6 +67,8 @@ pub(crate) enum Out {
     Net(SocketAddr, Vec<u8>),
     Engine(Vec<u8>),
     State(State),
+    /// Way in use takes far longer than it can, or not.
+    Slow(bool),
     /// For call log; no addresses.
     Note(&'static str),
 }
@@ -88,6 +95,9 @@ struct Way {
     heard: Option<Ms>,
     asked: Option<Ms>,
     trip: Ms,
+    /// Shortest `trip`, and how many in a row were far longer.
+    best: Ms,
+    long: u32,
 }
 
 impl Way {
@@ -125,6 +135,8 @@ pub(crate) struct Agent {
     relays: Vec<Relay>,
     /// Our addresses, one a family.
     own: Vec<SocketAddr>,
+    /// Phone's addresses beside those: hotspot, USB, VPN.
+    others: Vec<SocketAddr>,
     /// No address at last look: IPv4, IPv6.
     missing: [bool; 2],
     /// We placed the call: we choose the way.
@@ -146,6 +158,8 @@ pub(crate) struct Agent {
     since: Option<Ms>,
     hold: Ms,
     well: bool,
+    /// Way told of as slow.
+    slow: Option<u32>,
     last_proof: Option<Ms>,
     sounded: bool,
     state: State,
@@ -164,6 +178,7 @@ impl Agent {
             tie,
             relays: Vec::new(),
             own: Vec::new(),
+            others: Vec::new(),
             missing: [false; 2],
             offering: None,
             us: None,
@@ -181,6 +196,7 @@ impl Agent {
             since: None,
             hold: HOLD,
             well: false,
+            slow: None,
             last_proof: None,
             sounded: false,
             state: State::Checking,
@@ -299,6 +315,11 @@ impl Agent {
         self.relays.iter().any(|relay| relay.relayed().is_some())
     }
 
+    /// Addresses others may reach us at too. Only offered: kernel picks the right one to answer by.
+    pub(crate) fn others(&mut self, addresses: Vec<SocketAddr>) {
+        self.others = addresses;
+    }
+
     /// Our candidates, for description.
     fn lines(&self) -> Vec<String> {
         let mut known: Vec<SocketAddr> = [true, false]
@@ -316,6 +337,8 @@ impl Agent {
                 }
             }
         }
+        let others = self.others.iter().filter(|one| !known.contains(one));
+        found.extend(others.map(|one| (*one, Kind::Host)));
         for relay in &self.relays {
             if let (Some(relayed), Some(mapped)) = (relay.relayed(), relay.mapped()) {
                 found.push((relayed, Kind::Relayed(mapped)));
@@ -421,6 +444,8 @@ impl Agent {
             heard: None,
             asked: None,
             trip: 0,
+            best: Ms::MAX,
+            long: 0,
         });
         id
     }
@@ -641,6 +666,12 @@ impl Agent {
             way.heard = Some(now);
             way.proven = Some(now);
             way.trip = now.saturating_sub(at);
+            way.best = way.best.min(way.trip);
+            way.long = if way.trip >= way.best.saturating_add(LONGER) {
+                way.long.saturating_add(1)
+            } else {
+                0
+            };
         }
         if let Some(wish) = self.wish.filter(|wish| wish.way == id) {
             self.wish = None;
@@ -815,8 +846,11 @@ impl Agent {
                 let pause = if !self.well {
                     Some(if searched < EAGER_FOR { EAGER } else { PATIENT })
                 } else if Some(way.id) == self.path {
-                    // Lossy: proof is to be had before it is too old.
-                    let late = way.proven.is_some_and(|at| now.saturating_sub(at) >= LATE);
+                    // Lossy: proof is to be had before it is too old. Slow is not lossy: more
+                    // questions would only fill a weak link.
+                    let late = way
+                        .proven
+                        .is_some_and(|at| now.saturating_sub(at) >= LATE.saturating_add(way.trip));
                     Some(if late { EAGER } else { PATIENT })
                 } else if way.direct() && relayed && searched < BETTER_FOR {
                     Some(HOLD)
@@ -858,6 +892,16 @@ impl Agent {
         if state != self.state {
             self.state = state;
             self.out.push(Out::State(state));
+        }
+        let path = self.path.and_then(|path| self.by_id(path));
+        let slow = path.filter(|way| {
+            let old = way.proven.map_or(0, |at| now.saturating_sub(at));
+            way.long >= LONG || old >= UNANSWERED
+        });
+        let slow = slow.map(|way| way.id);
+        if slow.is_some() != self.slow.is_some() {
+            self.slow = slow;
+            self.out.push(Out::Slow(slow.is_some()));
         }
     }
 
