@@ -71,6 +71,10 @@ struct Permit {
 #[derive(Debug)]
 pub(crate) struct Relay {
     server: Server,
+    /// Login to take with next allocation: one at hand stays with its own.
+    next: Option<Server>,
+    /// Server has no address of its own family to give, maybe one of the other.
+    any_family: bool,
     realm: Vec<u8>,
     nonce: Vec<u8>,
     pending: Vec<Pending>,
@@ -88,6 +92,8 @@ impl Relay {
     pub(crate) fn new(now: Ms, server: Server, random: &mut Random) -> Self {
         let mut relay = Self {
             server,
+            next: None,
+            any_family: false,
             realm: Vec::new(),
             nonce: Vec::new(),
             pending: Vec::new(),
@@ -104,6 +110,9 @@ impl Relay {
 
     /// Everything asked for anew: start, or own address changed. Server knows us by address.
     pub(crate) fn start(&mut self, now: Ms, random: &mut Random) {
+        if let Some(next) = self.next.take() {
+            self.server = next;
+        }
         self.pending.clear();
         self.relayed = None;
         self.mapped = None;
@@ -131,8 +140,8 @@ impl Relay {
 
     /// New login for same server. True: it differs.
     pub(crate) fn login(&mut self, server: Server) -> bool {
-        let new = self.server != server;
-        self.server = server;
+        let new = self.next.as_ref().unwrap_or(&self.server) != &server;
+        self.next = Some(server);
         new
     }
 
@@ -158,8 +167,16 @@ impl Relay {
         let mut message = Builder::new(ask.kind(), id);
         message = match ask {
             Ask::Bind => message,
-            // 17: UDP.
-            Ask::Allocate => message.with(stun::TRANSPORT, &[17, 0, 0, 0]),
+            Ask::Allocate => {
+                // 17: UDP.
+                let message = message.with(stun::TRANSPORT, &[17, 0, 0, 0]);
+                // IPv4 unless told.
+                if self.server.address.is_ipv6() && !self.any_family {
+                    message.with(stun::FAMILY, &[2, 0, 0, 0])
+                } else {
+                    message
+                }
+            }
             Ask::Refresh => message.with(stun::LIFETIME, &600_u32.to_be_bytes()),
             Ask::Free => message.with(stun::LIFETIME, &0_u32.to_be_bytes()),
             Ask::Permit(ip) => message.with_address(stun::PEER, SocketAddr::new(ip, 0)),
@@ -196,6 +213,12 @@ impl Relay {
         {
             self.ask(now, Ask::Permit(ip), random);
         }
+    }
+
+    /// Way in use went quiet: does server still know us?
+    pub(crate) fn probe(&mut self, now: Ms, random: &mut Random) {
+        self.bound_at = now;
+        self.ask(now, Ask::Bind, random);
     }
 
     /// Packet on its way to `to` through server.
@@ -300,7 +323,16 @@ impl Relay {
 
     fn granted(&mut self, now: Ms, ask: Ask, message: &Message<'_>, random: &mut Random) {
         match ask {
-            Ask::Bind => self.mapped = message.address(stun::MAPPED),
+            Ask::Bind => {
+                let mapped = message.address(stun::MAPPED);
+                let known = self.mapped;
+                // Router has a new address, or phone another router: server knows us by old one.
+                if known.is_some() && mapped.is_some() && known != mapped {
+                    self.start(now, random);
+                } else {
+                    self.mapped = mapped.or(self.mapped);
+                }
+            }
             Ask::Allocate | Ask::Refresh => {
                 let life = Ms::from(message.number(stun::LIFETIME).unwrap_or(600));
                 self.refresh_at = now.saturating_add((life.saturating_mul(1_000) / 2).max(30_000));
@@ -337,6 +369,10 @@ impl Relay {
             (437, _) if ask == Ask::Allocate => self.ask(now, Ask::Free, random),
             (437, _) if ask == Ask::Free => self.ask(now, Ask::Allocate, random),
             (437, _) if ask == Ask::Refresh => self.start(now, random),
+            (440, _) if ask == Ask::Allocate && !self.any_family => {
+                self.any_family = true;
+                self.ask(now, Ask::Allocate, random);
+            }
             _ => self.fail(now, ask),
         }
     }
@@ -477,6 +513,42 @@ mod tests {
             let asked = Message::parse(&asked).unwrap();
             relay.take(now, &refuse(&asked, code, b"n2"), random);
         }
+    }
+
+    #[test]
+    fn allocation_keeps_the_login_it_was_made_with() {
+        let (mut relay, mut random) = relay();
+        allocate(&mut relay, &mut random, 0, "203.0.113.1:50000");
+        let new = Server {
+            password: "other".to_owned(),
+            ..relay.server.clone()
+        };
+        assert!(relay.login(new.clone()) && !relay.login(new));
+        let refresh = due(&mut relay, 400_000, &mut random, stun::REFRESH).remove(0);
+        assert!(Message::parse(&refresh).unwrap().proves(&key()));
+        relay.start(400_000, &mut random);
+        let asked = due(&mut relay, 400_000, &mut random, stun::ALLOCATE).remove(0);
+        assert!(!Message::parse(&asked).unwrap().proves(&key()));
+    }
+
+    #[test]
+    fn server_without_our_family_may_give_the_other() {
+        let mut random = Random::new([1; 32]);
+        let server = Server {
+            address: "[2001:db8::1]:3478".parse().unwrap(),
+            user: "me".to_owned(),
+            password: "word".to_owned(),
+        };
+        let mut relay = Relay::new(0, server, &mut random);
+        let wants = |relay: &mut Relay, random: &mut Random| {
+            let asked = due(relay, 0, random, stun::ALLOCATE).remove(0);
+            let asked = Message::parse(&asked).unwrap();
+            relay.take(0, &refuse(&asked, [4, 40], b"n"), random);
+            asked.get(stun::FAMILY).is_some()
+        };
+        assert!(wants(&mut relay, &mut random));
+        assert!(!wants(&mut relay, &mut random));
+        assert!(relay.settled());
     }
 
     #[test]

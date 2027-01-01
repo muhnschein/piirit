@@ -405,9 +405,10 @@ function makeWorld(search, options) {
     }
 
     class XMLHttpRequest {
-        open(method, url) {
+        open(method, url, later) {
             this.method = method;
             this.url = url;
+            this.later = later;
         }
         setRequestHeader() {}
         send(body) {
@@ -415,7 +416,7 @@ function makeWorld(search, options) {
             requests.push(this);
             // POST answered at once unless test holds host back; GET waits
             // for test.
-            if (this.method === "POST" && !world.holdPosts) {
+            if (this.later === false || (this.method === "POST" && !world.holdPosts)) {
                 this.done();
             }
         }
@@ -429,6 +430,10 @@ function makeWorld(search, options) {
                 this.onloadend();
             }
         }
+    }
+
+    if (opts.oldEngine) {
+        delete PeerConnection.prototype.setConfiguration;
     }
 
     // Media element: srcObject accessor on prototype.
@@ -1054,6 +1059,13 @@ test("the app connects the call: engine and other end see only the app's address
 
     world.replies = {};
     await assert.rejects(connection.setRemoteDescription({ type: "answer", sdp: "no" }));
+});
+
+test("an engine that takes servers only at the start gets the real ones, microphone or not", () => {
+    const world = makeWorld(LINKED, { oldEngine: true });
+    world.replies = { "ice-early": "[{\"urls\":[\"turn:192.0.2.1:3478\"]}]", ice: "[]" };
+    const connection = new world.window.RTCPeerConnection({});
+    assert.deepEqual(connection.configuration.iceServers, [{ urls: ["turn:192.0.2.1:3478"] }]);
 });
 
 test("without a microphone, or without the app's offer, the engine connects as ever", async () => {

@@ -370,8 +370,8 @@ impl World {
                 .networks
                 .iter()
                 .chain(&end.lingering)
-                // Address behind a router is no address outside.
-                .any(|one| one.own == inner && (inner != to || one.outside.is_none()));
+                // Address behind a router is no address outside, nor is router's former one.
+                .any(|one| one.own == inner && one.outside == (inner != to).then(|| to.ip()));
             if here {
                 end.agent.net_sent(self.now, from, packet);
                 self.carry(place);
@@ -432,6 +432,9 @@ impl World {
         } else if message.kind == stun::ALLOCATE {
             if self.allocations.contains_key(&from) {
                 refuse(4, 37)
+            } else if server.is_ipv6() && message.get(stun::FAMILY) != Some(&[2, 0, 0, 0]) {
+                // IPv4 is meant then, and there is none.
+                refuse(5, 8)
             } else {
                 self.next_port += 1;
                 let own = SocketAddr::new(server.ip(), self.next_port);
@@ -624,6 +627,7 @@ fn direct_way_gets_a_head_start() {
     world.run(12_000);
     world.cut = false;
     let from = world.now;
+    world.slow("198.51.100.3", HOME[1], 100);
     world.moves(0, elsewhere());
     world.run(3_000);
     assert!(!relayed(&world, from) && world.direct(0));
@@ -848,15 +852,157 @@ fn same_address_is_no_move_and_new_login_is_tried() {
 }
 
 #[test]
-fn engine_is_met_on_loopback_if_it_can_be() {
+fn engine_is_met_on_loopback_or_not_at_all() {
     let mut agent = Agent::new([1; 32]);
     let sdp = |own: &str| format!("v=0\r\na=ice-ufrag:a\r\na=ice-pwd:b\r\nm=audio 9 X 1\r\n{own}");
     let lan = "a=candidate:0 1 UDP 1 192.168.1.2 7000 typ host\r\n";
-    let inside = "a=candidate:1 1 UDP 1 127.0.0.1 7001 typ host\r\n";
-    agent.ours(0, &sdp(&format!("{lan}{inside}"))).unwrap();
-    assert_eq!(agent.engine(), Some(at("127.0.0.1:7001")));
-    agent.ours(0, &sdp(lan)).unwrap();
-    assert_eq!(agent.engine(), Some(at("192.168.1.2:7000")));
+    let six = "a=candidate:1 1 UDP 1 ::1 7001 typ host\r\n";
+    let inside = "a=candidate:2 1 UDP 1 127.0.0.1 7002 typ host\r\n";
+    assert_eq!(agent.ours(0, &sdp(&format!("{lan}{six}"))), None);
+    agent.ours(0, &sdp(&format!("{lan}{six}{inside}"))).unwrap();
+    assert_eq!(agent.engine(), Some(at("127.0.0.1:7002")));
+}
+
+#[test]
+fn router_with_a_new_address_is_noticed() {
+    for (end, strict, lets_in) in [
+        (0, false, false),
+        (1, false, false),
+        (0, true, false),
+        (1, true, false),
+        // Former address still lets packets in: sound from there hides that none gets out.
+        (0, true, true),
+        (1, false, true),
+    ] {
+        let mut world = World::new(21).with_servers(&[RELAY]);
+        world.strict = strict;
+        world.connect(100);
+        world.run(7_000);
+        let from = world.now;
+        // Same address inside: as on many another router, too.
+        let own = world.ends[end].networks[0].own;
+        let former = std::mem::replace(
+            &mut world.ends[end].networks,
+            vec![Network {
+                own,
+                outside: "198.51.100.77".parse().ok(),
+            }],
+        );
+        if lets_in {
+            world.ends[end].lingering = former;
+        }
+        world.look();
+        world.run(10_000);
+        for hears in 0..2 {
+            let silence = world.silence(hears, from);
+            let most = if lets_in { 5_500 } else { 3_200 };
+            assert!(silence < most, "{end} {strict} {hears} {silence}");
+        }
+        world.both_talk();
+    }
+}
+
+#[test]
+fn nobody_is_answered_before_their_description_is_here() {
+    let mut world = World::new(22).with_servers(&[RELAY]);
+    world.ends[0].networks = vec![network("198.51.100.1:4001", "")];
+    world.look();
+    world.connect(10_000);
+    let answered = world.now;
+    assert_eq!(world.ends[1].notes, []);
+    world.run(1_000);
+    assert!(world.ends[1].notes[0].0 < answered + 500);
+    world.both_talk();
+}
+
+#[test]
+fn peer_may_move_all_day() {
+    let mut world = World::called();
+    for step in 0_u8..50 {
+        world.moves(
+            1,
+            network(
+                &format!("10.0.{step}.2:4002"),
+                &format!("198.51.101.{step}"),
+            ),
+        );
+        world.run(12_000);
+        assert_eq!(world.state(0), Some(State::Connected), "{step}");
+    }
+    world.both_talk();
+}
+
+#[test]
+fn lossy_way_is_kept() {
+    for seed in 0..4 {
+        let mut world = World::new(seed).with_servers(&[RELAY]);
+        world.connect(100);
+        world.run(3_000);
+        world.loss = 30;
+        let from = world.now;
+        world.run(200_000);
+        let left = world.ways_since(0, from).len() + world.ways_since(1, from).len();
+        assert!(left <= 2, "{seed} {left}");
+    }
+}
+
+#[test]
+fn family_that_goes_away_is_left() {
+    let mut world = World::new(23).with_servers(&[RELAY, RELAY_SIX]);
+    for (end, own) in ["[2001:db8:a::2]:4001", "[2001:db8:b::2]:4002"]
+        .into_iter()
+        .enumerate()
+    {
+        world.ends[end].networks.insert(0, network(own, ""));
+    }
+    world.look();
+    world.connect(100);
+    world.run(3_000);
+    let from = world.now;
+    world.ends[0].networks.remove(0);
+    world.look();
+    world.run(500);
+    world.look();
+    world.run(4_000);
+    let silence = world.silence(0, from).max(world.silence(1, from));
+    assert!(silence < 1_500, "{silence}");
+    world.both_talk();
+}
+
+#[test]
+fn network_missed_by_one_look_is_no_move() {
+    let mut world = World::called();
+    let from = world.now;
+    let networks = std::mem::take(&mut world.ends[0].networks);
+    world.look();
+    world.ends[0].networks = networks;
+    world.look();
+    world.run(3_000);
+    assert!(world.ends[0].notes.iter().all(|(when, _)| *when < from));
+    world.both_talk();
+}
+
+#[test]
+fn network_with_six_only_from_the_start_works() {
+    let mut world = World::new(24).with_servers(&[RELAY_SIX]);
+    world.ends[0].networks = vec![network("[2001:db8:a::2]:4001", "")];
+    world.ends[1].networks = vec![network("[2001:db8:b::2]:4002", "")];
+    for (from, to) in [("a", "b"), ("b", "a")] {
+        world.slow(
+            &format!("2001:db8:{from}::2"),
+            &format!("2001:db8:{to}::2"),
+            Ms::MAX,
+        );
+    }
+    for end in &mut world.ends {
+        end.agent = Agent::new([u8::from(end.offers) + 1; 32]);
+    }
+    world = world.with_servers(&[RELAY_SIX]);
+    world.look();
+    world.connect(100);
+    world.run(3_000);
+    world.both_talk();
+    assert!(!world.direct(0));
 }
 
 #[test]
@@ -1062,9 +1208,15 @@ fn many_addresses_do_not_crowd_out_the_right_one() {
     world.run(400);
     let mut offer = world.describe(0);
     offer = world.ends[0].agent.ours(world.now, &offer).unwrap();
+    // Direct is out of reach: their relay's address, last of all, is the one.
+    world.slow(HOME[0], HOME[1], Ms::MAX);
+    world.slow(HOME[1], HOME[0], Ms::MAX);
+    let first = offer.find("a=candidate").unwrap();
+    let own = offer.split_off(first);
     for host in 1..200 {
         write!(offer, "a=candidate:0 1 UDP 1 192.0.2.{host} 9 typ host\r\n").unwrap();
     }
+    offer.push_str(&own);
     let inside = at("127.0.0.1:9000");
     world.ends[1]
         .agent

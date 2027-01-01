@@ -43,9 +43,7 @@ const THEIRS: &str = "v=0\r\na=ice-ufrag:them\r\na=ice-pwd:their-password\r\nm=a
 /// Relay server core names (fake core's `ice_servers`), refusing whatever is asked: app waits
 /// for none.
 fn refusing_relay() {
-    let Ok(socket) = UdpSocket::bind("127.0.0.1:3478") else {
-        return;
-    };
+    let socket = UdpSocket::bind("127.0.0.1:3478").expect("port fake core names");
     std::thread::spawn(move || {
         let mut ask = [0; 1500];
         while let Ok((_, from)) = socket.recv_from(&mut ask) {
@@ -192,6 +190,50 @@ fn app_connects_the_call_and_hands_it_back_when_the_engine_cannot_be_reached() {
     plan.after(1, move || {
         record!("alone-up", call!("state"));
         call!("hangUp");
+        call!("reset");
+    });
+
+    // Engine shows no address inside the phone: this call is its own, later ones too.
+    placed!(plan, |at, api| {
+        vec![
+            (
+                "ice-early",
+                body_of(&get(&at, &format!("{api}/ice-early"))).to_owned(),
+            ),
+            (
+                "ice-open",
+                body_of(&get(&at, &format!("{api}/ice"))).to_owned(),
+            ),
+            (
+                "start-unreached",
+                status_of(&post(&at, &format!("{api}/start"), &offer(None))).to_owned(),
+            ),
+            (
+                "theirs-unreached",
+                body_of(&post(&at, &format!("{api}/theirs"), THEIRS)).to_owned(),
+            ),
+            (
+                "state",
+                status_of(&post(&at, &format!("{api}/state"), "connected")).to_owned(),
+            ),
+        ]
+    });
+    plan.after(1, move || {
+        record!("unreached-up", call!("state"));
+        call!("hangUp");
+        call!("reset");
+    });
+    placed!(plan, |at, api| {
+        let port = std::env::var("PIIRIT_TEST_MEDIA_PORT")
+            .ok()
+            .and_then(|port| port.parse().ok());
+        vec![(
+            "start-after",
+            status_of(&post(&at, &format!("{api}/start"), &offer(port))).to_owned(),
+        )]
+    });
+    plan.after(1, move || {
+        call!("hangUp");
         engine_handle.quit();
     });
 
@@ -207,7 +249,12 @@ fn app_connects_the_call_and_hands_it_back_when_the_engine_cannot_be_reached() {
     };
     let context = format!("steps: {steps:?}");
 
-    assert!(value("url").contains("&piiritLink#"), "{context}");
+    let linked: Vec<bool> = steps
+        .iter()
+        .filter(|(name, _)| *name == "url")
+        .map(|(_, url)| url.contains("&piiritLink#"))
+        .collect();
+    assert_eq!(linked, [true, true, true, true, false], "{context}");
     assert_eq!(value("ice"), "[]", "engine asks relays itself. {context}");
     assert!(value("start").starts_with("HTTP/1.1 204"), "{context}");
     let offers: Vec<String> = common::calls(&journal)
@@ -215,7 +262,7 @@ fn app_connects_the_call_and_hands_it_back_when_the_engine_cannot_be_reached() {
         .filter(|(method, _)| method == "place_outgoing_call")
         .map(|(_, params)| params[2].as_str().unwrap_or_default().to_owned())
         .collect();
-    assert_eq!(offers.len(), 2, "{offers:?}");
+    assert_eq!(offers.len(), 4, "{offers:?}");
     assert!(
         offers[0].contains("a=ice-ufrag:ours") && !offers[0].contains("127.0.0.1"),
         "other end is told of the engine's own address: {}",
@@ -245,6 +292,20 @@ fn app_connects_the_call_and_hands_it_back_when_the_engine_cannot_be_reached() {
     assert_eq!(value("theirs-alone"), THEIRS, "{context}");
     assert_eq!(offers[1], offer(None), "engine's own offer was touched");
     assert_eq!(value("alone-up"), "connected|", "{context}");
+
+    assert_eq!(value("ice-open"), "[]", "{context}");
+    assert!(
+        value("ice-early").contains("turn:127.0.0.1:3478"),
+        "engine that asks before the microphone is known would be left without relays. {context}"
+    );
+    assert_eq!(offers[2], offer(None), "engine's own offer was touched");
+    assert_eq!(value("theirs-unreached"), THEIRS, "{context}");
+    assert_eq!(value("unreached-up"), "connected|", "{context}");
+    assert_eq!(
+        offers[3],
+        offer(None),
+        "other end is told of an address inside this phone"
+    );
 
     std::fs::remove_dir_all(&temp).ok();
 }

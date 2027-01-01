@@ -61,6 +61,14 @@ pub(crate) fn candidates(sdp: &str) -> Vec<Candidate> {
     found
 }
 
+/// Description without engine's addresses inside the phone, which are for app alone.
+#[must_use]
+pub fn without_loopback(sdp: &str) -> String {
+    sdp.split_inclusive('\n')
+        .filter(|line| !candidate(line).is_some_and(|one| one.address.ip().is_loopback()))
+        .collect()
+}
+
 /// Description with `lines` as its only candidates, in first media section: all share one
 /// transport (BUNDLE).
 pub(crate) fn with_candidates(sdp: &str, lines: &[String]) -> String {

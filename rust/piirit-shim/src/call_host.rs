@@ -208,13 +208,14 @@ impl Shared {
         self.changed.notify_waiters();
     }
 
-    /// Page's offer or answer as it goes out.
-    async fn outgoing(&self, sdp: String) -> String {
-        self.link.ours(sdp).await.unwrap_or_else(|sdp| {
+    /// Page's offer or answer as it goes out. `Err`: as page made it, engine is on its own.
+    async fn outgoing(&self, sdp: String) -> Result<String, String> {
+        let ours = self.link.ours(sdp).await;
+        if ours.is_err() {
             self.log
-                .write("link: engine cannot be reached on this device");
-            sdp
-        })
+                .write("link: engine cannot be reached on this device, later calls go without");
+        }
+        ours
     }
 
     /// Tell core call over, once, if there is a call.
@@ -803,6 +804,8 @@ async fn route(
             }
             ("GET", "/commands") => commands(shared).await,
             ("GET", "/ice") => ice_servers(shared),
+            // Engine that takes servers only before mic is known (`calls.js`).
+            ("GET", "/ice-early") => core_servers(shared),
             ("GET", "/ice-alone") => {
                 shared.link.close();
                 shared.log.write("link: closed, engine connects");
@@ -840,7 +843,10 @@ async fn place(shared: &Arc<Shared>, offer: String) -> Response {
     if shared.ending.load(Ordering::SeqCst) || shared.placing.swap(true, Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
-    let offer = shared.outgoing(offer).await;
+    // Engine alone, without relay servers: may still do, on one network.
+    let offer = match shared.outgoing(offer).await {
+        Ok(offer) | Err(offer) => offer,
+    };
     // Hung up meanwhile.
     if shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
@@ -883,6 +889,11 @@ async fn accept_call(shared: &Arc<Shared>, answer: String) -> Response {
     if shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
+    // Engine was told of app alone: nothing would come of it.
+    let Ok(answer) = answer else {
+        (shared.report)(Report::Connection("failed".to_owned()));
+        return Response::empty("502 Bad Gateway");
+    };
     let accepted: Result<serde_json::Value, _> = shared
         .rpc
         .call(
@@ -948,12 +959,17 @@ async fn avatar(shared: &Arc<Shared>) -> Response {
     }
 }
 
-/// Core's ICE servers JSON; else `[]` (direct reach still works), which is all engine needs while
-/// app connects call.
+/// What engine needs: nothing while app connects call.
 fn ice_servers(shared: &Shared) -> Response {
-    let servers = if !shared.link.is_open()
-        && serde_json::from_str::<serde_json::Value>(&shared.ice_servers).is_ok()
-    {
+    if shared.link.is_open() {
+        return Response::new("application/json; charset=utf-8", b"[]".to_vec());
+    }
+    core_servers(shared)
+}
+
+/// Core's ICE servers JSON; else `[]` (direct reach still works).
+fn core_servers(shared: &Shared) -> Response {
+    let servers = if serde_json::from_str::<serde_json::Value>(&shared.ice_servers).is_ok() {
         shared.ice_servers.as_bytes().to_vec()
     } else {
         b"[]".to_vec()

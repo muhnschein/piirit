@@ -13,6 +13,8 @@ use crate::Ms;
 
 /// A way carries packets only while an answer to our own check is no older.
 const FRESH: Ms = 5_000;
+/// Older than this: asked for more often.
+const LATE: Ms = 2_000;
 /// Nothing heard for this long: ways are asked anew.
 const QUIET: Ms = 2_500;
 /// RFC 7675: no answer, no more sending.
@@ -121,8 +123,10 @@ pub(crate) struct Agent {
     random: Random,
     tie: [u8; 8],
     relays: Vec<Relay>,
-    /// Our addresses, one a family, and last one known.
+    /// Our addresses, one a family.
     own: Vec<SocketAddr>,
+    /// Families missing at last look: IPv4, IPv6.
+    missing: [bool; 2],
     /// We placed the call: we choose the way.
     offering: Option<bool>,
     us: Option<Login>,
@@ -160,6 +164,7 @@ impl Agent {
             tie,
             relays: Vec::new(),
             own: Vec::new(),
+            missing: [false; 2],
             offering: None,
             us: None,
             them: None,
@@ -220,15 +225,22 @@ impl Agent {
             moved = true;
             self.look_anew(now, four);
         }
+        // Gone for two looks: no way leaves by it.
+        for (place, four) in [true, false].into_iter().enumerate() {
+            let here = addresses.iter().any(|own| own.is_ipv4() == four);
+            let gone = !here && self.own.iter().any(|own| own.is_ipv4() == four);
+            let before =
+                (self.missing.get_mut(place)).map(|missing| std::mem::replace(missing, gone));
+            if gone && before == Some(true) {
+                self.own.retain(|own| own.is_ipv4() != four);
+                self.forget_ways(four);
+            }
+        }
         moved
     }
 
-    fn look_anew(&mut self, now: Ms, four: bool) {
-        for relay in &mut self.relays {
-            if relay.server().is_ipv4() == four {
-                relay.start(now, &mut self.random);
-            }
-        }
+    /// Ways that leave by this family are unproven again.
+    fn forget_ways(&mut self, four: bool) {
         for way in &mut self.ways {
             let leaves = match way.via {
                 Via::Direct => Some(way.to),
@@ -239,6 +251,15 @@ impl Agent {
                 way.asked = None;
             }
         }
+    }
+
+    fn look_anew(&mut self, now: Ms, four: bool) {
+        for relay in &mut self.relays {
+            if relay.server().is_ipv4() == four {
+                relay.start(now, &mut self.random);
+            }
+        }
+        self.forget_ways(four);
         self.checks.clear();
         self.wish = None;
         if self.since.is_some() {
@@ -257,11 +278,6 @@ impl Agent {
     #[cfg(test)]
     pub(crate) fn ways(&self) -> usize {
         self.ways.len()
-    }
-
-    /// No own address known yet.
-    pub(crate) fn addressless(&self) -> bool {
-        self.own.is_empty()
     }
 
     pub(crate) fn engine(&self) -> Option<SocketAddr> {
@@ -307,18 +323,12 @@ impl Agent {
             .collect()
     }
 
-    /// Engine's description, as other end is to get it. `None`: nothing to reach engine at.
+    /// Engine's description, as other end is to get it. `None`: engine is not on loopback, and
+    /// will not go from any other address of its own to ours there.
     pub(crate) fn ours(&mut self, now: Ms, sdp: &str) -> Option<String> {
-        let found = sdp::candidates(sdp);
-        // Loopback setting not taken: engine's own address does too, till network changes.
-        let engine = found
-            .iter()
-            .find(|one| one.address.ip().is_loopback())
-            .or_else(|| {
-                found
-                    .iter()
-                    .find(|one| one.address.is_ipv4() && !one.relayed)
-            })?;
+        let engine = sdp::candidates(sdp)
+            .into_iter()
+            .find(|one| one.address.is_ipv4() && one.address.ip().is_loopback())?;
         self.engine = Some(engine.address);
         self.us = Some(sdp::login(sdp)?);
         self.offering.get_or_insert(true);
@@ -330,9 +340,13 @@ impl Agent {
     pub(crate) fn theirs(&mut self, now: Ms, sdp: &str, inside: SocketAddr) -> Option<String> {
         self.them = Some(sdp::login(sdp)?);
         self.offering.get_or_insert(false);
-        for one in sdp::candidates(sdp) {
+        // Relay ones first in, if there are too many.
+        let (relayed, others): (Vec<_>, Vec<_>) =
+            (sdp::candidates(sdp).into_iter()).partition(|one| one.relayed);
+        for one in relayed.into_iter().chain(others) {
             self.add_theirs(one);
         }
+        self.theirs.sort_by_key(|one| one.relayed);
         self.spread(now);
         self.begin(now);
         let inside = sdp::line(0, inside, Kind::Host);
@@ -416,7 +430,7 @@ impl Agent {
                 .ways
                 .iter()
                 .enumerate()
-                .filter(|(_, way)| way.proven.is_none() && Some(way.id) != self.path)
+                .filter(|(_, way)| !way.fresh(now) && Some(way.id) != self.path)
                 .min_by_key(|(_, way)| way.heard)
                 .map(|(place, _)| place)?;
             self.ways.remove(worst);
@@ -586,10 +600,12 @@ impl Agent {
             way.heard = Some(now);
             way.proven.is_none()
         });
-        self.send(via, from, answer);
+        // Answered now, they would begin DTLS with an engine that can't yet: each try of theirs
+        // waits twice as long. Engines, too, wait for the description.
         if self.them.is_none() {
             return;
         }
+        self.send(via, from, answer);
         if self.offering == Some(false) && message.get(stun::USE_CANDIDATE).is_some() {
             self.want(now, id);
         } else if unproven {
@@ -767,6 +783,9 @@ impl Agent {
         let well = self.path_well(now);
         if self.well && !well {
             self.since = Some(now);
+            for relay in &mut self.relays {
+                relay.probe(now, &mut self.random);
+            }
         }
         self.well = well;
         self.pick(now);
@@ -789,7 +808,9 @@ impl Agent {
                 let pause = if !self.well {
                     Some(if searched < EAGER_FOR { EAGER } else { PATIENT })
                 } else if Some(way.id) == self.path {
-                    Some(PATIENT)
+                    // Lossy: proof is to be had before it is too old.
+                    let late = way.proven.is_some_and(|at| now.saturating_sub(at) >= LATE);
+                    Some(if late { EAGER } else { PATIENT })
                 } else if way.direct() && relayed && searched < BETTER_FOR {
                     Some(HOLD)
                 } else if way.relayed && way.via != Via::Direct {

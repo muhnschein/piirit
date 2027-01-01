@@ -124,7 +124,8 @@
     function iceServersNow() {
         try {
             var xhr = new XMLHttpRequest();
-            xhr.open("GET", API + "/ice", false);
+            /* Mic may yet be refused, and then engine connects. */
+            xhr.open("GET", API + "/ice-early", false);
             xhr.send();
             return xhr.status === 200 ? JSON.parse(xhr.responseText) : [];
         } catch (err) {

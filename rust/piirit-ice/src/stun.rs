@@ -23,6 +23,8 @@ const ERROR_BITS: u16 = 0x0110;
 pub(crate) const USERNAME: u16 = 0x0006;
 const INTEGRITY: u16 = 0x0008;
 pub(crate) const ERROR: u16 = 0x0009;
+/// Of relay address wanted (RFC 8656).
+pub(crate) const FAMILY: u16 = 0x0017;
 pub(crate) const LIFETIME: u16 = 0x000d;
 pub(crate) const PEER: u16 = 0x0012;
 pub(crate) const PAYLOAD: u16 = 0x0013;

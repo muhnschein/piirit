@@ -324,6 +324,12 @@ fn a_video_call_shows_its_pictures_under_lines_a_tap_puts_away() {
             record!("flip-row", get!("flipButton", "visible"));
             record!("flip-picture", get!("pictureFlip", "visible"));
             // Their picture comes, black at first; both ends hear each other.
+            // Engine connects here: its word counts.
+            let alone = format!("{}/ice-alone", api_of(&url));
+            record!(
+                "ice",
+                status_of(&get(&authority_of(&url), &alone)).to_owned()
+            );
             report(&url, "/state", "connected");
             report(
                 &url,

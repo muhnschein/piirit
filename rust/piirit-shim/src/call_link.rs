@@ -1,9 +1,13 @@
 //! Call's connection in app's hands (`piirit-ice`), engine talking to it on loopback: engine
 //! itself never follows phone to another network. Closed: engine connects by itself.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use piirit_ice::{Event, Link, State};
+
+/// Engine on this device showed no loopback address: no more links till app starts again.
+static OUT_OF_REACH: AtomicBool = AtomicBool::new(false);
 
 /// Link of one call, open or closed.
 #[derive(Default)]
@@ -18,12 +22,16 @@ impl CallLink {
         self.held().clone()
     }
 
-    /// Ask relay `servers` (core's JSON) for addresses. No socket: stays closed.
+    /// Ask relay `servers` (core's JSON) for addresses. No socket, or engine known to be out of
+    /// reach: stays closed.
     pub(crate) async fn open(
         &self,
         servers: &str,
         report: impl Fn(Event) + Send + Sync + 'static,
     ) -> std::io::Result<()> {
+        if OUT_OF_REACH.load(Ordering::SeqCst) {
+            return Err(std::io::Error::other("engine cannot be reached"));
+        }
         let link = Link::open(servers, report).await?;
         *self.held() = Some(Arc::new(link));
         Ok(())
@@ -38,13 +46,21 @@ impl CallLink {
         *self.held() = None;
     }
 
-    /// Page's offer or answer as it goes out. `Err`: as page made it, engine gave no way to
-    /// reach it here.
+    /// Page's offer or answer as it goes out. `Err`: as page made it; engine can't be reached,
+    /// link is closed.
     pub(crate) async fn ours(&self, sdp: String) -> Result<String, String> {
-        match self.link() {
-            None => Ok(sdp),
-            Some(link) => link.ours(sdp.clone()).await.ok_or(sdp),
+        let Some(link) = self.link() else {
+            return Ok(piirit_ice::without_loopback(&sdp));
+        };
+        if let Some(ours) = link.ours(sdp.clone()).await {
+            return Ok(ours);
         }
+        // Closed meanwhile: hung up.
+        if self.is_open() {
+            OUT_OF_REACH.store(true, Ordering::SeqCst);
+            self.close();
+        }
+        Err(sdp)
     }
 
     /// Their offer or answer as engine gets it.

@@ -81,6 +81,7 @@ impl Link {
             started: Instant::now(),
             looked: 0,
             relayed_at: None,
+            had_network: false,
             ours: None,
             report,
         };
@@ -143,6 +144,7 @@ struct Runner<F> {
     started: Instant,
     looked: Ms,
     relayed_at: Option<Ms>,
+    had_network: bool,
     /// Engine's description, waiting for our addresses.
     ours: Option<(String, oneshot::Sender<Option<String>>)>,
     report: F,
@@ -258,7 +260,6 @@ impl<F: Fn(Event)> Runner<F> {
     fn look(&mut self) {
         let now = self.now();
         self.looked = now;
-        let first = self.agent.addressless();
         let own: Vec<SocketAddr> = [Some(&self.four), self.six.as_ref()]
             .into_iter()
             .flatten()
@@ -268,8 +269,11 @@ impl<F: Fn(Event)> Runner<F> {
                 Some(SocketAddr::new(ip, bound.port()))
             })
             .collect();
-        if self.agent.own(now, &own) && !first {
-            (self.report)(Event::Moved);
+        if self.agent.own(now, &own) {
+            if self.had_network {
+                (self.report)(Event::Moved);
+            }
+            self.had_network = true;
         }
     }
 
@@ -494,6 +498,7 @@ mod tests {
             .expect("no way found");
         loop {
             let event = states.recv().await.unwrap();
+            assert_ne!(event, Event::Moved, "first network is no other network");
             if event == Event::State(State::Connected) {
                 break;
             }

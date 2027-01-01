@@ -15,6 +15,7 @@ mod world;
 
 pub use agent::State;
 pub use run::{Event, Link};
+pub use sdp::without_loopback;
 
 /// Milliseconds since link opened.
 type Ms = u64;
