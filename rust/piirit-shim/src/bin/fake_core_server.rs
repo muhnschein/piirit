@@ -2685,11 +2685,26 @@ async fn serve() {
                     ok(&id, &json!(!waiting))
                 }
                 "get_connectivity" => {
-                    let band = if state.lock().await.io_stopped {
-                        1000
-                    } else {
-                        4000
+                    // Fetching messages while `PIIRIT_FAKE_BUSY` file is there; once told so,
+                    // event when it is gone.
+                    let busy = std::env::var_os("PIIRIT_FAKE_BUSY").map(std::path::PathBuf::from);
+                    let busy = busy.filter(|file| file.exists());
+                    let stopped = state.lock().await.io_stopped;
+                    let band = match (stopped, &busy) {
+                        (true, _) => 1000,
+                        (_, Some(_)) => 3000,
+                        _ => 4000,
                     };
+                    if let Some(file) = busy {
+                        let (state, account) = (Arc::clone(&state), account_id());
+                        tokio::spawn(async move {
+                            file_present(&file, false).await;
+                            state.lock().await.events.push_back(json!({
+                                "contextId": account,
+                                "event": {"kind": "ConnectivityChanged"},
+                            }));
+                        });
+                    }
                     ok(&id, &json!(band))
                 }
                 "get_connectivity_html" if state.lock().await.io_stopped => {

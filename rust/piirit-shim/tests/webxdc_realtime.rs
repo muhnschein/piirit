@@ -544,3 +544,79 @@ fn an_open_game_goes_on_with_a_restarted_core() {
     let told = told_core(probe.journal());
     assert!(told.ends_with("start join send leave"), "{told}");
 }
+
+#[test]
+fn no_message_is_cut_off_for_the_rest() {
+    let probe = Probe::new("webxdc-realtime-busy");
+    let busy = probe.temp().join("busy");
+    let fail = probe.temp().join("fail");
+    let journal = probe.journal().to_owned();
+    let caches = (probe.temp().join("cache"), probe.temp().join("data"));
+    let mut probe = probe
+        .env("XDG_CACHE_HOME", caches.0)
+        .env("XDG_DATA_HOME", caches.1)
+        .env("PIIRIT_FAKE_BUSY", &busy)
+        .env("PIIRIT_FAKE_FAIL_ONCE", &fail)
+        .core()
+        .start();
+    let told = |journal: &std::path::Path| {
+        let asked = common::methods(journal);
+        let looks = asked.iter().filter(|name| *name == "get_connectivity");
+        (told_core(journal), looks.count())
+    };
+    // Away while messages come in; waits till core was looked at.
+    let leave = |probe: &mut Probe, looks: usize| {
+        let (incoming, journal) = (busy.clone(), journal.clone());
+        probe.after(0, move |qml| {
+            std::fs::write(incoming, "").expect("messages come in");
+            call!(qml, "away", true);
+        });
+        probe.until(1, 30, move |_, last| last || told(&journal).1 >= looks);
+    };
+    let received = |probe: &mut Probe| {
+        let incoming = busy.clone();
+        probe.after_busy(0, move |_| {
+            std::fs::remove_file(incoming).expect("all received");
+        });
+    };
+    probe.after(0, |qml| {
+        qml.load(PROBE_QML);
+        call!(qml, "start");
+    });
+    probe.after(0, |qml| {
+        App::open(&call!(qml, "url", "known")).post("join", &[]);
+    });
+    // Back before all is received: no restart any more.
+    leave(&mut probe, 1);
+    probe.after_busy(0, |qml| {
+        call!(qml, "away", false);
+    });
+    received(&mut probe);
+    leave(&mut probe, 2);
+    received(&mut probe);
+    let over = |probe: &mut Probe| {
+        let seen = journal.clone();
+        probe.until(1, 30, move |_, last| {
+            last || told(&seen).0.ends_with("wake")
+        });
+    };
+    over(&mut probe);
+    // No answer how things stand: channel rests nonetheless.
+    let back = journal.clone();
+    probe.after(0, |qml| {
+        call!(qml, "away", false);
+    });
+    probe.until(1, 30, move |_, last| {
+        last || told(&back).0.ends_with("join")
+    });
+    probe.after(0, move |qml| {
+        std::fs::write(fail, "get_connectivity").expect("next one fails");
+        call!(qml, "away", true);
+    });
+    over(&mut probe);
+    probe.run();
+    assert_eq!(
+        told(&journal).0,
+        "join leave join leave rest wake join leave rest wake"
+    );
+}

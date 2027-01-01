@@ -65,6 +65,11 @@ fn live_channels_rest_while_piirit_is_off_screen() {
     probe.until(1, 20, |qml, _| common::ready(qml.core()));
     probe.after(0, move |qml| {
         qml.record("load", call!(qml, "load", window));
+        // Call ends the rest: restart still to come would cut into it.
+        call!(qml, "front", false);
+        qml.record("away", call!(qml, "minuteOver"));
+        call!(qml, "placeCall");
+        qml.record("called-away", call!(qml, "hangUp"));
         qml.record("front", call!(qml, "front", true));
     });
     probe.after(0, |qml| {
@@ -81,6 +86,8 @@ fn live_channels_rest_while_piirit_is_off_screen() {
     probe.run();
     for (label, wanted) in [
         ("load", "ok"),
+        ("away", "false|60000"),
+        ("called-away", "true|60000"),
         ("front", "false|60000"),
         ("join", "204 No Content"),
         ("left", "true|60000"),

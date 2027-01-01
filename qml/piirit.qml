@@ -385,6 +385,11 @@ ApplicationWindow {
     /// Web apps' live channels rest. Not at once: each return is told to chat by hidden message.
     /// Not in a call: its end must get through, resting restarts IO.
     property bool liveAway: false
+    onCallBusyChanged: {
+        if (appWindow.callBusy) {
+            appWindow.liveAway = false
+        }
+    }
     onLiveAwayChanged: core.set_live_away(appWindow.liveAway)
     Timer {
         objectName: "liveRest"

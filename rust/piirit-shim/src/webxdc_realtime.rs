@@ -29,6 +29,10 @@ const MAX_WAITING: usize = 4 * 1024 * 1024;
 /// Counted for each piece beside its bytes: empty ones take room too.
 const PIECE_COST: usize = 64;
 
+/// Bands of `get_connectivity`: fetching messages, connected and idle.
+const WORKING: u32 = 3000;
+const IDLE: u32 = 4000;
+
 /// Max wait for data before empty answer: quiet channel's ask rate. As `webxdc_host.rs` updates.
 const DATA_WAIT: Duration = Duration::from_secs(20);
 
@@ -349,30 +353,59 @@ pub(crate) async fn stop_io(rpc: &RpcClient) -> Result<(), RpcError> {
     stopped
 }
 
+/// Core's connection moved.
+static CONNECTIVITY: Notify = Notify::const_new();
+
 /// Channels left and live endpoints closed: IO of their accounts stops, starts at once (messages
 /// go on arriving). Not if Piirit is back meanwhile, or IO is to stay stopped.
+///
+/// Nor while core takes in messages: stop cuts it off anywhere, message stored with no word of
+/// it, web app's update lost. (Large attachments come while it says idle: begun anew.)
 pub(crate) async fn rest(rpc: &RpcClient) {
     settle_all().await;
-    let io = IO.write().await;
-    if !AWAY.load(Ordering::SeqCst) || PAUSED.load(Ordering::SeqCst) {
-        return;
-    }
-    let accounts = std::mem::take(&mut *live());
+    let accounts = live().clone();
     for account_id in accounts {
-        // Start whatever stop said: account without IO gets no message.
-        for method in ["stop_io", "start_io"] {
-            if let Err(err) = rpc.call::<_, ()>(method, (account_id,)).await {
-                log_line!("piirit: webxdc: {method}: {err}");
+        loop {
+            // Listen before look, as in `receive`.
+            let changed = CONNECTIVITY.notified();
+            let mut changed = std::pin::pin!(changed);
+            changed.as_mut().enable();
+            let io = IO.write().await;
+            if !AWAY.load(Ordering::SeqCst) || PAUSED.load(Ordering::SeqCst) {
+                return;
             }
+            let band = rpc.call::<_, u32>("get_connectivity", (account_id,)).await;
+            // No answer (profile deleted): not to hold up the others.
+            if !(WORKING..IDLE).contains(&band.unwrap_or(IDLE)) {
+                restart_io(rpc, account_id).await;
+                break;
+            }
+            drop(io);
+            changed.await;
         }
     }
-    drop(io);
 }
 
-/// Core event to the app it is for, if realtime data; any other event untouched.
-pub(crate) fn deliver(event: &CoreEvent) {
-    if json::str_at(&event.event, "kind") != "WebxdcRealtimeData" {
+/// Once per stay in background: core opens no endpoint till an app joins.
+async fn restart_io(rpc: &RpcClient, account_id: u32) {
+    if !live().remove(&account_id) {
         return;
+    }
+    // Start whatever stop said: account without IO gets no message.
+    for method in ["stop_io", "start_io"] {
+        if let Err(err) = rpc.call::<_, ()>(method, (account_id,)).await {
+            log_line!("piirit: webxdc: {method}: {err}");
+        }
+    }
+}
+
+/// Core event to the app it is for, if realtime data; to [`rest`] if of connection; any other
+/// untouched.
+pub(crate) fn deliver(event: &CoreEvent) {
+    match json::str_at(&event.event, "kind") {
+        "WebxdcRealtimeData" => {}
+        "ConnectivityChanged" => return CONNECTIVITY.notify_waiters(),
+        _ => return,
     }
     let message_id = json::u32_opt(&event.event, "msgId");
     // List of numbers; one that is no byte: not core's, dropped whole.
