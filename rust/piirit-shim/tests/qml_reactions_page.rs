@@ -79,8 +79,9 @@ const PROBE_QML: &str = r"
         }
         function tapPerson(id) { named(opened.item, 'reactor' + id)[0].clicked() }
         function counts() {
-            return named(opened.item, 'reactionCounts')[0].said.replace(/\u00a0/g, '')
-                                                                .replace(/ +/g, ' ')
+            return named(opened.item, 'reactionCount').map(function(one) {
+                return one.children[0].emoji + one.children[1].text
+            }).join(' ')
         }
         // Page has nothing that reacts: only people and their menus take a touch.
         function touchable() {

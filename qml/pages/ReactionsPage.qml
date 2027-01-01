@@ -1,7 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
-import "../js/Emoji.js" as Emoji
 import Piirit 1.0
 
 /*
@@ -87,25 +86,47 @@ Page {
                 title: reactions.loaded ? qsTr("%n reaction(s)", "", reactions.count) : ""
             }
 
-            Label {
+            // Right-aligned as the heading; full width and more lines once one is too short.
+            Flow {
                 id: counts
                 objectName: "reactionCounts"
-                /// Each emoji and its number, order as on message.
-                readonly property string said: {
-                    var all = reactions.chips.length > 0 ? JSON.parse(reactions.chips) : []
-                    return all.map(function(one) {
-                        return one.emoji + "\u00a0" + one.count
-                    }).join("   ")
+                readonly property real room: parent.width - 2 * Theme.horizontalPageMargin
+                readonly property real oneLine: {
+                    var sum = 0
+                    for (var i = 0; i < pairs.count; i++) {
+                        var pair = pairs.itemAt(i)
+                        sum += pair ? pair.width + counts.spacing : 0
+                    }
+                    return Math.max(0, sum - counts.spacing)
                 }
-                readonly property string pictured: Emoji.inText(counts.said, false,
-                                                                counts.font.pixelSize)
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                horizontalAlignment: Text.AlignRight
-                wrapMode: Text.Wrap
-                color: Theme.secondaryColor
-                textFormat: counts.pictured.length > 0 ? Text.StyledText : Text.PlainText
-                text: counts.pictured.length > 0 ? counts.pictured : counts.said
+                width: Math.min(counts.room, Math.ceil(counts.oneLine))
+                x: parent.width - width - Theme.horizontalPageMargin
+                spacing: Theme.paddingLarge
+
+                Repeater {
+                    id: pairs
+                    model: reactions.chips.length > 0 ? JSON.parse(reactions.chips) : []
+
+                    Item {
+                        objectName: "reactionCount"
+                        width: number.x + number.width
+                        height: number.height
+
+                        EmojiGlyph {
+                            id: glyph
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: number.font.pixelSize
+                            emoji: modelData.emoji
+                        }
+                        Label {
+                            id: number
+                            x: glyph.width + Theme.paddingSmall
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.secondaryColor
+                            text: modelData.count
+                        }
+                    }
+                }
             }
 
             Item {
