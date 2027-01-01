@@ -19,6 +19,7 @@ const ANEW: Ms = 5_000;
 const AWAKE: Ms = 15_000;
 /// Same question while no way works.
 const PROBE: Ms = 1_000;
+const GIVEN_BACK: Ms = 1_200;
 /// Server drops a permission after 5 min.
 const PERMIT_AGAIN: Ms = 120_000;
 /// Peers let in at once.
@@ -88,6 +89,8 @@ pub(crate) struct Relay {
     /// Given up or refused: tried anew then.
     anew_at: Option<Ms>,
     bound_at: Ms,
+    /// Allocation in our way was given back.
+    freed: bool,
 }
 
 impl Relay {
@@ -105,6 +108,7 @@ impl Relay {
             refresh_at: 0,
             anew_at: None,
             bound_at: now,
+            freed: false,
         };
         relay.start(now, random);
         relay
@@ -121,6 +125,23 @@ impl Relay {
         self.anew_at = None;
         self.ask(now, Ask::Bind, random);
         self.ask(now, Ask::Allocate, random);
+    }
+
+    /// Phone is on another network. Server may have met us there already: what it gave stays, and
+    /// it says itself whether it knows us.
+    pub(crate) fn moved(&mut self, now: Ms, random: &mut Random) {
+        if self.relayed.is_some() {
+            self.pending.retain(|waiting| waiting.ask != Ask::Bind);
+            self.bound_at = now;
+            self.ask(now, Ask::Bind, random);
+        } else if self.pending.iter().any(|one| one.ask == Ask::Allocate) {
+            for waiting in &mut self.pending {
+                waiting.sent = 0;
+                waiting.tries = 1;
+            }
+        } else {
+            self.start(now, random);
+        }
     }
 
     pub(crate) fn server(&self) -> SocketAddr {
@@ -344,6 +365,7 @@ impl Relay {
                 if ask == Ask::Refresh {
                     return;
                 }
+                self.freed = false;
                 self.relayed = message.address(stun::RELAYED);
                 self.mapped = message.address(stun::MAPPED).or(self.mapped);
                 let Some(own) = self.relayed else { return };
@@ -370,8 +392,16 @@ impl Relay {
                 }
                 self.put(now, ask, true, random);
             }
-            // Port still has an allocation from before: back on an earlier network.
-            (437, _) if ask == Ask::Allocate => self.ask(now, Ask::Free, random),
+            // Port still has an allocation from before: back on an earlier network. coturn drops
+            // it a second after it was last given back.
+            (437, _) if ask == Ask::Allocate => {
+                self.freed = !self.freed;
+                if self.freed {
+                    self.ask(now, Ask::Free, random);
+                } else {
+                    self.anew_at = Some(now.saturating_add(GIVEN_BACK));
+                }
+            }
             (437, _) if ask == Ask::Free => self.ask(now, Ask::Allocate, random),
             (437, _) if ask == Ask::Refresh => self.start(now, random),
             (440, _) if ask == Ask::Allocate && !self.any_family => {
@@ -516,7 +546,9 @@ mod tests {
 
     /// Requests due at `now`, each refused with `code`.
     fn refuse_due(relay: &mut Relay, now: Ms, random: &mut Random, kind: u16, code: [u8; 2]) {
-        for asked in due(relay, now, random, kind) {
+        let all = due(relay, now, random, kind);
+        assert!(!all.is_empty(), "{kind:x}");
+        for asked in all {
             let asked = Message::parse(&asked).unwrap();
             relay.take(now, &refuse(&asked, code, b"n2"), random);
         }
@@ -602,6 +634,63 @@ mod tests {
         refuse_due(&mut kept, 400_000, &mut random, stun::REFRESH, [4, 37]);
         assert_eq!(kept.relayed(), None);
         allocate(&mut kept, &mut random, 400_000, "203.0.113.1:50001");
+    }
+
+    #[test]
+    fn allocation_in_the_way_is_given_back_once_each_time() {
+        let (mut relay, mut random) = relay();
+        allocate(&mut relay, &mut random, 0, "203.0.113.1:50000");
+        for (now, lingers) in [(1_000, false), (100_000, true), (200_000, true)] {
+            relay.start(now, &mut random);
+            refuse_due(&mut relay, now, &mut random, stun::ALLOCATE, [4, 37]);
+            refuse_due(&mut relay, now, &mut random, stun::REFRESH, [4, 37]);
+            if !lingers {
+                allocate(&mut relay, &mut random, now, "203.0.113.1:50001");
+                continue;
+            }
+            // coturn: still there for a second, longer if asked to drop it again.
+            refuse_due(&mut relay, now, &mut random, stun::ALLOCATE, [4, 37]);
+            for step in 0..24 {
+                let mut asked = relay.tick(now + step * 50, &mut random);
+                asked.retain(|one| Message::parse(one).unwrap().kind != stun::BINDING);
+                assert_eq!(asked.len(), 0, "{step}");
+            }
+            allocate(&mut relay, &mut random, now + 1_200, "203.0.113.1:50001");
+        }
+    }
+
+    #[test]
+    fn another_network_cuts_every_wait_short() {
+        // No answer yet, next try a second away.
+        let (mut relay, mut random) = relay();
+        for step in 0..100 {
+            relay.tick(step * 50, &mut random);
+        }
+        // Same question: server may have given us something for it already.
+        let mut last = Vec::new();
+        let mut asked = |relay: &mut Relay, random: &mut Random, now| {
+            let all = due(relay, now, random, stun::ALLOCATE);
+            let same = all == last;
+            last.clone_from(&all);
+            (all.len(), same)
+        };
+        let quiet = (5_000..6_000)
+            .step_by(50)
+            .find(|now| asked(&mut relay, &mut random, *now).0 == 1)
+            .unwrap()
+            + 50;
+        relay.moved(quiet, &mut random);
+        assert_eq!(asked(&mut relay, &mut random, quiet), (1, true));
+        assert_eq!(asked(&mut relay, &mut random, quiet).0, 0);
+
+        // Given up for now.
+        for step in 0..240 {
+            relay.tick(quiet + step * 50, &mut random);
+        }
+        let quiet = quiet + 12_000;
+        assert!(relay.anew_at.is_some());
+        relay.moved(quiet, &mut random);
+        assert_eq!(asked(&mut relay, &mut random, quiet), (1, false));
     }
 
     #[test]

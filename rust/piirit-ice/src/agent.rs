@@ -261,7 +261,7 @@ impl Agent {
     fn look_anew(&mut self, now: Ms, four: bool) {
         for relay in &mut self.relays {
             if relay.server().is_ipv4() == four {
-                relay.start(now, &mut self.random);
+                relay.moved(now, &mut self.random);
             }
         }
         self.forget_ways(four);

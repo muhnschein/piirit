@@ -38,6 +38,8 @@ struct Network {
 struct Allocation {
     at: SocketAddr,
     permits: HashMap<IpAddr, Ms>,
+    /// Given back: gone a second later, as in coturn.
+    ends: Ms,
 }
 
 struct End {
@@ -411,6 +413,8 @@ impl World {
             }
             return;
         }
+        let now = self.now;
+        self.allocations.retain(|_, one| one.ends > now);
         let ok = Builder::new(message.kind | 0x100, message.id).with_address(stun::MAPPED, from);
         if message.kind == stun::BINDING {
             self.post(server, from, ok.done());
@@ -441,6 +445,7 @@ impl World {
                 let one = Allocation {
                     at: own,
                     permits: HashMap::new(),
+                    ends: Ms::MAX,
                 };
                 self.allocations.insert(from, one);
                 ok.with_address(stun::RELAYED, own).signed(&key).done()
@@ -450,7 +455,7 @@ impl World {
                 let ip = message.address(stun::PEER).unwrap().ip();
                 one.permits.insert(ip, self.now + 300_000);
             } else if message.number(stun::LIFETIME) == Some(0) {
-                self.allocations.remove(&from);
+                one.ends = self.now + 1_000;
             }
             ok.signed(&key).done()
         } else {
@@ -631,6 +636,25 @@ fn direct_way_gets_a_head_start() {
     world.moves(0, elsewhere());
     world.run(3_000);
     assert!(!relayed(&world, from) && world.direct(0));
+}
+
+#[test]
+fn ways_are_asked_eagerly_again_on_another_network() {
+    let mut world = World::with_open_peer(12);
+    world.connect(100);
+    world.run(3_000);
+    world.cut = true;
+    world.run(12_000);
+    world.moves(0, elsewhere());
+    // Up a moment later: first questions are lost.
+    world.run(300);
+    world.cut = false;
+    let from = world.now;
+    world.run(3_000);
+    for end in 0..2 {
+        let silence = world.silence(end, from);
+        assert!(silence < 500, "{end} {silence}");
+    }
 }
 
 #[test]
@@ -983,6 +1007,49 @@ fn family_that_goes_away_is_left() {
     let silence = world.silence(0, from).max(world.silence(1, from));
     assert!(silence < 1_500, "{silence}");
     world.both_talk();
+}
+
+#[test]
+fn server_that_met_us_on_the_new_network_first_is_kept() {
+    for late in [50, 300, 700, 1_500] {
+        for end in 0..2 {
+            let mut world = World::new(27).with_servers(&[RELAY]);
+            world.strict = true;
+            world.connect(100);
+            world.run(3_000);
+            world.ends[end].networks.clear();
+            world.look();
+            world.run(700);
+            world.ends[end].networks = vec![elsewhere()];
+            let back = world.now;
+            world.run(late);
+            world.look();
+            world.run(4_000);
+            for hears in 0..2 {
+                let silence = world.silence(hears, back);
+                assert!(silence < late + 1_200, "{late} {end} {hears} {silence}");
+            }
+        }
+    }
+}
+
+#[test]
+fn earlier_network_is_taken_again() {
+    let mut world = World::new(28).with_servers(&[RELAY]);
+    world.strict = true;
+    world.connect(100);
+    for _ in 0..3 {
+        for network in [elsewhere(), network("192.168.1.2:4001", "198.51.100.1")] {
+            world.run(4_000);
+            let from = world.now;
+            world.moves(0, network);
+            world.run(6_000);
+            for hears in 0..2 {
+                let silence = world.silence(hears, from);
+                assert!(silence < 2_000, "{hears} {silence}");
+            }
+        }
+    }
 }
 
 #[test]

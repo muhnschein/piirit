@@ -1,7 +1,16 @@
 //! Ids no outsider can guess, from one seed: same seed, same call in a test.
 
+use std::io::{self, Read as _};
+
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
+
+/// Seed from the system: never blocks once phone is up.
+pub(crate) fn seed() -> io::Result<[u8; 32]> {
+    let mut seed = [0; 32];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut seed)?;
+    Ok(seed)
+}
 
 /// Transaction ids, tie breaker.
 #[derive(Debug)]

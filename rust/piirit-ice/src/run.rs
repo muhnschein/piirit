@@ -1,7 +1,7 @@
 //! Sockets, clock and commands around [`Agent`].
 
 use std::future::poll_fn;
-use std::io::{self, Read as _};
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -58,8 +58,7 @@ impl Link {
         servers: &str,
         report: impl Fn(Event) + Send + Sync + 'static,
     ) -> io::Result<Self> {
-        let mut seed = [0; 32];
-        std::fs::File::open("/dev/urandom")?.read_exact(&mut seed)?;
+        let seed = crate::random::seed()?;
         let four = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await?;
         // Phone without IPv6: fine.
         let six = UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0)).await.ok();
