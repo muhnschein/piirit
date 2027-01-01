@@ -116,6 +116,11 @@ const PROBE_QML: &str = r"
             var remorse = findAll(tiles()[at], 'stickerRemorse', [])[0]
             return '' + (remorse !== undefined && remorse.active)
         }
+        // Countdown covers whole tile, one word: two lines don't fit (seen on a phone).
+        function countdownBox(at) {
+            var remorse = findAll(tiles()[at], 'stickerRemorse', [])[0]
+            return (remorse.width === tiles()[at].contentWidth) + ':' + remorse.text
+        }
         function setDelay(ms) { find('doomedStickers').delay = ms; return 'ok' }
         function status(value) { loader.item.status = value; return 'ok' }
         function leaving() { return PageStatus.Deactivating }
@@ -340,6 +345,7 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
         call!(qml, "deleteTile", 0);
         call!(qml, "deleteTile", 1);
         qml.record("countdown", call!(qml, "countdown", 1));
+        qml.record("countdown-box", call!(qml, "countdownBox", 1));
         qml.record("waiting", call!(qml, "kept"));
         call!(qml, "tapTile", 1);
         qml.record("tap-on-going", call!(qml, "pickedSoFar"));
@@ -372,6 +378,11 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
             "wrong stickers, order, or not drawn",
         ),
         ("countdown", "true", "no countdown over the deleted one"),
+        (
+            "countdown-box",
+            "true:",
+            "countdown's words don't fit its tile",
+        ),
         ("waiting", "3", "deleted before the countdown ran out"),
         ("tap-on-going", "", "a sticker on its way out was sent"),
         (

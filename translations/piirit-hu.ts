@@ -3207,11 +3207,6 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <translation>Matricák</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Törlés folyamatban</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Törlés</translation>
     </message>

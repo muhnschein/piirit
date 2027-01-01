@@ -53,9 +53,8 @@ Page {
         anchors.fill: parent
         model: page.stickers !== null ? page.stickers.rows : null
 
-        /// Four upright, as Delta Chat Android.
-        readonly property int columns: width > height ? 8 : 4
-        cellWidth: Math.floor(width / columns)
+        // Four, as Delta Chat Android. Page stays upright, as chat below.
+        cellWidth: Math.floor(width / 4)
         cellHeight: cellWidth
 
         header: PageHeader {
@@ -79,9 +78,7 @@ Page {
                 }
                 tile.countingDown = true
                 remorse.active = true
-                //: What Silica's countdown says it is doing, over a
-                //: sticker the reader has asked to delete.
-                remorse.item.execute(picture, qsTr("Deleting"), function() {},
+                remorse.item.execute(body, "", function() {},
                                      doomedStickers.countdownFor(model.sticker_id))
             }
 
@@ -100,8 +97,14 @@ Page {
             Loader {
                 id: remorse
                 active: false
+                // "Undo" alone, small: tile holds no more. Silica's page margins leave it half.
                 sourceComponent: RemorseItem {
                     objectName: "stickerRemorse"
+                    leftMargin: Theme.paddingMedium
+                    rightMargin: Theme.paddingMedium
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.NoWrap
+                    font.pixelSize: Theme.fontSizeExtraSmall
                     onCanceled: doomedStickers.spare(model.sticker_id)
                 }
             }
@@ -116,19 +119,23 @@ Page {
                 }
             }
 
-            Image {
-                id: picture
-                objectName: "stickerPicture"
-                x: Theme.paddingMedium
-                y: Theme.paddingMedium
-                width: tile.contentWidth - 2 * x
-                height: tile.contentHeight - 2 * y
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                autoTransform: true
-                sourceSize.width: width
-                sourceSize.height: height
-                source: Media.fileUrl(model.file_path)
+            // In cell, so countdown gets all of it.
+            Item {
+                id: body
+                width: tile.contentWidth
+                height: tile.contentHeight
+
+                Image {
+                    objectName: "stickerPicture"
+                    anchors.fill: parent
+                    anchors.margins: Theme.paddingMedium
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    autoTransform: true
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    source: Media.fileUrl(model.file_path)
+                }
             }
         }
 

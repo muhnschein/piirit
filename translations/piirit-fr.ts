@@ -3222,11 +3222,6 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <translation>Vignettes</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Suppression</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Supprimer</translation>
     </message>

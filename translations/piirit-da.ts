@@ -3222,11 +3222,6 @@ I andre grupper med blokerede kontakter vises deres beskeder stadig.</translatio
         <translation>Klistermærker</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Sletter</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Slet</translation>
     </message>

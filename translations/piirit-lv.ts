@@ -3237,11 +3237,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Uzlīmes</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Dzēš</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Dzēst</translation>
     </message>

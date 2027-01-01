@@ -3222,11 +3222,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ಸ್ಟಿಕ್ಕರ್‌ಗಳು</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>ಅಳಿಸಲಾಗುತ್ತಿದೆ</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>ಅಳಿಸಿ</translation>
     </message>

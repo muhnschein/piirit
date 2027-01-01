@@ -3252,11 +3252,6 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <translation>Nalepke</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Brisanje</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Izbriši</translation>
     </message>

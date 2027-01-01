@@ -3222,11 +3222,6 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <translation>Stickers</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Eliminando</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Eliminar</translation>
     </message>

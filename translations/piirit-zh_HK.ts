@@ -3207,11 +3207,6 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>貼圖</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>正在刪除</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>刪除</translation>
     </message>

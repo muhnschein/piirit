@@ -3222,11 +3222,6 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <translation>Stickers</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Wordt verwijderd</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Verwijderen</translation>
     </message>

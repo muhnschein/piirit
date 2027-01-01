@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import Sailfish.Silica 1.0
 
 /*
  * Stub: platform countdown over item being destroyed; tap cancels. From real
@@ -12,6 +13,11 @@ Item {
 
     property string text
     property string cancelText: "Tap to cancel"
+    property real leftMargin: Theme.horizontalPageMargin
+    property real rightMargin: Theme.horizontalPageMargin
+    property int wrapMode: Text.NoWrap
+    property int horizontalAlignment: Text.AlignLeft
+    property alias font: label.font
     signal canceled()
     signal triggered()
 
@@ -63,6 +69,11 @@ Item {
             callback()
         }
         root.triggered()
+    }
+
+    Text {
+        id: label
+        visible: false
     }
 
     Timer {

@@ -3237,11 +3237,6 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <translation>Lipdukai</translation>
     </message>
     <message>
-        <source>Deleting</source>
-        <extracomment>What Silica&apos;s countdown says it is doing, over a sticker the reader has asked to delete.</extracomment>
-        <translation>Trinama</translation>
-    </message>
-    <message>
         <source>Delete</source>
         <translation>Ištrinti</translation>
     </message>
