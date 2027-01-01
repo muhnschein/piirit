@@ -114,6 +114,7 @@ const PROBE_QML: &str = r"
             })[0]
             row.menuHeight = Qt.binding(function() { return row.menu.height })
             row.closeMenu()
+            if (row.menu.height > 0) { row.menu.folded() }
             row.openMenu()
             return row.menu
         }
@@ -149,8 +150,10 @@ const PROBE_QML: &str = r"
         function menuText(id) { return look(menuOf(id)) }
         function shut(menu) {
             menu.close()
-            menu.folded()
+            // Folded already.
+            if (!menu.parent) { return }
             menu.parent.closeMenu()
+            menu.folded()
         }
         function timerOf(menu, name) {
             var bar = findIn(menu, 'messageBar')
@@ -375,6 +378,7 @@ const PROBE_QML: &str = r"
         function listFollows(id) {
             var view = list.item
             var menu = menuOf(id)
+            var row = menu.parent
             var from = view.contentY
             menu.hold(held)
             view.contentY += 20
@@ -405,7 +409,7 @@ const PROBE_QML: &str = r"
             at(90)
             at(0)
             shut(menu)
-            out.push('margin ' + (view.bottomMargin > 0 || menu.parent.menuStretched))
+            out.push('margin ' + (view.bottomMargin > 0 || row.menuStretched))
             return out.join(' ')
         }
         /// Message near top of screen: how far menu's top moves as menu opens, where it stands
@@ -587,10 +591,50 @@ const PROBE_QML: &str = r"
         function pickedFold(id) {
             var menu = menuOf(id)
             menu.tap(findIn(menu, 'reactItem'))
-            menu.tap(named(menu, 'reactionOption/1'))
+            menu.press(named(menu, 'reactionOption/1'))
+            menu.letGo()
             var folding = look(menu)
             menu.folded()
             return folding
+        }
+        /// `how`: entry picked ('none': tap beside menu), key and value of message that change,
+        /// 'early' before menu closes. Row while menu folds, then opened again
+        /// before it has folded.
+        function flips(id, how) {
+            var item = how.split(' ')[0]
+            var key = how.split(' ')[1]
+            var value = JSON.parse(how.split(' ')[2])
+            var menu = menuOf(id)
+            var view = list.item
+            var was = rows.get(id - 1)[key]
+            function change() { rows.setProperty(id - 1, key, value) }
+            function seen() {
+                return look(menu) + ' ' + findIn(menu, 'underLabel').text
+            }
+            menu.unfold()
+            var before
+            var cell = cells(menu)[0]
+            if (item === 'none') {
+                before = seen()
+                menu.close()
+            } else {
+                if (!findIn(menu, item).visible) { menu.tap(findIn(menu, 'moreItem')) }
+                menu.press(findIn(menu, item))
+                before = seen()
+                if (how.split(' ')[3] === 'early') { view.pinRequested.connect(change) }
+                menu.letGo()
+                view.pinRequested.disconnect(change)
+            }
+            change()
+            var folding = seen()
+            var out = folding === before ? 'kept' : before + ' > ' + folding
+            if (cells(menu)[0] !== cell) { out += ' drawn anew' }
+            menu.unfold()
+            menu._setHighlightedItem(null)
+            out += '|' + look(menu)
+            shut(menu)
+            rows.setProperty(id - 1, key, was)
+            return out
         }
         /// Finger on face, moved by steps of `path` ('x,y' px): '1' where rest began anew.
         function restarts(id, path) {
@@ -987,6 +1031,50 @@ const GROWS: [(&str, &str); 9] = [
     ("press beside icons", "flat"),
 ];
 
+/// Message, what is picked and changes, row on opening again.
+const FLIPS: [(i32, &str, &str); 8] = [
+    (
+        1,
+        "saveMessageItem saved_message_id 70",
+        "react reply forward copy bookmark-on pin icon-m-delete",
+    ),
+    (
+        5,
+        "unsaveMessageItem saved_message_id 0",
+        "react reply forward copy bookmark pin-on icon-m-delete",
+    ),
+    (
+        1,
+        "pinItem is_pinned true",
+        "react reply forward copy bookmark pin-on icon-m-delete",
+    ),
+    (
+        1,
+        "pinItem is_pinned true early",
+        "react reply forward copy bookmark pin-on icon-m-delete",
+    ),
+    (
+        5,
+        "unpinItem is_pinned false",
+        "react reply forward copy bookmark-on pin icon-m-delete",
+    ),
+    (
+        4,
+        "resendItem state 20",
+        "react reply forward edit copy bookmark pin icon-m-delete",
+    ),
+    (
+        8,
+        "pinItem is_pinned true behind-dots",
+        "react reply forward edit copy icon-m-delete more",
+    ),
+    (
+        1,
+        "none is_pinned true",
+        "react reply forward copy bookmark pin-on icon-m-delete",
+    ),
+];
+
 /// Finger once menu grew, bar after each step of it. Message 8.
 const FOLDS: [(&str, &str); 14] = [
     (
@@ -1153,6 +1241,11 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         let path = QString::from("replyItem moreItem . saveItem . moreItem");
         common::record(&recorded, "names", call!("names", 8, path));
         call!("setAcross", 540);
+        for (id, how, _) in FLIPS {
+            call!("setAcross", if id == 8 { 420 } else { 540 });
+            let flipped = call!("flips", id, QString::from(how));
+            common::record(&recorded, how, flipped);
+        }
         for how in ["off bar", "folded", "last hold"] {
             common::record(&recorded, how, call!("strayTravel", 1, QString::from(how)));
         }
@@ -1219,6 +1312,13 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             how,
             expected,
             "menu is grown without a finger, or folds under it",
+        );
+    }
+    for (_, how, reopened) in FLIPS {
+        expect(
+            how,
+            &format!("kept|{reopened}"),
+            "an icon changes while the menu folds, or stays old after",
         );
     }
     for (id, expected) in WORDS {

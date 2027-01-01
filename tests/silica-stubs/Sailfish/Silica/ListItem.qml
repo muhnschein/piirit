@@ -11,8 +11,19 @@ Item {
     // tests look inside a row's menu as soon as the row exists.
     onMenuChanged: {
         if (menu && typeof menu.createObject === "function") {
-            menu = menu.createObject(root)
+            _menuSource = menu
+            menu = _menuSource.createObject(root)
+            if (menu.closed) { menu.closed.connect(_renewMenu) }
         }
+    }
+    // Silica destroys a menu once closed: next opening builds a new one.
+    property var _menuSource
+    function _renewMenu() {
+        var old = menu
+        menu = _menuSource
+        // Gone for lookups now, not once script returns.
+        old.parent = null
+        old.destroy()
     }
     // Row grows by menu height while open. Lists that move on content growth
     // must move on menu open. Height is stub's own number.
