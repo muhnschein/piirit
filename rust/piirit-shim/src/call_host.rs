@@ -24,12 +24,14 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
+use piirit_ice::Event;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
+use crate::call_link::{self, CallLink};
 use crate::core::{closing, connection};
 use crate::json;
 use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
@@ -83,6 +85,8 @@ pub(crate) struct Setup {
     pub(crate) ice_servers: String,
     /// Other end's picture file; empty for none.
     pub(crate) avatar_path: String,
+    /// App connects call, not engine (`call_link.rs`).
+    pub(crate) own_link: bool,
 }
 
 /// Result to call.
@@ -159,6 +163,7 @@ struct Shared {
     has_video: bool,
     ice_servers: String,
     avatar_path: String,
+    link: CallLink,
     /// Call message; 0 until known.
     message_id: AtomicU32,
     /// Core-route token: in page address, not served content.
@@ -195,6 +200,21 @@ impl Shared {
         self.commands
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// For bridge to collect.
+    fn command(&self, command: String) {
+        self.queue().push_back(command);
+        self.changed.notify_waiters();
+    }
+
+    /// Page's offer or answer as it goes out.
+    async fn outgoing(&self, sdp: String) -> String {
+        self.link.ours(sdp).await.unwrap_or_else(|sdp| {
+            self.log
+                .write("link: engine cannot be reached on this device");
+            sdp
+        })
     }
 
     /// Tell core call over, once, if there is a call.
@@ -267,13 +287,20 @@ pub(crate) struct Host {
 impl Host {
     /// `WebView` URL: `options` and key in query, `command` as hash.
     pub(crate) fn url(&self, options: &str, command: &str) -> String {
-        format!("{}?{options}&key={}#{command}", self.page, self.shared.key)
+        let link = if self.shared.link.is_open() {
+            LINK_OPTION
+        } else {
+            ""
+        };
+        format!(
+            "{}?{options}{link}&key={}#{command}",
+            self.page, self.shared.key
+        )
     }
 
     /// Command for bridge to collect.
     pub(crate) fn command(&self, command: String) {
-        self.shared.queue().push_back(command);
-        self.shared.changed.notify_waiters();
+        self.shared.command(command);
     }
 
     /// Page's offer, if made.
@@ -295,6 +322,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         self.shared.running.store(false, Ordering::SeqCst);
         self.shared.ending.store(true, Ordering::SeqCst);
+        self.shared.link.close();
         self.task.abort();
         // Answer waiting long poll now.
         self.shared.changed.notify_waiters();
@@ -330,6 +358,7 @@ pub(crate) async fn start(
         has_video: setup.has_video,
         ice_servers: setup.ice_servers,
         avatar_path: setup.avatar_path,
+        link: CallLink::default(),
         message_id: AtomicU32::new(setup.message_id),
         api: format!("/call-api/{key}"),
         key,
@@ -353,6 +382,9 @@ pub(crate) async fn start(
         "sound server properties: {}",
         std::env::var(PULSE_PROP).unwrap_or_default()
     ));
+    if setup.own_link {
+        open_link(&shared).await;
+    }
     {
         let mut hosts = HOSTS
             .lock()
@@ -367,6 +399,49 @@ pub(crate) async fn start(
         task,
         runtime: Handle::current(),
     })
+}
+
+/// Page option: app connects call (`calls.js`).
+const LINK_OPTION: &str = "&piiritLink";
+
+/// Take connection in hand. Not possible: engine connects, as without.
+async fn open_link(shared: &Arc<Shared>) {
+    let weak = Arc::downgrade(shared);
+    let heard = move |event| {
+        if let Some(shared) = weak.upgrade() {
+            take_link_event(&shared, event);
+        }
+    };
+    match shared.link.open(&shared.ice_servers, heard).await {
+        Ok(()) => shared.log.write("link: open"),
+        Err(err) => shared.log.write(&format!("link: not open: {err}")),
+    }
+}
+
+fn take_link_event(shared: &Arc<Shared>, event: Event) {
+    match event {
+        Event::State(state) => {
+            let word = call_link::word(state);
+            shared.log.write(&format!("link: {word}"));
+            if let Some(command) = call_link::command(state) {
+                shared.command(command.to_owned());
+            }
+            (shared.report)(Report::Connection(word.to_owned()));
+        }
+        Event::Moved => {
+            shared.log.write("link: phone is on another network");
+            let shared = Arc::clone(shared);
+            tokio::spawn(async move {
+                let servers: Result<String, _> =
+                    shared.rpc.call("ice_servers", (shared.account_id,)).await;
+                // None: those at hand may do.
+                if let Ok(servers) = servers {
+                    shared.link.servers(servers);
+                }
+            });
+        }
+        Event::Note(note) => shared.log.write(&format!("link: {note}")),
+    }
 }
 
 /// End hosted calls at app exit, before core stops (which precedes Qt dropping hosts); caller
@@ -708,7 +783,11 @@ async fn route(
             ("POST", "/accept") => accept_call(shared, text).await,
             ("POST", "/end") => end(shared).await,
             ("POST", "/state") => {
-                (shared.report)(Report::Connection(text.trim().to_owned()));
+                let state = text.trim();
+                // Engine's word is about loopback then: only its giving up counts.
+                if !shared.link.is_open() || state == "failed" {
+                    (shared.report)(Report::Connection(state.to_owned()));
+                }
                 Response::empty("204 No Content")
             }
             ("POST", "/video") => match Video::from_json(&text) {
@@ -724,6 +803,19 @@ async fn route(
             }
             ("GET", "/commands") => commands(shared).await,
             ("GET", "/ice") => ice_servers(shared),
+            ("GET", "/ice-alone") => {
+                shared.link.close();
+                shared.log.write("link: closed, engine connects");
+                ice_servers(shared)
+            }
+            ("POST", "/theirs") => match shared.link.theirs(text).await {
+                Some(sdp) => Response::new("application/sdp; charset=utf-8", sdp.into_bytes()),
+                None => Response::empty("400 Bad Request"),
+            },
+            ("POST", "/candidate") => {
+                shared.link.candidate(text);
+                Response::empty("204 No Content")
+            }
             ("GET", "/avatar") => avatar(shared).await,
             _ => Response::empty("404 Not Found"),
         };
@@ -746,6 +838,11 @@ async fn route(
 async fn place(shared: &Arc<Shared>, offer: String) -> Response {
     // One call per page, none once this end let go.
     if shared.ending.load(Ordering::SeqCst) || shared.placing.swap(true, Ordering::SeqCst) {
+        return Response::empty("409 Conflict");
+    }
+    let offer = shared.outgoing(offer).await;
+    // Hung up meanwhile.
+    if shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
     *shared
@@ -780,6 +877,10 @@ async fn place(shared: &Arc<Shared>, offer: String) -> Response {
 async fn accept_call(shared: &Arc<Shared>, answer: String) -> Response {
     let message_id = shared.message_id.load(Ordering::SeqCst);
     if message_id == 0 || shared.ending.load(Ordering::SeqCst) {
+        return Response::empty("409 Conflict");
+    }
+    let answer = shared.outgoing(answer).await;
+    if shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
     let accepted: Result<serde_json::Value, _> = shared
@@ -847,9 +948,12 @@ async fn avatar(shared: &Arc<Shared>) -> Response {
     }
 }
 
-/// Core's ICE servers JSON; else `[]` (direct reach still works).
+/// Core's ICE servers JSON; else `[]` (direct reach still works), which is all engine needs while
+/// app connects call.
 fn ice_servers(shared: &Shared) -> Response {
-    let servers = if serde_json::from_str::<serde_json::Value>(&shared.ice_servers).is_ok() {
+    let servers = if !shared.link.is_open()
+        && serde_json::from_str::<serde_json::Value>(&shared.ice_servers).is_ok()
+    {
         shared.ice_servers.as_bytes().to_vec()
     } else {
         b"[]".to_vec()

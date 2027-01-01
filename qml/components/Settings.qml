@@ -71,6 +71,9 @@ QtObject {
     property alias transcriptionMode: transcriptionModeValue.value
     /// Voice messages from before switch-on too, while charging.
     property alias transcriptionOlder: transcriptionOlderValue.value
+    /// App connects calls itself, so they survive a change of network. No switch on screen: way
+    /// back to engine's own, should it fail somewhere.
+    property alias callLink: callLinkValue.value
     /// Back lens labels platform camera writes ("1.0", "0.5"); empty if none.
     readonly property var backLensLabels: backLensLabelsValue.value || []
 
@@ -275,6 +278,12 @@ QtObject {
     property ConfigurationValue transcriptionOlderConfig: ConfigurationValue {
         id: transcriptionOlderValue
         key: "/apps/harbour-piirit/transcription/older"
+        defaultValue: true
+    }
+
+    property ConfigurationValue callLinkConfig: ConfigurationValue {
+        id: callLinkValue
+        key: "/apps/harbour-piirit/call_link"
         defaultValue: true
     }
 

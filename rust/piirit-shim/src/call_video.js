@@ -121,6 +121,11 @@ var piiritVideo = (function () {
     var micRefused = null;
     /* Mic shut for sound to move, would not open again: rest of call silent. */
     var micLost = false;
+    /* Says once whether page got mic. */
+    var tellMic = noop;
+    var micKnown = new Promise(function (resolve) {
+        tellMic = resolve;
+    });
     /* Mic reopen retries: count, 1 s apart. */
     var MIC_TRIES = 3;
     /* Other end's stream and last camera report. */
@@ -142,6 +147,8 @@ var piiritVideo = (function () {
     var weak = false;
     /* Engine may say "connected" by our doing alone (`sounder`): not believed till link's news. */
     var doubtful = false;
+    /* App connects call (calls.js) and says link is down; engine can't tell. */
+    var cut = false;
     /* App was last told that link is down. */
     var dropped = false;
     /* Statistics read since: what came before link went down is known. */
@@ -995,7 +1002,7 @@ var piiritVideo = (function () {
 
     function up(connection) {
         var state = connection.iceConnectionState;
-        return state === "connected" || state === "completed";
+        return !cut && (state === "connected" || state === "completed");
     }
 
     /*
@@ -1393,6 +1400,10 @@ var piiritVideo = (function () {
         case "camera-off":
             cameraOff();
             return true;
+        case "link-down":
+        case "link-up":
+            cut = command === "link-down";
+            return true;
         case "microphone-off":
             micOff();
             return true;
@@ -1423,6 +1434,7 @@ var piiritVideo = (function () {
     /* Mic refused for good: page goes on with empty stream. */
     function micGone(err) {
         micRefused = err;
+        tellMic(false);
         note("microphone would not open: " + (describe(err) || "no reason given"));
         /* Before page has its empty stream: later the switch is dead, and other end is
          * told mic is on. */
@@ -1443,6 +1455,7 @@ var piiritVideo = (function () {
         voiceAsked = asked?.audio === undefined ? true : asked.audio;
         return ask(videoAsked ? { audio: voiceAsked } : asked).then(function (given) {
             voice = given;
+            tellMic(true);
             /* Shut while it opened. */
             if (micShut) {
                 micOff();
@@ -1496,6 +1509,8 @@ var piiritVideo = (function () {
                 return askFor(asked);
             });
         };
+    } else {
+        tellMic(false);
     }
 
     /* Own audio context, silent, held while page is up: only then does engine reliably end
@@ -1640,6 +1655,10 @@ var piiritVideo = (function () {
             if (typeof document.visibilityState === "string") {
                 note("visibility: " + document.visibilityState);
             }
+        },
+        /* Promise: has page got mic? */
+        microphone: function () {
+            return micKnown;
         },
         watch: watch,
         take: take
