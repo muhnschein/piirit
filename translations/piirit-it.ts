@@ -1412,6 +1412,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Impossibile raggiungere il server. Controlla la tua connessione a Internet.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Non puoi scrivere a questo contatto perché la scheda del contatto non ha una chiave valida.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

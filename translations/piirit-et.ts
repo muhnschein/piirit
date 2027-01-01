@@ -1412,6 +1412,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Serveriga ei õnnestunud ühendust luua. Palun kontrolli oma internetiühendust.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Sa ei saa sellele kontaktile kirjutada, sest kontaktikaardil pole kehtivat võtit.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

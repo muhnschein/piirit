@@ -1412,6 +1412,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Kunne ikke koble til serveren. Sjekk internettforbindelsen din.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Du kan ikke skrive til denne kontakten fordi kontaktkortet ikke har en gyldig nøkkel.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

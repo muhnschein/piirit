@@ -3,8 +3,8 @@ import Sailfish.Silica 1.0
 import "../components"
 
 /*
- * Invite from a message: who or what it leads to, joined on accept (InviteFollower). Words as
- * Delta Chat asks.
+ * Invite or contact card from a message: who or what it leads to, followed on accept
+ * (InviteFollower). Words as Delta Chat asks.
  */
 Dialog {
     id: dialog
@@ -12,11 +12,14 @@ Dialog {
     /// ContactList that follows it.
     property var contacts
     property string link
+    /// Contact card's path, in place of `link`.
+    property string card
     /// `invite_checked`'s.
     property string kind
     property string name
 
-    onAccepted: dialog.contacts.join_by_invite(dialog.link)
+    onAccepted: dialog.card.length > 0 ? dialog.contacts.open_card(dialog.card)
+                                       : dialog.contacts.join_by_invite(dialog.link)
 
     Column {
         width: parent.width
