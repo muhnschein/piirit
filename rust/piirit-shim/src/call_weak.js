@@ -1,7 +1,8 @@
 /*
  * Weak connection: voice before picture. `judge` reads lost sound both ways, says how much
  * picture to send, when to tell reader, when to knock. `reader` takes lost sound from
- * engine statistics. `samples` makes warning sounds.
+ * engine statistics. `samples` makes warning sounds. `speaker` says when own voice goes small,
+ * `ask` puts smaller sound into call's description.
  *
  * Needed as Gecko 115 floors video rate by picture size (VideoStreamFactory.cpp: 150 kbit/s
  * at VGA, 40 at 160x120), and its rate control never sees lost sound: on thin link picture
@@ -49,6 +50,20 @@ var piiritWeak = (function () {
     var CALM = 4;
     /* Looks between warnings: 30 s. */
     var QUIET = 15;
+
+    /* Looks without trouble before own voice is full again; trouble again this soon after: small
+     * for rest of call. */
+    var CLEAR = 30;
+    var SOON = 60;
+
+    /*
+     * Sound to ask for: Opus parameters, ms a packet (each has some 60 bytes of headers). Full
+     * queue swallows ICE checks, 30 s without answer end call. THEIRS holds for whole call: can't
+     * ask later. 24000 has room for Opus's own repair of lost packets only up to 16 kHz.
+     */
+    var PACKET = 60;
+    var THEIRS = { stereo: 0, maxaveragebitrate: 24000, maxplaybackrate: 16000 };
+    var OURS = { stereo: 0, maxaveragebitrate: 16000 };
 
     /* Divisors of picture size, best first; past last: no picture. */
     var SCALES = [1, 2, 4];
@@ -229,6 +244,56 @@ var piiritWeak = (function () {
         };
     }
 
+    /* One look: is own voice to be small? `trouble`: link weak or down; `picture`: one is sent,
+     * and gives way first. */
+    function speaker() {
+        var small = false;
+        var clear = 0;
+        var since = SOON;
+        var stays = false;
+        return function (trouble, picture) {
+            since += 1;
+            clear = trouble ? 0 : clear + 1;
+            if (!small && trouble && !picture) {
+                small = true;
+                stays = since <= SOON;
+            } else if (small && !stays && clear >= CLEAR) {
+                small = false;
+                since = 0;
+            }
+            return small;
+        };
+    }
+
+    /* `sdp` with `wish` for sound to its writer. Without Opus: as is. */
+    function ask(sdp, wish) {
+        var found = /^a=rtpmap:(\d+) opus\//im.exec(sdp);
+        if (!found) {
+            return sdp;
+        }
+        var map = "a=rtpmap:" + found[1] + " ";
+        var fmtp = "a=fmtp:" + found[1] + " ";
+        var given = [];
+        var lines = sdp.split(/\r?\n/).filter(function (line) {
+            if (line.startsWith(fmtp)) {
+                given = line.slice(fmtp.length).split(";").filter(function (one) {
+                    return !(one.split("=")[0].trim() in wish);
+                });
+                return false;
+            }
+            return !/^a=(max)?ptime:/.test(line);
+        });
+        var wished = Object.keys(wish).map(function (name) {
+            return name + "=" + wish[name];
+        });
+        var at = lines.findIndex(function (line) {
+            return line.startsWith(map);
+        });
+        lines.splice(at + 1, 0, fmtp + given.concat(wished).join(";"),
+            "a=ptime:" + PACKET, "a=maxptime:" + PACKET);
+        return lines.join("\r\n");
+    }
+
     /*
      * Reads one connection's statistics. Gecko tells our sound's loss only if other end is Gecko
      * too, so picture's stands for it: same queue. Queue that drops old packets hides loss, and
@@ -388,6 +453,10 @@ var piiritWeak = (function () {
         OFF: OFF,
         judge: judge,
         reader: reader,
+        speaker: speaker,
+        ask: ask,
+        THEIRS: THEIRS,
+        OURS: OURS,
         RATE: RATE,
         samples: samples
     };

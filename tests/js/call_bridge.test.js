@@ -317,7 +317,47 @@ function makeWorld(search, options) {
             this.listeners = {};
             this.channels = {};
             this.signalingState = "have-local-offer";
+            /* Descriptions set, "ours:type" or "theirs:type sound asked for". */
+            this.said = [];
             connections.push(this);
+        }
+        /* As engine: only what fits state. `world.refuses`: step that fails. */
+        async describe(whose, description) {
+            const { type, sdp } = description;
+            const step = whose + ":" + type;
+            const rate = /maxaveragebitrate=(\d+)/.exec(sdp || "");
+            this.said.push(step + (whose === "theirs" && rate ? " " + rate[1] : ""));
+            if (world.refuses === step) {
+                throw refusal("OperationError", "no");
+            }
+            const next = {
+                stable: { "ours:offer": "have-local-offer", "theirs:offer": "have-remote-offer" },
+                "have-local-offer": { "theirs:answer": "stable", "ours:rollback": "stable" },
+                "have-remote-offer": { "ours:answer": "stable", "theirs:rollback": "stable" }
+            }[this.signalingState][step];
+            if (!next) {
+                throw refusal("InvalidStateError", step + " in " + this.signalingState);
+            }
+            this.signalingState = next;
+            this.fire("signalingstatechange");
+            // Gecko: link up after any negotiation, whatever became of it.
+            if (next === "stable" && type !== "rollback" && this.iceConnectionState === "disconnected") {
+                this.iceConnectionState = "connected";
+                this.fire("iceconnectionstatechange");
+            }
+            return "engine's own";
+        }
+        setLocalDescription(description) {
+            return this.describe("ours", description);
+        }
+        setRemoteDescription(description) {
+            return this.describe("theirs", description);
+        }
+        createOffer() {
+            return Promise.resolve({ type: "offer", sdp: "v=0\r\n" });
+        }
+        createAnswer() {
+            return Promise.resolve({ type: "answer", sdp: "v=0\r\n" });
         }
         setConfiguration() {}
         addEventListener(name, fn) {
@@ -1099,14 +1139,27 @@ test("a call placed here offers VP8 first, its retransmissions beside it", async
         "VP8 is not what the other end is asked for first");
     assert.equal(lines.find((line) => line.startsWith("m=audio")),
         "m=audio 9 UDP/TLS/RTP/SAVPF 109 9 0 8 101", "the voice's codecs moved");
-    assert.deepEqual(lines.filter((line) => !line.startsWith("m=")),
+    assert.deepEqual(lines.filter((line) => !/^(m=|a=(fmtp:109|(max)?ptime))/.test(line)),
         offer.split("\r\n").filter((line) => !line.startsWith("m=")),
-        "more of the offer changed than the order of its picture's codecs");
+        "more of the offer changed than the order of its picture's codecs, and the sound asked for");
 
     // No VP8 in offer: goes as is.
     const noVp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 126 97\r\na=rtpmap:126 H264/90000\r\n";
     world.window.calls.startCall(noVp8);
     assert.equal(posts(world, "/start")[1], noVp8);
+});
+
+test("their voice is asked for small, whoever calls", async () => {
+    const world = makeWorld(VOICE);
+    await page(world);
+    const ours = "v=0\r\na=rtpmap:109 opus/48000/2\r\na=fmtp:109 maxplaybackrate=48000;stereo=1;useinbandfec=1\r\n";
+    world.window.calls.startCall(ours);
+    world.window.calls.acceptCall(ours);
+    const asked = "v=0\r\na=rtpmap:109 opus/48000/2\r\n"
+        + "a=fmtp:109 useinbandfec=1;stereo=0;maxaveragebitrate=24000;maxplaybackrate=16000\r\n"
+        + "a=ptime:60\r\na=maxptime:60\r\n";
+    assert.deepEqual(posts(world, "/start"), [asked]);
+    assert.deepEqual(posts(world, "/accept"), [asked]);
 });
 
 test("a camera whose name says which way it faces is the one opened for that way", async () => {
@@ -2349,12 +2402,21 @@ async function pass(world, looks) {
     }
 }
 
-async function weakCall(search, options) {
+/* `answered`: they called, page answers. */
+async function weakCall(search, options, answered) {
     const world = makeWorld(search, options);
     const { connection, stream, pageSwitch } = await page(world);
     const link = lossy(connection);
+    const THEIR_SDP = "v=0\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\n";
     connection.signalingState = "stable";
-    connection.fire("signalingstatechange");
+    if (answered) {
+        await connection.setRemoteDescription({ type: "offer", sdp: THEIR_SDP });
+        await connection.setLocalDescription(await connection.createAnswer());
+    } else {
+        await connection.setLocalDescription(await connection.createOffer());
+        await connection.setRemoteDescription({ type: "answer", sdp: THEIR_SDP });
+    }
+    connection.said.length = 0;
     connection.iceConnectionState = "connected";
     connection.fire("iceconnectionstatechange");
     const theirs = new Element("video");
@@ -2853,4 +2915,201 @@ test("sound is looked at till the call is over, and never after it", async () =>
     connection.iceConnectionState = "closed";
     await pass(world, 1);
     assert.equal(world.timers.filter((timer) => timer.delay === 2000).length, 0, "looks on after the call");
+});
+
+test("in a voice call our voice goes small while the connection is weak, and full again after a clean minute", async () => {
+    for (const [answered, small, full] of [
+        [false, ["ours:offer", "theirs:answer 16000"], ["ours:offer", "theirs:answer"]],
+        [true, ["theirs:offer 16000", "ours:answer"], ["theirs:offer", "ours:answer"]],
+    ]) {
+        const { world, connection, link } = await weakCall(VOICE, {}, answered);
+        await pass(world, 5);
+        assert.deepEqual(connection.said, [], "changed on a good connection");
+        link.out = 0.4;
+        await pass(world, 6);
+        assert.deepEqual(connection.said, small);
+        assert.equal(connection.signalingState, "stable");
+        link.out = 0;
+        await pass(world, 30);
+        assert.deepEqual(connection.said, small, "full again too soon");
+        await pass(world, 10);
+        assert.deepEqual(connection.said, small.concat(full));
+        // Weak again at once: small for rest of call.
+        link.out = 0.4;
+        await pass(world, 6);
+        link.out = 0;
+        await pass(world, 200);
+        assert.deepEqual(connection.said, small.concat(full, small));
+        assert.deepEqual(
+            posts(world, "/log").filter((line) => line.startsWith("weak connection: voice")),
+            ["small", "full", "small"].map((how) => "weak connection: voice " + how)
+        );
+    }
+});
+
+test("in a video call our voice stays full until the camera is off", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    link.out = 0.4;
+    while (!lastVideo(world).paused) {
+        assert.deepEqual(connection.said, [], "the voice gave way before the picture");
+        await pass(world, 1);
+    }
+    await pass(world, 1);
+    assert.deepEqual(connection.said, ["ours:offer", "theirs:answer 16000"]);
+    // Camera is back: voice waits for clean minute.
+    link.out = 0;
+    await pass(world, 20);
+    assert.equal(lastVideo(world).paused, undefined);
+    assert.equal(connection.said.length, 2);
+    await pass(world, 60);
+    assert.deepEqual(connection.said.slice(2), ["ours:offer", "theirs:answer"]);
+});
+
+test("our voice goes small as soon as the connection drops, not while the picture is sent", async () => {
+    for (const [search, times] of [[VOICE, 2], [VIDEO, 0]]) {
+        const { world, connection } = await weakCall(search);
+        await outage(connection);
+        await pass(world, 1);
+        assert.equal(connection.said.length, times);
+    }
+});
+
+test("a dead connection is not called up for our voice having gone small", async () => {
+    // Just begun, or under way: then a last report from before the drop is still to be read.
+    for (const [answered, looks] of [[false, 0], [false, 5], [true, 0], [true, 5]]) {
+        const { world, connection } = await weakCall(VOICE, {}, answered);
+        await pass(world, looks);
+        const states = () => posts(world, "/state").join();
+        const before = states();
+        const end = await outage(connection);
+        connection.fire("iceconnectionstatechange");
+        await pass(world, 10);
+        assert.equal(connection.said.length, 2);
+        assert.equal(connection.iceConnectionState, "connected");
+        assert.equal(states(), before + ",disconnected");
+        end();
+        await pass(world, 1);
+        assert.equal(states(), before + ",disconnected,completed");
+        // What outage lost is not held against link: full again after a clean minute.
+        await pass(world, 32);
+        assert.equal(connection.said.length, 4);
+        assert.equal(states(), before + ",disconnected,completed");
+        // Once more, now from full again.
+        await pass(world, 5);
+        await outage(connection);
+        connection.fire("iceconnectionstatechange");
+        await pass(world, 10);
+        assert.equal(connection.said.length, 6);
+        assert.equal(states(), before + ",disconnected,completed,disconnected");
+        connection.iceConnectionState = "failed";
+        connection.fire("iceconnectionstatechange");
+        assert.equal(states(), before + ",disconnected,completed,disconnected,failed");
+    }
+});
+
+test("a dead connection is not called up by a last report read late", async () => {
+    // First look at statistics after the drop fails, never ends, or one from before it ends last.
+    const missed = [() => Promise.reject(new Error("no")), () => new Promise(() => {})];
+    for (const answered of [false, true]) {
+        for (const miss of missed) {
+            const { world, connection } = await weakCall(VOICE, {}, answered);
+            await pass(world, 5);
+            await outage(connection);
+            connection.fire("iceconnectionstatechange");
+            const dead = connection.getStats;
+            connection.getStats = miss;
+            await pass(world, 1);
+            connection.getStats = dead;
+            await pass(world, 9);
+            assert.equal(posts(world, "/state").pop(), "disconnected");
+        }
+    }
+    const { world, connection } = await weakCall(VOICE);
+    await pass(world, 5);
+    const old = await connection.getStats();
+    let late;
+    connection.getStats = () => new Promise((resolve) => {
+        late = resolve;
+    });
+    await pass(world, 1);
+    await outage(Object.assign(connection, { getStats: () => Promise.resolve(old) }));
+    const last = new Map([["v", Object.assign({}, old.get("v"), { packetsReceived: 1e6 })]]);
+    connection.getStats = () => Promise.resolve(last);
+    connection.fire("iceconnectionstatechange");
+    const speak = connection.createOffer;
+    connection.createOffer = () => {
+        late(old);
+        return speak.call(connection);
+    };
+    await pass(world, 9);
+    assert.equal(posts(world, "/state").pop(), "disconnected");
+});
+
+test("a dead connection that fails after our voice went small says so", async () => {
+    const { world, connection } = await weakCall(VOICE);
+    await outage(connection);
+    await pass(world, 3);
+    connection.iceConnectionState = "failed";
+    connection.fire("iceconnectionstatechange");
+    assert.equal(posts(world, "/state").pop(), "failed");
+});
+
+test("the page hears from the engine as if we were not there", async () => {
+    const { connection } = await weakCall(VOICE);
+    assert.equal(await connection.setRemoteDescription({ type: "offer", sdp: "v=0\r\n" }), "engine's own");
+    await assert.rejects(connection.setRemoteDescription({ type: "offer", sdp: "v=0\r\n" }), /InvalidState|have-remote/);
+});
+
+test("our voice is left alone while the page negotiates, and before they have answered", async () => {
+    const { world, connection, link } = await weakCall(VOICE);
+    link.out = 0.4;
+    connection.signalingState = "have-local-offer";
+    await pass(world, 6);
+    assert.deepEqual(connection.said, []);
+    connection.signalingState = "stable";
+    await pass(world, 1);
+    assert.equal(connection.said.length, 2);
+
+    const early = makeWorld(VOICE);
+    const unanswered = (await page(early)).connection;
+    lossy(unanswered).out = 0.4;
+    unanswered.signalingState = "stable";
+    unanswered.iceConnectionState = "connected";
+    unanswered.fire("iceconnectionstatechange");
+    await pass(early, 6);
+    assert.deepEqual(unanswered.said, []);
+});
+
+test("an engine that will not make our voice small is put back as it was, and not asked again", async () => {
+    for (const [answered, refuses, said] of [
+        [false, "theirs:answer", ["ours:offer", "theirs:answer 16000", "ours:rollback"]],
+        [false, "ours:offer", ["ours:offer"]],
+        [true, "ours:answer", ["theirs:offer 16000", "ours:answer", "theirs:rollback"]],
+        [true, "theirs:offer", ["theirs:offer 16000"]],
+    ]) {
+        const { world, connection, link } = await weakCall(VOICE, {}, answered);
+        world.refuses = refuses;
+        link.out = 0.4;
+        await pass(world, 6);
+        assert.deepEqual(connection.said, said);
+        assert.equal(connection.signalingState, "stable");
+        world.refuses = null;
+        await pass(world, 20);
+        assert.deepEqual(connection.said, said, "asked again");
+        assert.ok(posts(world, "/log").includes("weak connection: voice stays: OperationError: no"));
+    }
+});
+
+test("our voice is not changed twice at once", async () => {
+    const { world, connection, link } = await weakCall(VOICE);
+    let answer;
+    connection.createOffer = () => new Promise((resolve) => {
+        assert.equal(answer, undefined, "asked again while the first is on its way");
+        answer = resolve;
+    });
+    link.out = 0.4;
+    await pass(world, 10);
+    answer({ type: "offer", sdp: "v=0\r\n" });
+    await settleAll();
+    assert.deepEqual(connection.said, ["ours:offer", "theirs:answer 16000"]);
 });
