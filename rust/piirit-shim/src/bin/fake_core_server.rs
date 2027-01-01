@@ -2588,11 +2588,12 @@ async fn serve() {
                     ok(&id, &Value::Array(contacts))
                 }
                 // Contact without key skipped, as core does; same address, same contact.
-                "import_vcard" => match positional(1)
-                    .as_str()
-                    .and_then(|path| std::fs::read_to_string(path).ok())
+                "import_vcard" => match tokio::fs::read_to_string(
+                    positional(1).as_str().unwrap_or_default(),
+                )
+                .await
                 {
-                    Some(card) if card.contains("\nKEY:") => {
+                    Ok(card) if card.contains("\nKEY:") => {
                         let addr = vcard_contact(&positional(1))["addr"]
                             .as_str()
                             .unwrap_or_default()
@@ -2605,8 +2606,8 @@ async fn serve() {
                         drop(state);
                         ok(&id, &json!([contact]))
                     }
-                    Some(_) => ok(&id, &json!([])),
-                    None => err(&id, "No such file or directory (os error 2)"),
+                    Ok(_) => ok(&id, &json!([])),
+                    Err(_) => err(&id, "No such file or directory (os error 2)"),
                 },
                 // Card as core writes it: address, then name they chose (never reader's nickname).
                 "make_vcard" => {
