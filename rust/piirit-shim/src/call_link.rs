@@ -96,6 +96,15 @@ pub(crate) fn word(state: State) -> &'static str {
     }
 }
 
+/// Bridge (`call_video.js`): way out is too weak for all we send, or carries it again.
+pub(crate) fn weak_command(weak: bool) -> &'static str {
+    if weak {
+        "link-slow"
+    } else {
+        "link-well"
+    }
+}
+
 /// Bridge (`call_video.js`): link is down, or up again. Engine, on loopback, can't tell.
 pub(crate) fn command(state: State) -> Option<&'static str> {
     match state {

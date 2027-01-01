@@ -999,13 +999,63 @@ fn full_queue_is_told_and_nothing_else_is() {
     for extra in [400, Ms::MAX] {
         let from = world.now;
         world.slow(HOME[0], HOME[1], extra);
-        world.run(6_000);
+        world.run(8_000);
         world.slow.clear();
         world.run(4_000);
         let (when, what): (Vec<Ms>, Vec<bool>) = world.ends[0].slows.drain(..).unzip();
         assert_eq!(what, [true, false]);
-        assert!(when[0] < from + 5_000, "{extra}");
+        assert!(when[0] < from + 7_000, "{extra}");
     }
+    // Late for a moment.
+    world.slow(HOME[0], HOME[1], 400);
+    world.run(3_500);
+    world.slow.clear();
+    world.run(4_000);
+    assert_eq!(world.ends[0].slows, []);
+}
+
+#[test]
+fn outage_and_longer_route_are_no_weak_link() {
+    let mut world = World::new(30).with_servers(&[RELAY]);
+    world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+    world.look();
+    world.connect(100);
+    world.run(10_000);
+    world.cut = true;
+    world.run(10_000);
+    let back = world.now;
+    world.cut = false;
+    world.run(5_000);
+    for end in &world.ends {
+        let slow = end.slows.iter().filter(|(at, slow)| *slow && *at < back);
+        assert_eq!(slow.count(), 0);
+    }
+    for end in &mut world.ends {
+        end.slows.clear();
+    }
+    world.trip = 200;
+    world.moves(0, elsewhere());
+    world.run(20_000);
+    assert_eq!(world.ends[0].slows, []);
+}
+
+#[test]
+fn route_grown_longer_is_forgotten() {
+    let mut world = World::new(31);
+    world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+    world.look();
+    world.connect(100);
+    world.run(10_000);
+    world.slow(HOME[0], HOME[1], 320);
+    world.run(60_000);
+    let told = |world: &World| {
+        world.ends[0]
+            .slows
+            .iter()
+            .map(|one| one.1)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(&world), [true, false]);
 }
 
 #[test]
@@ -1416,7 +1466,7 @@ proptest::proptest! {
         world.strict = strict;
         world.connect(seed % 3_000);
         world.run(2_000);
-        let mut cut_for = 0;
+        let mut trouble = 0;
         for (number, (kind, time)) in steps.into_iter().enumerate() {
             match kind {
                 0 => world.cut = true,
@@ -1432,8 +1482,9 @@ proptest::proptest! {
                 )),
             }
             world.run(time);
-            cut_for = if world.cut { cut_for + time } else { 0 };
-            if cut_for > 15_000 {
+            // Calm long enough for a new proof, or consent (30 s) runs out by right.
+            trouble = if world.cut || time < 3_000 { trouble + time } else { 0 };
+            if trouble > 15_000 {
                 break;
             }
         }

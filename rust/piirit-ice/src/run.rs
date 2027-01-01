@@ -355,8 +355,8 @@ fn own_address(servers: &[SocketAddr], four: bool) -> Option<IpAddr> {
     })
 }
 
-/// Phone's own IPv4 addresses in kernel's routing table (`/proc/net/fib_trie`), but those of use
-/// inside it or on one cable alone. `getifaddrs` would be `unsafe`, or a crate more.
+/// Phone's own private IPv4 addresses in kernel's routing table (`/proc/net/fib_trie`). No public
+/// one: beside a VPN nobody wants it told. `getifaddrs` would be `unsafe`, or a crate more.
 fn phone_addresses(table: &str) -> Vec<Ipv4Addr> {
     let mut found = Vec::new();
     let mut last = None;
@@ -364,7 +364,7 @@ fn phone_addresses(table: &str) -> Vec<Ipv4Addr> {
         if let Some(address) = line.strip_prefix("|-- ") {
             last = address.parse::<Ipv4Addr>().ok();
         } else if line == "/32 host LOCAL" {
-            let usable = last.filter(|ip| !ip.is_loopback() && !ip.is_link_local());
+            let usable = last.filter(Ipv4Addr::is_private);
             found.extend(usable.filter(|ip| !found.contains(ip)));
         }
     }
@@ -429,6 +429,8 @@ Main:
         /32 host LOCAL
      |-- 169.254.3.3
         /32 host LOCAL
+     |-- 203.0.113.9
+        /32 host LOCAL
      |-- 127.0.0.1
         /32 host LOCAL
 Local:
@@ -440,7 +442,7 @@ Local:
         // Kernel's own words are as above.
         let here = phone_addresses(&std::fs::read_to_string("/proc/net/fib_trie").unwrap());
         if let Some(IpAddr::V4(own)) = own_address(&[], true) {
-            assert!(here.contains(&own));
+            assert!(here.contains(&own) || !own.is_private());
         }
     }
 

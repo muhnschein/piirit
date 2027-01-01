@@ -18,7 +18,7 @@ const LATE: Ms = 2_000;
 /// Queue ahead of a weak link is full: answers take this much longer than they can, several in a
 /// row, or none came for so long.
 const LONGER: Ms = 300;
-const LONG: u32 = 3;
+const LONG: u32 = 5;
 const UNANSWERED: Ms = 4_000;
 /// Nothing heard for this long: ways are asked anew.
 const QUIET: Ms = 2_500;
@@ -270,6 +270,8 @@ impl Agent {
             if leaves.is_some_and(|to| to.is_ipv4() == four) {
                 way.proven = None;
                 way.asked = None;
+                way.best = Ms::MAX;
+                way.long = 0;
             }
         }
     }
@@ -666,7 +668,8 @@ impl Agent {
             way.heard = Some(now);
             way.proven = Some(now);
             way.trip = now.saturating_sub(at);
-            way.best = way.best.min(way.trip);
+            // Forgets, 1 ms an answer: longer route is no trouble for ever.
+            way.best = way.best.saturating_add(1).min(way.trip);
             way.long = if way.trip >= way.best.saturating_add(LONGER) {
                 way.long.saturating_add(1)
             } else {
@@ -846,11 +849,8 @@ impl Agent {
                 let pause = if !self.well {
                     Some(if searched < EAGER_FOR { EAGER } else { PATIENT })
                 } else if Some(way.id) == self.path {
-                    // Lossy: proof is to be had before it is too old. Slow is not lossy: more
-                    // questions would only fill a weak link.
-                    let late = way
-                        .proven
-                        .is_some_and(|at| now.saturating_sub(at) >= LATE.saturating_add(way.trip));
+                    // Lossy: proof is to be had before it is too old.
+                    let late = way.proven.is_some_and(|at| now.saturating_sub(at) >= LATE);
                     Some(if late { EAGER } else { PATIENT })
                 } else if way.direct() && relayed && searched < BETTER_FOR {
                     Some(HOLD)
@@ -896,7 +896,7 @@ impl Agent {
         let path = self.path.and_then(|path| self.by_id(path));
         let slow = path.filter(|way| {
             let old = way.proven.map_or(0, |at| now.saturating_sub(at));
-            way.long >= LONG || old >= UNANSWERED
+            way.long >= LONG || (old >= UNANSWERED && way.alive(now))
         });
         let slow = slow.map(|way| way.id);
         if slow.is_some() != self.slow.is_some() {

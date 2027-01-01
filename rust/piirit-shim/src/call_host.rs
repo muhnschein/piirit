@@ -430,7 +430,7 @@ fn take_link_event(shared: &Arc<Shared>, event: Event) {
             (shared.report)(Report::Connection(word.to_owned()));
         }
         Event::Slow(slow) => {
-            let command = if slow { "link-slow" } else { "link-well" };
+            let command = call_link::weak_command(slow);
             shared.log.write(&format!("link: {command}"));
             shared.command(command.to_owned());
         }
@@ -1101,8 +1101,25 @@ mod tests {
         shown_command, CallLog, Video, BRIDGE, BUNDLED_ENCODER, LOG_LINE_MAX, PAGE, PULSE_LATENCY,
         PULSE_PROP,
     };
+    use crate::call_link;
     use crate::webxdc_host::decode_base64;
+    use piirit_ice::State;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn page_is_told_of_the_link_in_words_it_knows() {
+        let page = include_str!("call_video.js");
+        let words = [
+            call_link::weak_command(true),
+            call_link::weak_command(false),
+            call_link::command(State::Connected).unwrap(),
+            call_link::command(State::Disconnected).unwrap(),
+        ];
+        assert_eq!(words, ["link-slow", "link-well", "link-up", "link-down"]);
+        for word in words {
+            assert!(page.contains(&format!("case \"{word}\":")), "{word}");
+        }
+    }
 
     #[test]
     fn base64_is_what_atob_reads_and_round_trips() {

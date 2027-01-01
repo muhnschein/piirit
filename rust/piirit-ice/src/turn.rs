@@ -138,6 +138,8 @@ impl Relay {
             for waiting in &mut self.pending {
                 waiting.sent = 0;
                 waiting.tries = 1;
+                // Another address: nonce may be refused once more.
+                waiting.renewed = false;
             }
         } else {
             self.start(now, random);
@@ -295,7 +297,8 @@ impl Relay {
             if now.saturating_sub(waiting.sent) < pause {
                 return true;
             }
-            if waiting.tries >= TRIES {
+            // Permission: nobody else asks for it, and without it call may end.
+            if waiting.tries >= TRIES && !matches!(waiting.ask, Ask::Permit(_)) {
                 lost.push(waiting.ask);
                 return false;
             }
@@ -691,6 +694,33 @@ mod tests {
         assert!(relay.anew_at.is_some());
         relay.moved(quiet, &mut random);
         assert_eq!(asked(&mut relay, &mut random, quiet), (1, false));
+
+        // Nonce taken on one network, refused on the next.
+        refuse_due(&mut relay, quiet + 200, &mut random, stun::ALLOCATE, [4, 1]);
+        assert_eq!(asked(&mut relay, &mut random, quiet + 250).0, 1);
+        relay.moved(quiet + 300, &mut random);
+        refuse_due(
+            &mut relay,
+            quiet + 300,
+            &mut random,
+            stun::ALLOCATE,
+            [4, 38],
+        );
+        allocate(&mut relay, &mut random, quiet + 350, "203.0.113.1:50001");
+    }
+
+    #[test]
+    fn permission_is_asked_for_till_it_is_given() {
+        let (mut relay, mut random) = relay();
+        allocate(&mut relay, &mut random, 0, "203.0.113.1:50000");
+        relay.permit(1_000, "198.51.100.9".parse().unwrap(), &mut random);
+        for step in 20..600 {
+            relay.tick(step * 50, &mut random);
+        }
+        let asked = (600..640)
+            .map(|step| due(&mut relay, step * 50, &mut random, stun::PERMIT).len())
+            .sum::<usize>();
+        assert!(asked > 0);
     }
 
     #[test]
