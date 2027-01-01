@@ -536,7 +536,6 @@ async fn host_for(
     let mut stale = crate::web_profile::stale_hosts(rpc).await;
     stale.retain(|host| *host != own);
     let host = crate::webxdc_host::start(
-        Arc::clone(rpc),
         Instance {
             account_id,
             message_id,

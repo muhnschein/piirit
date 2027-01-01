@@ -16,6 +16,7 @@ use deltachat_jsonrpc::{log_line, CoreEvent, RpcClient, RpcError};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, OwnedMutexGuard, RwLock};
 
+use crate::core::client;
 use crate::json;
 use crate::runtime::Working;
 
@@ -69,13 +70,13 @@ impl Inbox {
     }
 }
 
-/// Core told to join, not to leave. Lock held across core's calls: core wants leave after last
-/// send. One per app, not per page: closed page's leave must come before next page's join.
-type InCore = Arc<tokio::sync::Mutex<bool>>;
+/// Core told to join, not to leave; its client, as a replacement after crash is in no channel.
+/// Lock held across core's calls: core wants leave after last send. One per app, not per page:
+/// closed page's leave must come before next page's join.
+type InCore = Arc<tokio::sync::Mutex<Weak<RpcClient>>>;
 
 /// One running app's channel.
 pub(crate) struct Channel {
-    rpc: Arc<RpcClient>,
     runtime: Handle,
     account_id: u32,
     message_id: u32,
@@ -104,12 +105,7 @@ pub(crate) enum Sent {
 
 impl Channel {
     /// Channel of app `message_id`, not joined; [`deliver`] finds it. Call on runtime.
-    pub(crate) fn new(
-        rpc: Arc<RpcClient>,
-        account_id: u32,
-        message_id: u32,
-        accepted: bool,
-    ) -> Arc<Self> {
+    pub(crate) fn new(account_id: u32, message_id: u32, accepted: bool) -> Arc<Self> {
         let mut open = open();
         open.retain(|known| known.strong_count() > 0);
         let core = open
@@ -119,7 +115,6 @@ impl Channel {
             .map(|known| Arc::clone(&known.core))
             .unwrap_or_default();
         let channel = Arc::new(Self {
-            rpc,
             runtime: Handle::current(),
             account_id,
             message_id,
@@ -163,7 +158,7 @@ impl Channel {
     }
 
     /// App is in; lock kept for core's call.
-    async fn enter(&self) -> OwnedMutexGuard<bool> {
+    async fn enter(&self) -> OwnedMutexGuard<Weak<RpcClient>> {
         let core = Arc::clone(&self.core).lock_owned().await;
         self.joined.store(true, Ordering::SeqCst);
         self.restart();
@@ -177,15 +172,13 @@ impl Channel {
             return Sent::NotIn;
         }
         // Core joins by itself on send: out means no call.
-        if !*core || self.closed.load(Ordering::SeqCst) {
+        let inside = client().filter(|rpc| core.ptr_eq(&Arc::downgrade(rpc)));
+        let Some(rpc) = inside.filter(|_| !self.closed.load(Ordering::SeqCst)) else {
             return Sent::Done;
-        }
-        let sent = self
-            .rpc
-            .call::<_, serde_json::Value>(
-                "send_webxdc_realtime_data",
-                (self.account_id, self.message_id, data),
-            )
+        };
+        let app = (self.account_id, self.message_id, data);
+        let sent = rpc
+            .call::<_, serde_json::Value>("send_webxdc_realtime_data", app)
             .await;
         drop(core);
         sent.map_or(Sent::Refused, |_| Sent::Done)
@@ -207,28 +200,30 @@ impl Channel {
 
     /// Core in or out, as app's pages, chat, network and screen have it now. `anew`: told to join
     /// though in.
-    async fn settle(&self, core: &mut bool, anew: bool) {
+    async fn settle(&self, core: &mut Weak<RpcClient>, anew: bool) {
         let io = IO.read().await;
+        let Some(rpc) = client() else { return };
+        let this_core = Arc::downgrade(&rpc);
         let wanted = !PAUSED.load(Ordering::SeqCst)
             && !AWAY.load(Ordering::SeqCst)
             && channels()
                 .iter()
                 .any(|page| page.is_of(self.account_id, self.message_id) && page.wanted());
-        if wanted == *core && !(wanted && anew) {
+        if wanted == core.ptr_eq(&this_core) && !(wanted && anew) {
             return;
         }
         // Before the call: a failed join may have joined, and is owed a leave.
-        *core = wanted;
+        *core = if wanted { this_core } else { Weak::new() };
         let app = (self.account_id, self.message_id);
         let (method, done) = if wanted {
             live().insert(self.account_id);
             // Untimed: core stays busy with it past any timeout, and IO stop must wait.
             let method = "send_webxdc_realtime_advertisement";
-            let call = self.rpc.call_untimed::<_, serde_json::Value>(method, app);
+            let call = rpc.call_untimed::<_, serde_json::Value>(method, app);
             (method, call.await)
         } else {
             let method = "leave_webxdc_realtime";
-            (method, self.rpc.call(method, app).await)
+            (method, rpc.call(method, app).await)
         };
         drop(io);
         if let Err(err) = done {

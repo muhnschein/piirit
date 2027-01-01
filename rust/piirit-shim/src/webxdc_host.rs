@@ -27,12 +27,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deltachat_jsonrpc::{log_line, RpcClient};
+use deltachat_jsonrpc::log_line;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
+use crate::core::client;
 use crate::webxdc_realtime::{Channel, Sent, MAX_DATA};
 
 /// API JS, compiled in: packaged file could go missing on phone only.
@@ -113,7 +114,6 @@ pub(crate) type NotSent = Arc<dyn Fn() + Send + Sync>;
 
 /// Shared by all connections.
 struct Shared {
-    rpc: Arc<RpcClient>,
     instance: Instance,
     /// Handed-over file sink.
     to_chat: HandedOver,
@@ -178,7 +178,6 @@ impl Drop for Host {
 ///
 /// Port can't bind.
 pub(crate) fn start(
-    rpc: Arc<RpcClient>,
     instance: Instance,
     to_chat: HandedOver,
     not_sent: NotSent,
@@ -202,14 +201,8 @@ pub(crate) fn start(
     let changed = Arc::new(Notify::new());
     // Last run's leftovers; see `empty_outbox`.
     empty_outbox(instance.message_id);
-    let realtime = Channel::new(
-        Arc::clone(&rpc),
-        instance.account_id,
-        instance.message_id,
-        instance.accepted,
-    );
+    let realtime = Channel::new(instance.account_id, instance.message_id, instance.accepted);
     let shared = Arc::new(Shared {
-        rpc,
         instance,
         to_chat,
         not_sent,
@@ -683,8 +676,10 @@ fn tile_url(path: &str) -> Option<String> {
 
 /// One tile via core. Not a PNG: refused, page shows gap.
 async fn fetch_tile(shared: &Shared, url: &str) -> Response {
-    let answer: Result<serde_json::Value, _> = shared
-        .rpc
+    let Some(rpc) = client() else {
+        return Response::empty("502 Bad Gateway");
+    };
+    let answer: Result<serde_json::Value, _> = rpc
         .call("get_http_response", (shared.instance.account_id, url))
         .await;
     let Ok(answer) = answer else {
@@ -731,8 +726,8 @@ async fn updates(shared: &Shared, query: &str) -> Response {
 /// Core's answer since `serial`; `None` if none. Map integration: points named, see
 /// [`named_points`].
 async fn status_updates(shared: &Shared, serial: u32) -> Option<String> {
-    let answer: Result<String, _> = shared
-        .rpc
+    let rpc = client()?;
+    let answer: Result<String, _> = rpc
         .call(
             "get_webxdc_status_updates",
             (
@@ -793,8 +788,11 @@ async fn send(shared: &Shared, body: &[u8]) -> Response {
     if serde_json::from_str::<serde_json::Value>(update).is_err() {
         return Response::empty("400 Bad Request");
     }
-    let answer: Result<serde_json::Value, _> = shared
-        .rpc
+    let Some(rpc) = client() else {
+        (shared.not_sent)();
+        return Response::empty("502 Bad Gateway");
+    };
+    let answer: Result<serde_json::Value, _> = rpc
         .call(
             "send_webxdc_status_update",
             (
@@ -1028,8 +1026,8 @@ pub(crate) fn empty_outbox(message_id: u32) {
 
 /// One archive file via core; error is core's words.
 async fn file(shared: &Shared, name: &str) -> Result<Vec<u8>, String> {
-    let answer: Result<String, _> = shared
-        .rpc
+    let rpc = client().ok_or("not started")?;
+    let answer: Result<String, _> = rpc
         .call(
             "get_webxdc_blob",
             (shared.instance.account_id, shared.instance.message_id, name),
@@ -1079,34 +1077,63 @@ fn fill(script: &str, shared: &Shared) -> String {
 /// doctype = quirks mode, page sized wrong), else at front.
 fn inject(html: &str) -> String {
     const TAG: &str = "<script src=\"webxdc.js\"></script>";
-    // ASCII only: offsets must match `html`; full lowercase changes length.
-    let lower = html.to_ascii_lowercase();
-    let at = ["<head", "<html", "<!doctype"]
-        .iter()
-        .find_map(|name| after_tag(&lower, name))
-        .unwrap_or(0);
-    let (before, after) = match (html.get(..at), html.get(at..)) {
-        (Some(before), Some(after)) => (before, after),
-        _ => ("", html),
-    };
-    let mut out = String::with_capacity(html.len().saturating_add(TAG.len()));
-    out.push_str(before);
-    out.push_str(TAG);
-    out.push_str(after);
-    out
+    let rest = after_prologue(html);
+    let before = html.strip_suffix(rest).unwrap_or_default();
+    format!("{before}{TAG}{rest}")
 }
 
-/// Just past first tag `name` (with its `<`). Whole name: `<header>` is no `<head>`.
-fn after_tag(lower: &str, name: &str) -> Option<usize> {
-    lower.match_indices(name).find_map(|(start, _)| {
-        let rest = lower.get(start..)?.get(name.len()..)?;
-        if !rest.starts_with(|next: char| next == '>' || next == '/' || next.is_ascii_whitespace())
-        {
-            return None;
+/// Document past its opening: doctype, comments, `<html>`, `<head>`, whichever are there. Not
+/// searched for further down: app's scripts may hold such tags as text.
+fn after_prologue(html: &str) -> &str {
+    let mut rest = html;
+    loop {
+        // Byte order mark too.
+        let next = rest.trim_start_matches(|c: char| c == '\u{feff}' || c.is_ascii_whitespace());
+        if let Some(inside) = after_tag(next, "<head") {
+            return inside;
         }
-        let end = start.saturating_add(name.len());
-        Some(end.saturating_add(rest.find('>')?).saturating_add(1))
-    })
+        let after = if next.starts_with("<!--") {
+            // `<!-->` is a whole one.
+            next.get(2..).and_then(|from| past(from, "-->"))
+        } else if next.starts_with("<!") || next.starts_with("<?") {
+            past(next, ">")
+        } else {
+            after_tag(next, "<html")
+        };
+        let Some(after) = after else {
+            return rest;
+        };
+        rest = after;
+    }
+}
+
+/// Text behind first `end`.
+fn past<'a>(text: &'a str, end: &str) -> Option<&'a str> {
+    text.split_once(end).map(|(_, after)| after)
+}
+
+/// Text behind tag `name` (with its `<`) it starts with. Whole name: `<header>` is no `<head>`.
+/// `>` in a quoted value ends nothing; quote opens one only behind `=`, stray ones are ignored.
+fn after_tag<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let (start, rest) = (text.get(..name.len())?, text.get(name.len()..)?);
+    if !start.eq_ignore_ascii_case(name)
+        || !rest.starts_with(|next: char| next == '>' || next == '/' || next.is_ascii_whitespace())
+    {
+        return None;
+    }
+    let (mut quote, mut last) = (None, ' ');
+    let end = rest.find(|c: char| {
+        if quote == Some(c) {
+            quote = None;
+        } else if quote.is_none() && last == '=' && matches!(c, '"' | '\'') {
+            quote = Some(c);
+        }
+        if !c.is_ascii_whitespace() {
+            last = c;
+        }
+        quote.is_none() && c == '>'
+    })?;
+    rest.get(end..)?.strip_prefix('>')
 }
 
 /// Archive entry from request path: decoded, no leading slash, no escape.
@@ -1394,17 +1421,34 @@ mod tests {
     }
 
     #[test]
-    fn text_that_lowercases_longer_does_not_move_the_cut() {
-        // "İ" lowercases to three bytes; cut panicked in lowercased copy.
-        assert_eq!(
-            inject("İ<head>"),
-            "İ<head><script src=\"webxdc.js\"></script>"
-        );
-        // Same shift, inside a character.
-        assert_eq!(
-            inject("İ<head>é"),
-            "İ<head><script src=\"webxdc.js\"></script>é"
-        );
+    fn a_tag_in_a_comment_or_a_script_is_no_place_for_the_api() {
+        const TAG: &str = "<script src=\"webxdc.js\"></script>";
+        for (before, after) in [
+            (
+                "<!doctype html>",
+                "<title>x</title><script>const page = '<html><head></head></html>'</script>",
+            ),
+            ("", "<script>const page = '<head>'</script>"),
+            (
+                "<!-- \u{130} <html><head> --><!DOCTYPE html>\n<!-- <head> -->\n<html>",
+                "<p>x",
+            ),
+            ("<!--><html>", "<p>x --> y"),
+            ("\u{feff}<?xml version=\"1.0\"?><html>\n<head>", "<p>x"),
+            (
+                "<html data-a=\"1 > 0\" data-b='\"><head>'>\n<head data-c='>'>",
+                "<p>x",
+            ),
+            ("<html lang=en'>", "<script>const quote = '>'</script>"),
+            ("<html lang=\"en\"\"><head>", "<p title=\"x\">"),
+            ("", "<!-- never closed <head>"),
+            ("", "\u{130}<head>"),
+        ] {
+            assert_eq!(
+                inject(&format!("{before}{after}")),
+                format!("{before}{TAG}{after}")
+            );
+        }
     }
 
     #[test]

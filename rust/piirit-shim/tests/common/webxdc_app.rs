@@ -52,6 +52,17 @@ impl App {
         http::ask(&self.authority, &head, body).unwrap_or_else(|err| err)
     }
 
+    /// Status of a file of the app.
+    pub fn file(&self, path: &str) -> String {
+        http::status_of(&self.ask("GET", path, &[])).replace("HTTP/1.1 ", "")
+    }
+
+    /// Status of an update sent to the chat.
+    pub fn update(&self, update: &str) -> String {
+        let answer = self.ask("POST", &format!("{}/send", self.api), update.as_bytes());
+        http::status_of(&answer).replace("HTTP/1.1 ", "")
+    }
+
     /// Status of a realtime request.
     pub fn post(&self, call: &str, body: &[u8]) -> String {
         let answer = self.ask("POST", &format!("{}/realtime/{call}", self.api), body);

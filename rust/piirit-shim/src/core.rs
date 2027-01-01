@@ -25,6 +25,12 @@ pub(crate) fn connection() -> Option<(Arc<RpcClient>, CoreRuntime)> {
         .clone()
 }
 
+/// Client of core as it is now. Asked anew for each call by what outlives one core: replacement
+/// after crash has its own.
+pub(crate) fn client() -> Option<Arc<RpcClient>> {
+    connection().map(|(rpc, _)| rpc)
+}
+
 /// Those of `kept` (account, message) whose message or account is gone. Core unsure (error): not
 /// among them.
 pub(crate) async fn gone_messages(rpc: &RpcClient, kept: &[(u32, u32)]) -> Vec<(u32, u32)> {
@@ -857,6 +863,8 @@ impl DeltaChatCore {
             if let Err(err) = start_io(&rpc, account_id).await {
                 failed(err);
             }
+            // Fresh core: in no channel.
+            crate::webxdc_realtime::settle_all().await;
         });
     }
 

@@ -30,6 +30,16 @@ const PROBE_QML: &str = r"
             if (yes) { core.start_all_account_io() } else { core.stop_all_account_io() }
         }
         function stop() { known.stop(); stranger.stop() }
+        // Network lost while core restarts.
+        property bool unlucky: false
+        function tempt() { unlucky = true }
+        Connections {
+            target: core
+            // Qt 5.6 handler syntax; see WelcomePage.qml.
+            onStatus_changed: {
+                if (unlucky && core.status === 'reconnecting') { core.stop_all_account_io() }
+            }
+        }
     }
 ";
 
@@ -457,4 +467,80 @@ fn a_game_is_back_in_after_a_closed_page_and_a_lost_network() {
         }
     }
     assert_eq!(probe.steps().len(), 19, "{:?}", probe.steps());
+}
+
+#[test]
+fn an_open_game_goes_on_with_a_restarted_core() {
+    let probe = Probe::new("webxdc-realtime-restart");
+    let exit = probe.temp().join("exit");
+    let journal = probe.journal().to_owned();
+    let caches = (probe.temp().join("cache"), probe.temp().join("data"));
+    let mut probe = probe
+        .env("XDG_CACHE_HOME", caches.0)
+        .env("XDG_DATA_HOME", caches.1)
+        .env("PIIRIT_FAKE_EXIT_ONCE", &exit)
+        .core()
+        .start();
+    let app = Rc::new(RefCell::new(App::default()));
+    let (back, again) = (Rc::clone(&app), exit.clone());
+    probe.after(0, |qml| {
+        qml.load(PROBE_QML);
+        call!(qml, "online", true);
+        call!(qml, "start");
+    });
+    let opened = Rc::clone(&app);
+    probe.after(0, move |qml| {
+        let app = App::open(&call!(qml, "url", "known"));
+        app.post("join", &[]);
+        app.post("send", &[1, 2]);
+        qml.record("heard", answered(&app.receive()));
+        std::fs::write(&exit, "").expect("drop exit-once file");
+        app.post("send", &[3]);
+        *opened.borrow_mut() = app;
+    });
+    probe.until(1, 30, move |_, last| {
+        last || told_core(&journal).ends_with("start join")
+    });
+    probe.after(0, move |qml| {
+        let app = app.borrow();
+        qml.record("send", app.post("send", &[4, 5]));
+        qml.record("heard-after", answered(&app.receive()));
+        qml.record("update", app.update("{\"payload\":1}"));
+        qml.record("file", app.file("/index.html"));
+        // Crashes again, network gone before it is back.
+        call!(qml, "tempt");
+        std::fs::write(&again, "").expect("drop exit-once file");
+        app.post("send", &[6]);
+    });
+    probe.until(1, 30, |qml, last| last || common::ready(qml.core()));
+    probe.after(0, |qml| {
+        call!(qml, "online", true);
+    });
+    let online = probe.journal().to_owned();
+    probe.until(1, 30, move |_, last| {
+        last || told_core(&online).ends_with("start join")
+    });
+    probe.after(0, move |qml| {
+        let app = back.borrow();
+        qml.record("send-again", app.post("send", &[7, 8]));
+        qml.record("heard-again", answered(&app.receive()));
+        qml.record("leave", app.post("leave", &[]));
+    });
+    probe.settle(0);
+    probe.run();
+    let context = format!("steps: {:?}", probe.steps());
+    for (label, wanted) in [
+        ("heard", "200 OK [[2,1]]"),
+        ("send", "204 No Content"),
+        ("heard-after", "200 OK [[5,4]]"),
+        ("update", "204 No Content"),
+        ("file", "200 OK"),
+        ("send-again", "204 No Content"),
+        ("heard-again", "200 OK [[8,7]]"),
+        ("leave", "204 No Content"),
+    ] {
+        assert_eq!(probe.value(label), wanted, "{label}. {context}");
+    }
+    let told = told_core(probe.journal());
+    assert!(told.ends_with("start join send leave"), "{told}");
 }
