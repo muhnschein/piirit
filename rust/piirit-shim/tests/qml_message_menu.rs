@@ -1039,32 +1039,32 @@ const FLIPS: [(i32, &str, &str); 8] = [
     (
         1,
         "saveMessageItem saved_message_id 70",
-        "react reply forward copy bookmark-on pin icon-m-delete",
+        "react reply forward copy bookmark-on pin info icon-m-delete",
     ),
     (
         5,
         "unsaveMessageItem saved_message_id 0",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         1,
         "pinItem is_pinned true",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         1,
         "pinItem is_pinned true early",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         5,
         "unpinItem is_pinned false",
-        "react reply forward copy bookmark-on pin icon-m-delete",
+        "react reply forward copy bookmark-on pin info icon-m-delete",
     ),
     (
         4,
         "resendItem state 20",
-        "react reply forward edit copy bookmark pin icon-m-delete",
+        "react reply forward edit copy bookmark pin info icon-m-delete",
     ),
     (
         8,
@@ -1074,7 +1074,7 @@ const FLIPS: [(i32, &str, &str); 8] = [
     (
         1,
         "none is_pinned true",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
 ];
 
