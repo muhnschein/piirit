@@ -5,6 +5,8 @@ import Sailfish.Silica 1.0
 Item {
     id: root
 
+    /// Their call's message: each one starts with camera on.
+    property int callId: 0
     property string name: ""
     property bool video: false
     property string time: ""
@@ -15,6 +17,10 @@ Item {
     /// Foot of band on top; gap under buttons.
     property real head: 0
     property real foot: 0
+
+    property bool camera: true
+
+    onCallIdChanged: root.camera = true
 
     signal decline()
     signal answer()
@@ -56,6 +62,7 @@ Item {
     }
 
     Column {
+        id: words
         x: Theme.horizontalPageMargin
         y: who.y + who.height + Theme.itemSizeLarge
         width: who.width
@@ -80,6 +87,18 @@ Item {
             //: On the call screen, when someone else calls during a call.
             text: qsTr("Answering ends your current call.")
         }
+    }
+
+    // As on any ringing video call (CallPage.qml).
+    Switch {
+        objectName: "secondCamera"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: words.y + words.height + 2 * Theme.paddingLarge
+        visible: root.video
+        icon.source: "image://theme/icon-m-video"
+        automaticCheck: false
+        checked: root.camera
+        onClicked: root.camera = !root.camera
     }
 
     // Decline left, answer right, as for any call.

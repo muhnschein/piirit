@@ -873,19 +873,21 @@ Page {
     }
 
     SecondCaller {
+        id: secondCaller
         objectName: "secondCaller"
         anchors.fill: parent
         visible: page.atSecond
         overPictures: page.video
         tint: page.palette.highlightColor
         dim: page.palette.secondaryColor
+        callId: page.second ? page.call.second_id : 0
         name: page.second ? page.call.second_name : ""
         video: page.second && page.call.second_video
         time: Format.formatDate(new Date(page.now), Formatter.TimeValue)
         head: band.height
         foot: hangUp.anchors.bottomMargin
         onDecline: page.call.decline_second()
-        onAnswer: page.call.answer_second()
+        onAnswer: page.call.answer_second(secondCaller.camera)
     }
 
     CallBand {

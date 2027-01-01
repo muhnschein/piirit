@@ -239,7 +239,7 @@ pub struct Call {
     /// Decline second caller; call goes on.
     pub decline_second: qt_method!(fn(&mut self)),
     /// Answer second caller, this call over.
-    pub answer_second: qt_method!(fn(&mut self)),
+    pub answer_second: qt_method!(fn(&mut self, camera: bool)),
     /// Forget ended call.
     pub reset: qt_method!(fn(&mut self)),
     /// Mic off or on, call under way.
@@ -569,7 +569,7 @@ impl Call {
                 return;
             };
             let mut this_mut = this.borrow_mut();
-            this_mut.take(came, call);
+            this_mut.take(came, call, true);
             this_mut.set_state("ringing");
             this_mut.watch_ringing();
             if ring {
@@ -581,13 +581,13 @@ impl Call {
         });
     }
 
-    /// New call, as core has it.
-    fn take(&mut self, came: Came, call: Summary) {
+    /// New call, as core has it. `camera`: on, if it is a video call.
+    fn take(&mut self, came: Came, call: Summary, camera: bool) {
         self.begin(came.0, came.1, came.2, true);
         self.has_video = call.has_video;
         self.offer = call.sdp_offer;
         self.call_changed();
-        self.camera = call.has_video;
+        self.camera = camera && call.has_video;
         self.video_changed();
     }
 
@@ -675,7 +675,7 @@ impl Call {
     }
 
     /// Answer second caller. Core asked first: given up meanwhile, this call goes on.
-    pub fn answer_second(&mut self) {
+    pub fn answer_second(&mut self, camera: bool) {
         let (Some(came), Some((rpc, runtime))) = (self.second, connection()) else {
             return;
         };
@@ -692,7 +692,7 @@ impl Call {
             if call.state == "Alerting" {
                 this.close(None);
                 this.say_reason("hung-up");
-                this.take(came, call);
+                this.take(came, call, camera);
                 this.accept();
             } else {
                 this.look_at_second();

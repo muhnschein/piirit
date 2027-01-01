@@ -36,7 +36,8 @@ const PROBE_QML: &str = r"
         // Core's events come later than reader's tap.
         function late() { deaf = true; return '' }
         function decline() { call.decline_second(); return second() }
-        function answer() { call.answer_second(); return look() }
+        function answer(camera) { call.answer_second(camera); return look() }
+        function pictures() { return 'video ' + call.has_video + ', camera ' + call.camera }
         function elsewhere() {
             call.handle_event(1, 'IncomingCallAccepted', JSON.stringify({
                 kind: 'IncomingCallAccepted', msg_id: call.second_id, chat_id: 2,
@@ -72,6 +73,10 @@ fn commands(qml: &Qml) -> String {
 
 /// In a call with chat 1, chat 2 calling: seen as `second`, page told as `told`.
 fn called(name: &str) -> Probe {
+    called_by(name, "call 2")
+}
+
+fn called_by(name: &str, line: &'static str) -> Probe {
     let path = std::env::temp_dir().join(format!("piirit-{name}-{}.script", std::process::id()));
     let mut probe = Probe::new(name)
         .env("PIIRIT_FAKE_SCRIPT", &path)
@@ -96,7 +101,7 @@ fn called(name: &str) -> Probe {
     });
     probe.after(1, |qml| {
         commands(qml);
-        script("call 2");
+        script(line);
     });
     probe.until(1, 10, |qml, last| {
         if !call!(qml, "second").starts_with("chat 2") && !last {
@@ -164,19 +169,53 @@ fn a_second_caller_is_answered_without_ringing_first() {
     let mut probe = called("second-answer");
     probe.after(0, |qml| {
         qml.record("old", call!(qml, "url"));
-        call!(qml, "answer");
+        call!(qml, "answer", true);
     });
     probe.after(2, |qml| {
         qml.record("after", call!(qml, "look"));
         qml.record("said", call!(qml, "said"));
         qml.record("url", call!(qml, "url"));
+        qml.record("pictures", call!(qml, "pictures"));
     });
     probe.run();
     assert_eq!(probe.value("after"), "starting 2|none");
+    assert_eq!(probe.value("pictures"), "video false, camera false");
     assert_eq!(probe.value("said"), "ended hung-up;");
     assert_ne!(probe.value("url"), probe.value("old"));
     assert!(probe.value("url").contains("#acceptCall="));
     assert_eq!(ended(&probe), 1, "the first call is not ended");
+}
+
+/// Second caller with video, answered with switch at `camera`.
+fn answered_video(name: &str, camera: bool) {
+    let mut probe = called_by(name, "video 2");
+    probe.after(0, move |qml| {
+        call!(qml, "answer", camera);
+    });
+    probe.until(1, 10, |qml, last| {
+        let look = call!(qml, "look");
+        if !look.starts_with("starting 2") && !last {
+            return false;
+        }
+        qml.record("after", look);
+        qml.record("pictures", call!(qml, "pictures"));
+        true
+    });
+    probe.run();
+    assert_eq!(probe.value("second"), "connecting 1|chat 2 video");
+    assert_eq!(probe.value("after"), "starting 2|none");
+    let pictures = format!("video true, camera {camera}");
+    assert_eq!(probe.value("pictures"), pictures);
+}
+
+#[test]
+fn a_second_video_call_is_answered_with_the_camera() {
+    answered_video("second-camera", true);
+}
+
+#[test]
+fn a_second_video_call_is_answered_without_the_camera() {
+    answered_video("second-no-camera", false);
 }
 
 #[test]
@@ -191,7 +230,7 @@ fn one_who_gave_up_as_they_were_answered_costs_no_call() {
         !std::path::Path::new(&path).exists() || last
     });
     probe.after(1, |qml| {
-        call!(qml, "answer");
+        call!(qml, "answer", true);
     });
     probe.until(1, 10, |qml, last| {
         let look = call!(qml, "look");

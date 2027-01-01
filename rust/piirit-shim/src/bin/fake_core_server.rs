@@ -953,7 +953,7 @@ impl State {
             }
             "garble" => self.garbled = id,
             "react" => self.script_react(id, &text.unwrap_or_default()),
-            "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
+            "call" | "video" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
             "draft" => {
                 self.drafts.insert(id, text.unwrap_or_default());
                 self.content_changed("MsgsChanged", id, 0);
@@ -1028,12 +1028,12 @@ impl State {
 
     fn script_call(&mut self, verb: &str, id: u32) {
         let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
-        if matches!(verb, "call" | "late") {
+        if matches!(verb, "call" | "video" | "late") {
             let offer = std::env::var("PIIRIT_FAKE_THEIR_OFFER")
                 .unwrap_or_else(|_| "v=0 fake-offer".to_owned());
             let call = FakeCall {
                 incoming: true,
-                has_video: false,
+                has_video: verb == "video",
                 offer: offer.clone(),
                 accepted: false,
                 state: "Alerting",
@@ -1046,7 +1046,7 @@ impl State {
             if rings && verb == "late" {
                 self.content_changed("IncomingMsg", id, msg);
             } else if rings && !self.is_request(id) {
-                let offer = json!({"place_call_info": offer, "has_video": false});
+                let offer = json!({"place_call_info": offer, "has_video": verb == "video"});
                 self.call_event(1, "IncomingCall", msg, &offer);
             }
             return;
