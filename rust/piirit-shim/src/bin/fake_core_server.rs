@@ -2580,7 +2580,7 @@ async fn serve() {
                         std::path::PathBuf::from(std::env::var_os("DC_ACCOUNTS_PATH").unwrap_or_default())
                             .join(account_id().to_string())
                             .join("stickers");
-                    match std::fs::create_dir_all(&folder) {
+                    match tokio::fs::create_dir_all(&folder).await {
                         Ok(()) => ok(&id, &json!(folder.to_string_lossy())),
                         Err(error) => err(&id, &error.to_string()),
                     }
