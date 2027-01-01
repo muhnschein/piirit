@@ -227,7 +227,8 @@ fn video_second(
     probe.until(1, 10, move |qml, last| {
         let look = call!(qml, "look");
         let up = state == "ringing" || call!(qml, "url").contains("#acceptCall=");
-        if !(look.starts_with(state) && up) && !last {
+        let taken = look.starts_with(state) && up;
+        if !taken && !last {
             return false;
         }
         qml.record("after", look);
