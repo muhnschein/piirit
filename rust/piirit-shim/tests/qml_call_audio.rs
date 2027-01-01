@@ -62,6 +62,7 @@ const PROBE_QML: &str = r"
         function deferRoute() { routes.deferred = true; return 'ok' }
         function flushRoute() { routes.deferred = false; routes.answer(); return said() }
         function routeFails() { routes.failure = ['org.freedesktop.DBus.Error.Failed', 'no feature']; return 'ok' }
+        function routeWorks() { routes.failure = undefined; routes.replies = undefined; return 'ok' }
         function find(name) {
             var data = holder.item ? holder.item.data : []
             for (var i = 0; i < data.length; i++) {
@@ -1114,15 +1115,37 @@ fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
         qml.record("over-shut", call!(qml, "fire", "quieting"));
         set("cameraAside", false);
 
-        // No `speaker` there: set stays as it is, sound too.
+        // Headset: lent without the loudspeaker.
         set("talking", true);
         call!(qml, "fire", "settling");
         set("micOpen", true);
+        call!(qml, "route", "headset", 1 | 8);
+        call!(qml, "said");
+        qml.record("headset", set("cameraAside", true));
+        call!(qml, "route", "speaker", 1 | 4);
+        qml.record("headset-gone", set("cameraAside", false));
+
+        // No `speaker` there: set stays as it is, sound too.
         call!(qml, "routeFails");
         call!(qml, "said");
         qml.record("none", set("cameraAside", true));
         qml.record("none-state", call!(qml, "state"));
         qml.record("none-gone", set("cameraAside", false));
+        // Switch to loudspeaker under way meanwhile: done, without the loan.
+        call!(qml, "choose", false);
+        moved();
+        set("cameraAside", true);
+        set("speaker", true);
+        qml.record("none-switch", moved());
+        qml.record("none-switch-gone", set("cameraAside", false));
+
+        // Call starts with the page still up.
+        set("talking", false);
+        set("micOpen", false);
+        call!(qml, "fire", "quieting");
+        call!(qml, "routeWorks");
+        set("cameraAside", true);
+        qml.record("start", set("talking", true));
     });
     probe.run();
     let route = |method: &str| format!("{method} speaker");
@@ -1154,9 +1177,25 @@ fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
             "over-shut",
             let_go(1, 15).replace(";audio", ";Disable speaker;audio"),
         ),
+        ("headset", changed(2, 24, false)),
+        ("headset-gone", changed(2, 26, true)),
         ("none", route("Enable")),
         ("none-state", lent.replacen('1', "2", 1)),
         ("none-gone", String::new()),
+        (
+            "none-switch",
+            format!("{};{}", route("Enable"), changed(2, 34, true)),
+        ),
+        ("none-switch-gone", String::new()),
+        (
+            "start",
+            format!(
+                "{};{};{}",
+                asked_after(2, 3, 39, true),
+                route("Enable"),
+                changed(3, 45, false)
+            ),
+        ),
     ] {
         assert_eq!(probe.value(label), want, "{label}: {:?}", probe.steps());
     }

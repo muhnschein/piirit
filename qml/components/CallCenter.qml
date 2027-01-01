@@ -368,8 +368,8 @@ Item {
             pushLater.stop()
             // Under other pages.
             if (center.page !== null) {
-                center.placing = false
                 center.stack.pop(center.page)
+                center.placing = false
                 return
             }
             center.pageOwed = false
