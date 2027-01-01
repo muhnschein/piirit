@@ -1065,6 +1065,7 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
 /// Platform gives a page's camera nothing while call has video playback: lent to the page, mic
 /// open, route manager keeping the loudspeaker; taken back before it lets go.
 #[test]
+#[allow(clippy::too_many_lines)]
 fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
     use common::probe::call;
     common::register_dbus_enum();
