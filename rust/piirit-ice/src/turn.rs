@@ -17,6 +17,8 @@ const TRIES: u32 = 12;
 const ANEW: Ms = 5_000;
 /// Router forgets a silent port after about 30 s.
 const AWAKE: Ms = 15_000;
+/// Same question while no way works.
+const PROBE: Ms = 1_000;
 /// Server drops a permission after 5 min.
 const PERMIT_AGAIN: Ms = 120_000;
 /// Peers let in at once.
@@ -170,7 +172,7 @@ impl Relay {
             Ask::Allocate => {
                 // 17: UDP.
                 let message = message.with(stun::TRANSPORT, &[17, 0, 0, 0]);
-                // IPv4 unless told.
+                // Server takes IPv4 to be meant unless told IPv6 (2).
                 if self.server.address.is_ipv6() && !self.any_family {
                     message.with(stun::FAMILY, &[2, 0, 0, 0])
                 } else {
@@ -215,10 +217,13 @@ impl Relay {
         }
     }
 
-    /// Way in use went quiet: does server still know us?
+    /// No way works: does server still know us? Asked again and again, as router may be away
+    /// for a while before it is back with another address.
     pub(crate) fn probe(&mut self, now: Ms, random: &mut Random) {
-        self.bound_at = now;
-        self.ask(now, Ask::Bind, random);
+        if now.saturating_sub(self.bound_at) >= PROBE {
+            self.bound_at = now;
+            self.ask(now, Ask::Bind, random);
+        }
     }
 
     /// Packet on its way to `to` through server.
@@ -438,6 +443,8 @@ mod tests {
     fn allocate(relay: &mut Relay, random: &mut Random, now: Ms, own: &str) {
         let first = due(relay, now, random, stun::ALLOCATE).remove(0);
         let mut first = Message::parse(&first).unwrap();
+        // Server on IPv4 has no address in any other family to give.
+        assert!(first.get(stun::FAMILY).is_none());
         let second;
         if first.get(stun::NONCE).is_none() {
             relay.take(now, &refuse(&first, [4, 1], b"n1"), random);
@@ -513,6 +520,24 @@ mod tests {
             let asked = Message::parse(&asked).unwrap();
             relay.take(now, &refuse(&asked, code, b"n2"), random);
         }
+    }
+
+    #[test]
+    fn server_is_asked_once_a_second_while_no_way_works() {
+        let (mut relay, mut random) = relay();
+        allocate(&mut relay, &mut random, 0, "203.0.113.1:50000");
+        let mut asked = 0;
+        for now in (20_000..25_000).step_by(50) {
+            relay.probe(now, &mut random);
+            for packet in due(&mut relay, now, &mut random, stun::BINDING) {
+                asked += 1;
+                let packet = Message::parse(&packet).unwrap();
+                let answer = Builder::new(BINDING_OK, packet.id)
+                    .with_address(MAPPED, "198.51.100.7:4000".parse().unwrap());
+                relay.take(now, &answer.done(), &mut random);
+            }
+        }
+        assert_eq!(asked, 5);
     }
 
     #[test]

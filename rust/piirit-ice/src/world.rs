@@ -666,7 +666,8 @@ fn relay_is_taken_sooner_after_a_move_than_at_first() {
     let mut world = World::new(3).with_servers(&[RELAY]);
     world.strict = true;
     world.connect(100);
-    world.run(5_000);
+    // Relay was asked a moment ago (`AWAKE`): is asked at once all the same.
+    world.run(15_100);
     let from = world.now;
     world.moves(0, elsewhere());
     world.run(3_000);
@@ -864,6 +865,23 @@ fn engine_is_met_on_loopback_or_not_at_all() {
 }
 
 #[test]
+fn address_gone_is_offered_to_nobody() {
+    let mut agent = Agent::new([1; 32]);
+    let sdp = "v=0\r\na=ice-ufrag:a\r\na=ice-pwd:b\r\nm=audio 9 X 1\r\n\
+               a=candidate:2 1 UDP 1 127.0.0.1 7002 typ host\r\n";
+    let own = [at("192.168.1.2:4001"), at("[2001:db8:a::2]:4001")];
+    let mut offers = |now, own: &[SocketAddr]| {
+        agent.own(now, own);
+        let offer = agent.ours(now, sdp).unwrap();
+        ["192.168.1.2", "2001:db8:a::2"].map(|one| offer.contains(one))
+    };
+    assert_eq!(offers(0, &own), [true, true]);
+    assert_eq!(offers(500, &own[..1]), [true, false]);
+    assert_eq!(offers(1_000, &own[1..]), [false, true]);
+    assert_eq!(offers(1_500, &own), [true, true]);
+}
+
+#[test]
 fn router_with_a_new_address_is_noticed() {
     for (end, strict, lets_in) in [
         (0, false, false),
@@ -961,8 +979,6 @@ fn family_that_goes_away_is_left() {
     let from = world.now;
     world.ends[0].networks.remove(0);
     world.look();
-    world.run(500);
-    world.look();
     world.run(4_000);
     let silence = world.silence(0, from).max(world.silence(1, from));
     assert!(silence < 1_500, "{silence}");
@@ -970,16 +986,53 @@ fn family_that_goes_away_is_left() {
 }
 
 #[test]
-fn network_missed_by_one_look_is_no_move() {
-    let mut world = World::called();
-    let from = world.now;
-    let networks = std::mem::take(&mut world.ends[0].networks);
-    world.look();
-    world.ends[0].networks = networks;
-    world.look();
-    world.run(3_000);
-    assert!(world.ends[0].notes.iter().all(|(when, _)| *when < from));
-    world.both_talk();
+fn network_that_returns_is_no_move() {
+    for looks in [1, 2, 8] {
+        // Both at once: each relay must still know the other's.
+        let mut world = World::new(25).with_servers(&[RELAY]);
+        world.strict = true;
+        world.connect(100);
+        world.run(3_000);
+        let relays: Vec<SocketAddr> = world.allocations.values().map(|one| one.at).collect();
+        let networks = [0, 1].map(|end| std::mem::take(&mut world.ends[end].networks));
+        for _ in 0..looks {
+            world.look();
+            world.run(500);
+        }
+        for (end, networks) in world.ends.iter_mut().zip(networks) {
+            end.networks = networks;
+        }
+        let back = world.now;
+        world.look();
+        world.run(3_000);
+        for end in 0..2 {
+            assert!(!world.ways_since(end, 0).contains(&"another network"));
+            let silence = world.silence(end, back);
+            assert!(silence < 400, "{looks} {end} {silence}");
+        }
+        let after: Vec<SocketAddr> = world.allocations.values().map(|one| one.at).collect();
+        assert_eq!(relays, after);
+    }
+}
+
+#[test]
+fn router_back_after_a_while_with_a_new_address_is_noticed() {
+    for outage in 3..25 {
+        let mut world = World::new(26).with_servers(&[RELAY]);
+        world.strict = true;
+        world.connect(100);
+        world.run(3_000);
+        world.cut = true;
+        world.run(outage * 1_000);
+        world.cut = false;
+        world.ends[0].networks[0].outside = "198.51.100.77".parse().ok();
+        let back = world.now;
+        world.run(4_000);
+        for end in 0..2 {
+            let silence = world.silence(end, back);
+            assert!(silence < 3_000, "{outage} {end} {silence}");
+        }
+    }
 }
 
 #[test]

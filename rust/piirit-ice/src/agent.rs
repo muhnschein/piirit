@@ -125,7 +125,7 @@ pub(crate) struct Agent {
     relays: Vec<Relay>,
     /// Our addresses, one a family.
     own: Vec<SocketAddr>,
-    /// Families missing at last look: IPv4, IPv6.
+    /// No address at last look: IPv4, IPv6.
     missing: [bool; 2],
     /// We placed the call: we choose the way.
     offering: Option<bool>,
@@ -225,18 +225,23 @@ impl Agent {
             moved = true;
             self.look_anew(now, four);
         }
-        // Gone for two looks: no way leaves by it.
+        // Gone: no way leaves by it, until it is back. Same address then: relays know us.
+        let missing = [true, false].map(|four| !addresses.iter().any(|own| own.is_ipv4() == four));
+        let before = std::mem::replace(&mut self.missing, missing);
         for (place, four) in [true, false].into_iter().enumerate() {
-            let here = addresses.iter().any(|own| own.is_ipv4() == four);
-            let gone = !here && self.own.iter().any(|own| own.is_ipv4() == four);
-            let before =
-                (self.missing.get_mut(place)).map(|missing| std::mem::replace(missing, gone));
-            if gone && before == Some(true) {
-                self.own.retain(|own| own.is_ipv4() != four);
+            if missing.get(place) == Some(&true) && before.get(place) == Some(&false) {
                 self.forget_ways(four);
             }
         }
         moved
+    }
+
+    /// Our address in that family, if phone has one now.
+    fn here(&self, four: bool) -> Option<&SocketAddr> {
+        let [no_four, no_six] = self.missing;
+        let missing = if four { no_four } else { no_six };
+        let own = self.own.iter().find(|own| own.is_ipv4() == four);
+        own.filter(|_| !missing)
     }
 
     /// Ways that leave by this family are unproven again.
@@ -296,14 +301,14 @@ impl Agent {
 
     /// Our candidates, for description.
     fn lines(&self) -> Vec<String> {
-        let mut known: Vec<SocketAddr> = self.own.clone();
+        let mut known: Vec<SocketAddr> = [true, false]
+            .into_iter()
+            .filter_map(|four| self.here(four).copied())
+            .collect();
         let mut found = Vec::new();
-        found.extend(self.own.iter().map(|own| (*own, Kind::Host)));
+        found.extend(known.iter().map(|own| (*own, Kind::Host)));
         for relay in &self.relays {
-            let base = self
-                .own
-                .iter()
-                .find(|own| own.is_ipv4() == relay.server().is_ipv4());
+            let base = self.here(relay.server().is_ipv4());
             if let (Some(mapped), Some(base)) = (relay.mapped(), base) {
                 if !known.contains(&mapped) {
                     known.push(mapped);
@@ -783,6 +788,8 @@ impl Agent {
         let well = self.path_well(now);
         if self.well && !well {
             self.since = Some(now);
+        }
+        if !well {
             for relay in &mut self.relays {
                 relay.probe(now, &mut self.random);
             }
@@ -819,7 +826,7 @@ impl Agent {
                     None
                 };
                 let sendable = match way.via {
-                    Via::Direct => self.own.iter().any(|own| own.is_ipv4() == way.to.is_ipv4()),
+                    Via::Direct => self.here(way.to.is_ipv4()).is_some(),
                     Via::Relay(place) => self
                         .relays
                         .get(place)

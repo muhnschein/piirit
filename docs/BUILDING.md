@@ -150,8 +150,8 @@ Few, each justified; `cargo tree` = list, table = why, so drop proposal starts f
 - Gecko binds call to address phone had at start, never gathers again: on another network call is over 30 s later. So app does ICE, STUN, TURN with other end (`rust/piirit-ice`); Gecko does small ICE with app on loopback (`call_link.rs`, `calls.js`). DTLS, SRTP pass through unread: still end to end.
 - One UDP socket a family for whole call, unbound: kernel picks address. Own address looked up twice a second (route lookup, nothing sent). Another one: relay servers and ways asked anew; old way stays until another is proven.
 - Way is used only if they signed from there and answered our own signed check in last 5 s. No answer 30 s: call over, nothing more sent (RFC 7675).
-- Needs pref `media.peerconnection.ice.loopback` before engine's first call (`web_profile.rs`), and microphone: without it Gecko hides loopback, connects by itself. Engine shows no loopback although it should: that call is its own, later ones until app restarts too. Engine without `setConfiguration` asks for servers before microphone is known: `/ice-early`, real ones.
-- Relay server on IPv6 asked for IPv4 address (RFC 6156): chatmail-turn refuses otherwise.
+- Needs pref `media.peerconnection.ice.loopback` before engine's first call (`web_profile.rs`), and microphone: without it Gecko hides loopback, connects by itself. Engine shows no loopback although it should: later calls are its own until app restarts. That one: placed, it goes out without relays; answered, it ends as failed. Engine without `setConfiguration` asks for servers before microphone is known: `/ice-early`, real ones.
+- Relay server on IPv6 asked for IPv6 address (RFC 6156): unless told server takes IPv4 to be meant, chatmail-turn refuses that there.
 - Other end on Piirit ≤ 2.7.0 never follows: its Gecko takes no packets from new address.
 - dconf `/apps/harbour-piirit/call_link` false: engine connects, as before.
 - Tests: `world.rs`, two ends, routers, relay server, loss, moves, no clock. Real engines: lab bench, phone.
