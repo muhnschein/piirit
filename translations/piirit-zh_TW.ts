@@ -1406,6 +1406,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>無法連線到伺服器。請檢查你的網際網路連線。</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>你無法傳送訊息給此聯絡人，因為聯絡人名片沒有有效的金鑰。</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

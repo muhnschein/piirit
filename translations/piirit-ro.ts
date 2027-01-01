@@ -1418,6 +1418,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Serverul nu a putut fi contactat. Verifică conexiunea la internet.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Nu poți scrie acestui contact, deoarece cartea de vizită nu conține o cheie validă.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

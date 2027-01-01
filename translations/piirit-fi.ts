@@ -1412,6 +1412,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Palvelimeen ei saatu yhteyttä. Tarkista internetyhteytesi.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Et voi kirjoittaa tälle yhteystiedolle, koska yhteystietokortissa ei ole kelvollista avainta.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
