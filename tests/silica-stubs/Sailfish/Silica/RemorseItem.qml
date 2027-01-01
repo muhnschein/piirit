@@ -1,4 +1,4 @@
-import QtQuick 2.0
+import QtQuick 2.4
 import Sailfish.Silica 1.0
 
 /*
@@ -12,12 +12,17 @@ Item {
     id: root
 
     property string text
-    property string cancelText: "Tap to cancel"
+    // Short one where long doesn't fit, by RemorseBase's own sum.
+    property string cancelText: whole.advanceWidth > root.width - 2 * root.leftMargin
+                                                    - root.rightMargin - Theme.paddingMedium
+                                                    + Theme.horizontalPageMargin
+                                ? "Undo" : whole.text
     property real leftMargin: Theme.horizontalPageMargin
     property real rightMargin: Theme.horizontalPageMargin
     property int wrapMode: Text.NoWrap
     property int horizontalAlignment: Text.AlignLeft
     property alias font: label.font
+    width: parent ? parent.width : Screen.width
     signal canceled()
     signal triggered()
 
@@ -74,6 +79,12 @@ Item {
     Text {
         id: label
         visible: false
+    }
+
+    TextMetrics {
+        id: whole
+        font: label.font
+        text: "Tap to cancel"
     }
 
     Timer {

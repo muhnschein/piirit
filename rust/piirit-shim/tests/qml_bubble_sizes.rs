@@ -139,6 +139,7 @@ fn a_stickers_long_file_name_does_not_widen_its_bubble() {
         )
     };
     assert_eq!(wide("Sticker"), "360");
+    // File draws the name.
     assert_eq!(wide("File"), "405");
 }
 

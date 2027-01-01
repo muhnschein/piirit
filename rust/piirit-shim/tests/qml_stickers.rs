@@ -15,7 +15,7 @@ mod common;
 use common::probe::{call, Probe, Qml};
 
 const PROBE_QML: &str = r"
-    import QtQuick 2.0
+    import QtQuick 2.4
     import Sailfish.Silica 1.0
     import Piirit 1.0
     Item {
@@ -131,7 +131,17 @@ const PROBE_QML: &str = r"
                    + ':' + (findAll(remorse, 'wordlessCountdown', [])[0].visible ? 'icon' : '')
                    + ':' + remorse.cancelText
         }
-        function narrow() { loader.item.width = 160; return 'ok' }
+        TextMetrics { id: undo; font.pixelSize: Theme.fontSizeExtraSmall; text: 'Undo' }
+        // New tiles, as after scrolling away and back, `spare` px wider than short words need.
+        function rebuild(spare) {
+            var grid = find('stickerGrid')
+            loader.item.width = 4 * (Math.ceil(undo.advanceWidth) + 4 * Theme.paddingMedium
+                                     - Theme.horizontalPageMargin + spare)
+            var rows = grid.model
+            grid.model = null
+            grid.model = rows
+            return 'ok'
+        }
         function setDelay(ms) { find('doomedStickers').delay = ms; return 'ok' }
         function status(value) { loader.item.status = value; return 'ok' }
         function leaving() { return PageStatus.Deactivating }
@@ -380,8 +390,11 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
         // Leaving cuts the wait short.
         call!(qml, "setDelay", 60_000);
         call!(qml, "deleteTile", 0);
-        call!(qml, "narrow");
         call!(qml, "deleteTile", 1);
+        call!(qml, "rebuild", 0);
+        qml.record("rebuilt", call!(qml, "countdown", 1));
+        qml.record("countdown-short", call!(qml, "countdownBox", 1));
+        call!(qml, "rebuild", -1);
         qml.record("countdown-narrow", call!(qml, "countdownBox", 1));
         let leaving = qml.ask("leaving", &[]);
         call!(qml, "status", leaving);
@@ -401,6 +414,12 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
             "countdown-box",
             "true::true::Tap to cancel",
             "countdown's words don't fit its tile",
+        ),
+        ("rebuilt", "true", "no countdown on a tile scrolled back"),
+        (
+            "countdown-short",
+            "true::true::Undo",
+            "an icon where the short word fits",
         ),
         (
             "countdown-narrow",

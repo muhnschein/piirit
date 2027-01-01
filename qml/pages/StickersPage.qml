@@ -74,11 +74,12 @@ Page {
             property bool countingDown: false
 
             function raiseRemorse() {
-                if (tile.countingDown) {
+                remorse.active = true
+                // No item yet: tile still being built, `Component.onCompleted` asks again.
+                if (tile.countingDown || !remorse.item) {
                     return
                 }
                 tile.countingDown = true
-                remorse.active = true
                 remorse.item.execute(body, "", function() {},
                                      doomedStickers.countdownFor(model.sticker_id))
             }
@@ -102,15 +103,14 @@ Page {
                 sourceComponent: RemorseItem {
                     id: countdown
                     objectName: "stickerRemorse"
-                    // Until `execute` fills tile: no width makes Silica pick its shortest words.
-                    width: 0
                     leftMargin: Theme.paddingMedium
                     rightMargin: Theme.paddingMedium
                     wrapMode: Text.NoWrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     onCanceled: doomedStickers.spare(model.sticker_id)
                     Component.onCompleted: {
-                        // Tile less what Silica's RemorseBase keeps clear at these margins.
+                        // No width yet, so Silica's shortest words. Room: tile less what its
+                        // RemorseBase keeps clear at these margins.
                         if (words.advanceWidth > body.width - 4 * Theme.paddingMedium
                                                  + Theme.horizontalPageMargin) {
                             countdown.cancelText = ""
