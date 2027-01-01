@@ -183,7 +183,8 @@
     function hush() {
         tones.splice(0).forEach(function (tone) {
             if (tone.state !== "closed") {
-                tone.close();
+                /* Page closes it itself, and twice is an error. */
+                tone.suspend();
             }
         });
     }

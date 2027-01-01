@@ -1179,14 +1179,14 @@ test("the ringback tone stands still until the call has left the phone", async (
     assert.deepEqual(said, ["still", "still", "on"]);
 });
 
-test("a call's end closes its ringback tone, its links and its camera, and sounds", async () => {
+test("a call's end stops its ringback tone, closes its links and its camera, and sounds", async () => {
     const { world, connection } = await weakCall(VIDEO);
     world.window.calls.startCall("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 109\r\n");
     const waiting = new world.window.AudioContext();
     await command(world, "sent");
     const ringing = new world.window.AudioContext();
     await command(world, "over-ended");
-    assert.deepEqual([waiting.state, ringing.state], ["closed", "closed"]);
+    assert.deepEqual([waiting.state, ringing.state], ["suspended", "suspended"]);
     assert.ok(world.log.includes("stop:camera-user"), "the camera stays on");
     assert.equal(connection.connectionState, "closed");
     const held = world.contexts[0].deref();
