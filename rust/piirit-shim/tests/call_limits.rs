@@ -29,6 +29,7 @@ const PROBE_QML: &str = r"
         function said() { return log }
         function coreStatus() { return core.status }
         function hangUp() { call.hang_up(); return state() }
+        function ask() { core.set_stock_strings(JSON.stringify({ 1: 'word' })); return '' }
         function answer() { call.answer(); return state() }
         function ring() {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
@@ -345,29 +346,86 @@ fn a_hang_up_is_said_though_core_died_in_the_call() {
     );
 }
 
-/// Decline lost with core; back, core counts call as `state` (none: can't say). `end_call`s asked.
-fn declined_as_core_dies(name: &str, state: Option<&str>) -> usize {
-    let death = std::env::temp_dir().join(format!("piirit-{name}-{}.exit", std::process::id()));
-    let mut probe = Probe::new(name).env("PIIRIT_FAKE_EXIT_ONCE", &death);
+/// Core that dies once asked, and whose successor is not ready before `back`.
+fn mortal(name: &str) -> (Probe, impl Fn(&Qml), impl Fn()) {
+    let file =
+        |what| std::env::temp_dir().join(format!("piirit-{name}-{}.{what}", std::process::id()));
+    let (death, hold) = (file("exit"), file("hold"));
+    let probe = Probe::new(name)
+        .env("PIIRIT_FAKE_EXIT_ONCE", &death)
+        .env("PIIRIT_FAKE_HOLD", &hold);
+    let holding = hold.clone();
+    let die = move |qml: &Qml| {
+        std::fs::write(&holding, "set_stock_strings").expect("write hold file");
+        std::fs::write(&death, "").expect("write exit file");
+        call!(qml, "ask");
+    };
+    let back = move || drop(std::fs::remove_file(&hold));
+    (probe, die, back)
+}
+
+fn until_core(probe: &mut Probe, ready: bool) {
+    probe.until(1, 30, move |qml, last| {
+        (call!(qml, "coreStatus") == "ready") == ready || last
+    });
+}
+
+#[test]
+fn a_limit_counts_while_core_restarts_too() {
+    let (probe, die, back) = mortal("limit-away");
+    let mut probe = probe.core().start().load(PROBE_QML);
+    placed(&mut probe, "v=0 answer-me", 0);
+    probe.after(1, move |qml| {
+        page(qml, "/state", "connected");
+        call!(qml, "limit", 500_u32);
+        die(qml);
+    });
+    until_core(&mut probe, false);
+    probe.after_busy(0, |qml| {
+        qml.record("core", call!(qml, "coreStatus"));
+        page(qml, "/state", "disconnected");
+    });
+    probe.until(1, 10, |qml, last| !call!(qml, "said").is_empty() || last);
+    probe.after_busy(0, move |qml| {
+        qml.record("said", call!(qml, "said"));
+        back();
+    });
+    probe.run();
+    assert_eq!(probe.value("core"), "reconnecting");
+    assert_eq!(probe.value("said"), "ended:failed;", "{:?}", probe.steps());
+}
+
+/// Decline lost with core, or `late`: made while core restarts. Back, core counts call as `state`
+/// (none: can't say). `end_call`s asked.
+fn declined_as_core_dies(name: &str, state: Option<&str>, late: bool) -> usize {
+    let (mut probe, die, back) = mortal(name);
     if let Some(state) = state {
         probe = probe.env("PIIRIT_FAKE_OLD_CALL", state);
     }
     let mut probe = probe.core().start().load(PROBE_QML);
-    probe.until(1, 30, |qml, last| common::ready(qml.core()) || last);
+    until_core(&mut probe, true);
     probe.after(0, |qml| {
         call!(qml, "ring");
     });
     probe.after(1, move |qml| {
-        std::fs::write(&death, "").expect("write exit file");
-        call!(qml, "hangUp");
+        die(qml);
+        if !late {
+            call!(qml, "hangUp");
+        }
     });
-    probe.after_busy(1, |_| ());
-    probe.until(1, 30, |qml, last| {
-        call!(qml, "coreStatus") == "ready" || last
+    until_core(&mut probe, false);
+    probe.after_busy(0, move |qml| {
+        qml.record("core", call!(qml, "coreStatus"));
+        if late {
+            call!(qml, "hangUp");
+        }
+        back();
     });
+    until_core(&mut probe, true);
     // Long poll's look or two.
     probe.after_busy(2, |_| ());
     probe.run();
+    assert_eq!(probe.value("core"), "reconnecting");
     probe
         .methods()
         .iter()
@@ -377,14 +435,26 @@ fn declined_as_core_dies(name: &str, state: Option<&str>) -> usize {
 
 #[test]
 fn a_declined_call_taken_on_another_device_meanwhile_goes_on() {
-    let first = declined_as_core_dies("decline-unknown", None);
+    let first = declined_as_core_dies("decline-unknown", None, false);
     assert_eq!(
-        declined_as_core_dies("decline-taken", Some("Active")),
+        declined_as_core_dies("decline-taken", Some("Active"), false),
         first
     );
     assert_eq!(
-        declined_as_core_dies("decline-rings", Some("Alerting")),
+        declined_as_core_dies("decline-rings", Some("Alerting"), false),
         first + 1
+    );
+}
+
+#[test]
+fn a_call_declined_while_core_restarts_is_ended_once_it_is_back() {
+    assert_eq!(
+        declined_as_core_dies("decline-away", Some("Alerting"), true),
+        1
+    );
+    assert_eq!(
+        declined_as_core_dies("decline-away-taken", Some("Active"), true),
+        0
     );
 }
 

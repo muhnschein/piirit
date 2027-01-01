@@ -368,6 +368,25 @@ fn a_call_not_offered_yet_makes_way() {
     assert!(ended(&probe).is_empty(), "nothing was placed to end");
 }
 
+#[test]
+fn a_call_that_takes_over_early_has_a_time_limit_of_its_own() {
+    let mut probe = crossed("call-cross-limit", "", offer("0B:01", true));
+    // Ours has 45 s since it was placed.
+    probe.after(0, |qml| {
+        call!(qml, "limit", 500_u32);
+    });
+    probe.until(1, 20, |qml, last| {
+        call!(qml, "said").contains("ended") || last
+    });
+    probe.after(0, |qml| {
+        qml.record("after", call!(qml, "state"));
+        qml.record("said", call!(qml, "said"));
+    });
+    probe.run();
+    assert_eq!(probe.value("said"), "ended:failed;", "{:?}", probe.steps());
+    assert!(probe.value("after").ends_with("|in"), "{:?}", probe.steps());
+}
+
 /// They called and gave up; both reach us as we call them.
 #[test]
 fn a_call_already_over_does_not_end_ours() {

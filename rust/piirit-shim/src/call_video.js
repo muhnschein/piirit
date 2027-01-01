@@ -41,6 +41,10 @@ var piiritVideo = (function () {
     /* Ms between unpainted-picture looks; looks before giving up. */
     var AGAIN = 250;
     var LOOKS = 40;
+    /* Looks without a sign of life (`mind`) before app is told that link is down: nothing of
+     * theirs comes either; their sound comes, so reports may be lost on their way. */
+    var SILENT = 3;
+    var UNHEARD = 7;
     /* Ms after connect/camera change to log counts: tells black-sent from undecodable. */
     var SAMPLES = [4000, 15000, 45000];
     /* Max remote zoom past fit: upright fills taller screen, sideways loses only some bars. */
@@ -138,6 +142,10 @@ var piiritVideo = (function () {
     var weak = false;
     /* Engine may say "connected" by our doing alone (`sounder`): not believed till link's news. */
     var doubtful = false;
+    /* App was last told that link is down. */
+    var dropped = false;
+    /* Statistics read since: what came before link went down is known. */
+    var based = false;
     /* Camera let go for weak link, till one is open again; let go for background. */
     var paused = false;
     var resting = false;
@@ -1094,8 +1102,10 @@ var piiritVideo = (function () {
         var speaker = piiritWeak.speaker();
         /* Looks without report since link went down. */
         var silent = 0;
-        /* Statistics read since doubt began. */
-        var based = false;
+        /* Looks without a sign of life while engine has no link. */
+        var gone = 0;
+        /* They have sent a report. */
+        var heard = false;
         function look() {
             var state = connection.iceConnectionState;
             if (state === "closed" || state === "failed") {
@@ -1103,20 +1113,27 @@ var piiritVideo = (function () {
             }
             /* Before asking: engine that never answers must not end this. */
             window.setTimeout(look, piiritWeak.LOOK);
-            /* Engine calls worst links "disconnected" too, while reports still come. */
-            var down = doubtful || !up(connection);
-            speak(speaker(weak || down, sendable()));
-            var doubted = doubtful;
+            speak(speaker(weak || dropped, sendable()));
+            var unsure = doubtful || dropped;
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
                 var news = seen.sound || seen.picture;
-                if (doubted) {
-                    /* First one read in doubt may be from before link went down. */
-                    if (based && news) {
-                        doubtful = false;
-                        send("/state", connection.iceConnectionState);
-                    }
-                    based = doubtful;
+                var down = doubtful || !up(connection);
+                heard = heard || Boolean(news);
+                /* Engine may say "disconnected" on worst links, or stay at "checking" after an
+                 * outage, and never say "connected". Report: sound goes both ways. Where none
+                 * ever came (microphone refused), their sound must do. */
+                var alive = heard ? news : seen.came;
+                if (unsure && based && alive) {
+                    doubtful = false;
+                    dropped = false;
+                    send("/state", "connected");
+                }
+                based = unsure;
+                gone = down && !alive ? gone + 1 : 0;
+                if (gone > (seen.came ? UNHEARD : SILENT) && !dropped) {
+                    dropped = true;
+                    send("/state", "disconnected");
                 }
                 if (silent > 1 && news) {
                     /* Outage over: what it lost says nothing of link now, and route may be
@@ -1649,9 +1666,16 @@ var piiritVideo = (function () {
     }
 
     return {
-        /* Bridge is not to pass on this connection's state. */
-        doubts: function (connection) {
-            return doubtful && up(connection);
+        /* Is bridge to pass on this connection's state? */
+        passes: function (connection) {
+            var state = connection.iceConnectionState;
+            if (up(connection)) {
+                dropped = dropped && doubtful;
+            } else if (state === "disconnected" && !dropped) {
+                dropped = true;
+                based = false;
+            }
+            return !(doubtful && up(connection));
         },
         /* Bridge's post(path, body). */
         attach: function (post) {

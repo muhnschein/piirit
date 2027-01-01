@@ -305,6 +305,7 @@ var piiritWeak = (function () {
         var marks = { audio: null, video: null };
         var best = TRIP;
         var before = null;
+        var packets = 0;
 
         /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `few` packets to say
          * so, which next report counts again, `lost` of `all`, `late`. Null if none, or nothing
@@ -369,13 +370,15 @@ var piiritWeak = (function () {
 
         return {
             read: function (stats) {
-                var seen = { sound: null, picture: null, got: null };
+                var seen = { sound: null, picture: null, got: null, came: false };
                 stats.forEach(function (one) {
                     var sound = (one.kind || one.mediaType) === "audio";
                     if (one.type === "remote-inbound-rtp") {
                         seen[sound ? "sound" : "picture"] = reported(one);
                     } else if (one.type === "inbound-rtp" && sound) {
                         seen.got = madeUp(one);
+                        seen.came = one.packetsReceived > packets;
+                        packets = one.packetsReceived;
                     }
                 });
                 return seen;
