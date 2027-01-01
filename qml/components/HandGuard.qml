@@ -21,33 +21,51 @@ Item {
 
     onWantedChanged: guard.look()
     onInCallChanged: guard.look()
-    onAwayChanged: if (!guard.away) guard.look()
+    onAwayChanged: guard.look()
+    onLitChanged: guard.look()
 
     /// Let go in a call with display off, mce lights it: held on, though reader is elsewhere.
     function look() {
-        if (guard.wanted && !guard.away || guard.held && guard.inCall && !guard.lit) {
-            guard.held = true
-            mce.typedCall("notification_begin_req", [
-                { "type": "s", "value": "piirit-call" },
-                { "type": "i", "value": 30000 },
-                { "type": "i", "value": 0 }
-            ], function () {}, function () {})
-        } else if (guard.held) {
+        if (guard.inCall && (guard.wanted && !guard.away || guard.held && !guard.lit)) {
+            letGo.stop()
+            if (!guard.held) {
+                guard.held = true
+                guard.hold()
+            }
+        } else if (guard.held && !letGo.running) {
+            letGo.start()
+        }
+    }
+
+    function hold() {
+        mce.typedCall("notification_begin_req", [
+            { "type": "s", "value": "piirit-call" },
+            { "type": "i", "value": 30000 },
+            { "type": "i", "value": 0 }
+        ], function () {}, function () {})
+    }
+
+    Timer {
+        objectName: "handGuardRenews"
+        interval: 20000
+        repeat: true
+        running: guard.held
+        onTriggered: guard.hold()
+    }
+
+    // Later: hand that tapped picture may still cover sensor (display off at once), mce may not
+    // know yet that call is over, display may just be going off.
+    Timer {
+        id: letGo
+        objectName: "handGuardLetsGo"
+        interval: 2000
+        onTriggered: {
             guard.held = false
             mce.typedCall("notification_end_req", [
                 { "type": "s", "value": "piirit-call" },
                 { "type": "i", "value": 0 }
             ], function () {}, function () {})
         }
-    }
-
-    // App in background: seen here, not at once. Display may just be going off.
-    Timer {
-        objectName: "handGuardRenews"
-        interval: 20000
-        repeat: true
-        running: guard.held
-        onTriggered: guard.look()
     }
 
     DBusInterface {

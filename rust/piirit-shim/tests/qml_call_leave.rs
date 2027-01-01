@@ -183,6 +183,7 @@ const PROBE_QML: &str = r"
         // What mce was asked since: sensor held off (+), let go (-).
         function guarded() {
             var said = item('handGuardMce').called
+            var renews = item('handGuardRenews')
             item('handGuardMce').called = ''
             var named = { type: 's', value: 'piirit-call' }
             var now = { type: 'i', value: 0 }
@@ -191,7 +192,8 @@ const PROBE_QML: &str = r"
             var end = 'notification_end_req ' + JSON.stringify([named, now])
             return said.split('\n').slice(0, -1).map(function (line) {
                 return line === begin ? '+' : line === end ? '-' : line
-            }).join('') + (item('handGuardRenews').running ? ' held' : '')
+            }).join('') + (renews.running && renews.repeat && renews.interval < 30000 ? ' held' : '')
+                    + (item('handGuardLetsGo').running ? ' going' : '')
         }
         function loudly(on) {
             item('callAudio').chosen = true
@@ -202,6 +204,12 @@ const PROBE_QML: &str = r"
         function ownCamera(on) { center.item.call.set_camera(on); return guarded() }
         function inFront(on) { center.item.away = !on; return guarded() }
         function renew() { item('handGuardRenews').triggered(); return guarded() }
+        function letGo() {
+            var due = item('handGuardLetsGo')
+            if (due.running) { due.stop(); due.triggered() }
+            return guarded()
+        }
+        function headset(on) { item('callAudio').elsewhere = on; return guarded() }
         function display(status) {
             item('handGuardSignals').display_status_ind(status)
             return guarded()
@@ -471,32 +479,37 @@ fn a_hand_near_the_small_picture_leaves_the_display_on() {
         ask(qml, "renewed", "renew");
         qml.record("loud", call!(qml, "loudly", true));
         qml.record("quiet", call!(qml, "loudly", false));
+        qml.record("headset", call!(qml, "headset", true));
+        ask(qml, "headset-later", "letGo");
+        qml.record("no-headset", call!(qml, "headset", false));
         // App in background, display on: phone may go to the ear.
         qml.record("home", call!(qml, "inFront", false));
-        ask(qml, "home-later", "renew");
+        ask(qml, "home-later", "letGo");
         qml.record("home-over", call!(qml, "inFront", true));
-        // Display switched off: let go now, mce would light it.
+        // Display switched off, said after app is away: let go now, mce would light it.
         call!(qml, "inFront", false);
         qml.record("dark", call!(qml, "display", "off"));
-        ask(qml, "dark-later", "renew");
+        ask(qml, "dark-renewed", "renew");
         qml.record("dark-no-picture", call!(qml, "theirPicture", false));
         qml.record("lit", call!(qml, "display", "on"));
+        ask(qml, "lit-later", "letGo");
         qml.record("no-picture", call!(qml, "inFront", true));
         qml.record("own-camera", call!(qml, "ownCamera", true));
-        // Camera let go for background, or for another page: no gap.
-        call!(qml, "inFront", false);
-        qml.record("own-back", call!(qml, "inFront", true));
         call!(qml, "tap", "pictureTap");
     });
     probe.after(1, |qml| {
         ask(qml, "back", "where");
+        // Hand that tapped is still there.
         ask(qml, "back-page", "guarded");
+        ask(qml, "back-page-later", "letGo");
         call!(qml, "swipe");
-        call!(qml, "inFront", false);
         call!(qml, "display", "off");
-        call!(qml, "ownCamera", false);
+        qml.record("dark-own-off", call!(qml, "ownCamera", false));
+        // Camera still on as call ends, display dark.
+        call!(qml, "ownCamera", true);
         call!(qml, "endThere");
         ask(qml, "over", "guarded");
+        ask(qml, "over-later", "letGo");
     });
     check(
         &mut probe,
@@ -505,21 +518,27 @@ fn a_hand_near_the_small_picture_leaves_the_display_on() {
             ("call-page", ""),
             ("chat", "+ held"),
             ("renewed", "+ held"),
-            ("loud", "-"),
-            ("quiet", "+ held"),
-            ("home", " held"),
+            ("loud", " held going"),
+            ("quiet", " held"),
+            ("headset", " held going"),
+            ("headset-later", "-"),
+            ("no-headset", "+ held"),
+            ("home", " held going"),
             ("home-later", "-"),
             ("home-over", "+ held"),
             ("dark", " held"),
-            ("dark-later", "+ held"),
-            ("dark-no-picture", "+ held"),
-            ("lit", " held"),
-            ("no-picture", "-"),
+            ("dark-renewed", "+ held"),
+            ("dark-no-picture", " held"),
+            ("lit", " held going"),
+            ("lit-later", "-"),
+            ("no-picture", ""),
             ("own-camera", "+ held"),
-            ("own-back", "+ held"),
             ("back", "starting call page"),
-            ("back-page", "-"),
-            ("over", "-"),
+            ("back-page", " held going"),
+            ("back-page-later", "-"),
+            ("dark-own-off", " held"),
+            ("over", " held going"),
+            ("over-later", "-"),
         ],
     );
 }

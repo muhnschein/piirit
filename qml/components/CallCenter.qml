@@ -549,7 +549,8 @@ Item {
     HandGuard {
         objectName: "handGuard"
         inCall: center.inCall
-        wanted: center.inCall && !center.pageUp && !callAudio.speaker
+        // By switch: holds while camera is lent or paused too.
+        wanted: !center.pageUp && !callAudio.speaker && !callAudio.elsewhere
                 && (call.camera || call.remote_video)
         away: center.away
     }
