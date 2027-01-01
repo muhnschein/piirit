@@ -263,6 +263,26 @@ pub struct ContactItem {
 /// Contact model.
 pub type ContactListModel = SimpleListModel<ContactItem>;
 
+/// One person's reaction to a message (`reactions.rs`).
+#[derive(Default, Clone, PartialEq, Eq, qmetaobject::SimpleListItem)]
+pub struct ReactorItem {
+    /// Core contact id.
+    pub contact_id: u32,
+    /// As `ContactItem::display_name`.
+    pub display_name: QString,
+    /// This account's own contact.
+    pub is_self: bool,
+    /// Contact colour, `#rrggbb`.
+    pub color: QString,
+    /// Picture path; empty if none.
+    pub avatar_path: QString,
+    /// As sent, unchecked: plain text.
+    pub emoji: QString,
+}
+
+/// Reactor model.
+pub type ReactorListModel = SimpleListModel<ReactorItem>;
+
 /// Search result, any kind: one flat model, as QML `section` needs for counted headings.
 #[derive(Default, Clone, qmetaobject::SimpleListItem)]
 pub struct SearchItem {

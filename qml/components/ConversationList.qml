@@ -138,6 +138,8 @@ SilicaListView {
     signal callRequested(int messageId, bool outgoing, string callState, bool hasVideo)
     /// Model decides add or remove.
     signal reactionRequested(int messageId, string emoji)
+    /// Who reacted: page.
+    signal reactionsRequested(int messageId)
     /// Non-quick emoji: picker page. `current`: own reaction, "" none.
     signal reactionPickerRequested(int messageId, string current)
     /// Quote tapped. `quotedId` 0: core has no original (deleted, never here).
@@ -1000,10 +1002,11 @@ SilicaListView {
                 onDownloadRequested: root.downloadRequested(model.message_id)
                 // Chips stay shown where chat takes nothing; tap sends nothing.
                 onReactionRequested: if (root.canReact) root.reactionRequested(model.message_id, emoji)
+                onReactionsRequested: root.reactionsRequested(model.message_id)
                 // Read on tap, not bound: rows without role (tests' `ListModel`) stay quiet.
                 onQuoteRequested: root.quoteRequested(model.quote_message_id || 0)
                 onLocationRequested: root.locationRequested(model.message_id, model.sender_id)
-                // Long press on chip, download or play: row menu.
+                // Long press on download or play: row menu.
                 onMenuRequested: messageRow.openMenu()
             }
         }
