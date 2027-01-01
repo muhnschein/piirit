@@ -74,6 +74,9 @@ fn live_channels_rest_while_piirit_is_off_screen() {
     });
     probe.after(0, |qml| {
         qml.record("join", App::open(&call!(qml, "url")).post("join", &[]));
+    });
+    // Step of its own: join is answered before core is told, away first makes it none.
+    probe.after(0, |qml| {
         qml.record("left", call!(qml, "front", false));
         qml.record("in-a-call", call!(qml, "placeCall"));
         qml.record("call-over", call!(qml, "hangUp"));
