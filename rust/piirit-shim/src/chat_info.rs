@@ -90,7 +90,7 @@ pub struct ChatInfo {
     /// No key to write with, so core sends nothing: old classic-email stub (core 2.71 migration
     /// 171: 1:1 with address contact, group nobody is in), or 1:1 whose key hasn't come (QR join).
     pub keyless: qt_property!(bool; NOTIFY loaded_changed),
-    /// Contact blocked already. Only told without chat: blocking hides the chat.
+    /// 1:1's contact, or `contact_id`, is blocked already.
     pub is_blocked: qt_property!(bool; NOTIFY loaded_changed),
     /// Group/channel description, line breaks kept; empty if none. From `get_chat_description`
     /// (`get_full_chat_by_id` lacks it).
@@ -730,6 +730,10 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
             .await
             .map_err(|err| err.to_string())?
     };
+    let is_blocked = ids
+        .iter()
+        .filter_map(|id| contacts.get(id.to_string()))
+        .any(|contact| json::flag(contact, "isBlocked"));
     let members = ids
         .iter()
         .filter_map(|id| contacts.get(id.to_string()))
@@ -775,7 +779,7 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         can_send,
         can_call: crate::chat::takes_calls(&chat, is_group, can_send),
         keyless,
-        is_blocked: false,
+        is_blocked: is_blocked && !is_group,
         ephemeral_timer: json::u32_at(&chat, "ephemeralTimer"),
         is_muted: json::flag(&chat, "isMuted"),
         description,

@@ -220,6 +220,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
             record!(entry, get!(entry, "visible"));
         }
         record!("calls-shown", get!("callButtons", "visible"));
+        record!("message-button", get!("messageButton", "visible"));
         record!("calls-row", get!("callsRow", "visible"));
         record!("call", call!("tap", QString::from("callButton")));
         record!("video-call", call!("tap", QString::from("videoCallButton")));
@@ -448,6 +449,11 @@ fn assert_rename(steps: &[(&str, String)], calls: &[(String, Value)]) {
 /// Pulley, call buttons, rows: each does what it says.
 fn assert_actions(steps: &[(&str, String)], calls: &[(String, Value)]) {
     let context = format!("steps: {steps:?}");
+    assert_eq!(
+        value(steps, "message-button"),
+        "false",
+        "Send message on top of a chat. {context}"
+    );
     for entry in ["deleteChat", "blockContact", "encryptionInfo", "editName"] {
         assert_eq!(
             value(steps, entry),

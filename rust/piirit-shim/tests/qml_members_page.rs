@@ -1,6 +1,7 @@
 //! Members page: every member, search by name (never address), pulley's invite opens group's QR
-//! code, tap opens a member's page, chat with them or not; Send message makes the chat and opens it; Remove waits out platform's countdown, then asks core. Search
-//! cleared once page gone (model shared with group page).
+//! code, tap opens a member's page, chat with them or not; Send message makes the chat and
+//! opens it; Remove waits out platform's countdown, then asks core. Search cleared once page gone
+//! (model shared with group page).
 
 #![allow(
     clippy::expect_used,
@@ -18,7 +19,7 @@ mod common;
 #[derive(QObject, Default)]
 struct PageStackProbe {
     base: qt_base_class!(trait QObject),
-    /// `push:ContactPage.qml(chat=1,contact=10)|...`
+    /// `push:ContactPage.qml(chat=1,person=0)|...`
     log: qt_property!(QString; NOTIFY log_changed),
     log_changed: qt_signal!(),
     push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
@@ -35,11 +36,11 @@ impl PageStackProbe {
         let kind =
             bool::from_qvariant(properties.value(QString::from("isChannel"), QVariant::default()))
                 .map_or(String::new(), |channel| format!(",channel={channel}"));
-        let contact =
-            i32::from_qvariant(properties.value(QString::from("contactId"), QVariant::default()))
-                .map_or(String::new(), |contact| format!(",contact={contact}"));
+        let person =
+            i32::from_qvariant(properties.value(QString::from("personId"), QVariant::default()))
+                .map_or(String::new(), |person| format!(",person={person}"));
         let current = self.log.to_string();
-        self.log = format!("{current}push:{name}(chat={chat}{kind}{contact})|").into();
+        self.log = format!("{current}push:{name}(chat={chat}{kind}{person})|").into();
         self.log_changed();
         QVariant::default()
     }
@@ -414,8 +415,8 @@ fn assert_members(steps: &[(&str, String)], navigation: &str, calls: &[(String, 
     // their new chat.
     assert_eq!(
         navigation,
-        "push:AddMembersPage.qml(chat=0)|push:QrPage.qml(chat=2,channel=false)|push:ContactPage.qml(chat=1,contact=10)|\
-         push:ContactPage.qml(chat=0,contact=1000)|\
+        "push:AddMembersPage.qml(chat=0)|push:QrPage.qml(chat=2,channel=false)|push:ContactPage.qml(chat=1,person=0)|\
+         push:ContactPage.qml(chat=0,person=1000)|\
          push:ConversationPage.qml(chat=501)|",
         "a tap did not open the right page. {context}"
     );

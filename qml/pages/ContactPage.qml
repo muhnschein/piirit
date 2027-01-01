@@ -14,7 +14,7 @@ import Piirit 1.0
  * Same ChatInfo as group page; one member, the contact. Row read into
  * properties: reload after a change rebuilds nothing on screen.
  *
- * No chat with them yet (`chatId` 0, `contactId` given; from MemberOpener): Send
+ * No chat with them yet (`chatId` 0, `personId` given; from MemberOpener): Send
  * message instead of calls, rows on the chat gone.
  */
 Page {
@@ -24,6 +24,8 @@ Page {
     /// 0: no chat with them yet.
     property int chatId: 0
     readonly property bool hasChat: page.chatId > 0
+    /// Whose page it is then.
+    property int personId: 0
     /// Name shown until core answers.
     property string chatName
     property string errorMessage: ""
@@ -33,7 +35,7 @@ Page {
         objectName: "chat"
         account_id: page.accountId
         chat_id: page.chatId
-        contact_id: page.hasChat ? 0 : page.contactId
+        contact_id: page.personId
         onError: page.errorMessage = message
         onClosed: page.leaveChat()
     }
@@ -70,10 +72,11 @@ Page {
         }
     }
 
-    onContactIdChanged: page.loadCommonChats()
+    // Not onContactIdChanged: isPerson is still the old one there.
+    onIsPersonChanged: page.loadCommonChats()
     onStatusChanged: page.loadCommonChats()
 
-    /// The one member, lifted from row; given when there is no chat.
+    /// The one member, lifted from row.
     property int contactId: 0
     /// Not self or devices (core's ids up to 9): it blocks, renames, shows keys of none of those.
     readonly property bool isPerson: page.contactId > 9
@@ -477,7 +480,9 @@ Page {
             Button {
                 id: messageButton
                 objectName: "messageButton"
-                visible: !page.hasChat
+                // Blocked: core would show the chat again, them still blocked. Keyless: chat takes
+                // nothing.
+                visible: !page.hasChat && page.isPerson && !chat.keyless && !chat.is_blocked
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 //: Button on the page of a contact there is no chat with yet:

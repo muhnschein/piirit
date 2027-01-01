@@ -35,7 +35,7 @@ const PROBE_QML: &str = r"
         Loader { id: loader; width: 540; height: 960 }
         function load(url, contactId) {
             loader.setSource('', {})
-            loader.setSource(url, { accountId: 1, chatId: 0, contactId: contactId,
+            loader.setSource(url, { accountId: 1, chatId: 0, personId: contactId,
                                     chatName: 'from the row', status: PageStatus.Active })
             return loader.status === Loader.Ready ? 'ok' : 'load-failed'
         }
@@ -115,10 +115,10 @@ fn shows(probe: &mut Probe, label: &'static str, name: &'static str) {
 #[test]
 fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     let mut probe = Probe::new("contact-without-chat")
-        // Ada's chat 1 a channel: no 1:1 chat with her. member0 (1000) too, without a key.
+        // Ada's chat 1 a channel: no 1:1 chat with her, nor member0 (1000), member1 (no key).
         .env("PIIRIT_FAKE_CHANNELS", "1")
-        .env("PIIRIT_FAKE_CROWD", "1")
-        .env("PIIRIT_FAKE_KEYLESS", "1000")
+        .env("PIIRIT_FAKE_CROWD", "2")
+        .env("PIIRIT_FAKE_KEYLESS", "1001")
         .core()
         .stubs()
         .load(PROBE_QML)
@@ -129,7 +129,15 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     let url = page.clone();
     probe.after(0, move |qml| {
         qml.record("load", call!(qml, "load", url, 10));
-        qml.record("at-once", call!(qml, "get", "nameLabel", "name"));
+        qml.record(
+            "at-once",
+            format!(
+                "{} | {} | {}",
+                call!(qml, "get", "nameLabel", "name"),
+                call!(qml, "showing", PARTS),
+                call!(qml, "get", "contactMenu", "visible")
+            ),
+        );
     });
     shows(&mut probe, "ada", "ada");
     probe.after(0, |qml| {
@@ -154,10 +162,15 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     });
     shows(&mut probe, "blocked-again", "Countess");
 
+    let url = page.clone();
+    probe.after(0, move |qml| {
+        call!(qml, "load", url, 1001);
+    });
+    shows(&mut probe, "keyless", "member1");
     probe.after(0, move |qml| {
         call!(qml, "load", page, 1000);
     });
-    shows(&mut probe, "keyless", "member0");
+    shows(&mut probe, "other", "member0");
     probe.after(0, |qml| {
         call!(qml, "click", "messageButton");
     });
@@ -176,8 +189,8 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     assert_eq!(value("load"), "ok", "{steps}");
     assert_eq!(
         value("at-once"),
-        "from the row",
-        "no name till core answers. {steps}"
+        "from the row |  | false",
+        "before core answered: no name, or more claimed than known. {steps}"
     );
     let everything = "messageButton encryptionLabel statusLabel commonChatsRow encryptionInfo \
                       blockContact shareContact editName | Chats in common";
@@ -194,12 +207,17 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     );
     assert_eq!(
         value("blocked-again"),
-        format!("Countess | {}", everything.replace(" blockContact", "")),
-        "blocked already: nothing to block. {steps}"
+        format!(
+            "Countess | {}",
+            everything
+                .replace("messageButton ", "")
+                .replace(" blockContact", "")
+        ),
+        "blocked already: nothing to block, no chat to make. {steps}"
     );
     assert_eq!(
         value("keyless"),
-        "member0 | messageButton commonChatsRow encryptionInfo blockContact editName | Chats in \
+        "member1 | commonChatsRow encryptionInfo blockContact editName | Chats in \
          common",
         "{steps}"
     );

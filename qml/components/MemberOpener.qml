@@ -56,7 +56,7 @@ QtObject {
                 pageStack.push(Qt.resolvedUrl("../pages/ContactPage.qml"), {
                     accountId: root.accountId,
                     chatId: chat_id,
-                    contactId: contact_id,
+                    personId: chat_id > 0 ? 0 : contact_id,
                     chatName: root._name
                 })
             }
