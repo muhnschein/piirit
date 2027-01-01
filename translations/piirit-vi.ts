@@ -1401,6 +1401,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Không kết nối được với máy chủ. Vui lòng kiểm tra kết nối internet của bạn.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Bạn không thể viết cho liên hệ này vì thẻ liên hệ không có khóa hợp lệ.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2633,6 +2638,21 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>Tên emoji bằng tiếng Anh, ví dụ &quot;heart&quot;</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n cảm xúc</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Kênh không hiển thị ai đã bày tỏ cảm xúc.</translation>
     </message>
 </context>
 <context>

@@ -1,5 +1,6 @@
 //! "Delete chat" on the contact or group page, swiped back during the countdown: page is off the
-//! stack when core answers, the chat below closes all the same.
+//! stack when core answers, the chat below closes all the same. So does a chat with the page of
+//! who reacted over it, where the contact page was opened from.
 
 #![allow(clippy::expect_used)]
 
@@ -39,6 +40,7 @@ const PROBE_QML: &str = r"
         }
         property QtObject list: QtObject { objectName: 'chat list' }
         property QtObject chat: QtObject { objectName: 'the deleted chat'; property int chatId: 1 }
+        property QtObject reacted: QtObject { objectName: 'who reacted' }
         property string said: ''
         Loader { id: loader }
         Connections {
@@ -62,14 +64,16 @@ const PROBE_QML: &str = r"
             }
             return null
         }
-        function load(url, chatId) {
+        function load(url, chatId, overReactions) {
             said = ''
             chat.chatId = chatId
             loader.setSource(url, { accountId: 1, chatId: chatId, chatName: 'Ada' })
-            pageStack.open = [list, chat, loader.item]
+            pageStack.open = overReactions ? [list, chat, reacted, loader.item]
+                                           : [list, chat, loader.item]
         }
-        function deleteAndSwipeBack() {
+        function deleteAndSwipeBack(overReactions) {
             findIn(loader.item, 'deleteChat').clicked(null)
+            if (overReactions) { return }
             pageStack.open = [list, chat]
             loader.item.status = PageStatus.Deactivating
         }
@@ -99,13 +103,20 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
     let seen: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
 
     let mut plan = common::Plan::default();
-    for (page, chat) in [("ContactPage.qml", 1), ("GroupPage.qml", 2)] {
+    for (page, chat, over_reactions) in [
+        ("ContactPage.qml", 1, false),
+        ("GroupPage.qml", 2, false),
+        ("ContactPage.qml", 3, true),
+    ] {
         plan.after(1, move || {
             let url = QString::from(common::page_url(page));
-            engine_handle.invoke_method("load".into(), &[url.into(), chat.into()]);
+            engine_handle.invoke_method(
+                "load".into(),
+                &[url.into(), chat.into(), over_reactions.into()],
+            );
         });
         plan.after(1, move || {
-            engine_handle.invoke_method("deleteAndSwipeBack".into(), &[]);
+            engine_handle.invoke_method("deleteAndSwipeBack".into(), &[over_reactions.into()]);
         });
         let said = Rc::clone(&seen);
         plan.until(1, 30, move |last| {
@@ -126,7 +137,8 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
 
     assert_eq!(
         *seen.borrow(),
-        ["on top after Delete chat: chat list"; 2],
-        "the reader was left in the chat just deleted (contact, group page)"
+        ["on top after Delete chat: chat list"; 3],
+        "the reader was left in the chat just deleted (contact, group page, contact page over \
+         who reacted)"
     );
 }

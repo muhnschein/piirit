@@ -980,11 +980,20 @@ Page {
             page.errorMessage = ""
             invites.ask(link)
         }
+        onCardRequested: {
+            page.errorMessage = ""
+            invites.askCard(path, name)
+        }
         onAppRequested: page.openApp(messageId)
         onCallRequested: page.callFromRow(messageId, outgoing, callState, hasVideo)
         onDownloadRequested: messages.download_full(messageId)
         // On/off is model's call (knows what reader sent); core takes whole list.
         onReactionRequested: messages.react(messageId, emoji)
+        onReactionsRequested: pageStack.push(Qt.resolvedUrl("ReactionsPage.qml"), {
+            accountId: page.accountId,
+            messageId: messageId,
+            messages: messages
+        })
         // Other emoji: page; id captured now (row may go).
         onReactionPickerRequested: {
             var reactingTo = messageId

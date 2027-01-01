@@ -16,6 +16,8 @@ ListItem {
     property bool isSelf: false
     /// Search text, marked in name.
     property string match
+    /// Right space for what the page lays over (see ContactRow).
+    property alias trailingSpace: body.trailingSpace
     /// Remove offered.
     property bool canRemove: false
     /// Waiting to be removed: faded, untappable.
