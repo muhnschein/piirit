@@ -133,6 +133,12 @@ const PROBE_QML: &str = r"
                     + (loud ? '' : ' quiet')
             }).join(' | ')
         }
+        // Chats with a message's notification up, by chat list.
+        function told() {
+            return phone.notifications().filter(function (note) {
+                return note.remoteActions[0].iface === 'piirit.piirit'
+            }).map(function (note) { return note.remoteActions[0].arguments[1] }).join(' | ')
+        }
     }
 ";
 
@@ -143,6 +149,8 @@ enum Do {
     Call(&'static str, &'static [i32]),
     /// `missed()` once all is quiet.
     Look,
+    /// `told()` likewise.
+    LookTold,
 }
 
 /// Plays steps with core up and chat list open; answers each `Look`.
@@ -181,9 +189,14 @@ fn looks(name: &str, steps: &[Do]) -> Vec<String> {
                     let args: Vec<QVariant> = args.iter().map(|arg| (*arg).into()).collect();
                     assert_eq!(call(name, &args), "ok", "{name}");
                 }),
-                Do::Look => {
+                Do::Look | Do::LookTold => {
                     let keep = std::rc::Rc::clone(&keep);
-                    plan.after(1, move || keep.borrow_mut().push(call("missed", &[])));
+                    let what = if matches!(step, Do::Look) {
+                        "missed"
+                    } else {
+                        "told"
+                    };
+                    plan.after(1, move || keep.borrow_mut().push(call(what, &[])));
                 }
             }
         }
@@ -356,7 +369,7 @@ fn a_call_missed_under_a_page_over_its_chat_is_announced_till_reader_is_back() {
 }
 
 #[test]
-fn a_call_from_while_offline_is_announced_under_a_page_over_its_chat() {
+fn a_call_from_while_offline_is_told_once_under_a_page_over_its_chat() {
     let seen = looks(
         "missed-late-covered",
         &[
@@ -366,20 +379,19 @@ fn a_call_from_while_offline_is_announced_under_a_page_over_its_chat() {
             // In sight: its row says it.
             Do::Script("late 2\ngiveup 101\nmark 1\n"),
             Do::Look,
-            // Core's message is held back from this chat.
+            Do::LookTold,
+            // Covered, another chat, background: core's message is notified, call's own not.
             Do::Call("cover", &[2]),
             Do::Script("late 2\ngiveup 102\nmark 2\n"),
-            Do::Look,
-            Do::Call("read", &[2]),
-            // Not from any other, nor in background: told by message.
-            Do::Call("cover", &[2]),
-            Do::Script("late 4\ngiveup 103\nmark 3\n"),
+            Do::LookTold,
+            Do::Script("late 1\ngiveup 103\nmark 3\n"),
             Do::Call("front", &[0]),
             Do::Script("late 2\ngiveup 104\nmark 4\n"),
             Do::Look,
+            Do::LookTold,
         ],
     );
-    assert_eq!(seen, ["", "2: chat 2/📞 Missed call", ""]);
+    assert_eq!(seen, ["", "", "2", "", "2 | 1"]);
 }
 
 #[test]
