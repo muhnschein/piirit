@@ -16,6 +16,7 @@ use qmetaobject::*;
 use crate::call_host::{self, Host, Report, Setup};
 use crate::core::connection;
 use crate::json;
+use crate::runtime::CoreRuntime;
 
 /// Core's view of call message (`call_info`).
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
@@ -266,6 +267,9 @@ pub struct Call {
     /// Core needs nothing more (ended, or other device took it): host dropped after skips
     /// `end_call`, which would end it on answering device. Per call: late host reads its own.
     settled: Arc<AtomicBool>,
+    /// Core as call began. While core restarts its runtime still counts limits, and waits for the
+    /// next core to tell it of a decline.
+    line: Option<(Arc<RpcClient>, CoreRuntime)>,
     /// App in background.
     away: bool,
     /// Page keeps mic shut.
@@ -365,7 +369,7 @@ impl Call {
             0 => limit,
             ms => std::time::Duration::from_millis(u64::from(ms)),
         };
-        let Some((_, runtime)) = connection() else {
+        let Some((_, runtime)) = connection().or_else(|| self.line.clone()) else {
             return;
         };
         let stretch = self.stretch;
@@ -411,6 +415,7 @@ impl Call {
         self.host = None;
         self.early.clear();
         self.unsaid = None;
+        self.line = connection();
         self.waiting
             .retain(|came| (came.0, came.2) != (account_id, message_id));
         self.settled = Arc::new(AtomicBool::new(false));
@@ -694,6 +699,7 @@ impl Call {
         }
         self.generation = self.generation.wrapping_add(1);
         self.host = None;
+        self.line = None;
         if !self.url.to_string().is_empty() {
             self.url = QString::default();
             self.url_changed();
@@ -742,7 +748,7 @@ impl Call {
         if message_id == 0 {
             return;
         }
-        let Some((rpc, runtime)) = connection() else {
+        let Some((rpc, runtime)) = connection().or_else(|| self.line.clone()) else {
             return;
         };
         // Ending reaches page as core's event.
@@ -1168,6 +1174,8 @@ impl Call {
         self.url_changed();
         theirs.sdp_offer.clone_into(&mut self.offer);
         self.set_state("starting");
+        // Same state maybe, but another call: limit of its own.
+        self.watch_limit();
         let command = call_host::command("acceptCall", &self.offer);
         self.serve(command);
     }
