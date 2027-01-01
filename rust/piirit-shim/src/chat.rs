@@ -3555,7 +3555,7 @@ mod mp4 {
 
 /// Reactions for row: core's counted `reactions.reactions`, most first, order kept,
 /// per-contact breakdown dropped. Null/absent/empty = none. Emoji unchecked: plain text.
-fn reactions_json(message: &serde_json::Value) -> String {
+pub(crate) fn reactions_json(message: &serde_json::Value) -> String {
     let Some(list) = message
         .pointer("/reactions/reactions")
         .and_then(serde_json::Value::as_array)

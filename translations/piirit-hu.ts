@@ -1401,6 +1401,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>A kiszolgáló nem érhető el. Kérjük, ellenőrizze az internetkapcsolatát.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Ennek a névjegynek nem írhat, mert a névjegykártya nem tartalmaz érvényes kulcsot.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2628,6 +2633,21 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>Az emojik nevei angolul vannak, pl. „heart”</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reakció</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>A csatornák nem mutatják meg, hogy ki reagált.</translation>
     </message>
 </context>
 <context>

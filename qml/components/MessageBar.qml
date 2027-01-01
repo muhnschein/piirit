@@ -224,7 +224,7 @@ MenuItem {
     property real fingerX: 0
     /// Where finger came onto bar, -1 off it.
     property real enteredX: -1
-    /// Area still holding press that opened menu (row, or picture, chip in it): finger's moves
+    /// Area still holding press that opened menu (row, or picture in it): finger's moves
     /// go there, not to menu. Silica names it nowhere public.
     readonly property Item heldArea: bar.menu && bar.menu._parentMouseArea || null
 

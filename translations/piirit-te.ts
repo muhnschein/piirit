@@ -1407,6 +1407,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>సర్వర్‌కు కనెక్ట్ కాలేకపోయింది. దయచేసి మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేయండి.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>పరిచయ కార్డులో చెల్లుబాటు అయ్యే కీ లేనందున మీరు ఈ పరిచయానికి రాయలేరు.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2642,6 +2647,22 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>ఎమోజీ పేర్లు ఆంగ్లంలో ఉన్నాయి, ఉదా. &quot;heart&quot;</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n స్పందన</numerusform>
+            <numerusform>%n స్పందనలు</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>ఎవరు స్పందించారో ఛానల్‌లు చూపించవు.</translation>
     </message>
 </context>
 <context>

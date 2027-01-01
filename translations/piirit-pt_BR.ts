@@ -1407,6 +1407,11 @@ Em outros grupos com contatos bloqueados, as mensagens deles continuarão aparec
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Não foi possível conectar ao servidor. Verifique sua conexão com a internet.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Você não pode escrever para este contato porque o cartão de contato não tem uma chave válida.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>
@@ -2642,6 +2647,22 @@ Em outros grupos com contatos bloqueados, as mensagens deles continuarão aparec
     <message>
         <source>Emoji names are in English, like &quot;heart&quot;</source>
         <translation>Os nomes dos emojis estão em inglês, por exemplo &quot;heart&quot;</translation>
+    </message>
+</context>
+<context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reação</numerusform>
+            <numerusform>%n reações</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Os canais não mostram quem reagiu.</translation>
     </message>
 </context>
 <context>

@@ -291,6 +291,10 @@ impl State {
             if std::env::var_os("PIIRIT_FAKE_MEDIA").is_some() {
                 self.chats.insert(2, vec![10, 12, 13, 14, 15]);
             }
+            // Ada's contact cards, `card-20.vcf` and `card-21.vcf` in that folder.
+            if std::env::var_os("PIIRIT_FAKE_CARDS").is_some() {
+                self.chats.insert(2, vec![10, 20, 21]);
+            }
             // Voice message last: chat-list row previews it.
             if std::env::var_os("PIIRIT_FAKE_VOICE_LAST").is_some() {
                 self.chats.insert(2, vec![10, 13]);
@@ -358,6 +362,30 @@ impl State {
                     .insert(10, vec!["👍".to_owned()]);
             }
         }
+    }
+
+    /// `contact`'s reaction set (empty: taken back), core's event out.
+    fn react(&mut self, account: u32, msg: u32, contact: u32, emojis: Vec<String>) {
+        let by_contact = self.reactions.entry(msg).or_default();
+        if emojis.is_empty() {
+            by_contact.remove(&contact);
+        } else {
+            by_contact.insert(contact, emojis);
+        }
+        let chat = self.chat_of(msg);
+        self.events.push_back(json!({
+            "contextId": account,
+            "event": {"kind": "ReactionsChanged", "chatId": chat,
+                      "contactId": contact, "msgId": msg},
+        }));
+    }
+
+    /// Script's `react`: contact, then emoji (none takes it back).
+    fn script_react(&mut self, msg: u32, text: &str) {
+        let mut words = text.split_whitespace();
+        let contact = words.next().and_then(|id| id.parse().ok()).unwrap_or(10);
+        let emojis = words.map(str::to_owned).collect();
+        self.react(script_owner(msg), msg, contact, emojis);
     }
 
     /// Reactions as core: counted, most frequent first; null if none. Pinned in
@@ -897,7 +925,8 @@ impl State {
     }
 
     /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
-    /// (TEXT: quoted id), `edit`, `delete`. Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
+    /// (TEXT: quoted id), `edit`, `delete`, `react` (TEXT: contact, emoji; none takes it back).
+    /// Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
     /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
     /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
     /// MSG` peer hangs up, `refuse MSG` declined on another device.
@@ -927,6 +956,7 @@ impl State {
                 self.content_changed("MsgsChanged", id, msg);
             }
             "garble" => self.garbled = id,
+            "react" => self.script_react(id, &text.unwrap_or_default()),
             "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
             "draft" => {
                 self.drafts.insert(id, text.unwrap_or_default());
@@ -1356,6 +1386,15 @@ fn message_object(msg: u64) -> Value {
             message["fileBytes"] = json!(1_048_576);
             // Ms, as sender writes: viewer shows it till player has file.
             message["duration"] = json!(7_000);
+        }
+        20 | 21 => {
+            if let Ok(folder) = std::env::var("PIIRIT_FAKE_CARDS") {
+                message["viewType"] = json!("Vcard");
+                message["file"] = json!(format!("{folder}/card-{msg}.vcf"));
+                message["fileName"] = json!("contact.vcf");
+                message["fileMime"] = json!("text/vcard");
+                message["vcardContact"] = vcard_contact(&message["file"]);
+            }
         }
         _ => {}
     }
@@ -2576,6 +2615,28 @@ async fn serve() {
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
+                // Contact without key skipped, as core does; same address, same contact.
+                "import_vcard" => match tokio::fs::read_to_string(
+                    positional(1).as_str().unwrap_or_default(),
+                )
+                .await
+                {
+                    Ok(card) if card.contains("\nKEY:") => {
+                        let addr = vcard_contact(&positional(1))["addr"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_owned();
+                        let mut state = state.lock().await;
+                        state.seed_chats();
+                        let known = state.contacts.iter().find(|(_, known)| **known == addr);
+                        let contact = known.map_or(77, |(contact, _)| *contact);
+                        state.contacts.insert(contact, addr);
+                        drop(state);
+                        ok(&id, &json!([contact]))
+                    }
+                    Ok(_) => ok(&id, &json!([])),
+                    Err(_) => err(&id, "No such file or directory (os error 2)"),
+                },
                 // Card as core writes it: address, then name they chose (never reader's nickname).
                 "make_vcard" => {
                     let mut state = state.lock().await;
@@ -2791,7 +2852,8 @@ async fn serve() {
                 }
                 // Own reactions, whole list; empty removes. Core's event; answers hidden carrier
                 // message id (no chat list).
-                "send_reaction" => {
+                // Refused: nothing set.
+                "send_reaction" if !failing => {
                     let account = account_id();
                     let msg = positional(1)
                         .as_u64()
@@ -2809,22 +2871,20 @@ async fn serve() {
                         .unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    let by_contact = state.reactions.entry(msg).or_default();
-                    if emojis.is_empty() {
-                        by_contact.remove(&SELF);
-                    } else {
-                        by_contact.insert(SELF, emojis);
-                    }
                     state.next_message_id += 1;
                     let carrier = state.next_message_id;
-                    let chat = state.chat_of(msg);
-                    state.events.push_back(json!({
-                        "contextId": account,
-                        "event": {"kind": "ReactionsChanged", "chatId": chat,
-                                  "contactId": SELF, "msgId": msg},
-                    }));
+                    state.react(account, msg, SELF, emojis);
                     drop(state);
                     ok(&id, &json!(carrier))
+                }
+                "get_message_reactions" => {
+                    let msg = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let mut state = state.lock().await;
+                    state.seed_chats();
+                    ok(&id, &state.reactions_object(msg))
                 }
                 // Join and 1:1: fresh chat at top. Channel link (`qr_kind`): read-only channel.
                 "create_chat_by_contact_id" | "secure_join" => {

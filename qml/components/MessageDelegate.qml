@@ -31,12 +31,16 @@ Item {
     signal fullTextRequested()
     /// Invite link tapped; page asks, follows.
     signal inviteRequested(string link)
+    /// Contact card tapped; page asks, opens chat.
+    signal cardRequested()
     /// Fetch rest of header-only message.
     signal downloadRequested()
     /// Webxdc app tapped; page runs it.
     signal appRequested()
     /// Reaction chip tapped: model decides add or remove.
     signal reactionRequested(string emoji)
+    /// Chip held: who reacted.
+    signal reactionsRequested()
     /// Call tapped: page decides ring or call back.
     signal callRequested()
     /// Long press on a control: row menu.
@@ -63,6 +67,8 @@ Item {
         if (preview && preview.isApp) {
             // Apps run here; system opens nothing for .xdc.
             root.appRequested()
+        } else if (preview && preview.isCard) {
+            root.cardRequested()
         } else if (preview && preview.openable) {
             root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
                                preview.pictureWidth)
@@ -1031,7 +1037,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.reactionRequested(emoji)
-                    onPressAndHold: root.menuRequested()
+                    onPressAndHold: root.reactionsRequested()
                 }
             }
         }
