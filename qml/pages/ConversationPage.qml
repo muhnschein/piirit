@@ -980,6 +980,10 @@ Page {
             page.errorMessage = ""
             invites.ask(link)
         }
+        onCardRequested: {
+            page.errorMessage = ""
+            invites.askCard(path, name)
+        }
         onAppRequested: page.openApp(messageId)
         onCallRequested: page.callFromRow(messageId, outgoing, callState, hasVideo)
         onDownloadRequested: messages.download_full(messageId)

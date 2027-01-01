@@ -47,6 +47,7 @@ const PROBE_QML: &str = r"
             }
             function pushAttached(page, properties) { return null }
             function nextPage(page) { return null }
+            function find(wanted) { return null }
         }
         property int lastChat: 0
         function pushed() { var was = pageStack.log; pageStack.log = ''; return was }
