@@ -134,10 +134,10 @@ Item {
         onStatus_changed: center.placeWaiting()
     }
 
-    /// Call itself is a message too.
+    /// Call itself is a message too. camelCase, unlike call events.
     function count(accountId, message) {
-        if (accountId === call.account_id && message.chat_id === call.chat_id
-                && message.msg_id !== call.message_id && !center.chatRead) {
+        if (accountId === call.account_id && message.chatId === call.chat_id
+                && message.msgId !== call.message_id && !center.chatRead) {
             center.unread += 1
         }
     }

@@ -122,7 +122,7 @@ const PROBE_QML: &str = r"
             return center.item.call.state
         }
         function message(chatId, messageId) {
-            event('IncomingMsg', { chat_id: chatId, msg_id: messageId })
+            event('IncomingMsg', { chatId: chatId, msgId: messageId })
             var badge = named(center.item.page, 'chatBadge')
             return badge && badge.visible ? named(center.item.page, 'chatBadgeCount').text : 'none'
         }
