@@ -76,9 +76,15 @@ ApplicationWindow {
     /// Profile app is on; shares land in window. 0 = none yet.
     property int accountId: 0
 
-    /// Share arrived: ask chat, open it with file on attachment bar, text in field.
+    /// Share arrived: ask chat, open it with file on attachment bar, text in field. Ringing call
+    /// is answered or declined first.
+    property var shareWaiting: null
     function shareInto(filePath, text) {
         if (appWindow.accountId === 0) {
+            return
+        }
+        if (appWindow.callRinging) {
+            appWindow.shareWaiting = { filePath: filePath, text: text }
             return
         }
         var picker = pageStack.push(
@@ -90,6 +96,21 @@ ApplicationWindow {
         picker.chatPicked.connect(function (chatId, chatName) {
             appWindow.openShared(picker, chatId, chatName, filePath, text)
         })
+    }
+
+    // Declined: once call page has gone.
+    Timer {
+        objectName: "shareLater"
+        interval: 200
+        repeat: true
+        running: appWindow.shareWaiting !== null && !appWindow.callRinging
+        onTriggered: {
+            if (pageStack.busy !== true && (callCenter.inCall || callCenter.page === null)) {
+                var share = appWindow.shareWaiting
+                appWindow.shareWaiting = null
+                appWindow.shareInto(share.filePath, share.text)
+            }
+        }
     }
 
     /// Open share's chat, replacing picker: back goes to before share. Already open below: back to

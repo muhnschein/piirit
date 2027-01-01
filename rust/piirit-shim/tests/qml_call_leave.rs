@@ -63,6 +63,7 @@ const PROBE_QML: &str = r"
             id: chat
             property bool ours: true
             property bool holdsChat: true
+            property bool readerIsLooking: false
             property int accountId: 1
             property int chatId: 1
         }
@@ -72,10 +73,9 @@ const PROBE_QML: &str = r"
             id: chats
             property bool free: true
             property string asked: ''
-            property int seeing: 0
             function tapMayLeave() { return free }
             function showChat(accountId, chatId) { asked += accountId + '|' + chatId + ';' }
-            function viewing(accountId, chatId) { return accountId === 1 && chatId === seeing }
+            function viewing() { return false }
             function announces() { return false }
         }
         Loader { id: center }
@@ -138,10 +138,12 @@ const PROBE_QML: &str = r"
             return 'left'
         }
         function cover() { stack.add(photo); return 'ok' }
-        function seeing(chatId) {
-            chats.seeing = chatId
-            center.item.chatSeen(1, chatId)
-            return '' + center.item.unread
+        // Chat in front: reader at its newest messages, or up in old ones.
+        function looking(chatId, yes) {
+            chat.readerIsLooking = false
+            chat.chatId = chatId
+            chat.readerIsLooking = yes
+            return unread()
         }
         function unread() { return '' + center.item.unread }
         function free(on) { chats.free = on; return 'ok' }
@@ -285,13 +287,14 @@ fn the_chat_button_leads_to_the_chat_and_counts_what_came_in_it() {
         ask(qml, "chat-below-moves", "log");
         ask(qml, "chat-below-asked", "asked");
         // Away from it still counted; before reader not; seen: none.
-        qml.record("other-seen", call!(qml, "seeing", 2));
+        qml.record("other-seen", call!(qml, "looking", 2, true));
         call!(qml, "message", 1, 53);
         ask(qml, "away", "unread");
-        qml.record("chat-seen", call!(qml, "seeing", 1));
+        qml.record("old-messages", call!(qml, "looking", 1, false));
+        qml.record("chat-seen", call!(qml, "looking", 1, true));
         call!(qml, "message", 1, 55);
         ask(qml, "before-reader", "unread");
-        call!(qml, "seeing", 0);
+        call!(qml, "looking", 1, false);
         call!(qml, "message", 1, 56);
     });
     probe.after(1, |qml| {
@@ -323,6 +326,7 @@ fn the_chat_button_leads_to_the_chat_and_counts_what_came_in_it() {
             ("chat-below-asked", ""),
             ("other-seen", "2"),
             ("away", "3"),
+            ("old-messages", "3"),
             ("chat-seen", "0"),
             ("before-reader", "0"),
             ("seen", "1"),

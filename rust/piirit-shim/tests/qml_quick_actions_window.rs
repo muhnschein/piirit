@@ -39,6 +39,12 @@ const PROBE_QML: &str = r"
                 }
                 return at + 1 < pages.length ? pages[at + 1] : null
             }
+            property string pushed: ''
+            property bool busy: false
+            function push(url) {
+                pushed += ('' + url).split('/').pop().replace('.qml', '') + ';'
+                return null
+            }
             function find(func) {
                 var pages = held.pages
                 for (var i = 0; i < pages.length; i++) {
@@ -114,6 +120,23 @@ const PROBE_QML: &str = r"
         }
         function answer() { part('callCenter').call.answer(); return callSays() }
         function hangUp() { part('callCenter').call.hang_up(); return callSays() }
+        // Share taken; what its turn brought up, call page left aside.
+        function share(words) { loader.item.shareInto('', words); return pickers() }
+        function pickers() {
+            return pageStack.pushed.split(';').filter(function (one) { return one === 'ChatPickerPage' })
+                    .length + (loader.item.shareWaiting ? ' waits' : '')
+                    + (part('shareLater').running ? ' soon' : '')
+        }
+        function turn(moving) {
+            pageStack.busy = moving
+            part('shareLater').triggered()
+            pageStack.busy = false
+            return pickers()
+        }
+        // Call page still there after the call, then gone.
+        Item { id: callPage; property int status: PageStatus.Active }
+        function callPageUp(on) { part('callCenter').page = on ? callPage : null; return turn(false) }
+        function profile() { loader.item.accountId = 1; return 'ok' }
         function callSays() {
             var window = loader.item
             return (window.quiet ? 'quiet ' : '') + (window.callBusy ? 'busy ' : '')
@@ -366,6 +389,22 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         record!("call-play", call!("callSays"));
         record!("call-over", call!("hangUp"));
 
+        // Share while a call rings: after its answer, or once declined and its page gone.
+        call!("profile");
+        call!("ring");
+        record!("share-ringing", call!("share", QString::from("a link")));
+        call!("answer");
+        record!("share-answered", call!("pickers"));
+        record!("share-moving", call!("turn", true));
+        record!("share-asked", call!("turn", false));
+        record!("share-in-call", call!("share", QString::from("another")));
+        call!("hangUp");
+        call!("ring");
+        call!("share", QString::from("a third"));
+        call!("hangUp");
+        record!("share-declined", call!("callPageUp", true));
+        record!("share-after", call!("callPageUp", false));
+
         // List going takes actions with it.
         record!("unland", call!("land", QString::from("false")));
         record!("unlisted", call!("allowed"));
@@ -404,6 +443,13 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         ("call-camera-free", "false"),
         ("call-play", "quiet busy lent false said 1"),
         ("call-over", "lent false said 1"),
+        ("share-ringing", "0 waits"),
+        ("share-answered", "0 waits soon"),
+        ("share-moving", "0 waits soon"),
+        ("share-asked", "1"),
+        ("share-in-call", "2"),
+        ("share-declined", "2 waits soon"),
+        ("share-after", "3"),
     ] {
         assert_eq!(value(label), said, "{label}. {context}");
     }

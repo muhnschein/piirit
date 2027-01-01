@@ -271,14 +271,17 @@ Page {
             return
         }
         selfTimer.stop()
-        camera.stop()
+        // stop() loads unloaded one.
+        if (camera.cameraState === Camera.ActiveState) {
+            camera.stop()
+        }
         // Picture still out: would end the video.
         page.givenUp = page.givenUp.concat(page.asked)
         page.mode = index
         camera.captureMode = index === 0 ? Camera.CaptureStillImage
                                          : Camera.CaptureVideo
         if (page.shown) {
-            camera.start()
+            page.startCamera()
         }
     }
 
@@ -335,7 +338,7 @@ Page {
     /// Shutter: picture, or video start/end. After self-timer; tap while counting
     /// cancels.
     function shutter() {
-        if (page.done || page.taking) {
+        if (page.done || page.taking || !page.cameraFree) {
             return
         }
         if (selfTimer.running) {

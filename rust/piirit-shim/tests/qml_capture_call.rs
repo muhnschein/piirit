@@ -177,6 +177,12 @@ fn the_camera_waits_till_a_call_has_let_it_go() {
         assert_eq!(call("running", &[]), "false", "slid in");
         call("front", &["no"]);
         assert_eq!(call("front", &["yes"]), "false", "app left and back");
+        // Quick taps load nothing.
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("state", &[]), "0", "mode switch takes the camera");
+        call("tap", &["modeOption0"]);
+        call("tap", &["shutter"]);
+        assert_eq!(call("still", &[]), "", "picture asked of no camera");
         assert_eq!(call("free", &["yes"]), "true", "never started");
         // Page covered meanwhile: stays off.
         call("free", &["no"]);

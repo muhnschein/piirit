@@ -47,6 +47,13 @@ Item {
     /// Messages come to call's chat in this call, not seen there.
     property int unread: 0
     onInCallChanged: center.unread = 0
+    /// Reader has newest of that chat before them (ConversationPage.qml).
+    readonly property bool chatRead: {
+        var top = center.stack !== null ? center.stack.currentPage : null
+        return !!top && top.readerIsLooking === true && top.accountId === call.account_id
+                && top.chatId === call.chat_id
+    }
+    onChatReadChanged: if (center.chatRead) center.unread = 0
 
     /// Wanted while last call's page leaves; pushed once gone, even if declined
     /// meanwhile (#110).
@@ -129,10 +136,8 @@ Item {
 
     /// Call itself is a message too.
     function count(accountId, message) {
-        var list = center.chatList
         if (accountId === call.account_id && message.chat_id === call.chat_id
-                && message.msg_id !== call.message_id
-                && !(list !== null && list.viewing(accountId, message.chat_id))) {
+                && message.msg_id !== call.message_id && !center.chatRead) {
             center.unread += 1
         }
     }
@@ -153,9 +158,6 @@ Item {
     /// Reader opened that chat, or came back to it. Not as call screen leaves it: call missed
     /// meanwhile stays announced.
     function chatSeen(accountId, chatId) {
-        if (accountId === call.account_id && chatId === call.chat_id) {
-            center.unread = 0
-        }
         if (center.page === null) {
             missedCalls.withdraw(accountId, chatId)
         }
