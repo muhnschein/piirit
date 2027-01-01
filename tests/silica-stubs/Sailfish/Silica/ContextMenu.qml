@@ -15,9 +15,11 @@ Item {
         active = false
         _parentMouseArea = null
     }
+    signal closed()
     function folded() {
         height = 0
         _setHighlightedItem(null)
+        closed()
     }
 
     // Finger, as Silica's ContextMenu (5.1) follows it. Moves reach the area pressed first:
@@ -117,8 +119,10 @@ Item {
             if (closeOnActivation) { close() }
         }
     }
+    /// Folded at once, if it closes. `press`, `letGo` to look at it folding.
     function tap(target) {
         press(target)
         letGo()
+        if (!active) { folded() }
     }
 }
