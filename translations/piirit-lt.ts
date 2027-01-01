@@ -445,6 +445,19 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Skambinti dar kartą</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Užverti</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -461,26 +474,6 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Reconnecting…</source>
         <translation>Jungiamasi iš naujo…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Atsiliepta kitame įrenginyje</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Skambutis nepavyko</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Praleistas skambutis</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Atmestas skambutis</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Skambutis baigtas</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -526,6 +519,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Ryšys silpnas.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Vyksta skambutis</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -570,6 +568,28 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Incoming call</source>
         <translation>Gaunamasis skambutis</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Atsiliepta kitame įrenginyje</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Neatsiliepta</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Ryšys nutrūko</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Skambutis nepavyko</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Skambutis baigtas</translation>
     </message>
 </context>
 <context>
@@ -1412,6 +1432,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Nepavyko prisijungti prie serverio. Patikrinkite interneto ryšį.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Nepavyko užmegzti ryšio. Gali padėti kitas tinklas.</translation>
     </message>
 </context>
 <context>
@@ -2818,6 +2843,14 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
     <message>
         <source>Nothing found</source>
         <translation>Nieko nerasta</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Atsiliepus dabartinis skambutis bus baigtas.</translation>
     </message>
 </context>
 <context>

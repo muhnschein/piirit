@@ -135,7 +135,7 @@ fn a_call_that_leaves_but_rings_on_ends_as_unanswered() {
         let id = call!(qml, "message");
         call!(qml, "message_is", "MsgDelivered", id);
     });
-    assert_eq!(later, "ended|remote|sent");
+    assert_eq!(later, "ended|no-answer|sent");
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn a_dropped_call_that_never_returns_is_given_up() {
         page(qml, "/state", "connected");
         page(qml, "/state", "disconnected");
     });
-    assert_eq!(later, "ended|failed|sent");
+    assert_eq!(later, "ended|lost|sent");
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn a_call_under_way_is_never_given_up() {
 #[test]
 fn an_answered_call_that_never_connects_is_given_up() {
     let later = outlasts("limit-no-route", "connecting", |_| {});
-    assert_eq!(later, "ended|failed|sent");
+    assert_eq!(later, "ended|not-connected|sent");
 
     std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "500");
     let mut probe = Probe::new("limit-connecting")
@@ -181,7 +181,7 @@ fn an_answered_call_that_never_connects_is_given_up() {
     probe.after(3, |qml| qml.record("later", call!(qml, "state")));
     probe.run();
     assert_eq!(probe.value("state"), "connecting||unsent");
-    assert_eq!(probe.value("later"), "ended|failed|unsent");
+    assert_eq!(probe.value("later"), "ended|not-connected|unsent");
 }
 
 /// Core sent the call, but its word got lost: no giving up on a phone that rings.
@@ -208,7 +208,7 @@ fn a_call_that_left_unheard_rings_on() {
         let wanted = if left {
             "calling||sent"
         } else {
-            "ended|failed|unsent"
+            "ended|not-sent|unsent"
         };
         assert_eq!(probe.value("later"), wanted, "{:?}", probe.steps());
     }

@@ -444,6 +444,19 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Erneut anrufen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Schließen</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Reconnecting…</source>
         <translation>Wiederverbinden…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Anruf auf einem anderen Gerät beantwortet</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Anruf fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Verpasster Anruf</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Abgelehnter Anruf</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Anruf beendet</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Die Verbindung ist schwach.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Laufender Anruf</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Incoming call</source>
         <translation>Eingehender Anruf</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Anruf auf einem anderen Gerät beantwortet</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Keine Antwort</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Verbindung verloren</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Anruf fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Anruf beendet</translation>
     </message>
 </context>
 <context>
@@ -1406,6 +1426,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Der Server ist nicht erreichbar. Bitte prüfe deine Internetverbindung.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Es kam keine Verbindung zustande. Ein anderes Netzwerk hilft vielleicht.</translation>
     </message>
 </context>
 <context>
@@ -2804,6 +2829,14 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
     <message>
         <source>Nothing found</source>
         <translation>Nichts gefunden</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Wenn du annimmst, endet dein laufender Anruf.</translation>
     </message>
 </context>
 <context>
