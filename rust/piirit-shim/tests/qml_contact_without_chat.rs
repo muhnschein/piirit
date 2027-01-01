@@ -33,9 +33,10 @@ const PROBE_QML: &str = r"
         QtObject { id: list; objectName: 'list'; property int chatId: 0 }
         QtObject { id: members; objectName: 'members'; property int chatId: 0 }
         Loader { id: loader; width: 540; height: 960 }
-        function load(url, contactId) {
+        function load(url, contactId) { return open(url, 0, contactId) }
+        function open(url, chatId, contactId) {
             loader.setSource('', {})
-            loader.setSource(url, { accountId: 1, chatId: 0, personId: contactId,
+            loader.setSource(url, { accountId: 1, chatId: chatId, personId: contactId,
                                     chatName: 'from the row', status: PageStatus.Active })
             return loader.status === Loader.Ready ? 'ok' : 'load-failed'
         }
@@ -113,6 +114,7 @@ fn shows(probe: &mut Probe, label: &'static str, name: &'static str) {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
     let mut probe = Probe::new("contact-without-chat")
         // Ada's chat 1 a channel: no 1:1 chat with her, nor member0 (1000), member1 (no key).
@@ -161,6 +163,12 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
         call!(qml, "load", url, 10);
     });
     shows(&mut probe, "blocked-again", "Countess");
+    // Chat 3, archived: hers too.
+    let url = page.clone();
+    probe.after(0, move |qml| {
+        call!(qml, "open", url, 3, 0);
+    });
+    shows(&mut probe, "blocked-with-chat", "Countess");
 
     let url = page.clone();
     probe.after(0, move |qml| {
@@ -214,6 +222,13 @@ fn a_contact_without_a_chat_has_a_page_and_no_chat_till_asked() {
                 .replace(" blockContact", "")
         ),
         "blocked already: nothing to block, no chat to make. {steps}"
+    );
+    assert_eq!(
+        value("blocked-with-chat"),
+        "Countess | callButtons doors notifications disappearing encryptionLabel statusLabel \
+         commonChatsRow encryptionInfo deleteChat shareContact editName | In this chat, Settings, \
+         Chats in common",
+        "{steps}"
     );
     assert_eq!(
         value("keyless"),
