@@ -373,11 +373,11 @@ mod tests {
         Md5::digest(b"me:here:word").to_vec()
     }
 
-    fn refuse(request: &Message<'_>, code: [u8; 2], nonce: &[u8]) -> Vec<u8> {
+    fn refuse(request: &Message<'_>, code: [u8; 2], word: &[u8]) -> Vec<u8> {
         Builder::new(request.kind | ERROR_KIND, request.id)
             .with(ERROR, &[0, 0, code[0], code[1]])
             .with(stun::REALM, REALM)
-            .with(stun::NONCE, nonce)
+            .with(stun::NONCE, word)
             .done()
     }
     const ERROR_KIND: u16 = 0x0110;
@@ -469,6 +469,42 @@ mod tests {
             .done();
         relay.take(1_000, &ok, &mut random);
         allocate(&mut relay, &mut random, 1_000, "203.0.113.1:50001");
+    }
+
+    /// Requests due at `now`, each refused with `code`.
+    fn refuse_due(relay: &mut Relay, now: Ms, random: &mut Random, kind: u16, code: [u8; 2]) {
+        for asked in due(relay, now, random, kind) {
+            let asked = Message::parse(&asked).unwrap();
+            relay.take(now, &refuse(&asked, code, b"n2"), random);
+        }
+    }
+
+    #[test]
+    fn stale_nonce_is_replaced() {
+        let (mut relay, mut random) = relay();
+        allocate(&mut relay, &mut random, 0, "203.0.113.1:50000");
+        relay.permit(1_000, "198.51.100.9".parse().unwrap(), &mut random);
+        refuse_due(&mut relay, 1_000, &mut random, stun::PERMIT, [4, 38]);
+        let again = due(&mut relay, 1_000, &mut random, stun::PERMIT).remove(0);
+        let again = Message::parse(&again).unwrap();
+        assert_eq!(again.get(stun::NONCE), Some(&b"n2"[..]));
+    }
+
+    #[test]
+    fn allocation_gone_from_the_server_is_asked_anew() {
+        // Gone by itself while we ask to free it; gone when it is to live on.
+        let (mut freed, mut random) = relay();
+        allocate(&mut freed, &mut random, 0, "203.0.113.1:50000");
+        freed.start(1_000, &mut random);
+        refuse_due(&mut freed, 1_000, &mut random, stun::ALLOCATE, [4, 37]);
+        refuse_due(&mut freed, 1_000, &mut random, stun::REFRESH, [4, 37]);
+        allocate(&mut freed, &mut random, 1_000, "203.0.113.1:50001");
+
+        let (mut kept, mut random) = relay();
+        allocate(&mut kept, &mut random, 0, "203.0.113.1:50000");
+        refuse_due(&mut kept, 400_000, &mut random, stun::REFRESH, [4, 37]);
+        assert_eq!(kept.relayed(), None);
+        allocate(&mut kept, &mut random, 400_000, "203.0.113.1:50001");
     }
 
     #[test]

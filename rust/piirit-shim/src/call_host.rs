@@ -293,7 +293,7 @@ impl Host {
             ""
         };
         format!(
-            "{}?{options}{link}&key={}#{command}",
+            "{}?{options}&key={}{link}#{command}",
             self.page, self.shared.key
         )
     }

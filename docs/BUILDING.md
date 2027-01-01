@@ -140,9 +140,20 @@ Few, each justified; `cargo tree` = list, table = why, so drop proposal starts f
 | `rusqlite` 0.31 (+ `libsqlite3-sys`, `hashlink`, `hashbrown` 0.14, `ahash`, `zerocopy`, `fallible-*`, `smallvec`, `bitflags`; build: `pkg-config`, `vcpkg`, `version_check`) | voice transcripts (`transcripts/store.rs`), sounds' waveforms and heard marks (`sounds/store.rs`), full-text index for search later | standard SQLite binding; links phone's `libsqlite3.so.0` (Harbour-allowed), no bundled copy; 0.32+ use `c"…"` literals (Rust 1.77) |
 | `miniz_oxide` 0.8 (+ `adler2`) | office file's stored page picture, webxdc app's icon and name out of the zip (`page_preview.rs`) | inflate only, pure Rust, what `flate2` and std's backtrace use; zip directory read by hand: `zip` 2.x pulls a dozen crates, some past 1.75 |
 | `cc` (build) | compiles whisper.cpp, ggml, C glue from `build.rs` (`piirit-speech`, `piirit-video`); finds target compiler for FFmpeg, x264 `configure` | rust-lang's own; knows cargo's target, sb2 compiler; else hand-built compiler calls |
+| `hmac` 0.12, `sha1` 0.10, `md-5` 0.10 (+ `digest`, `crypto-common`, `block-buffer`, `generic-array`, `subtle`, `typenum`, `cpufeatures`) | signatures of ICE and TURN messages (`piirit-ice`) | what both protocols ask for (RFC 8489); RustCrypto, used all over; `webrtc` crates bring dozens more, need newer Rust |
 | `proptest` 1.8 (+ `rand` 0.9, `rand_chacha`, `rand_core`, `rand_xorshift`, `ppv-lite86`, `getrandom` 0.3, `num-traits`, `autocfg`, `unarray`; lock only, other targets: `r-efi`, `wasi`, `wit-bindgen-rt`), tests only | random text into message parsers (`parser_checks.rs`) | standard Rust property testing, shrinks failing input to smallest; `std` feature only (no fork, timeout: nextest does both); 1.9+ needs Rust 1.82; `getrandom` held at 0.3.3 in lock (0.3.4 brings edition-2024 `wit-bindgen`: vendored build fails to parse at cargo 1.75); `quickcheck` shrinks strings worse, no string-from-pattern |
 
 - `mp3lame-sys` carries LAME 3.100 C source, builds via its `configure` + `make` (C++ build host has both). Only non-Qt C dep; `rust/deny.toml` allows LGPL-3.0 for its two crates only (LGPL code conveyable in GPLv3 work).
+
+### Calls and a change of network
+
+- Gecko binds call to address phone had at start, never gathers again: on another network call is over 30 s later. So app does ICE, STUN, TURN with other end (`rust/piirit-ice`); Gecko does small ICE with app on loopback (`call_link.rs`, `calls.js`). DTLS, SRTP pass through unread: still end to end.
+- One UDP socket a family for whole call, unbound: kernel picks address. Own address looked up twice a second (route lookup, nothing sent). Another one: relay servers and ways asked anew; old way stays until another is proven.
+- Way is used only if they signed from there and answered our own signed check in last 5 s. No answer 30 s: call over, nothing more sent (RFC 7675).
+- Needs pref `media.peerconnection.ice.loopback` before engine's first call (`web_profile.rs`), and microphone: without it Gecko hides loopback, connects by itself.
+- Other end on Piirit ≤ 2.7.0 never follows: its Gecko takes no packets from new address.
+- dconf `/apps/harbour-piirit/call_link` false: engine connects, as before.
+- Tests: `world.rs`, two ends, routers, relay server, loss, moves, no clock. Real engines: lab bench, phone.
 
 ### Making a video smaller
 

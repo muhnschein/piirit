@@ -55,10 +55,13 @@ struct End {
     heard: Vec<Ms>,
     states: Vec<(Ms, State)>,
     notes: Vec<(Ms, &'static str)>,
+    /// DTLS that came.
+    flights: usize,
     sent: u64,
     checks_to_relays: u64,
 }
 
+#[allow(clippy::struct_excessive_bools)]
 struct World {
     now: Ms,
     ends: [End; 2],
@@ -74,6 +77,10 @@ struct World {
     cut: bool,
     strict: bool,
     relay_up: bool,
+    /// From one address to another: longer on the way, `Ms::MAX` never there.
+    slow: HashMap<(IpAddr, IpAddr), Ms>,
+    /// Engines have nothing to say.
+    mute: bool,
 }
 
 fn network(own: &str, outside: &str) -> Network {
@@ -105,6 +112,7 @@ impl World {
                 heard: Vec::new(),
                 states: Vec::new(),
                 notes: Vec::new(),
+                flights: 0,
                 sent: 0,
                 checks_to_relays: 0,
             }
@@ -125,6 +133,8 @@ impl World {
             cut: false,
             strict: false,
             relay_up: true,
+            slow: HashMap::new(),
+            mute: false,
         };
         world.look();
         world
@@ -174,6 +184,13 @@ impl World {
     /// Offer out once addresses are there; answer comes `later`.
     fn connect(&mut self, later: Ms) {
         self.run(400);
+        while !self
+            .ends
+            .iter()
+            .all(|end| end.agent.relayed() || end.agent.settled())
+        {
+            self.run(100);
+        }
         let inside = at("127.0.0.1:9000");
         let offer = self.describe(0);
         let offer = self.ends[0].agent.ours(self.now, &offer).unwrap();
@@ -216,6 +233,9 @@ impl World {
         let now = self.now;
         let other = self.ends[1 - place].login.clone();
         let end = &mut self.ends[place];
+        if end.up && self.mute {
+            return;
+        }
         let packet = if end.up {
             end.talked += 1;
             vec![128, 111, 1, 2, 3]
@@ -236,6 +256,8 @@ impl World {
         for out in self.ends[place].agent.drain() {
             match out {
                 Out::Net(to, packet) => {
+                    let passed = Message::parse(&packet).is_some_and(|one| one.id == [9; 12]);
+                    assert!(!passed, "engine's own check went out");
                     self.ends[place].sent += 1;
                     let end = &mut self.ends[place];
                     if let Some(own) = end
@@ -259,6 +281,7 @@ impl World {
         let now = self.now;
         let end = &mut self.ends[place];
         match Message::parse(packet) {
+            None if packet[0] == 22 => end.flights += 1,
             None => end.heard.push(now),
             Some(message) if message.is_ok(stun::BINDING) => {
                 assert!(message.proves(theirs.as_bytes()));
@@ -290,8 +313,10 @@ impl World {
 
     fn post(&mut self, from: SocketAddr, to: SocketAddr, packet: Vec<u8>) {
         let lost = self.roll() < self.loss;
-        if !self.cut && !lost {
-            self.wire.push((self.now + self.trip, from, to, packet));
+        let extra = self.slow.get(&(from.ip(), to.ip())).copied().unwrap_or(0);
+        if !self.cut && !lost && extra < Ms::MAX {
+            let there = self.now + self.trip + extra;
+            self.wire.push((there, from, to, packet));
         }
     }
 
@@ -345,7 +370,8 @@ impl World {
                 .networks
                 .iter()
                 .chain(&end.lingering)
-                .any(|one| one.own == inner);
+                // Address behind a router is no address outside.
+                .any(|one| one.own == inner && (inner != to || one.outside.is_none()));
             if here {
                 end.agent.net_sent(self.now, from, packet);
                 self.carry(place);
@@ -536,8 +562,9 @@ fn both_moving_at_once_end_the_call() {
     for end in 0..2 {
         assert_eq!(world.state(end), Some(State::Failed));
         let sent = world.ends[end].sent;
-        world.run(1_000);
-        assert!(world.ends[end].sent - sent < 10);
+        world.run(10_000);
+        // Relay server's port alone is kept open.
+        assert!(world.ends[end].sent - sent < 4);
     }
 }
 
@@ -552,6 +579,284 @@ fn network_changed_and_back() {
         assert!(world.silence(0, from) < 1_500 && world.silence(1, from) < 1_500);
         world.both_talk();
     }
+}
+
+/// Ends' outside addresses.
+const HOME: [&str; 2] = ["198.51.100.1", "198.51.100.2"];
+
+impl World {
+    /// Other end has no router: answers at once to a new address of ours. Behind a router it is
+    /// out of reach for that, till we are back.
+    fn with_open_peer(seed: u64) -> Self {
+        let mut world = Self::new(seed).with_servers(&[RELAY]);
+        world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+        world.look();
+        world
+    }
+
+    fn slow(&mut self, from: &str, to: &str, extra: Ms) {
+        self.slow
+            .insert((from.parse().unwrap(), to.parse().unwrap()), extra);
+    }
+
+    fn ways_since(&self, end: usize, from: Ms) -> Vec<&'static str> {
+        let notes = self.ends[end].notes.iter();
+        notes
+            .filter(|(at, _)| *at >= from)
+            .map(|(_, note)| *note)
+            .collect()
+    }
+}
+
+#[test]
+fn direct_way_gets_a_head_start() {
+    let mut world = World::with_open_peer(12);
+    world.slow(HOME[0], HOME[1], 150);
+    world.slow("198.51.100.3", HOME[1], 50);
+    world.connect(100);
+    world.run(3_000);
+    let relayed = |world: &World, from| {
+        (0..2).any(|end| world.ways_since(end, from).contains(&"way over a relay"))
+    };
+    assert!(!relayed(&world, 0) && world.direct(0));
+    // Same after a long gap, on another network.
+    world.cut = true;
+    world.run(12_000);
+    world.cut = false;
+    let from = world.now;
+    world.moves(0, elsewhere());
+    world.run(3_000);
+    assert!(!relayed(&world, from) && world.direct(0));
+}
+
+#[test]
+fn direct_way_that_opens_late_is_taken() {
+    let mut world = World::new(13).with_servers(&[RELAY]);
+    world.slow(HOME[0], HOME[1], Ms::MAX);
+    world.connect(100);
+    world.run(3_000);
+    world.both_talk();
+    assert!(!world.direct(0));
+    world.slow.clear();
+    world.run(2_000);
+    assert!(world.direct(0) && world.direct(1));
+}
+
+#[test]
+fn direct_way_is_looked_for_after_a_gap_and_a_move() {
+    let mut world = World::with_open_peer(18);
+    world.connect(100);
+    world.run(2_000);
+    world.cut = true;
+    world.run(20_000);
+    world.cut = false;
+    // Relay is quicker.
+    world.slow("198.51.100.3", HOME[1], 300);
+    world.moves(0, elsewhere());
+    world.run(5_000);
+    assert!(world.direct(0) && world.direct(1));
+}
+
+#[test]
+fn relay_is_taken_sooner_after_a_move_than_at_first() {
+    let mut world = World::new(3).with_servers(&[RELAY]);
+    world.strict = true;
+    world.connect(100);
+    world.run(5_000);
+    let from = world.now;
+    world.moves(0, elsewhere());
+    world.run(3_000);
+    let silence = world.silence(0, from);
+    assert!(silence < 500, "{silence}");
+}
+
+#[test]
+fn way_open_in_one_direction_is_not_used() {
+    for end in 0..2 {
+        // From the start.
+        let mut world = World::new(14).with_servers(&[RELAY]);
+        world.slow(HOME[end], HOME[1 - end], Ms::MAX);
+        world.connect(100);
+        world.run(3_000);
+        world.both_talk();
+        assert!(!world.direct(0) && !world.direct(1));
+        for end in 0..2 {
+            assert!(!world.ways_since(end, 0).contains(&"direct way"));
+        }
+        // Later.
+        let mut world = World::called();
+        let from = world.now;
+        world.slow(HOME[end], HOME[1 - end], Ms::MAX);
+        world.run(10_000);
+        assert!(world.silence(1 - end, from) < 7_000);
+        world.both_talk();
+        assert!(!world.direct(0) && !world.direct(1));
+    }
+}
+
+#[test]
+fn sound_alone_does_not_keep_a_way() {
+    // They hear nothing of us and go on all the same.
+    let mut world = World::called();
+    let end = &mut world.ends[0];
+    end.agent.drain();
+    let from = at("198.51.100.2:20002");
+    let mut wrapped = 0;
+    for step in 0..120 {
+        let now = world.now + step * 50;
+        end.agent.net_sent(now, from, &[128, 111, 1]);
+        end.agent.tick(now);
+        let relayed = end.agent.drain().into_iter().filter(|out| match out {
+            Out::Engine(_) | Out::State(_) | Out::Note(_) => false,
+            Out::Net(_, packet) => Message::parse(packet).is_some_and(|one| one.kind == stun::SEND),
+        });
+        let asked = relayed.count();
+        if step == 0 {
+            assert_eq!(asked, 0);
+        }
+        wrapped += asked;
+    }
+    assert!(wrapped > 4, "no other way was looked for: {wrapped}");
+}
+
+#[test]
+fn way_lost_is_left_once() {
+    let mut world = World::called();
+    let from = world.now;
+    world.slow(HOME[0], HOME[1], Ms::MAX);
+    world.slow(HOME[1], HOME[0], Ms::MAX);
+    world.run(15_000);
+    world.both_talk();
+    assert_eq!(world.ways_since(0, from), ["way over a relay"]);
+}
+
+#[test]
+fn checks_alone_are_no_call() {
+    let mut world = World::new(15).with_servers(&[RELAY]);
+    world.mute = true;
+    world.connect(100);
+    world.run(5_000);
+    assert!(world.ends[0].agent.goes_directly());
+    assert_eq!((world.state(0), world.state(1)), (None, None));
+    world.mute = false;
+    world.run(200);
+    world.both_talk();
+}
+
+#[test]
+fn engine_need_not_say_hello_twice() {
+    let mut world = World::new(16).with_servers(&[RELAY]);
+    world.run(400);
+    let offer = world.describe(0);
+    world.ends[0].agent.ours(world.now, &offer).unwrap();
+    let (now, engine) = (world.now, world.ends[0].engine);
+    for flight in 0..3 {
+        world.ends[0]
+            .agent
+            .engine_sent(now, engine, &[22, 254, 253, flight]);
+    }
+    world.connect(100);
+    world.run(1_000);
+    assert_eq!(world.ends[1].flights, 3);
+}
+
+#[test]
+fn engine_checks_go_no_further() {
+    let mut world = World::called();
+    let (now, engine) = (world.now, world.ends[0].engine);
+    let check = Builder::new(stun::BINDING, [8; 12]).checked();
+    let agent = &mut world.ends[0].agent;
+    agent.drain();
+    agent.engine_sent(now, engine, &check);
+    let out = agent.drain();
+    assert!(matches!(out[..], [Out::Engine(_)]), "{out:?}");
+}
+
+#[test]
+fn relay_way_known_by_their_check_first_is_no_direct_one() {
+    let mut world = World::new(17).with_servers(&[RELAY]);
+    world.strict = true;
+    // No relay server here, and none needed.
+    world.ends[0].agent = Agent::new([17; 32]);
+    world.ends[0].networks = vec![network("198.51.100.1:4001", "")];
+    // Their own address is out of reach.
+    world.slow(HOME[1], HOME[0], Ms::MAX);
+    world.slow(HOME[0], HOME[1], Ms::MAX);
+    world.look();
+    world.connect(2_000);
+    world.run(3_000);
+    world.both_talk();
+    assert!(!world.direct(0) && !world.direct(1));
+}
+
+#[test]
+fn flood_of_checks_leaves_call_alone() {
+    let mut world = World::called();
+    let check = Builder::new(stun::BINDING, [5; 12])
+        .with(stun::USERNAME, b"offerer:answerer")
+        .signed(b"password-of-offerer")
+        .checked();
+    let now = world.now;
+    for port in 1..=1_000 {
+        let from = SocketAddr::new("198.51.100.66".parse().unwrap(), port);
+        world.ends[0].agent.net_sent(now, from, &check);
+    }
+    world.ends[0].agent.drain();
+    assert!(world.ends[0].agent.ways() < 50);
+    assert!(world.direct(0));
+    world.both_talk();
+}
+
+#[test]
+fn addresses_of_no_use_are_not_asked() {
+    let mut world = World::called();
+    let known = world.ends[0].agent.ways();
+    for odd in ["127.0.0.1 80", "0.0.0.0 80", "224.0.0.1 80", "192.0.2.9 0"] {
+        let line = format!("candidate:0 1 UDP 1 {odd} typ host");
+        world.ends[0].agent.candidate(world.now, &line);
+    }
+    assert_eq!(world.ends[0].agent.ways(), known);
+    for host in 0..250 {
+        let line = format!("candidate:0 1 UDP 1 192.0.2.{host} 80 typ host");
+        world.ends[0].agent.candidate(world.now, &line);
+    }
+    assert!((known + 1..50).contains(&world.ends[0].agent.ways()));
+}
+
+#[test]
+fn same_address_is_no_move_and_new_login_is_tried() {
+    let mut agent = Agent::new([1; 32]);
+    let own = [at("192.168.1.2:4001")];
+    assert!(agent.own(0, &own) && !agent.own(1, &own));
+    let login = |password: &str| {
+        vec![Server {
+            address: at(RELAY),
+            user: "u".to_owned(),
+            password: password.to_owned(),
+        }]
+    };
+    let asked = |agent: &mut Agent, now| {
+        agent.tick(now);
+        agent.drain().len()
+    };
+    agent.servers(0, login("old"));
+    assert_eq!((asked(&mut agent, 0), asked(&mut agent, 1)), (2, 0));
+    agent.servers(1, login("old"));
+    assert_eq!(asked(&mut agent, 1), 0);
+    agent.servers(2, login("new"));
+    assert_eq!(asked(&mut agent, 2), 2);
+}
+
+#[test]
+fn engine_is_met_on_loopback_if_it_can_be() {
+    let mut agent = Agent::new([1; 32]);
+    let sdp = |own: &str| format!("v=0\r\na=ice-ufrag:a\r\na=ice-pwd:b\r\nm=audio 9 X 1\r\n{own}");
+    let lan = "a=candidate:0 1 UDP 1 192.168.1.2 7000 typ host\r\n";
+    let inside = "a=candidate:1 1 UDP 1 127.0.0.1 7001 typ host\r\n";
+    agent.ours(0, &sdp(&format!("{lan}{inside}"))).unwrap();
+    assert_eq!(agent.engine(), Some(at("127.0.0.1:7001")));
+    agent.ours(0, &sdp(lan)).unwrap();
+    assert_eq!(agent.engine(), Some(at("192.168.1.2:7000")));
 }
 
 #[test]
@@ -702,13 +1007,21 @@ fn strangers_reach_neither_engine_nor_call() {
         .with(stun::USERNAME, b"offerer:answerer")
         .signed(b"guess")
         .checked();
+    let misled = Builder::new(stun::BINDING, [5; 12])
+        .with(stun::USERNAME, b"offerers:answerer")
+        .signed(b"password-of-offerer")
+        .checked();
     let agent = &mut world.ends[0].agent;
     agent.drain();
     agent.net_sent(now, stranger, &[128, 1, 2]);
     agent.net_sent(now, stranger, &[22, 1, 2]);
     agent.net_sent(now, stranger, &forged);
+    agent.net_sent(now, stranger, &misled);
     agent.net_sent(now, stranger, &[128, 1, 2]);
     agent.engine_sent(now, at("127.0.0.1:1"), &[128, 1, 2]);
+    // Listed is not enough, they have to sign.
+    agent.candidate(now, "candidate:0 1 UDP 1 198.51.100.66 6666 typ host");
+    agent.net_sent(now, stranger, &[128, 1, 2]);
     assert_eq!(agent.drain(), []);
     assert_eq!(world.ends[0].heard.len(), heard);
 }
@@ -721,16 +1034,26 @@ fn answer_from_elsewhere_proves_nothing() {
     let agent = &mut world.ends[0].agent;
     agent.tick(now);
     let asked = agent.drain().into_iter().find_map(|out| match out {
-        Out::Net(to, packet) if to != at(RELAY) => Some(packet),
+        Out::Net(to, packet) if to != at(RELAY) => Some((to, packet)),
         _ => None,
     });
-    let asked = asked.unwrap();
+    let (to, asked) = asked.unwrap();
     let asked = Message::parse(&asked).unwrap();
-    let answer = Builder::new(stun::BINDING_OK, asked.id)
-        .signed(b"password-of-answerer")
-        .checked();
-    agent.net_sent(now + 10, at("198.51.100.66:6666"), &answer);
-    assert!(!agent.drain().iter().any(|out| matches!(out, Out::Note(_))));
+    let answer = |password: &[u8]| {
+        Builder::new(stun::BINDING_OK, asked.id)
+            .signed(password)
+            .checked()
+    };
+    let chosen = |agent: &mut Agent| agent.drain().iter().any(|out| matches!(out, Out::Note(_)));
+    agent.net_sent(
+        now + 10,
+        at("198.51.100.66:6666"),
+        &answer(b"password-of-answerer"),
+    );
+    agent.net_sent(now + 10, to, &answer(b"guess"));
+    assert!(!chosen(agent));
+    agent.net_sent(now + 10, to, &answer(b"password-of-answerer"));
+    assert!(chosen(agent));
 }
 
 #[test]

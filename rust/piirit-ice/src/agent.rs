@@ -136,8 +136,6 @@ pub(crate) struct Agent {
     checks: Vec<Check>,
     path: Option<u32>,
     path_since: Ms,
-    /// Way they chose, calls they placed.
-    named: Option<u32>,
     wish: Option<Wish>,
     held: Vec<Vec<u8>>,
     /// Search began.
@@ -173,7 +171,6 @@ impl Agent {
             checks: Vec::new(),
             path: None,
             path_since: 0,
-            named: None,
             wish: None,
             held: Vec::new(),
             since: None,
@@ -244,7 +241,6 @@ impl Agent {
         }
         self.checks.clear();
         self.wish = None;
-        self.named = None;
         if self.since.is_some() {
             self.since = Some(now);
             self.hold = HOLD_MOVED;
@@ -256,6 +252,11 @@ impl Agent {
     pub(crate) fn goes_directly(&self) -> bool {
         let path = self.path.and_then(|path| self.by_id(path));
         path.is_some_and(Way::direct)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn ways(&self) -> usize {
+        self.ways.len()
     }
 
     /// No own address known yet.
@@ -590,7 +591,6 @@ impl Agent {
             return;
         }
         if self.offering == Some(false) && message.get(stun::USE_CANDIDATE).is_some() {
-            self.named = Some(id);
             self.want(now, id);
         } else if unproven {
             self.check_soon(now, id);
@@ -731,15 +731,10 @@ impl Agent {
                 .iter()
                 .filter(|way| Some(way.id) != self.path && way.fresh(now) && way.alive(now))
         };
-        let named = self
-            .named
-            .filter(|named| open().any(|way| way.id == *named));
         let direct = open().find(|way| way.direct()).map(|way| way.id);
         let quickest = open().min_by_key(|way| way.trip).map(|way| way.id);
         let held_back = now.saturating_sub(since) < self.hold;
-        if let Some(named) = named {
-            self.choose(now, named, "their way");
-        } else if let Some(direct) = direct {
+        if let Some(direct) = direct {
             self.choose(now, direct, "direct way");
         } else if let Some(quickest) = quickest.filter(|_| !held_back) {
             self.choose(now, quickest, "way over a relay");
@@ -747,13 +742,6 @@ impl Agent {
     }
 
     fn choose(&mut self, now: Ms, id: u32, note: &'static str) {
-        // Way left because it went quiet: its old proof must not bring it back.
-        if !self.path_well(now) {
-            let left = self.path;
-            if let Some(way) = self.ways.iter_mut().find(|way| Some(way.id) == left) {
-                way.proven = None;
-            }
-        }
         self.path = Some(id);
         self.path_since = now;
         self.out.push(Out::Note(note));

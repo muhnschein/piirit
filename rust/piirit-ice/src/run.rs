@@ -373,7 +373,10 @@ fn servers(json: &str) -> Vec<Server> {
 mod tests {
     #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
+    use md5::Digest as _;
+
     use super::*;
+    use crate::stun::{self, Builder, Message};
 
     #[test]
     fn core_servers_are_read() {
@@ -392,5 +395,160 @@ mod tests {
             ("u", "c")
         );
         assert!(servers("no").is_empty() && servers("{}").is_empty());
+    }
+
+    /// Engine's socket, and its checks over it.
+    struct Engine {
+        socket: UdpSocket,
+        login: (&'static str, &'static str),
+    }
+
+    impl Engine {
+        async fn new(login: (&'static str, &'static str)) -> Self {
+            let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+            Self { socket, login }
+        }
+
+        fn describe(&self) -> String {
+            format!(
+                "v=0\r\na=ice-ufrag:{}\r\na=ice-pwd:{}\r\nm=audio 9 X 1\r\n\
+                 a=candidate:0 1 UDP 1 127.0.0.1 {} typ host\r\n",
+                self.login.0,
+                self.login.1,
+                self.socket.local_addr().unwrap().port()
+            )
+        }
+
+        /// Checks, then says `word` till it hears `other`.
+        async fn talk(&self, theirs: &str, them: (&str, &str), word: &[u8], other: &[u8]) {
+            let app = theirs
+                .lines()
+                .find_map(|line| line.split_once(" 127.0.0.1 "))
+                .and_then(|(_, rest)| rest.split(' ').next()?.parse::<u16>().ok())
+                .unwrap();
+            self.socket
+                .connect((Ipv4Addr::LOCALHOST, app))
+                .await
+                .unwrap();
+            let check = Builder::new(stun::BINDING, [7; 12])
+                .with(
+                    stun::USERNAME,
+                    format!("{}:{}", them.0, self.login.0).as_bytes(),
+                )
+                .with(stun::USE_CANDIDATE, &[])
+                .signed(them.1.as_bytes())
+                .checked();
+            let mut buffer = [0; PACKET];
+            let mut ticks = interval(Duration::from_millis(20));
+            loop {
+                tokio::select! {
+                    _ = ticks.tick() => {
+                        self.socket.send(&check).await.unwrap();
+                        self.socket.send(word).await.unwrap();
+                    }
+                    size = self.socket.recv(&mut buffer) => {
+                        if buffer[..size.unwrap()] == *other {
+                            self.socket.send(word).await.unwrap();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    type Heard = mpsc::UnboundedReceiver<Event>;
+
+    async fn open(servers: &str) -> (Link, Heard) {
+        let (tell, heard) = mpsc::unbounded_channel();
+        let link = Link::open(servers, move |event| drop(tell.send(event)))
+            .await
+            .unwrap();
+        (link, heard)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_engines_talk_through_real_sockets() {
+        let (ours, theirs) = (("aaaa", "password-of-ours"), ("bbbb", "password-of-theirs"));
+        let (here, there) = (Engine::new(ours).await, Engine::new(theirs).await);
+        let ((near, mut states), (far, _)) = (open("[]").await, open("[]").await);
+
+        let offer = near.ours(here.describe()).await.unwrap();
+        let engine_at = here.socket.local_addr().unwrap().port().to_string();
+        assert!(
+            !offer.contains(&engine_at) && offer.contains(" typ host"),
+            "{offer}"
+        );
+        let outbound = far.theirs(offer).await.unwrap();
+        let answer = far.ours(there.describe()).await.unwrap();
+        let inbound = near.theirs(answer).await.unwrap();
+
+        let talk = async {
+            tokio::join!(
+                here.talk(&inbound, theirs, b"\x80 from here", b"\x80 from there"),
+                there.talk(&outbound, ours, b"\x80 from there", b"\x80 from here"),
+            )
+        };
+        tokio::time::timeout(Duration::from_secs(20), talk)
+            .await
+            .expect("no way found");
+        loop {
+            let event = states.recv().await.unwrap();
+            if event == Event::State(State::Connected) {
+                break;
+            }
+        }
+        // Ended: nothing more to tell, nobody left to ask.
+        drop(near);
+        while states.recv().await.is_some() {}
+    }
+
+    #[tokio::test]
+    async fn description_waits_for_the_relay_and_no_longer_than_it_takes() {
+        let relay = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let port = relay.local_addr().unwrap().port();
+        let silent = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let other = silent.local_addr().unwrap().port();
+        let servers = format!(
+            r#"[{{"urls":["turn:127.0.0.1:{port}","turn:127.0.0.1:{other}"],"username":"u","credential":"c"}}]"#
+        );
+        let engine = Engine::new(("aaaa", "password-of-ours")).await;
+        let (link, _heard) = open(&servers).await;
+        let asked = link.ours(engine.describe());
+        tokio::pin!(asked);
+        let mut buffer = [0; PACKET];
+        let ask = loop {
+            let (size, from) = relay.recv_from(&mut buffer).await.unwrap();
+            let message = Message::parse(&buffer[..size]).unwrap();
+            if message.kind == stun::ALLOCATE {
+                break (message.id, from);
+            }
+        };
+        assert!(
+            tokio::time::timeout(Duration::from_millis(150), &mut asked)
+                .await
+                .is_err(),
+            "description left without the relay's address"
+        );
+        let (id, from) = ask;
+        let grant = Builder::new(stun::ALLOCATE | 0x100, id)
+            .with_address(stun::RELAYED, "203.0.113.9:5000".parse().unwrap())
+            .with_address(stun::MAPPED, from)
+            .signed(&md5::Md5::digest("u::c"))
+            .done();
+        relay.send_to(&grant, from).await.unwrap();
+        let told = tokio::time::timeout(Duration::from_secs(5), asked).await;
+        assert!(told
+            .unwrap()
+            .unwrap()
+            .contains("203.0.113.9 5000 typ relay"));
+    }
+
+    #[tokio::test]
+    async fn nothing_but_an_engine_within_reach_will_do() {
+        let (link, _heard) = open("[]").await;
+        let sdp = "v=0\r\na=ice-ufrag:a\r\na=ice-pwd:b\r\nm=audio 9 X 1\r\n";
+        assert_eq!(link.ours(sdp.to_owned()).await, None);
+        assert_eq!(link.theirs("no".to_owned()).await, None);
     }
 }
