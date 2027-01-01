@@ -34,8 +34,13 @@ MenuItem {
     readonly property real sheet: Theme.iconSizeMedium
     readonly property real glyph: bar.sheet * 44 / 64
 
+    /// Layout from pick or close on: what was picked changes message, menu still folds.
+    property var frozen: null
     /// Every glyph of every view: `{ name, icon, label, emoji, x, width, views }`.
     readonly property var layout: {
+        if (bar.frozen !== null) {
+            return bar.frozen
+        }
         var lead = bar.reactions.length > 0 ? 1 : 0
         var fitting = Math.max(5, Math.round(bar.width / Theme.itemSizeSmall))
         var front = bar.actions
@@ -118,10 +123,13 @@ MenuItem {
     readonly property bool open: bar.menu && bar.menu.active || false
     onOpenChanged: {
         if (bar.open) {
+            bar.frozen = null
             bar.shown = ""
             bar.enteredX = -1
             bar.grown = false
             bar.stretched = false
+        } else {
+            bar.frozen = bar.layout
         }
     }
 
@@ -265,6 +273,7 @@ MenuItem {
         // Read by menu right after this.
         bar.menu.closeOnActivation = !stays
         if (!stays) {
+            bar.frozen = bar.layout
             if (cell.name === "reactionOption") {
                 bar.reacted(cell.emoji)
             } else if (cell.name === "reactionMore") {
