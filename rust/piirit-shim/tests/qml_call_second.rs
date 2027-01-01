@@ -43,6 +43,7 @@ const PAGE_QML: &str = r"
             property int second_id: 0
             property string second_name: ''
             property bool second_video: false
+            property bool second_camera: true
             signal ended(string reason)
             signal video_changed()
             function place(account, chat, video) {
@@ -52,7 +53,8 @@ const PAGE_QML: &str = r"
             }
             function reset() {}
             function decline_second() { probe.log += 'decline;'; second_id = 0 }
-            function answer_second(camera) { probe.log += 'answer ' + camera + ';'; second_id = 0 }
+            function answer_second() { probe.log += 'answer;'; second_id = 0 }
+            function set_second_camera(on) { second_camera = on }
             function hang_up() { probe.log += 'hang up;' }
         }
         Loader { id: holder; width: 540; height: 960 }
@@ -155,7 +157,7 @@ fn the_band_says_who_calls_and_opens_their_screen() {
 }
 
 #[test]
-fn a_video_caller_is_answered_with_the_camera_as_switched() {
+fn a_video_callers_screen_has_the_camera_switch() {
     on_page("call-second-camera", |qml, _| {
         call!(qml, "second", 9, "Jonas", false);
         call!(qml, "tap", "callBand");
@@ -164,30 +166,19 @@ fn a_video_caller_is_answered_with_the_camera_as_switched() {
         call!(qml, "second", 10, "Mia", true);
         call!(qml, "tap", "callBand");
         assert_eq!(call!(qml, "shows", "secondCamera"), "true");
-        assert_eq!(call!(qml, "lit", "secondCamera"), "true", "starts off");
+        for lit in ["true", "false", "true"] {
+            assert_eq!(call!(qml, "lit", "secondCamera"), lit);
+            call!(qml, "tap", "secondCamera");
+        }
+        // For next page.
         call!(qml, "tap", "secondCamera");
-        assert_eq!(call!(qml, "lit", "secondCamera"), "false");
-        // Back to own call and over again: as left.
-        call!(qml, "tap", "callBand");
-        call!(qml, "tap", "callBand");
-        assert_eq!(call!(qml, "lit", "secondCamera"), "false");
-
-        // Next caller: on again.
-        call!(qml, "second", 11, "Bo", true);
-        call!(qml, "tap", "callBand");
-        assert_eq!(call!(qml, "lit", "secondCamera"), "true");
-        call!(qml, "tap", "secondCamera");
-        assert_eq!(call!(qml, "tap", "answerSecond"), "answer false;");
     });
 }
 
 #[test]
 fn their_screen_declines_or_answers_and_goes_with_them() {
     on_page("call-second-screen", |qml, video| {
-        for (button, done) in [
-            ("declineSecond", "decline;"),
-            ("answerSecond", "answer true;"),
-        ] {
+        for (button, done) in [("declineSecond", "decline;"), ("answerSecond", "answer;")] {
             call!(qml, "load", common::page_url("CallPage.qml"), video);
             call!(qml, "second", 9, "Jonas", false);
             call!(qml, "tap", "callBand");
@@ -207,10 +198,10 @@ fn their_screen_declines_or_answers_and_goes_with_them() {
         call!(qml, "second", 11, "Bo", false);
         assert_eq!(call!(qml, "shows", "secondCaller"), "false");
         // Tap meant for their buttons, on "End call" by now.
-        assert_eq!(call!(qml, "logged"), "answer true;");
-        assert_eq!(call!(qml, "tap", "hangUpButton"), "answer true;");
+        assert_eq!(call!(qml, "logged"), "answer;");
+        assert_eq!(call!(qml, "tap", "hangUpButton"), "answer;");
         assert_eq!(call!(qml, "swapped"), "1000");
-        assert_eq!(call!(qml, "tap", "hangUpButton"), "answer true;hang up;");
+        assert_eq!(call!(qml, "tap", "hangUpButton"), "answer;hang up;");
         // Own call not answered yet: one question at a time.
         assert_eq!(call!(qml, "ring"), "none");
     });

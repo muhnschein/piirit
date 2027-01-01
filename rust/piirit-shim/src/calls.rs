@@ -214,6 +214,8 @@ pub struct Call {
     pub second_name: qt_property!(QString; NOTIFY second_changed),
     /// They call with video.
     pub second_video: qt_property!(bool; NOTIFY second_changed),
+    /// Their video call is taken with camera on.
+    pub second_camera: qt_property!(bool; NOTIFY second_changed),
     /// Emitted when they call, are known, or are gone.
     pub second_changed: qt_signal!(),
 
@@ -238,8 +240,10 @@ pub struct Call {
     pub hang_up: qt_method!(fn(&mut self)),
     /// Decline second caller; call goes on.
     pub decline_second: qt_method!(fn(&mut self)),
+    /// Camera on or off for second caller's video call.
+    pub set_second_camera: qt_method!(fn(&mut self, on: bool)),
     /// Answer second caller, this call over.
-    pub answer_second: qt_method!(fn(&mut self, camera: bool)),
+    pub answer_second: qt_method!(fn(&mut self)),
     /// Forget ended call.
     pub reset: qt_method!(fn(&mut self)),
     /// Mic off or on, call under way.
@@ -286,6 +290,8 @@ pub struct Call {
     waiting_video: Vec<Came>,
     /// Of `waiting`: one reader is told of. Another person's: this peer's settles itself.
     second: Option<Came>,
+    /// Waiting video call whose camera reader switched off.
+    second_dark: Option<Came>,
     /// Other half of two calls that crossed, or call its caller placed anew: not missed.
     crossed: Option<Came>,
     /// `crossed` that ended before ours was answered: missed after all, if ours comes to nothing.
@@ -569,7 +575,7 @@ impl Call {
                 return;
             };
             let mut this_mut = this.borrow_mut();
-            this_mut.take(came, call, true);
+            this_mut.take(came, call);
             this_mut.set_state("ringing");
             this_mut.watch_ringing();
             if ring {
@@ -581,13 +587,13 @@ impl Call {
         });
     }
 
-    /// New call, as core has it. `camera`: on, if it is a video call.
-    fn take(&mut self, came: Came, call: Summary, camera: bool) {
+    /// New call, as core has it. Camera on with video, unless switched off as it waited.
+    fn take(&mut self, came: Came, call: Summary) {
         self.begin(came.0, came.1, came.2, true);
         self.has_video = call.has_video;
         self.offer = call.sdp_offer;
         self.call_changed();
-        self.camera = camera && call.has_video;
+        self.camera = call.has_video && self.second_dark.take() != Some(came);
         self.video_changed();
     }
 
@@ -624,6 +630,7 @@ impl Call {
         let waiting = &self.waiting;
         self.waiting_video.retain(|came| waiting.contains(came));
         self.second_video = second.is_some_and(|came| self.waiting_video.contains(&came));
+        self.second_camera = self.second_dark != second;
         self.second_changed();
         self.tell(call_host::second_command(second.is_some()));
         if let Some(came) = second {
@@ -674,8 +681,15 @@ impl Call {
         self.look_at_second();
     }
 
+    /// Camera for the second caller's video call, also if it rings by itself later.
+    pub fn set_second_camera(&mut self, on: bool) {
+        self.second_dark = self.second.filter(|_| !on);
+        self.second_camera = on;
+        self.second_changed();
+    }
+
     /// Answer second caller. Core asked first: given up meanwhile, this call goes on.
-    pub fn answer_second(&mut self, camera: bool) {
+    pub fn answer_second(&mut self) {
         let (Some(came), Some((rpc, runtime))) = (self.second, connection()) else {
             return;
         };
@@ -692,7 +706,7 @@ impl Call {
             if call.state == "Alerting" {
                 this.close(None);
                 this.say_reason("hung-up");
-                this.take(came, call, camera);
+                this.take(came, call);
                 this.accept();
             } else {
                 this.look_at_second();

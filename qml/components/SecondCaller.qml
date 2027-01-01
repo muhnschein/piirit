@@ -5,10 +5,9 @@ import Sailfish.Silica 1.0
 Item {
     id: root
 
-    /// Their call's message: each one starts with camera on.
-    property int callId: 0
     property string name: ""
     property bool video: false
+    property bool camera: true
     property string time: ""
     property color tint
     property color dim
@@ -18,12 +17,9 @@ Item {
     property real head: 0
     property real foot: 0
 
-    property bool camera: true
-
-    onCallIdChanged: root.camera = true
-
     signal decline()
     signal answer()
+    signal switchCamera()
 
     Rectangle {
         objectName: "secondGround"
@@ -98,7 +94,7 @@ Item {
         icon.source: "image://theme/icon-m-video"
         automaticCheck: false
         checked: root.camera
-        onClicked: root.camera = !root.camera
+        onClicked: root.switchCamera()
     }
 
     // Decline left, answer right, as for any call.

@@ -36,7 +36,10 @@ const PROBE_QML: &str = r"
         // Core's events come later than reader's tap.
         function late() { deaf = true; return '' }
         function decline() { call.decline_second(); return second() }
-        function answer(camera) { call.answer_second(camera); return look() }
+        function answer() { call.answer_second(); return look() }
+        function film(on) { call.set_second_camera(on); return '' + call.second_camera }
+        function lit() { return '' + call.second_camera }
+        function end() { call.hang_up(); return look() }
         function pictures() { return 'video ' + call.has_video + ', camera ' + call.camera }
         function elsewhere() {
             call.handle_event(1, 'IncomingCallAccepted', JSON.stringify({
@@ -147,7 +150,9 @@ fn a_second_video_call_is_one_from_the_start() {
         // Behind chat 2's voice call: another one, then a video call.
         call!(qml, "calls", 3_u32, false);
         call!(qml, "calls", 4_u32, true);
+        call!(qml, "film", false);
         qml.record("voice", call!(qml, "decline"));
+        qml.record("lit", call!(qml, "lit"));
         qml.record("at-once", call!(qml, "decline"));
     });
     probe.until(1, 10, |qml, last| {
@@ -160,6 +165,11 @@ fn a_second_video_call_is_one_from_the_start() {
     });
     probe.run();
     assert_eq!(probe.value("voice"), "");
+    assert_eq!(
+        probe.value("lit"),
+        "true",
+        "camera off for the next one too"
+    );
     assert_eq!(probe.value("at-once"), " video");
     assert_eq!(probe.value("named"), "chat 4 video");
 }
@@ -169,7 +179,7 @@ fn a_second_caller_is_answered_without_ringing_first() {
     let mut probe = called("second-answer");
     probe.after(0, |qml| {
         qml.record("old", call!(qml, "url"));
-        call!(qml, "answer", true);
+        call!(qml, "answer");
     });
     probe.after(2, |qml| {
         qml.record("after", call!(qml, "look"));
@@ -186,36 +196,74 @@ fn a_second_caller_is_answered_without_ringing_first() {
     assert_eq!(ended(&probe), 1, "the first call is not ended");
 }
 
-/// Second caller with video, answered with switch at `camera`.
-fn answered_video(name: &str, camera: bool) {
+/// Video caller, camera switched as `taps`, then answered: taken with camera `on`.
+fn answered_video(name: &str, taps: &'static [bool], on: bool) {
+    let probe = video_second(name, taps, "answer", "starting");
+    assert_eq!(probe.value("pictures"), format!("video true, camera {on}"));
+    let dark = probe.value("url").contains("noOutgoingVideoInitially");
+    assert_eq!(dark, !on);
+}
+
+/// Same, but first call ends before: they ring.
+fn rings_video(name: &str, taps: &'static [bool], on: bool) {
+    let probe = video_second(name, taps, "end", "ringing");
+    assert_eq!(probe.value("pictures"), format!("video true, camera {on}"));
+}
+
+/// `done` once switched; `state` once they are taken.
+fn video_second(
+    name: &str,
+    taps: &'static [bool],
+    done: &'static str,
+    state: &'static str,
+) -> Probe {
     let mut probe = called_by(name, "video 2");
     probe.after(0, move |qml| {
-        call!(qml, "answer", camera);
+        for on in taps {
+            assert_eq!(call!(qml, "film", *on), on.to_string());
+        }
+        call!(qml, done);
     });
-    probe.until(1, 10, |qml, last| {
+    probe.until(1, 10, move |qml, last| {
         let look = call!(qml, "look");
-        if !look.starts_with("starting 2") && !last {
+        let up = state == "ringing" || call!(qml, "url").contains("#acceptCall=");
+        if !(look.starts_with(state) && up) && !last {
             return false;
         }
         qml.record("after", look);
         qml.record("pictures", call!(qml, "pictures"));
+        qml.record("url", call!(qml, "url"));
         true
     });
     probe.run();
     assert_eq!(probe.value("second"), "connecting 1|chat 2 video");
-    assert_eq!(probe.value("after"), "starting 2|none");
-    let pictures = format!("video true, camera {camera}");
-    assert_eq!(probe.value("pictures"), pictures);
+    assert_eq!(probe.value("after"), format!("{state} 2|none"));
+    probe
 }
 
 #[test]
 fn a_second_video_call_is_answered_with_the_camera() {
-    answered_video("second-camera", true);
+    answered_video("second-camera", &[], true);
 }
 
 #[test]
-fn a_second_video_call_is_answered_without_the_camera() {
-    answered_video("second-no-camera", false);
+fn a_second_video_call_is_answered_with_the_camera_switched_off() {
+    answered_video("second-dark", &[false], false);
+}
+
+#[test]
+fn a_second_video_call_is_answered_with_the_camera_on_again() {
+    answered_video("second-camera-again", &[false, true], true);
+}
+
+#[test]
+fn a_camera_switched_off_stays_off_when_the_first_call_ends_before() {
+    rings_video("second-rings-dark", &[false], false);
+}
+
+#[test]
+fn a_waiting_video_call_rings_with_the_camera() {
+    rings_video("second-rings", &[], true);
 }
 
 #[test]
@@ -230,7 +278,7 @@ fn one_who_gave_up_as_they_were_answered_costs_no_call() {
         !std::path::Path::new(&path).exists() || last
     });
     probe.after(1, |qml| {
-        call!(qml, "answer", true);
+        call!(qml, "answer");
     });
     probe.until(1, 10, |qml, last| {
         let look = call!(qml, "look");

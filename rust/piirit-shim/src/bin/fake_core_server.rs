@@ -924,8 +924,8 @@ impl State {
     /// (TEXT: quoted id), `edit`, `delete`, `react` (TEXT: contact, emoji; none takes it back).
     /// Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
     /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
-    /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
-    /// MSG` peer hangs up, `refuse MSG` declined on another device.
+    /// Calls: `call CHAT` rings if core lets it, `video CHAT` with video, `late CHAT` rang while
+    /// phone was offline, `giveup MSG` peer hangs up, `refuse MSG` declined on another device.
     /// `mark N`: event of account 0 carrying N, so test knows app got everything before it.
     fn script(&mut self, line: &str) {
         self.seed_chats();
