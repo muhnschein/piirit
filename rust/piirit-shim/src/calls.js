@@ -38,9 +38,9 @@
     }
 
     /*
-     * VP8 first per video line. Sailfish Gecko lists hardware H264 first; peer answers in
-     * offer order, and this engine draws H264 unreliably. Reorder only, sent offer only:
-     * every codec stays offered. rtx stream stays beside its codec.
+     * VP8 first per video line. Sailfish Gecko lists hardware H264 first; peer sends first
+     * one it reads here, and this engine draws H264 unreliably. Reorder only, sent copy only:
+     * every codec stays. rtx stream stays beside its codec.
      */
     function preferVp8(sdp) {
         var lines = sdp.split("\r\n");
@@ -127,6 +127,53 @@
         }
     }
 
+    /*
+     * Gecko <113 (Sailfish OS 5.0) lacks connectionState, page's only sign of a live call:
+     * their picture stayed hidden, ringback never ended. Derived from ICE state.
+     */
+    function speakConnectionState(connection) {
+        if ("connectionState" in connection) {
+            return;
+        }
+        Object.defineProperty(connection, "connectionState", {
+            configurable: true,
+            get: function () {
+                var ice = connection.iceConnectionState;
+                return ice === "completed" ? "connected"
+                    : ice === "checking" ? "connecting" : ice;
+            }
+        });
+        connection.addEventListener("iceconnectionstatechange", function () {
+            connection.dispatchEvent(new window.Event("connectionstatechange"));
+        });
+    }
+
+    /*
+     * Page rings back as soon as offer is out of its hands. Its tone stands still until call
+     * has left the phone (host: "sent").
+     */
+    var unsent = false;
+    var tones = [];
+    var NativeAudio = window.AudioContext;
+    if (NativeAudio) {
+        window.AudioContext = function (options) {
+            var tone = new NativeAudio(options);
+            if (unsent) {
+                tones.push(tone);
+                tone.suspend();
+            }
+            return tone;
+        };
+    }
+    function ringBack() {
+        unsent = false;
+        tones.splice(0).forEach(function (tone) {
+            if (tone.state !== "closed") {
+                tone.resume();
+            }
+        });
+    }
+
     if (Native) {
         var Watched = function (configuration) {
             var settings = configuration;
@@ -141,6 +188,7 @@
             if (fixedServers) {
                 connection.setConfiguration = function () {};
             }
+            speakConnectionState(connection);
             piiritVideo.watch(connection);
             connection.addEventListener("iceconnectionstatechange", function () {
                 if (!piiritVideo.doubts(connection)) {
@@ -216,6 +264,8 @@
                     if (commands[i] === "mute" || commands[i] === "unmute") {
                         wantMuted = commands[i] === "mute";
                         switched = true;
+                    } else if (commands[i] === "sent") {
+                        ringBack();
                     } else if (!piiritVideo.take(commands[i])) {
                         waiting.push(commands[i]);
                     }
@@ -237,14 +287,21 @@
         xhr.send();
     }
 
+    /* Session line: two calls that cross are settled as `ours_stays` (calls.rs). */
+    var MARK = "a=x-piirit-crossing:1";
+    function marked(sdp) {
+        return sdp.replace(/\r\nm=/, "\r\n" + MARK + "\r\nm=");
+    }
+
     window.calls = {
         /* Gathered offer; core places call. */
         startCall: function (offer) {
-            post("/start", piiritWeak.ask(preferVp8(offer), piiritWeak.THEIRS));
+            unsent = true;
+            post("/start", marked(piiritWeak.ask(preferVp8(offer), piiritWeak.THEIRS)));
         },
         /* Page's answer to call it was opened on. */
         acceptCall: function (answer) {
-            post("/accept", piiritWeak.ask(answer, piiritWeak.THEIRS));
+            post("/accept", piiritWeak.ask(preferVp8(answer), piiritWeak.THEIRS));
         },
         /* Red button, any state; app removes page. */
         endCall: function () {

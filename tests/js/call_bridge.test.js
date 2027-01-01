@@ -319,6 +319,10 @@ function makeWorld(search, options) {
             this.signalingState = "have-local-offer";
             /* Descriptions set, "ours:type" or "theirs:type sound asked for". */
             this.said = [];
+            // Gecko from 113 on.
+            if (!opts.noConnectionState) {
+                this.connectionState = "new";
+            }
             connections.push(this);
         }
         /* As engine: only what fits state. `world.refuses`: step that fails. */
@@ -365,6 +369,9 @@ function makeWorld(search, options) {
         }
         fire(name, event) {
             (this.listeners[name] || []).forEach((fn) => fn(event || {}));
+        }
+        dispatchEvent(event) {
+            this.fire(event.type, event);
         }
         addTrack(track) {
             const transceiver = {
@@ -440,6 +447,7 @@ function makeWorld(search, options) {
                 world.contexts.push(new WeakRef(this));
             }
         },
+        Event: class { constructor(type) { this.type = type; } },
         Promise,
         JSON,
         console: {
@@ -1101,6 +1109,74 @@ test("without a canvas to stand in, a voice call goes ahead without video", asyn
     assert.equal(audio.getVideoTracks().length, 0);
 });
 
+/* Session line of an offer whose sender settles crossing calls (calls.rs `ours_stays`). */
+const MARK = "a=x-piirit-crossing:1";
+
+test("a call answered here takes VP8 first too, and is not marked", async () => {
+    const world = makeWorld(VIDEO);
+    await page(world);
+    world.window.calls.acceptCall("v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 126 120\r\n"
+        + "a=rtpmap:126 H264/90000\r\na=rtpmap:120 VP8/90000\r\n");
+    assert.deepEqual(posts(world, "/accept"), ["v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 120 126\r\n"
+        + "a=rtpmap:126 H264/90000\r\na=rtpmap:120 VP8/90000\r\n"]);
+});
+
+test("an engine without connectionState tells the page by the ICE state", async () => {
+    const world = makeWorld(VOICE, { noConnectionState: true });
+    const { connection } = await page(world);
+    const heard = [];
+    connection.addEventListener("connectionstatechange", () => heard.push(connection.connectionState));
+    for (const state of ["checking", "connected", "completed", "disconnected", "failed"]) {
+        connection.iceConnectionState = state;
+        connection.fire("iceconnectionstatechange");
+    }
+    assert.deepEqual(heard, ["connecting", "connected", "connected", "disconnected", "failed"]);
+});
+
+test("an engine with connectionState is left to it", async () => {
+    const world = makeWorld(VOICE);
+    const { connection } = await page(world);
+    const heard = [];
+    connection.addEventListener("connectionstatechange", () => heard.push(1));
+    connection.iceConnectionState = "connected";
+    connection.fire("iceconnectionstatechange");
+    assert.equal(connection.connectionState, "new");
+    assert.deepEqual(heard, []);
+});
+
+test("the ringback tone stands still until the call has left the phone", async () => {
+    const said = [];
+    class Tone {
+        constructor(options) {
+            this.options = options;
+            this.state = "running";
+        }
+        suspend() { said.push("still"); }
+        resume() { said.push("on"); }
+    }
+    const world = makeWorld(VOICE, { audioContext: Tone });
+    await page(world);
+    said.length = 0;
+    const before = new world.window.AudioContext();
+    assert.ok(before instanceof Tone);
+    assert.deepEqual(said, [], "a sound made before the call is out was held");
+
+    world.window.calls.startCall("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 109\r\n");
+    const tone = new world.window.AudioContext({ latencyHint: "playback" });
+    assert.deepEqual(tone.options, { latencyHint: "playback" });
+    const gone = new world.window.AudioContext();
+    gone.state = "closed";
+    assert.deepEqual(said, ["still", "still"]);
+    await command(world, "sent");
+    assert.deepEqual(said, ["still", "still", "on"]);
+    assert.equal(world.window.location.hash, "", "the page was given a command it does not know");
+
+    // Said again, or a later sound: nothing held, nothing started twice.
+    await command(world, "sent");
+    assert.ok(new world.window.AudioContext());
+    assert.deepEqual(said, ["still", "still", "on"]);
+});
+
 test("a call placed here offers VP8 first, its retransmissions beside it", async () => {
     const world = makeWorld(VIDEO);
     await page(world);
@@ -1140,13 +1216,14 @@ test("a call placed here offers VP8 first, its retransmissions beside it", async
     assert.equal(lines.find((line) => line.startsWith("m=audio")),
         "m=audio 9 UDP/TLS/RTP/SAVPF 109 9 0 8 101", "the voice's codecs moved");
     assert.deepEqual(lines.filter((line) => !/^(m=|a=(fmtp:109|(max)?ptime))/.test(line)),
-        offer.split("\r\n").filter((line) => !line.startsWith("m=")),
-        "more of the offer changed than the order of its picture's codecs, and the sound asked for");
+        offer.split("\r\n").filter((line) => !line.startsWith("m="))
+            .reduce((all, line) => all.concat(line, line === "v=0" ? MARK : []), []),
+        "more of the offer changed than the order of its picture's codecs, the sound asked for and the mark");
 
     // No VP8 in offer: goes as is.
     const noVp8 = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 126 97\r\na=rtpmap:126 H264/90000\r\n";
     world.window.calls.startCall(noVp8);
-    assert.equal(posts(world, "/start")[1], noVp8);
+    assert.equal(posts(world, "/start")[1], noVp8.replace("v=0", "v=0\r\n" + MARK));
 });
 
 test("their voice is asked for small, whoever calls", async () => {
