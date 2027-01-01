@@ -63,6 +63,25 @@ Item {
     readonly property int turn: stage.stack && stage.stack.currentPage
                                 ? Viewfinder.pageTurn(stage.stack.currentPage.orientation) : 0
 
+    readonly property bool turning: !!stage.stack && !!stage.stack.currentPage
+                                    && stage.stack.currentPage.orientationTransitionRunning === true
+    onTurningChanged: {
+        if (!stage.turning) {
+            turnedLate.restart()
+        }
+    }
+    // Engine's picture is sideways, then black, this long after page (E4504). Also where page
+    // comes up turned already.
+    readonly property int pictureTurn: stage.inPage ? 0 : stage.turn
+    onPictureTurnChanged: turnedLate.restart()
+    Timer {
+        id: turnedLate
+        objectName: "turnedLate"
+        interval: 500
+    }
+    property real pictureShare: stage.turning || turnedLate.running ? 0 : 1
+    Behavior on pictureShare { NumberAnimation { duration: Math.min(150, stage.lineTime) } }
+
     property real now: Date.now()
     readonly property string status: !stage.call ? ""
                                      : Calls.underWay(stage.call.state, stage.call.connected_at,
@@ -120,6 +139,10 @@ Item {
         width: stage.turn % 180 === 0 ? parent.width : parent.height
         height: stage.turn % 180 === 0 ? parent.height : parent.width
         rotation: stage.turn
+        // Gone with turning page (Silica: 150 ms), back just after it.
+        opacity: stage.turning ? 0 : 1
+        enabled: !stage.turning
+        Behavior on opacity { NumberAnimation { duration: Math.min(150, stage.lineTime) } }
 
         CallLine {
             id: line
@@ -153,8 +176,8 @@ Item {
 
             width: Math.round(Math.min(stage.width, stage.height, Screen.width) * 0.3)
             height: Math.round(width * 4 / 3)
-            opacity: stage.small ? 1 : 0
-            enabled: stage.small
+            opacity: stage.small && !turnedLate.running ? stage.pictureShare : 0
+            enabled: frame.opacity > 0
             clip: true
 
             function settle() {
@@ -226,11 +249,10 @@ Item {
                         })
                         // Engine draws by it, whatever item around it is turned.
                         view.item.orientation = Qt.binding(function () {
-                            return stage.inPage ? Qt.PortraitOrientation
-                                 : stage.turn === 90 ? Qt.LandscapeOrientation
-                                 : stage.turn === 180 ? Qt.InvertedPortraitOrientation
-                                 : stage.turn === 270 ? Qt.InvertedLandscapeOrientation
-                                                      : Qt.PortraitOrientation
+                            return stage.pictureTurn === 90 ? Qt.LandscapeOrientation
+                                 : stage.pictureTurn === 180 ? Qt.InvertedPortraitOrientation
+                                 : stage.pictureTurn === 270 ? Qt.InvertedLandscapeOrientation
+                                                             : Qt.PortraitOrientation
                         })
                         view.item.url = Qt.binding(function () {
                             return stage.call ? stage.call.url : ""

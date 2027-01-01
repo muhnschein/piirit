@@ -66,7 +66,10 @@ const PROBE_QML: &str = r"
         QtObject {
             id: stack
             property bool busy: false
-            property QtObject currentPage: QtObject { property int orientation: Orientation.Portrait }
+            property QtObject currentPage: QtObject {
+                property int orientation: Orientation.Portrait
+                property bool orientationTransitionRunning: false
+            }
         }
         Item { id: pages; anchors.fill: parent }
         Loader { id: stage; anchors.fill: parent }
@@ -155,6 +158,19 @@ const PROBE_QML: &str = r"
             return '' + [Qt.PortraitOrientation, Qt.LandscapeOrientation,
                          Qt.InvertedPortraitOrientation, Qt.InvertedLandscapeOrientation]
                         .indexOf(view.orientation)
+        }
+        // Page fades out, turns, comes back.
+        function turning(on) {
+            stack.currentPage.orientationTransitionRunning = on
+            var all = item('callPicture').parent
+            return all.opacity + ' ' + all.enabled + ' ' + picture()
+        }
+        function turnedLate() {
+            var wait = item('turnedLate')
+            var said = [wait.interval, wait.repeat, wait.running, item('callPicture').enabled,
+                        stage.item.pictureShare].join(' ')
+            wait.stop()
+            return said + ' ' + picture() + ' ' + item('callPicture').enabled
         }
         // Pages on the move.
         function moving(on) { stack.busy = on; return line() + ' ' + margins() }
@@ -363,12 +379,6 @@ fn a_video_call_left_is_a_small_picture_of_the_same_web_view() {
             for name in ["pictureTime", "pictureSpinner", "pictureBars", "pictureTap"] {
                 ask(qml, name, "overMedia", &[name]);
             }
-            for (label, orientation) in [("right", 2), ("bottom", 4), ("left", 8), ("top", 1)] {
-                qml.record(label, call!(qml, "engineTurn", orientation));
-            }
-            qml.record("sideways", call!(qml, "engineTurn", 2));
-            ask(qml, "", "back", &[]);
-            qml.record("sideways-page", call!(qml, "engineTurn", 2));
         },
     );
     check(
@@ -406,6 +416,40 @@ fn a_video_call_left_is_a_small_picture_of_the_same_web_view() {
             ("pictureSpinner", "true"),
             ("pictureBars", "true"),
             ("pictureTap", "true"),
+        ],
+    );
+}
+
+#[test]
+fn the_small_picture_waits_for_the_engine_when_pages_turn() {
+    let probe = run(
+        "call-turn",
+        |qml| {
+            ask(qml, "", "set", &["call", "remote_video", "true"]);
+            ask(qml, "", "leave", &[]);
+            ask(qml, "", "gone", &[]);
+            for (label, orientation) in [("right", 2), ("bottom", 4), ("left", 8), ("top", 1)] {
+                qml.record(label, call!(qml, "engineTurn", orientation));
+            }
+            ask(qml, "", "turnedLate", &[]);
+            qml.record("turning", call!(qml, "turning", true));
+            qml.record("turned", call!(qml, "turning", false));
+            ask(qml, "turned-late", "turnedLate", &[]);
+            qml.record("sideways", call!(qml, "engineTurn", 2));
+            // Page came up turned: no transition.
+            ask(qml, "sideways-late", "turnedLate", &[]);
+            ask(qml, "", "back", &[]);
+            qml.record("sideways-page", call!(qml, "engineTurn", 2));
+        },
+        |_| (),
+    );
+    check(
+        &probe,
+        &[
+            ("turning", "0 false none"),
+            ("turned", "1 true none"),
+            ("turned-late", "500 false true false 0 04:12 true"),
+            ("sideways-late", "500 false true false 0 04:12 true"),
             ("right", "1"),
             ("bottom", "2"),
             ("left", "3"),
