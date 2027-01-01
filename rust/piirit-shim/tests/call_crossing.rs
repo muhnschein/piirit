@@ -571,11 +571,16 @@ fn each_call_that_waits_gets_its_turn() {
         page(qml, "/state", "connected");
         script("video 2");
     });
-    probe.after(1, |qml| {
+    probe.until(1, 10, |qml, last| {
+        let dark = call!(qml, "film", false);
+        if dark == "0" && !last {
+            return false;
+        }
         qml.record("up", call!(qml, "state"));
-        qml.record("dark", call!(qml, "film", false));
+        qml.record("dark", dark);
         page(qml, "/state", "disconnected");
         script("video 1");
+        true
     });
     until_state(&mut probe, "first", |state| state.starts_with("ringing|"));
     probe.after(0, |qml| {
