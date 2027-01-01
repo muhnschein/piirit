@@ -139,6 +139,15 @@ Item {
         onError: view.failed(message)
     }
 
+    // Contact card's chat, opened over page: Back returns to list.
+    InviteFollower {
+        id: cards
+        accountId: view.accountId
+        stack: pageStack
+        ready: view.host !== null && view.host.status === PageStatus.Active
+        onFailed: view.failed(message)
+    }
+
     /// Ask delete kind in conversation's dialog; wait starts on accept. Gate read
     /// now: row may be gone by answer.
     function askDelete(messageId, canDeleteForEveryone) {
@@ -715,6 +724,8 @@ Item {
                 onClicked: {
                     if (row.isApp) {
                         view.openApp(model.message_id)
+                    } else if (model.view_type === "Vcard") {
+                        cards.askCard(model.file_path, model.vcard_name)
                     } else if (row.isFile) {
                         view.open(row.fileUrl, model.file_name, model.view_type,
                                   model.message_id)

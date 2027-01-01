@@ -1401,6 +1401,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>A kiszolgáló nem érhető el. Kérjük, ellenőrizze az internetkapcsolatát.</translation>
     </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Ennek a névjegynek nem írhat, mert a névjegykártya nem tartalmaz érvényes kulcsot.</translation>
+    </message>
 </context>
 <context>
     <name>ExistingProfilePage</name>

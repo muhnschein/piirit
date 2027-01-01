@@ -3,9 +3,9 @@ import Sailfish.Silica 1.0
 import Piirit 1.0
 
 /*
- * Invite link tapped in a message. Core reads it, reader is asked with its name, whatever the
- * link's label: joining tells inviter who reader is. Chat opens over owner: Back returns to
- * message.
+ * Invite link or contact card tapped in a message. Core reads link, reader is asked with its name,
+ * whatever the link's label: joining tells inviter who reader is. Chat opens over owner: Back
+ * returns to message.
  */
 QtObject {
     id: root
@@ -29,6 +29,19 @@ QtObject {
         // Now, not bound: setting it reads the contact list.
         root._contacts.account_id = root.accountId
         root._contacts.check_invite(link)
+    }
+
+    /// Card says its name already: asked at once. Pushed plainly: tap mid-transition drops, as on
+    /// any row, not held for later.
+    function askCard(path, name) {
+        root._contacts.account_id = root.accountId
+        root._name = name
+        root.stack.push(Qt.resolvedUrl("../pages/InviteDialog.qml"), {
+            contacts: root._contacts,
+            card: path,
+            kind: "contact",
+            name: name
+        })
     }
 
     /// Link core is reading, or "".

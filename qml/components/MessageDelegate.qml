@@ -31,6 +31,8 @@ Item {
     signal fullTextRequested()
     /// Invite link tapped; page asks, follows.
     signal inviteRequested(string link)
+    /// Contact card tapped; page asks, opens chat.
+    signal cardRequested()
     /// Fetch rest of header-only message.
     signal downloadRequested()
     /// Webxdc app tapped; page runs it.
@@ -63,6 +65,8 @@ Item {
         if (preview && preview.isApp) {
             // Apps run here; system opens nothing for .xdc.
             root.appRequested()
+        } else if (preview && preview.isCard) {
+            root.cardRequested()
         } else if (preview && preview.openable) {
             root.openRequested(preview.fileUrl, root.fileName, preview.openAs,
                                preview.pictureWidth)
