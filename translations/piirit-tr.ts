@@ -655,6 +655,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <source>The video could not be saved</source>
         <translation>Video kaydedilemedi</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Arama sırasında video kaydedilemez.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4056,6 +4061,11 @@ Daha önce şifrelenmemiş sohbetler kullandıysanız bunlar kaybolmadı ve okun
     <message>
         <source>Restart Piirit.</source>
         <translation>Piirit&apos;i yeniden başlatın.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Arama sırasında ses çalınamaz veya kaydedilemez.</translation>
     </message>
 </context>
 </TS>

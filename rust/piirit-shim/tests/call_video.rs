@@ -43,6 +43,7 @@ const PROBE_QML: &str = r"
         function camera(on) { call.set_camera(on); return video() }
         function flip() { call.flip_camera(); return video() }
         function away(on) { call.set_background(on); return video() }
+        function small(on) { call.set_small(on); return video() }
         function hangUp() { call.hang_up(); return call.state + ' ' + video() }
         function reset() { call.reset(); return call.state }
         function answer() { call.answer(); return call.state }
@@ -162,6 +163,11 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("on-away", call!("camera", true));
             record!("back", call!("away", false));
             record!("back-told", commands(&url));
+            // Said once each; camera not asked.
+            call!("small", true);
+            call!("small", true);
+            record!("small", call!("small", false));
+            record!("small-told", commands(&url));
             // Page report: picture, camera facing.
             record!(
                 "theirs",
@@ -236,6 +242,7 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             record!("ring-off", call!("camera", false));
             record!("ring-flip", call!("flip"));
             record!("ring-away", call!("away", true));
+            call!("small", true);
             record!("answer", call!("answer"));
         }),
         Box::new(move || {
@@ -440,9 +447,11 @@ fn the_camera_is_switched_turned_and_let_go_and_the_pictures_reported() {
             && answer_url.contains("#acceptCall="),
         "a video call answered without the camera opened it: {answer_url}. {context}"
     );
+    assert_eq!(value("small-told"), r#"["small","whole"]"#, "{context}");
+    assert_eq!(value("small"), value("back"), "{context}");
     assert_eq!(
         value("answer-told"),
-        r#"["facing-environment","hidden"]"#,
+        r#"["facing-environment","hidden","small"]"#,
         "what was decided before the page was up was not told it. {context}"
     );
     assert_eq!(

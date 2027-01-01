@@ -659,6 +659,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>The video could not be saved</source>
         <translation>Videoclipul nu a putut fi salvat</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Nu se pot înregistra videoclipuri în timpul unui apel.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4086,6 +4091,11 @@ Dacă ai folosit conversații necriptate în trecut, acestea nu s-au pierdut și
     <message>
         <source>Restart Piirit.</source>
         <translation>Repornește Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Sunetul nu poate fi redat sau înregistrat în timpul unui apel.</translation>
     </message>
 </context>
 </TS>

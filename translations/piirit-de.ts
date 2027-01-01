@@ -657,6 +657,11 @@ In anderen Gruppen mit blockierten Kontakten werden deren Nachrichten weiterhin 
         <source>The video could not be saved</source>
         <translation>Das Video konnte nicht gespeichert werden</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Während eines Anrufs können keine Videos aufgenommen werden.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4071,6 +4076,11 @@ Wenn du früher unverschlüsselte Chats verwendet hast, sind sie nicht verloren 
     <message>
         <source>Restart Piirit.</source>
         <translation>Starte Piirit neu.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Während eines Anrufs kann kein Ton abgespielt oder aufgenommen werden.</translation>
     </message>
 </context>
 </TS>

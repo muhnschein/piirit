@@ -33,6 +33,11 @@ Item {
     /// Camera runs only then.
     property bool active: false
 
+    /// Camera not in a call's hands (CallCenter.qml).
+    readonly property bool cameraFree: typeof appWindow === "undefined"
+                                       || appWindow.cameraFree !== false
+    readonly property bool running: root.active && root.cameraFree
+
     /// Host orientation (Silica `Orientation`); frame fixed to phone, turned back.
     property int pageOrientation: Viewfinder.portrait
 
@@ -247,8 +252,8 @@ Item {
     }
 
     // Camera only while on screen. Resolution asked here too (loaded camera).
-    onActiveChanged: {
-        if (root.active && !root.done) {
+    onRunningChanged: {
+        if (root.running && !root.done) {
             root.cameraFailed = false
             root.chooseViewfinder()
             if (letGo.running) {
@@ -298,7 +303,7 @@ Item {
         objectName: "grabber"
         interval: 300
         repeat: true
-        running: root.active && !scanner.busy && !root.done
+        running: root.running && !scanner.busy && !root.done
         onTriggered: {
             var path = scanner.frame_path()
             if (path.length === 0) {

@@ -37,3 +37,22 @@ function detail(state, duration, outgoing) {
 function failed(state) {
     return state === "Missed" || state === "Declined" || state === "Canceled"
 }
+
+/// Call page's words (its context: translated there), or connected time, short. Ended: says so.
+function underWay(state, connectedAt, now) {
+    switch (state) {
+    case "starting":
+    case "connecting": return qsTranslate("CallPage", "Connecting…")
+    case "calling": return qsTranslate("CallPage", "Ringing…")
+    case "reconnecting": return qsTranslate("CallPage", "Reconnecting…")
+    case "ended": return qsTranslate("CallPage", "Call ended")
+    case "connected": break
+    default: return ""
+    }
+    var seconds = Math.max(0, Math.floor(now / 1000 - connectedAt))
+    var parts = [Math.floor(seconds / 60) % 60, seconds % 60]
+    if (seconds >= 3600) {
+        parts.unshift(Math.floor(seconds / 3600))
+    }
+    return parts.map(function (part) { return (part < 10 ? "0" : "") + part }).join(":")
+}

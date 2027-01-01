@@ -175,13 +175,13 @@ Page {
     }
 
     /// Bring `target` (list if none) to front as outside tap does: raise window (lipstick only
-    /// calls app), pop pages above. Test pages: no window. During call or core-busy work (backup,
+    /// calls app), pop pages above. Test pages: no window. Call ringing or core-busy work (backup,
     /// profile move; `quickActionsPaused`): app comes forward onto it, returns false; popping
-    /// would drop call sound or leave core nothing to report to. `tapped`: notification's.
+    /// would leave call unanswered, or core nothing to report to. `tapped`: notification's.
     function comeForward(target, tapped) {
         if (typeof appWindow !== "undefined") {
             appWindow.activate()
-            if (appWindow.callBusy === true) {
+            if (appWindow.callRinging === true) {
                 appWindow.showCall()
                 return false
             }
@@ -281,7 +281,7 @@ Page {
         var own = accountId === 0 || accountId === page.accountId
         var opened = own ? page.openedChat(chatId) : null
         if (!page.comeForward(opened, true)) {
-            if (opened === null && appWindow.callBusy !== true) {
+            if (opened === null && appWindow.callRinging !== true) {
                 page.tapWaiting = { accountId: accountId, chatId: chatId, lookUp: lookUp === true }
             }
             return

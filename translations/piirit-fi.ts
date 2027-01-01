@@ -657,6 +657,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>The video could not be saved</source>
         <translation>Videota ei voitu tallentaa</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Puhelun aikana ei voi kuvata videoita.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4071,6 +4076,11 @@ Jos käytit aiemmin salaamattomia keskusteluja, ne eivät ole kadonneet ja ovat 
     <message>
         <source>Restart Piirit.</source>
         <translation>Käynnistä Piirit uudelleen.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Puhelun aikana ei voi toistaa eikä tallentaa ääntä.</translation>
     </message>
 </context>
 </TS>

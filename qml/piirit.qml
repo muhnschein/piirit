@@ -56,11 +56,11 @@ ApplicationWindow {
             !== null
     }
 
-    /// Page records or calls (`needsQuiet`): no sound of ours meanwhile.
+    /// Call, or page that records (`needsQuiet`): no sound of ours meanwhile.
     readonly property bool quiet: {
         // As above.
         var moved = [pageStack.depth, pageStack.currentPage]
-        return pageStack.find(function (page) { return page.needsQuiet === true }) !== null
+        return callCenter.busy || pageStack.find(function (page) { return page.needsQuiet === true }) !== null
     }
 
     /// Cover quick action: app opens, chat list does rest, like notification.
@@ -94,7 +94,7 @@ ApplicationWindow {
 
     /// Open share's chat, replacing picker: back goes to before share. Already open below: back to
     /// it, else its unsent words are there twice (#555, #601). Not from under a page that must
-    /// stay: call, backup.
+    /// stay: call to answer, backup.
     function openShared(picker, chatId, chatName, filePath, text) {
         function wanted(page) {
             return page.holdsChat === true && page.chatId === chatId
@@ -164,7 +164,24 @@ ApplicationWindow {
         id: soundPlayer
         blocked: appWindow.quiet
         objectName: "soundPlayer"
+        onRefused: appWindow.sayNoSound()
         facts: soundKeeper.item ? soundKeeper.item.facts : null
+    }
+
+    /// Play or record tapped during a call: says why nothing happens.
+    function sayNoSound() {
+        if (callCenter.busy) {
+            noSound.show()
+        }
+    }
+
+    Notice {
+        id: noSound
+        objectName: "noSound"
+        // Clear of message field.
+        verticalOffset: -Theme.itemSizeExtraLarge
+        //: A play or record button was tapped in a chat while a call is going on.
+        text: qsTr("Sound cannot be played or recorded during a call.")
     }
 
     // Loaded, as `transcription`.
@@ -192,6 +209,7 @@ ApplicationWindow {
         objectName: "callCenter"
         stack: pageStack
         chatList: appWindow.chatList
+        cameraTaken: !!pageStack.currentPage && pageStack.currentPage.takesCamera === true
         onRaise: appWindow.activate()
         // Missed-call notification: open its chat, looked up first (may be deleted).
         onChatRequested: {
@@ -199,6 +217,16 @@ ApplicationWindow {
                 appWindow.chatList.showChat(accountId, chatId, true)
             }
         }
+    }
+
+    /// What of the call is on every page. See components/CallStage.qml.
+    CallStage {
+        id: callStage
+        objectName: "callStage"
+        anchors.fill: parent
+        center: callCenter
+        stack: pageStack
+        below: [pageStack, appWindow.indicatorParentItem]
     }
 
     Connections {
@@ -230,8 +258,11 @@ ApplicationWindow {
         }
     }
 
-    /// Call under way: notifications, quick actions keep its page up.
     readonly property bool callBusy: callCenter.busy
+    /// Call waits for an answer: notifications, quick actions keep its page up.
+    readonly property bool callRinging: callCenter.busy && !callCenter.inCall
+    /// Call has no hold on phone's camera.
+    readonly property bool cameraFree: callCenter.cameraFree
 
     /// Call chat; camera on for video. False if already in call.
     function placeCall(accountId, chatId, video) {
@@ -391,7 +422,7 @@ ApplicationWindow {
         interval: 500
         repeat: true
         running: appWindow.updated && !appWindow.toldOfUpdate && appWindow.appActive
-                 && callCenter.page === null && !appWindow.quickActionsPaused
+                 && !callCenter.busy && callCenter.page === null && !appWindow.quickActionsPaused
         onTriggered: {
             if (pageStack.busy !== true) {
                 appWindow.toldOfUpdate = true

@@ -55,6 +55,7 @@ const PROBE_QML: &str = r"
         }
         function recording(on) { conversation.needsQuiet = on === 'true'; return 'ok' }
         QtObject { id: chats; objectName: 'chats' }
+        QtObject { id: camera; property bool takesCamera: true }
 
         // Where the window hands a tap: what the chat list was asked to do.
         Item {
@@ -86,6 +87,39 @@ const PROBE_QML: &str = r"
                 }
             }
             return 'no-call-center'
+        }
+        function part(name) {
+            var kids = loader.item.data
+            for (var i = 0; i < kids.length; i++) {
+                if (kids[i].objectName === name) { return kids[i] }
+            }
+            return null
+        }
+        // Parts of the call handed to each other.
+        function stageWired() {
+            var stage = part('callStage')
+            return '' + (stage.center === part('callCenter') && stage.stack === pageStack
+                         && stage.below[0] === pageStack
+                         && stage.below[1] === loader.item.indicatorParentItem)
+        }
+        function ring() {
+            part('callCenter').call.handle_event(1, 'IncomingCall', JSON.stringify({
+                kind: 'IncomingCall', msg_id: 90, chat_id: 1, place_call_info: 'v=0', has_video: false
+            }))
+            return callSays()
+        }
+        function cameraOn() {
+            part('callCenter').call.set_camera(true)
+            return '' + loader.item.cameraFree
+        }
+        function answer() { part('callCenter').call.answer(); return callSays() }
+        function hangUp() { part('callCenter').call.hang_up(); return callSays() }
+        function callSays() {
+            var window = loader.item
+            return (window.quiet ? 'quiet ' : '') + (window.callBusy ? 'busy ' : '')
+                    + (window.callRinging ? 'ringing ' : '')
+                    + (part('callCenter').cameraLent ? 'lent ' : '') + playing()
+                    + ' said ' + part('noSound').shown
         }
         function taps() {
             var kids = loader.item.data
@@ -146,7 +180,7 @@ const PROBE_QML: &str = r"
         // What is on the stack, top first, by name; `leaving` is popped
         // page still current, as Silica has it mid-pop.
         function stack(names, leaving) {
-            var byName = { backup: backup, conversation: conversation, chats: chats }
+            var byName = { camera: camera, backup: backup, conversation: conversation, chats: chats }
             var list = names.length > 0 ? names.split(',') : []
             var pages = list.map(function (name) { return byName[name] })
             pageStack.held.pages = pages
@@ -318,6 +352,20 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
             call!("stack", QString::from("chats"), QString::from("backup"))
         );
 
+        // Call: no sound of ours till it is over, wherever its page is.
+        record!("stage-wired", call!("stageWired"));
+        call!("stack", QString::from("chats"), QString::from(""));
+        record!("play-before-call", call!("play"));
+        record!("call-rings", call!("ring"));
+        record!("call-answered", call!("answer"));
+        call!("stack", QString::from("camera,chats"), QString::from(""));
+        record!("call-camera", call!("callSays"));
+        record!("call-camera-free", call!("cameraOn"));
+        call!("stack", QString::from("chats"), QString::from(""));
+        call!("play");
+        record!("call-play", call!("callSays"));
+        record!("call-over", call!("hangUp"));
+
         // List going takes actions with it.
         record!("unland", call!("land", QString::from("false")));
         record!("unlisted", call!("allowed"));
@@ -347,6 +395,18 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         "true",
         "the cover is not handed the window's call. {context}"
     );
+    for (label, said) in [
+        ("stage-wired", "true"),
+        ("play-before-call", "true"),
+        ("call-rings", "quiet busy ringing false said 0"),
+        ("call-answered", "quiet busy false said 0"),
+        ("call-camera", "quiet busy lent false said 0"),
+        ("call-camera-free", "false"),
+        ("call-play", "quiet busy lent false said 1"),
+        ("call-over", "lent false said 1"),
+    ] {
+        assert_eq!(value(label), said, "{label}. {context}");
+    }
     // Share sheet that started app calls `/share/files` once name is owned (#373).
     assert_eq!(
         value("bus-claims"),

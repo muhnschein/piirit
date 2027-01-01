@@ -157,6 +157,12 @@ Item {
         objectName: "callView"
         anchors.fill: parent
         active: root.shown || (root.holding && view.loaded)
+        // Own, not page's found around it: it moves between call page and window, each move
+        // would cover it till engine answers. No touch: else keyboard pushes its page up.
+        webViewPage: null
+        orientation: Qt.PortraitOrientation
+        viewportHeight: height
+        enabled: false
         url: root.target
         onUrlChanged: root.keepInside()
     }

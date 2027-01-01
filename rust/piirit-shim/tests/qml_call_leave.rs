@@ -1,0 +1,382 @@
+//! Call page left with the call going on: call and its web view stay (`CallCenter.qml`,
+//! `CallStage.qml`), page comes back when asked for, its chat button leads to the chat once.
+//! Page stack is a stand-in that moves pages as Silica does, without the animation.
+
+#![allow(clippy::expect_used)]
+
+mod common;
+use common::probe::{call, Probe, Qml};
+
+const PROBE_QML: &str = r"
+    import QtQuick 2.0
+    import Sailfish.Silica 1.0
+    Item {
+        id: probe
+        width: 540
+        height: 960
+        property QtObject pageStack: QtObject {
+            id: stack
+            property bool busy: false
+            property var pages: []
+            property var currentPage: null
+            property string log: ''
+            function show(page) {
+                currentPage = page
+                if (page) { page.status = PageStatus.Active }
+            }
+            function add(page) {
+                var old = currentPage
+                pages.push(page)
+                if (old) {
+                    old.status = PageStatus.Deactivating
+                    old.status = PageStatus.Inactive
+                }
+                show(page)
+                return page
+            }
+            function push(url, properties) {
+                log += 'push;'
+                return add(Qt.createComponent(url).createObject(probe, properties))
+            }
+            // Taken off first, as Silica: page on its way out is not on the stack.
+            function pop(target) {
+                log += target ? 'pop to;' : 'pop;'
+                do {
+                    var page = pages.pop()
+                    page.status = PageStatus.Deactivating
+                    page.status = PageStatus.Inactive
+                    if (page.ours !== true) { page.destroy() }
+                } while (target && pages[pages.length - 1] !== target)
+                show(pages[pages.length - 1])
+                return currentPage
+            }
+            function find(test) {
+                for (var i = pages.length - 1; i >= 0; i--) {
+                    if (test(pages[i])) { return pages[i] }
+                }
+                return null
+            }
+            function previousPage(page) { return pages[pages.indexOf(page) - 1] || null }
+        }
+        Page { id: list; property bool ours: true }
+        Page {
+            id: chat
+            property bool ours: true
+            property bool holdsChat: true
+            property int accountId: 1
+            property int chatId: 1
+        }
+        Page { id: photo; property bool ours: true }
+        // What window's chat list is asked for.
+        QtObject {
+            id: chats
+            property bool free: true
+            property string asked: ''
+            property int seeing: 0
+            function tapMayLeave() { return free }
+            function showChat(accountId, chatId) { asked += accountId + '|' + chatId + ';' }
+            function viewing(accountId, chatId) { return accountId === 1 && chatId === seeing }
+            function announces() { return false }
+        }
+        Loader { id: center }
+        Loader { id: stage; anchors.fill: parent }
+        property var view: null
+        property string requested: ''
+        function named(node, name) {
+            if (!node) { return null }
+            if (node.objectName === name) { return node }
+            var kids = node.data !== undefined ? node.data : node.children
+            for (var i = 0; kids && i < kids.length; i++) {
+                var hit = named(kids[i], name)
+                if (hit) { return hit }
+            }
+            return node.item && node.item !== node ? named(node.item, name) : null
+        }
+        function item(name) {
+            return named(center.item.page, name) || named(stage.item, name) || named(center.item, name)
+        }
+        function load(url) {
+            center.setSource(url, { stack: stack, chatList: chats, away: false })
+            if (center.status !== Loader.Ready) { return 'load-failed' }
+            item('feedback').reply = 42
+            item('resourceManager').replies = [9, 1, 1, 0, 'OK']
+            item('callAudio').micKnown = true
+            item('callAudio').micOpen = false
+            stage.setSource(('' + url).replace('CallCenter', 'CallStage'),
+                            { center: center.item, stack: stack, appActive: true })
+            if (stage.status !== Loader.Ready) { return 'stage-failed' }
+            center.item.chatRequested.connect(function (accountId, chatId) {
+                requested += accountId + '|' + chatId + ';'
+            })
+            stack.add(list)
+            stack.add(chat)
+            return 'ok'
+        }
+        function event(kind, payload) {
+            payload.kind = kind
+            core.core_event(1, kind, JSON.stringify(payload))
+        }
+        function ring(messageId) {
+            event('IncomingCall', { msg_id: messageId, chat_id: 1,
+                                    place_call_info: 'v=0 other', has_video: false })
+            return center.item.call.state
+        }
+        function message(chatId, messageId) {
+            event('IncomingMsg', { chat_id: chatId, msg_id: messageId })
+            var badge = named(center.item.page, 'chatBadge')
+            return badge && badge.visible ? named(center.item.page, 'chatBadgeCount').text : 'none'
+        }
+        function endThere() {
+            event('CallEnded', { msg_id: center.item.call.message_id, chat_id: 1 })
+            return center.item.call.state
+        }
+        function tap(name) { item(name).clicked(null); return 'ok' }
+        // Swipe back, if the page lets go.
+        function swipe() {
+            if (!stack.currentPage.backNavigation) { return 'held' }
+            stack.pop()
+            return 'left'
+        }
+        function cover() { stack.add(photo); return 'ok' }
+        function seeing(chatId) {
+            chats.seeing = chatId
+            center.item.chatSeen(1, chatId)
+            return '' + center.item.unread
+        }
+        function unread() { return '' + center.item.unread }
+        function free(on) { chats.free = on; return 'ok' }
+        function setChat(chatId) { chat.chatId = chatId; return 'ok' }
+        function asked() { var said = chats.asked; chats.asked = ''; return said }
+        function missedTap() { item('callAdaptor').showChat(1, 7); return requested }
+        function log() { var said = stack.log; stack.log = ''; return said }
+        function keepView() { view = item('callView'); return view ? 'ok' : 'no view' }
+        // Call, what is in front, whether web view is one kept.
+        function where() {
+            var top = stack.currentPage
+            return (center.item.call.state || 'none') + ' '
+                    + (top === list ? 'list' : top === chat ? 'chat' : top === photo ? 'photo'
+                       : top === center.item.page ? 'call page' : 'other')
+                    + (item('callLineBar').visible ? ' line' : '')
+                    + (view && center.item.busy && item('callView') !== view ? ' other view' : '')
+        }
+        function lineSays() { return item('callLineStatus').text + item('callLineName').text }
+        // Call's camera off; free for a page.
+        function cameraOff() { return center.item.cameraOff + ' ' + center.item.cameraFree }
+        function cameraOn() { center.item.call.set_camera(true); return cameraOff() }
+        function cameraMoves() { item('cameraMoves').triggered(); return cameraOff() }
+        function taken(on) { center.item.cameraTaken = on; return cameraOff() }
+    }
+";
+
+fn ask(qml: &Qml, label: &str, name: &str) {
+    qml.record(label, call!(qml, name));
+}
+
+/// Probe with a call ringing over its chat, then answered, its web view up.
+fn in_call(name: &str) -> Probe {
+    let probe = Probe::new(name).core().stubs();
+    common::register_dbus_enum();
+    let mut probe = probe.start().load(PROBE_QML);
+    probe.after(1, |qml| {
+        let url = common::component_url("CallCenter.qml");
+        qml.record("load", call!(qml, "load", url));
+    });
+    probe.after(1, |qml| {
+        qml.record("ring", call!(qml, "ring", 9100));
+    });
+    probe.until(1, 30, |qml, last| {
+        let up = call!(qml, "where") == "ringing call page";
+        if !up && !last {
+            return false;
+        }
+        ask(qml, "ringing", "where");
+        ask(qml, "ringing-swipe", "swipe");
+        // Not now: call waits for an answer.
+        ask(qml, "ringing-missed-tap", "missedTap");
+        call!(qml, "tap", "answerButton");
+        true
+    });
+    probe.until(1, 30, |qml, last| {
+        let up = call!(qml, "keepView") == "ok";
+        if up || last {
+            ask(qml, "view", "keepView");
+            call!(qml, "log");
+        }
+        up || last
+    });
+    probe
+}
+
+fn check(probe: &mut Probe, expected: &[(&str, &str)]) {
+    probe.run();
+    let begun = [
+        ("load", "ok"),
+        ("ring", "ringing"),
+        ("ringing", "ringing call page"),
+        ("ringing-swipe", "held"),
+        ("ringing-missed-tap", ""),
+        ("view", "ok"),
+    ];
+    for (label, value) in begun.iter().chain(expected) {
+        assert_eq!(probe.value(label), *value, "{label}: {:?}", probe.steps());
+    }
+}
+
+#[test]
+fn a_call_left_goes_on_and_its_line_leads_back_to_it() {
+    let mut probe = in_call("call-leave");
+    probe.after(0, |qml| {
+        ask(qml, "swipe", "swipe");
+        ask(qml, "left", "where");
+        ask(qml, "says", "lineSays");
+    });
+    // Left page destroyed by now; nothing may bring it back, or end the call.
+    probe.after(1, |qml| {
+        ask(qml, "still", "where");
+        ask(qml, "pushes", "log");
+        call!(qml, "tap", "callLineTap");
+    });
+    probe.after(1, |qml| {
+        ask(qml, "back", "where");
+        call!(qml, "cover");
+        ask(qml, "covered", "where");
+        call!(qml, "log");
+        call!(qml, "tap", "callLineTap");
+    });
+    probe.after(1, |qml| {
+        ask(qml, "uncovered", "where");
+        ask(qml, "moves", "log");
+        call!(qml, "tap", "hangUpButton");
+        ask(qml, "hung-up", "where");
+    });
+    probe.after(3, |qml| ask(qml, "over", "where"));
+    check(
+        &mut probe,
+        &[
+            ("swipe", "left"),
+            ("left", "starting chat line"),
+            ("says", "Connecting… · chat 1"),
+            ("still", "starting chat line"),
+            ("pushes", "pop;"),
+            ("back", "starting call page"),
+            ("covered", "starting photo line"),
+            ("uncovered", "starting call page"),
+            ("moves", "pop to;"),
+            ("hung-up", "ended call page"),
+            ("over", "none chat"),
+        ],
+    );
+}
+
+#[test]
+fn the_chat_button_leads_to_the_chat_and_counts_what_came_in_it() {
+    let mut probe = in_call("call-chat-button");
+    probe.after(0, |qml| {
+        for (label, chat, message) in [
+            ("first", 1, 50),
+            ("call-itself", 1, 9100),
+            ("other-chat", 2, 51),
+            ("second", 1, 52),
+        ] {
+            qml.record(label, call!(qml, "message", chat, message));
+        }
+        call!(qml, "tap", "chatButton");
+        ask(qml, "chat-below", "where");
+        ask(qml, "chat-below-moves", "log");
+        ask(qml, "chat-below-asked", "asked");
+        // Away from it still counted; before reader not; seen: none.
+        qml.record("other-seen", call!(qml, "seeing", 2));
+        call!(qml, "message", 1, 53);
+        ask(qml, "away", "unread");
+        qml.record("chat-seen", call!(qml, "seeing", 1));
+        call!(qml, "message", 1, 55);
+        ask(qml, "before-reader", "unread");
+        call!(qml, "seeing", 0);
+        call!(qml, "message", 1, 56);
+    });
+    probe.after(1, |qml| {
+        call!(qml, "tap", "callLineTap");
+    });
+    probe.after(1, |qml| {
+        qml.record("seen", call!(qml, "message", 2, 54));
+        // Another chat under call page: window's list leads there.
+        call!(qml, "setChat", 5);
+        call!(qml, "log");
+        call!(qml, "tap", "chatButton");
+        ask(qml, "chat-elsewhere", "asked");
+        ask(qml, "chat-elsewhere-moves", "log");
+        // Page that must stay is under it: call page only goes.
+        call!(qml, "free", false);
+        call!(qml, "tap", "chatButton");
+        ask(qml, "must-stay", "asked");
+        ask(qml, "must-stay-moves", "log");
+    });
+    check(
+        &mut probe,
+        &[
+            ("first", "1"),
+            ("call-itself", "1"),
+            ("other-chat", "1"),
+            ("second", "2"),
+            ("chat-below", "starting chat line"),
+            ("chat-below-moves", "pop;"),
+            ("chat-below-asked", ""),
+            ("other-seen", "2"),
+            ("away", "3"),
+            ("chat-seen", "0"),
+            ("before-reader", "0"),
+            ("seen", "1"),
+            ("chat-elsewhere", "1|1;"),
+            ("chat-elsewhere-moves", ""),
+            ("must-stay", ""),
+            ("must-stay-moves", "pop;"),
+        ],
+    );
+}
+
+#[test]
+fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
+    let mut probe = in_call("call-end-unseen");
+    probe.after(0, |qml| {
+        call!(qml, "swipe");
+        ask(qml, "missed-tap", "missedTap");
+        ask(qml, "camera", "cameraOff");
+        ask(qml, "camera-on", "cameraOn");
+        qml.record("camera-page", call!(qml, "taken", true));
+        ask(qml, "camera-let-go", "cameraMoves");
+        qml.record("camera-page-gone", call!(qml, "taken", false));
+        ask(qml, "camera-back", "cameraMoves");
+        call!(qml, "endThere");
+        ask(qml, "ended", "where");
+        ask(qml, "ended-says", "lineSays");
+    });
+    probe.after(6, |qml| {
+        ask(qml, "forgotten", "where");
+        call!(qml, "ring", 9200);
+    });
+    probe.after(1, |qml| {
+        ask(qml, "next", "where");
+        call!(qml, "tap", "answerButton");
+        call!(qml, "swipe");
+        call!(qml, "endThere");
+        call!(qml, "tap", "callLineTap");
+        ask(qml, "put-away", "where");
+    });
+    check(
+        &mut probe,
+        &[
+            ("missed-tap", "1|7;"),
+            ("camera", "false true"),
+            ("camera-on", "false false"),
+            ("camera-page", "true false"),
+            ("camera-let-go", "true true"),
+            ("camera-page-gone", "true false"),
+            ("camera-back", "false false"),
+            ("ended", "ended chat line"),
+            ("ended-says", "Call ended · chat 1"),
+            ("forgotten", "none chat"),
+            ("next", "ringing call page"),
+            ("put-away", "none chat"),
+        ],
+    );
+}

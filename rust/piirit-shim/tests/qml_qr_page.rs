@@ -188,6 +188,10 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
     plan.after(2, move || {
         // Code side up first; invite arrived and drawn.
         record!("mode", call!("pageProperty", QString::from("mode")));
+        record!(
+            "takes-camera",
+            call!("pageProperty", QString::from("takesCamera"))
+        );
         record!("code-side", get!("codeView", "visible"));
         record!("scan-side", get!("scanArea", "visible"));
         // Whose code: profile, own colour, above it.
@@ -202,6 +206,10 @@ fn the_page_shows_the_invite_and_follows_one_entered_on_the_scanner_side() {
         // Switch: scanner side, from own file.
         record!("switch", call!("click", QString::from("viewOption1")));
         record!("mode-after", call!("pageProperty", QString::from("mode")));
+        record!(
+            "takes-camera-after",
+            call!("pageProperty", QString::from("takesCamera"))
+        );
         record!("code-side-after", get!("codeView", "visible"));
         record!("scan-side-after", get!("scanArea", "visible"));
         record!("scanner-loaded", get!("scanLoader", "status"));
@@ -428,6 +436,11 @@ fn assert_page(steps: &[(&str, String)], calls: &[String]) {
     for label in ["load", "switch", "open", "typed", "connect"] {
         assert_eq!(value(label), "ok", "step {label} failed. {context}");
     }
+    assert_eq!(
+        [value("takes-camera"), value("takes-camera-after")],
+        ["false", "true"],
+        "a call does not learn when the scanner has the camera. {context}"
+    );
     assert_eq!(
         value("mode"),
         "0",

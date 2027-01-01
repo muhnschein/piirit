@@ -34,6 +34,21 @@ Page {
     property bool closeOnPick: true
     /// Cover quick action would pop page and what it makes; fine once reported.
     readonly property bool pausesQuickActions: page.making && !page.done
+    /// Call lets phone's camera go for it (piirit.qml).
+    readonly property bool takesCamera: true
+    /// Call has let it go (CallCenter.qml).
+    readonly property bool cameraFree: typeof appWindow === "undefined"
+                                       || appWindow.cameraFree !== false
+    onCameraFreeChanged: {
+        if (page.cameraFree) {
+            page.followApp()
+        }
+    }
+    function startCamera() {
+        if (page.cameraFree) {
+            camera.start()
+        }
+    }
     readonly property bool needsQuiet: page.filming && !page.done
     /// Video being recorded: recorder's word.
     readonly property bool recording:
@@ -358,6 +373,10 @@ Page {
             }
         } else if (page.recording) {
             page.stopRecording()
+        } else if (typeof appWindow !== "undefined" && appWindow.callBusy === true) {
+            // Call has the microphone.
+            //: On the camera page: the user wants to record a video while in a call.
+            page.errorMessage = qsTr("Videos cannot be recorded during a call.")
         } else if (!page.stopping) {
             var target = captures.new_path("video", "mp4")
             if (target.length > 0) {
@@ -490,7 +509,7 @@ Page {
         if (page.status === PageStatus.Active && page.held !== null) {
             page.report(page.held)
         } else if (page.status === PageStatus.Active && page.appActive && !page.done) {
-            camera.start()
+            page.startCamera()
         } else if (page.status !== PageStatus.Active && page.status !== PageStatus.Activating) {
             selfTimer.stop()
             if (page.recording) {
@@ -525,7 +544,7 @@ Page {
             page.useCamera(page.frontCameras[0])
         }
         if (page.shown) {
-            camera.start()
+            page.startCamera()
         }
     }
 
@@ -551,7 +570,7 @@ Page {
             selfTimer.stop()
             page.unloadCamera()
         } else if (page.status === PageStatus.Active) {
-            camera.start()
+            page.startCamera()
         }
     }
 

@@ -62,6 +62,9 @@ const PROBE_QML: &str = r"
             if (!item) { return 'missing:' + name }
             return '' + item[property]
         }
+        // Call with its camera on.
+        property QtObject appWindow: QtObject { property bool cameraFree: true }
+        function free(yes) { appWindow.cameraFree = yes; return get('camera', 'running') }
         // What the host says when the view is the one on screen.
         function setActive(active) { loader.item.active = active; return 'ok' }
         function click(name) {
@@ -277,6 +280,9 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
         record!("grabbing-before", get!("grabber", "running"));
         call!("setActive", true);
         record!("camera-active", get!("camera", "running"));
+        record!("camera-in-call", call!("free", false));
+        record!("grabbing-in-call", get!("grabber", "running"));
+        record!("camera-after-call", call!("free", true));
         record!("grabbing-active", get!("grabber", "running"));
         // Continuous focus, left running: camera not told to search.
         record!("focus-idle", call!("focusState"));
@@ -394,6 +400,7 @@ fn a_code_held_up_to_the_page_comes_back_as_its_text() {
     engine.exec();
     let steps = steps.take();
 
+    assert_waits_for_call(&steps);
     assert_scan(&steps);
     assert_typed(&steps);
 }
@@ -667,6 +674,20 @@ fn assert_typed(steps: &[(&str, String)]) {
         value("typed-acting"),
         "true",
         "the view does not show that the link is being acted on. {context}"
+    );
+}
+
+/// Camera stays off till call has let it go.
+fn assert_waits_for_call(steps: &[(&str, String)]) {
+    let in_call: Vec<&str> = steps
+        .iter()
+        .filter(|(name, _)| name.ends_with("-call"))
+        .map(|(_, value)| value.as_str())
+        .collect();
+    assert_eq!(
+        in_call,
+        ["false", "false", "true"],
+        "the scanner takes the camera from a call that has not let go yet. steps: {steps:?}"
     );
 }
 

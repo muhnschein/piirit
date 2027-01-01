@@ -28,10 +28,13 @@ const PROBE_QML: &str = r"
         property QtObject pageStack: QtObject {
             property string log: ''
             function pop() { log = log + 'pop;' }
+            function find(test) { return null }
         }
 
         Loader { id: centerLoader }
         Loader { id: pageHolder; width: 540; height: 960 }
+        // Window's other part of the call: its media.
+        Loader { id: stageLoader; width: 540; height: 960 }
         // The stack the call page is pushed onto.
         QtObject {
             id: stack
@@ -52,6 +55,9 @@ const PROBE_QML: &str = r"
         function load(url) {
             centerLoader.setSource(url, { stack: stack })
             if (centerLoader.status !== Loader.Ready) { return 'load-failed' }
+            stageLoader.setSource(('' + url).replace('CallCenter', 'CallStage'),
+                                  { center: centerLoader.item, appActive: true })
+            if (stageLoader.status !== Loader.Ready) { return 'stage-failed' }
             // ngfd numbers the event it plays.
             find(centerLoader.item, 'feedback').reply = 42
             // The audio policy answers at once and takes what it is sent,
@@ -116,7 +122,8 @@ const PROBE_QML: &str = r"
         function find(root, name) { return findIn(root, name) }
         // Anything on the page or the window's call, by name.
         function get(name, property) {
-            var hit = findIn(pageHolder.item, name) || findIn(centerLoader.item, name)
+            var hit = findIn(pageHolder.item, name) || findIn(stageLoader.item, name)
+                      || findIn(centerLoader.item, name)
             if (!hit) { return 'missing:' + name }
             return '' + hit[property]
         }
@@ -136,7 +143,7 @@ const PROBE_QML: &str = r"
             return names.join(',')
         }
         function pushes() { return '' + stack.pushes }
-        function quiet() { return '' + pageHolder.item.needsQuiet }
+        function held() { return '' + !pageHolder.item.backNavigation }
         function saidOnPush(index) {
             return index < stack.said.length ? stack.said[index] : 'not pushed'
         }
@@ -271,7 +278,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         );
         record!("ringing-lit", get!("callDisplay", "preventBlanking"));
         record!("clock", get!("callClock", "text"));
-        record!("ringing-quiet", call!("quiet"));
+        record!("ringing-held", call!("held"));
         record!("mute-ringing", get!("muteSwitch", "visible"));
         record!("answer", call!("tap", QString::from("answerButton")));
         true
@@ -298,6 +305,8 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("answered-awake", get!("callKeepAlive", "enabled"));
         record!("ringing-buttons-after", get!("ringingButtons", "visible"));
         record!("hang-up-answered", get!("hangUpButton", "visible"));
+        record!("answered-held", call!("held"));
+        record!("answered-line", get!("callLineBar", "visible"));
         record!("mute-answered", get!("muteSwitch", "visible"));
         record!("mute-tap", call!("tap", QString::from("muteSwitch")));
         record!("muted", get!("muteSwitch", "checked"));
@@ -308,7 +317,8 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
 
     plan.after(1, move || {
         record!("ended", call!("endedThere"));
-        record!("ended-quiet", call!("quiet"));
+        record!("ended-held", call!("held"));
+        record!("ended-line", get!("callLineBar", "visible"));
         record!("ended-status", get!("callStatus", "text"));
         record!("ended-view", get!("callViewLoader", "status"));
         record!("revoked", call!("engine"));
@@ -555,9 +565,18 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     assert_eq!(value("answered-engine"), "true", "{context}");
     assert_eq!(value("ringing-lit"), "true", "{context}");
     assert_eq!(
-        [value("ringing-quiet"), value("ended-quiet")],
-        ["true", "false"],
-        "voice messages play into a call, or not after it. {context}"
+        [
+            value("ringing-held"),
+            value("answered-held"),
+            value("ended-held")
+        ],
+        ["true", "false", "false"],
+        "a ringing call can be swiped away, or a running one can't. {context}"
+    );
+    assert_eq!(
+        [value("answered-line"), value("ended-line")],
+        ["false", "false"],
+        "the line is over the call's own page. {context}"
     );
     assert!(
         value("clock").len() == 5 && value("clock").as_bytes()[2] == b':',

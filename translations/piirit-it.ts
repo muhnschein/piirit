@@ -657,6 +657,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>The video could not be saved</source>
         <translation>Impossibile salvare il video</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Non è possibile registrare video durante una chiamata.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4071,6 +4076,11 @@ Se in passato usavi chat non crittografate, non sono andate perse e restano legg
     <message>
         <source>Restart Piirit.</source>
         <translation>Riavvia Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Non è possibile riprodurre o registrare audio durante una chiamata.</translation>
     </message>
 </context>
 </TS>

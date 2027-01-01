@@ -99,6 +99,8 @@ Item {
     function toggle() {
         if (root.playing) {
             player.pause()
+        } else if (typeof appWindow !== "undefined" && appWindow.callBusy === true) {
+            appWindow.sayNoSound()
         } else {
             root.load()
             player.play()

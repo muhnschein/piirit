@@ -133,6 +133,8 @@ var piiritVideo = (function () {
     var round = 0;
     /* App backgrounded: nothing drawn. */
     var away = false;
+    /* Drawn small over app's other pages: own picture, in its corner, left out. */
+    var small = false;
     /* Size sent (place in piiritWeak.SCALES, or OFF); reader told link is weak. */
     var level = 0;
     var weak = false;
@@ -550,7 +552,7 @@ var piiritVideo = (function () {
         if (!box) {
             return;
         }
-        if (!camera) {
+        if (!camera || (small && remoteShown())) {
             box.style.display = "none";
             return;
         }
@@ -1396,6 +1398,14 @@ var piiritVideo = (function () {
         case "shown":
             away = false;
             document.documentElement.classList.remove("piirit-hidden");
+            paintSoon();
+            return true;
+        case "small":
+        case "whole":
+            small = command === "small";
+            if (camera) {
+                layout();
+            }
             paintSoon();
             return true;
         default:

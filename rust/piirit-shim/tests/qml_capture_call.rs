@@ -17,7 +17,14 @@ const PROBE_QML: &str = r"
             property int pops: 0
             function pop() { pops += 1 }
         }
+        property QtObject appWindow: QtObject {
+            property bool callBusy: false
+            property bool cameraFree: true
+        }
+        function free(yes) { appWindow.cameraFree = yes === 'yes'; return '' + camera().running }
+        function calling(yes) { appWindow.callBusy = yes === 'yes'; return loader.item.errorMessage }
         Loader { id: loader }
+        function takesCamera() { return '' + loader.item.takesCamera }
         function load(url) {
             loader.setSource('', {})
             picked = ''
@@ -129,6 +136,54 @@ const NOTHING: &str = "picked= pops=0";
 #[test]
 fn a_video_waits_for_the_call_page_to_go() {
     with_probe("capture-call", video);
+}
+
+#[test]
+fn in_a_call_pictures_are_taken_and_videos_are_not() {
+    with_probe("capture-in-call", |call| {
+        let page = common::page_url("CapturePage.qml");
+        assert_eq!(call("load", &[&page]), "ok");
+        call("calling", &["yes"]);
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("tap", &["shutter"]), "false", "call lost its sound");
+        assert_eq!(
+            call("calling", &["yes"]),
+            "Videos cannot be recorded during a call."
+        );
+        call("tap", &["modeOption0"]);
+        call("tap", &["shutter"]);
+        let file = call("still", &[]);
+        assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+        assert_eq!(call("takesCamera", &[]), "true", "call keeps its camera");
+
+        // Call comes up while one is recorded: it can be stopped.
+        assert_eq!(call("load", &[&page]), "ok");
+        call("calling", &["no"]);
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("tap", &["shutter"]), "true", "not recording");
+        call("calling", &["yes"]);
+        assert_eq!(call("tap", &["shutter"]), "false", "goes on recording");
+    });
+}
+
+#[test]
+fn the_camera_waits_till_a_call_has_let_it_go() {
+    with_probe("capture-waits", |call| {
+        call("free", &["no"]);
+        let page = common::page_url("CapturePage.qml");
+        assert_eq!(call("load", &[&page]), "ok");
+        assert_eq!(call("running", &[]), "false", "created");
+        call("back", &[]);
+        assert_eq!(call("running", &[]), "false", "slid in");
+        call("front", &["no"]);
+        assert_eq!(call("front", &["yes"]), "false", "app left and back");
+        assert_eq!(call("free", &["yes"]), "true", "never started");
+        // Page covered meanwhile: stays off.
+        call("free", &["no"]);
+        call("covered", &[]);
+        call("free", &["yes"]);
+        assert_eq!(call("state", &[]), "0", "on under another page");
+    });
 }
 
 #[test]

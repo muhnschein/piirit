@@ -657,6 +657,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>The video could not be saved</source>
         <translation>Videoen kunne ikke lagres</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Det kan ikke tas opp videoer under et anrop.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4071,6 +4076,11 @@ Hvis du tidligere brukte ukrypterte samtaler, er de ikke tapt og kan fortsatt le
     <message>
         <source>Restart Piirit.</source>
         <translation>Start Piirit på nytt.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Lyd kan ikke spilles av eller tas opp under et anrop.</translation>
     </message>
 </context>
 </TS>

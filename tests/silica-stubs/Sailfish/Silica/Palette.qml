@@ -7,4 +7,5 @@ QtObject {
     property color primaryColor: Theme.primaryColor
     property color secondaryColor: Theme.secondaryColor
     property color highlightColor: Theme.highlightColor
+    property color highlightBackgroundColor: Theme.highlightBackgroundColor
 }

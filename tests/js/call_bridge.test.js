@@ -945,6 +945,23 @@ test("this end's picture fills the screen until theirs comes, then a corner", as
         ["auto", "10vh", "4vw", "27vw"]);
 });
 
+test("drawn small, the call shows their picture alone, ours only until theirs comes", async () => {
+    const world = makeWorld(VIDEO);
+    const { connection, box } = await page(world);
+    await command(world, "small");
+    assert.equal(box.style.display, "block", "nobody's picture is drawn");
+
+    const theirs = new Track("video", "theirs");
+    connection.fire("track", { track: theirs, streams: [new Stream([theirs])] });
+    assert.equal(box.style.display, "none", "our picture is cut off in its corner");
+    await command(world, "whole");
+    assert.equal(box.style.display, "block", "our picture stays away");
+    await command(world, "small");
+    assert.equal(box.style.display, "none");
+    assert.equal(lastVideo(world).local, true, "our camera went off with its picture");
+    assert.equal(world.window.location.hash || "", "", "the page was handed our command");
+});
+
 test("in the background the pictures are not drawn", async () => {
     const world = makeWorld(VOICE);
     await page(world);
