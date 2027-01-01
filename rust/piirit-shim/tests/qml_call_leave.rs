@@ -184,6 +184,7 @@ const PROBE_QML: &str = r"
         function guarded() {
             var said = item('handGuardMce').called
             var renews = item('handGuardRenews')
+            var letsGo = item('handGuardLetsGo')
             item('handGuardMce').called = ''
             var named = { type: 's', value: 'piirit-call' }
             var now = { type: 'i', value: 0 }
@@ -193,7 +194,7 @@ const PROBE_QML: &str = r"
             return said.split('\n').slice(0, -1).map(function (line) {
                 return line === begin ? '+' : line === end ? '-' : line
             }).join('') + (renews.running && renews.repeat && renews.interval < 30000 ? ' held' : '')
-                    + (item('handGuardLetsGo').running ? ' going' : '')
+                    + (letsGo.running ? ' going ' + letsGo.interval : '')
         }
         function loudly(on) {
             item('callAudio').chosen = true
@@ -208,6 +209,22 @@ const PROBE_QML: &str = r"
             var due = item('handGuardLetsGo')
             if (due.running) { due.stop(); due.triggered() }
             return guarded()
+        }
+        property string goesIn
+        function watchLetGo() {
+            var due = item('handGuardLetsGo')
+            due.runningChanged.connect(function () { if (due.running) goesIn = '' + due.interval })
+            return goesIn
+        }
+        function letGoIn() { return goesIn }
+        function homeWhileGoing() {
+            var due = item('handGuardLetsGo'), seen = []
+            function note() { seen.push(due.running) }
+            due.runningChanged.connect(note)
+            inFront(false)
+            due.runningChanged.disconnect(note)
+            inFront(true)
+            return seen.join(' ')
         }
         function headset(on) { item('callAudio').elsewhere = on; return guarded() }
         function display(status) {
@@ -478,6 +495,8 @@ fn a_hand_near_the_small_picture_leaves_the_display_on() {
         ask(qml, "chat", "guarded");
         ask(qml, "renewed", "renew");
         qml.record("loud", call!(qml, "loudly", true));
+        // Display fades out after app is away: counted anew from there.
+        ask(qml, "loud-home", "homeWhileGoing");
         qml.record("quiet", call!(qml, "loudly", false));
         qml.record("headset", call!(qml, "headset", true));
         ask(qml, "headset-later", "letGo");
@@ -495,12 +514,13 @@ fn a_hand_near_the_small_picture_leaves_the_display_on() {
         ask(qml, "lit-later", "letGo");
         qml.record("no-picture", call!(qml, "inFront", true));
         qml.record("own-camera", call!(qml, "ownCamera", true));
+        ask(qml, "watching", "watchLetGo");
         call!(qml, "tap", "pictureTap");
     });
     probe.after(1, |qml| {
         ask(qml, "back", "where");
-        // Hand that tapped is still there.
-        ask(qml, "back-page", "guarded");
+        // Hand that tapped is still there. Its timer may have run out by now.
+        ask(qml, "back-page", "letGoIn");
         ask(qml, "back-page-later", "letGo");
         call!(qml, "swipe");
         call!(qml, "display", "off");
@@ -518,26 +538,28 @@ fn a_hand_near_the_small_picture_leaves_the_display_on() {
             ("call-page", ""),
             ("chat", "+ held"),
             ("renewed", "+ held"),
-            ("loud", " held going"),
+            ("loud", " held going 2000"),
+            ("loud-home", "false true"),
             ("quiet", " held"),
-            ("headset", " held going"),
+            ("headset", " held going 2000"),
             ("headset-later", "-"),
             ("no-headset", "+ held"),
-            ("home", " held going"),
+            ("home", " held going 2000"),
             ("home-later", "-"),
             ("home-over", "+ held"),
             ("dark", " held"),
             ("dark-renewed", "+ held"),
             ("dark-no-picture", " held"),
-            ("lit", " held going"),
+            ("lit", " held going 2000"),
             ("lit-later", "-"),
             ("no-picture", ""),
             ("own-camera", "+ held"),
+            ("watching", ""),
             ("back", "starting call page"),
-            ("back-page", " held going"),
+            ("back-page", "2000"),
             ("back-page-later", "-"),
             ("dark-own-off", " held"),
-            ("over", " held going"),
+            ("over", " held going 100"),
             ("over-later", "-"),
         ],
     );

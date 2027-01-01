@@ -21,7 +21,10 @@ Item {
 
     onWantedChanged: guard.look()
     onInCallChanged: guard.look()
-    onAwayChanged: guard.look()
+    onAwayChanged: {
+        letGo.stop()
+        guard.look()
+    }
     onLitChanged: guard.look()
 
     /// Let go in a call with display off, mce lights it: held on, though reader is elsewhere.
@@ -53,12 +56,12 @@ Item {
         onTriggered: guard.hold()
     }
 
-    // Later: hand that tapped picture may still cover sensor (display off at once), mce may not
-    // know yet that call is over, display may just be going off.
+    // Later: hand that tapped picture may still cover sensor (display off at once), or display is
+    // just going off. Call over: only after mce heard so; longer, power key would light display.
     Timer {
         id: letGo
         objectName: "handGuardLetsGo"
-        interval: 2000
+        interval: guard.inCall ? 2000 : 100
         onTriggered: {
             guard.held = false
             mce.typedCall("notification_end_req", [
