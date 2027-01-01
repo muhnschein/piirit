@@ -1174,7 +1174,8 @@ test("the ringback tone stands still until the call has left the phone", async (
 
     // Said again, or a later sound: nothing held, nothing started twice.
     await command(world, "sent");
-    assert.ok(new world.window.AudioContext());
+    const later = new world.window.AudioContext();
+    assert.equal(later.state, "running");
     assert.deepEqual(said, ["still", "still", "on"]);
 });
 
