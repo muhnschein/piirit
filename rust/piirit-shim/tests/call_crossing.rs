@@ -61,6 +61,7 @@ const PROBE_QML: &str = r"
             }))
             return state()
         }
+        function film(on) { call.set_second_camera(on); return '' + call.second_id }
         function limit(ms) { call.limit_ms = ms; return '' }
         function camera(on) { call.set_camera(on); return media() }
     }
@@ -562,24 +563,27 @@ fn a_blip_does_not_end_a_call_for_one_that_waits() {
     assert!(lasted >= 5000, "given up after {lasted} ms");
 }
 
-/// Chat 2 waits, chat 1 drops and calls anew: 1 rings, then 2.
+/// Chat 2 waits, chat 1 drops and calls anew: 1 rings, then 2, camera as switched for each.
 #[test]
 fn each_call_that_waits_gets_its_turn() {
     let mut probe = placed("call-turns", false, Some("v=0 answer-me".to_owned()));
     probe.after(1, |qml| {
         page(qml, "/state", "connected");
-        script("call 2");
+        script("video 2");
     });
     probe.after(1, |qml| {
         qml.record("up", call!(qml, "state"));
+        qml.record("dark", call!(qml, "film", false));
         page(qml, "/state", "disconnected");
-        script("call 1");
+        script("video 1");
     });
     until_state(&mut probe, "first", |state| state.starts_with("ringing|"));
     probe.after(0, |qml| {
+        qml.record("first-media", call!(qml, "media"));
         call!(qml, "hangUp");
     });
     until_state(&mut probe, "second", |state| state.starts_with("ringing|"));
+    probe.after(0, |qml| qml.record("second-media", call!(qml, "media")));
     probe.run();
     let up = probe.value("up");
     let steps = format!("{:?}", probe.steps());
@@ -593,6 +597,9 @@ fn each_call_that_waits_gets_its_turn() {
         format!("ringing|{}|in", theirs(&up, 1)),
         "{steps}"
     );
+    assert_eq!(probe.value("dark"), theirs(&up, 1).to_string());
+    assert_eq!(probe.value("first-media"), "true|false|false|true");
+    assert_eq!(probe.value("second-media"), "false|false|false|true");
 }
 
 /// Ours taken before we looked at theirs: theirs is no call missed, nor one to ring later,

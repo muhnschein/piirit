@@ -593,7 +593,7 @@ impl Call {
         self.has_video = call.has_video;
         self.offer = call.sdp_offer;
         self.call_changed();
-        self.camera = call.has_video && self.second_dark.take() != Some(came);
+        self.camera = call.has_video && self.second_dark != Some(came);
         self.video_changed();
     }
 
