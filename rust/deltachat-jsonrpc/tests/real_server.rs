@@ -2007,6 +2007,24 @@ async fn offline_round_trip_against_real_core() {
         "our own reaction is not marked as ours, so a second tap cannot \
          take it off: {reactions:?}"
     );
+    // Who reacted: same, by contact id as string, a list each. Names come from
+    // `get_contacts_by_ids`, own included.
+    let named: Value = client
+        .call("get_message_reactions", (sender_id, first))
+        .await
+        .expect("get_message_reactions");
+    assert_eq!(
+        named,
+        serde_json::json!({
+            "reactions": [{"emoji": "👍", "count": 1, "isFromSelf": true}],
+            "reactionsByContact": {"1": ["👍"]},
+        })
+    );
+    let people: Value = client
+        .call("get_contacts_by_ids", (sender_id, vec![1]))
+        .await
+        .expect("get_contacts_by_ids");
+    assert_eq!(people.pointer("/1/id"), Some(&serde_json::json!(1)));
     let listed_after: Vec<Value> = client
         .call("get_message_list_items", (sender_id, saved, false, false))
         .await
@@ -2050,6 +2068,11 @@ async fn offline_round_trip_against_real_core() {
         "an empty list did not take the reaction off: {:?}",
         cleared[&first]
     );
+    let nobody: Value = client
+        .call("get_message_reactions", (sender_id, first))
+        .await
+        .expect("get_message_reactions of none");
+    assert!(nobody.is_null(), "none is not null: {nobody}");
 
     // Downstream UI relies on these; wrong method or key fails only on device.
 

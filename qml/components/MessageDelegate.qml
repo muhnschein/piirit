@@ -39,6 +39,8 @@ Item {
     signal appRequested()
     /// Reaction chip tapped: model decides add or remove.
     signal reactionRequested(string emoji)
+    /// Chip held: who reacted.
+    signal reactionsRequested()
     /// Call tapped: page decides ring or call back.
     signal callRequested()
     /// Long press on a control: row menu.
@@ -1035,7 +1037,7 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.reactionRequested(emoji)
-                    onPressAndHold: root.menuRequested()
+                    onPressAndHold: root.reactionsRequested()
                 }
             }
         }
