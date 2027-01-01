@@ -1057,6 +1057,8 @@ var piiritVideo = (function () {
         var speaker = piiritWeak.speaker();
         /* Looks without report since link went down. */
         var silent = 0;
+        /* Statistics read since doubt began. */
+        var based = false;
         function look() {
             var state = connection.iceConnectionState;
             if (state === "closed" || state === "failed") {
@@ -1066,15 +1068,18 @@ var piiritVideo = (function () {
             window.setTimeout(look, piiritWeak.LOOK);
             /* Engine calls worst links "disconnected" too, while reports still come. */
             var down = doubtful || !up(connection);
-            /* Doubt from this look on: its report may be from before link went down. */
-            var doubted = doubtful;
             speak(speaker(weak || down, sendable()));
+            var doubted = doubtful;
             connection.getStats(null).then(function (stats) {
                 var seen = reader.read(stats);
                 var news = seen.sound || seen.picture;
-                if (doubted && news) {
-                    doubtful = false;
-                    send("/state", connection.iceConnectionState);
+                if (doubted) {
+                    /* First one read in doubt may be from before link went down. */
+                    if (based && news) {
+                        doubtful = false;
+                        send("/state", connection.iceConnectionState);
+                    }
+                    based = doubtful;
                 }
                 if (silent > 1 && news) {
                     /* Outage over: what it lost says nothing of link now, and route may be

@@ -2994,10 +2994,55 @@ test("a dead connection is not called up for our voice having gone small", async
         await pass(world, 32);
         assert.equal(connection.said.length, 4);
         assert.equal(states(), before + ",disconnected,completed");
+        // Once more, now from full again.
+        await pass(world, 5);
+        await outage(connection);
+        connection.fire("iceconnectionstatechange");
+        await pass(world, 10);
+        assert.equal(connection.said.length, 6);
+        assert.equal(states(), before + ",disconnected,completed,disconnected");
         connection.iceConnectionState = "failed";
         connection.fire("iceconnectionstatechange");
-        assert.equal(states(), before + ",disconnected,completed,failed");
+        assert.equal(states(), before + ",disconnected,completed,disconnected,failed");
     }
+});
+
+test("a dead connection is not called up by a last report read late", async () => {
+    // First look at statistics after the drop fails, never ends, or one from before it ends last.
+    const missed = [() => Promise.reject(new Error("no")), () => new Promise(() => {})];
+    for (const answered of [false, true]) {
+        for (const miss of missed) {
+            const { world, connection } = await weakCall(VOICE, {}, answered);
+            await pass(world, 5);
+            await outage(connection);
+            connection.fire("iceconnectionstatechange");
+            const dead = connection.getStats;
+            connection.getStats = miss;
+            await pass(world, 1);
+            connection.getStats = dead;
+            await pass(world, 9);
+            assert.equal(posts(world, "/state").pop(), "disconnected");
+        }
+    }
+    const { world, connection } = await weakCall(VOICE);
+    await pass(world, 5);
+    const old = await connection.getStats();
+    let late;
+    connection.getStats = () => new Promise((resolve) => {
+        late = resolve;
+    });
+    await pass(world, 1);
+    await outage(Object.assign(connection, { getStats: () => Promise.resolve(old) }));
+    const last = new Map([["v", Object.assign({}, old.get("v"), { packetsReceived: 1e6 })]]);
+    connection.getStats = () => Promise.resolve(last);
+    connection.fire("iceconnectionstatechange");
+    const speak = connection.createOffer;
+    connection.createOffer = () => {
+        late(old);
+        return speak.call(connection);
+    };
+    await pass(world, 9);
+    assert.equal(posts(world, "/state").pop(), "disconnected");
 });
 
 test("a dead connection that fails after our voice went small says so", async () => {
