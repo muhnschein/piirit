@@ -2,9 +2,9 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 /*
- * Tap on group member: their contact page if a chat with them exists, else the
- * row's menu (Send message). Never makes an empty chat by tapping. Send message:
- * chat made, opened as chat list opens chats.
+ * Tap on group member: their contact page, on the chat with them if one exists.
+ * Never makes an empty chat by tapping. Send message: chat made, opened as chat
+ * list opens chats.
  */
 QtObject {
     id: root
@@ -13,13 +13,11 @@ QtObject {
     property QtObject chatInfo
     property int accountId
 
-    property Item _row: null
     property int _asked: 0
     property string _name: ""
     property int _making: 0
 
-    function open(row, contactId, name) {
-        root._row = row
+    function open(contactId, name) {
         root._asked = contactId
         root._name = name
         root.chatInfo.chat_with(contactId, false)
@@ -55,15 +53,12 @@ QtObject {
                 }
             } else if (contact_id === root._asked) {
                 root._asked = 0
-                if (chat_id > 0) {
-                    pageStack.push(Qt.resolvedUrl("../pages/ContactPage.qml"), {
-                        accountId: root.accountId,
-                        chatId: chat_id,
-                        chatName: root._name
-                    })
-                } else if (root._row) {
-                    root._row.openMenu()
-                }
+                pageStack.push(Qt.resolvedUrl("../pages/ContactPage.qml"), {
+                    accountId: root.accountId,
+                    chatId: chat_id,
+                    contactId: contact_id,
+                    chatName: root._name
+                })
             }
         }
     }

@@ -1011,6 +1011,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Delen</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Bericht sturen</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>

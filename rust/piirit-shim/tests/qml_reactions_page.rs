@@ -205,16 +205,16 @@ fn holding_a_reaction_names_everybody_who_reacted() {
     });
     shows(&mut probe, "renamed", "member0 👍, member1 👍, Zed 👍");
 
-    // Ada: no 1:1 chat with her, so her row's menu, as on the members page.
+    // Ada: no 1:1 chat with her, her page all the same, as on the members page.
     probe.after(0, |qml| {
         call!(qml, "tapPerson", 10);
     });
     probe.until(1, 20, |qml, last| {
-        let open = call!(qml, "get", "reactor10", "menuOpen");
-        if open != "true" && !last {
+        let said = call!(qml, "said");
+        if !said.contains("ContactPage") && !last {
             return false;
         }
-        qml.record("person", open);
+        qml.record("person", call!(qml, "get", "reactor10", "menuOpen"));
         true
     });
 
@@ -343,14 +343,14 @@ fn holding_a_reaction_names_everybody_who_reacted() {
         "off member0 👍, member1 👍, Zed 👍",
         "{steps}"
     );
-    assert_eq!(value("person"), "true", "{steps}");
+    assert_eq!(value("person"), "false", "a menu opened too. {steps}");
     assert_eq!(value("nobody"), "0 reaction(s) |  | ", "{steps}");
     assert_eq!(value("unanswered"), "true ", "{steps}");
     assert_eq!(value("channel"), "1 reaction(s) | 😮1 |  | true", "{steps}");
 
     assert_eq!(
         value("pushed"),
-        "ReactionsPage.qml:10|ReactionsPage.qml:1|ReactionsPage.qml:1|",
+        "ReactionsPage.qml:10|ContactPage.qml:0:Zed|ReactionsPage.qml:1|ReactionsPage.qml:1|",
         "{steps}"
     );
 

@@ -1015,6 +1015,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Partajează</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Trimite mesaj</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>

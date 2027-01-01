@@ -1015,6 +1015,11 @@ Kitose grupėse užblokuotų adresatų žinutės ir toliau bus rodomos.</transla
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Bendrinti</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Siųsti žinutę</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
