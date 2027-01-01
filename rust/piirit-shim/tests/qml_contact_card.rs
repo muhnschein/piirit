@@ -1,6 +1,7 @@
 //! Received contact card tapped, in conversation and in chat's Files list: reader asked by name,
-//! nothing kept before yes; then core imports card, chat opens over page tapped on. Without
-//! yes: nothing. Card without key (core before 2.73 took such for a contact): page says so (#599).
+//! nothing kept before yes; then core imports card, chat opens over page tapped on (open further
+//! down: back to it). Without yes: nothing. Card without key (core before 2.73 took such for a
+//! contact): page says so (#599).
 
 use serde_json::{json, Value};
 
@@ -24,12 +25,36 @@ const PROBE_QML: &str = r"
                 log += name + '(account=' + properties.accountId
                        + ',opened=' + (properties.chatId > 0)
                        + ',name=' + properties.chatName + ')|'
+                lastChat = properties.chatId
                 return null
+            }
+            // Under page: every chat as contact page and as profile `openIn`'s conversation.
+            function find(wanted) {
+                var busy = { holdsChat: true, accountId: 1, chatId: 2, pausesQuickActions: true }
+                if (recording && wanted(busy)) { return busy }
+                for (var chat = 1; chat < 600; chat++) {
+                    var pages = [{ accountId: 1, chatId: chat },
+                                 { holdsChat: true, accountId: openIn, chatId: chat }]
+                    for (var i = 0; i < pages.length; i++) {
+                        if (wanted(pages[i])) { return pages[i] }
+                    }
+                }
+                return null
+            }
+            function pop(page, operation) {
+                // Fake core numbers each new chat one up.
+                log += 'back(conversation=' + (page.holdsChat === true)
+                       + ',same=' + (page.chatId === lastChat + 1)
+                       + ',slides=' + (operation !== PageStackAction.Immediate) + ')|'
             }
             function pushAttached(page, properties) { return null }
             function nextPage(page) { return null }
             function previousPage(page) { return null }
         }
+        property int lastChat: 0
+        property int openIn: 2
+        property bool recording: false
+        function openBelow(account, above) { openIn = account; recording = above }
         function pushed() { var was = pageStack.log; pageStack.log = ''; return was }
         Loader { id: loader; width: 540; height: 960 }
         Loader { id: dialog; width: 540; height: 960 }
@@ -130,6 +155,25 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
                 qml.record(&key(&format!("failure{message}")), call!(qml, "failure"));
             });
         }
+        // Chat open further down: back to it, no second page with a draft of its own. Page with
+        // voice recording in between must stay.
+        for recording in [false, true] {
+            probe.after(0, move |qml| {
+                call!(qml, "openBelow", 1, recording);
+                call!(qml, "tap", 20);
+                call!(qml, "pushed");
+            });
+            probe.after(1, |qml| {
+                call!(qml, "accept");
+            });
+            probe.after(1, move |qml| {
+                let step = if recording { "recording" } else { "open" };
+                qml.record(&key(&format!("under-{step}")), call!(qml, "pushed"));
+                call!(qml, "back");
+                qml.record(&key(step), call!(qml, "pushed"));
+                call!(qml, "openBelow", 2, false);
+            });
+        }
     }
     probe.run();
 
@@ -149,6 +193,16 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
             value("opened20"),
             "ConversationPage.qml(account=1,opened=true,name=Bob)|",
             "the contact's chat did not open. {context}"
+        );
+        assert_eq!(
+            (value("under-open").as_str(), value("open").as_str()),
+            ("", "back(conversation=true,same=true,slides=true)|"),
+            "a chat open further down was not returned to. {context}"
+        );
+        assert_eq!(
+            (value("under-recording"), value("recording")),
+            (String::new(), value("opened20")),
+            "a page with a voice recording was closed. {context}"
         );
         assert_eq!(
             (value("opened21").as_str(), value("failure21").as_str()),
@@ -171,10 +225,15 @@ fn a_received_contact_card_opens_a_chat_with_its_contact() {
         let path = cards.join(format!("card-{message}.vcf"));
         ("import_vcard".to_owned(), json!([1, path]))
     };
+    let chat = || ("create_chat_by_contact_id".to_owned(), json!([1, 77]));
     let once = [
         import(21),
         import(20),
-        ("create_chat_by_contact_id".to_owned(), json!([1, 77])),
+        chat(),
+        import(20),
+        chat(),
+        import(20),
+        chat(),
     ];
     assert_eq!(asked, [once.clone(), once].concat(), "{context}");
 }

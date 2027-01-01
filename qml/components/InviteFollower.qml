@@ -5,7 +5,7 @@ import Piirit 1.0
 /*
  * Invite link or contact card tapped in a message. Core reads link, reader is asked with its name,
  * whatever the link's label: joining tells inviter who reader is. Chat opens over owner: Back
- * returns to message.
+ * returns to message. Chat open further down: back to it.
  */
 QtObject {
     id: root
@@ -69,13 +69,27 @@ QtObject {
             root.failed(message)
         }
         onChat_ready: {
-            if (chat_id !== root.chatId) {
-                root._navigation.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), {
-                    accountId: root.accountId,
-                    chatId: chat_id,
-                    chatName: root._name
-                })
+            if (chat_id === root.chatId) {
+                return
             }
+            function wanted(page) {
+                return page.holdsChat === true && page.chatId === chat_id
+                        && page.accountId === root.accountId
+            }
+            // Open further down: back to it, else its unsent words are there twice. Not from
+            // above a page that must stay (voice recording). Same in `openShared`, piirit.qml.
+            var found = root.stack.find(function (page) {
+                return wanted(page) || page.pausesQuickActions === true
+            })
+            if (found && wanted(found)) {
+                root._navigation.popTo(found, true)
+                return
+            }
+            root._navigation.push(Qt.resolvedUrl("../pages/ConversationPage.qml"), {
+                accountId: root.accountId,
+                chatId: chat_id,
+                chatName: root._name
+            })
         }
     }
 

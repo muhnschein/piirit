@@ -139,7 +139,7 @@ Item {
         onError: view.failed(message)
     }
 
-    // Contact card's chat, opened over page: Back returns to list.
+    // Contact card's chat, as InviteFollower opens it.
     InviteFollower {
         id: cards
         accountId: view.accountId
