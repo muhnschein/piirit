@@ -290,6 +290,5 @@ pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
     MessageListModel, ReactorItem, ReactorListModel, SearchItem, SearchListModel, StickerItem,
-    StickerListModel, TransportItem,
-    TransportListModel,
+    StickerListModel, TransportItem, TransportListModel,
 };

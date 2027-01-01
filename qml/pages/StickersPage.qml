@@ -2,6 +2,7 @@
 import QtQuick 2.5
 import Sailfish.Silica 1.0
 import "../components"
+import "../js/Icons.js" as Icons
 import "../js/Media.js" as Media
 
 /*
@@ -97,15 +98,37 @@ Page {
             Loader {
                 id: remorse
                 active: false
-                // "Undo" alone, small: tile holds no more. Silica's page margins leave it half.
-                // Not centred: German is wider still, would lose its start.
+                // "Undo" alone, small: tile holds no more, in some languages not even that.
                 sourceComponent: RemorseItem {
+                    id: countdown
                     objectName: "stickerRemorse"
+                    // Until `execute` fills tile: no width makes Silica pick its shortest words.
+                    width: 0
                     leftMargin: Theme.paddingMedium
                     rightMargin: Theme.paddingMedium
                     wrapMode: Text.NoWrap
                     font.pixelSize: Theme.fontSizeExtraSmall
                     onCanceled: doomedStickers.spare(model.sticker_id)
+                    Component.onCompleted: {
+                        // Tile less what Silica's RemorseBase keeps clear at these margins.
+                        if (words.advanceWidth > body.width - 4 * Theme.paddingMedium
+                                                 + Theme.horizontalPageMargin) {
+                            countdown.cancelText = ""
+                        }
+                    }
+
+                    TextMetrics {
+                        id: words
+                        font: countdown.font
+                        text: countdown.cancelText
+                    }
+
+                    Image {
+                        objectName: "wordlessCountdown"
+                        anchors.centerIn: parent
+                        visible: countdown.cancelText.length === 0
+                        source: Icons.source("icon-m-delete", Theme.primaryColor)
+                    }
                 }
             }
 

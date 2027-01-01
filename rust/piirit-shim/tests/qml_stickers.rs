@@ -123,12 +123,15 @@ const PROBE_QML: &str = r"
             var remorse = findAll(tiles()[at], 'stickerRemorse', [])[0]
             return '' + (remorse !== undefined && remorse.active)
         }
-        // Countdown covers whole tile, one word: two lines don't fit (seen on a phone).
+        // Countdown covers whole tile; words on one line (two don't fit, seen on a phone), or icon.
         function countdownBox(at) {
             var remorse = findAll(tiles()[at], 'stickerRemorse', [])[0]
             return (remorse.width === tiles()[at].contentWidth) + ':' + remorse.text
                    + ':' + (remorse.horizontalAlignment === Text.AlignLeft)
+                   + ':' + (findAll(remorse, 'wordlessCountdown', [])[0].visible ? 'icon' : '')
+                   + ':' + remorse.cancelText
         }
+        function narrow() { loader.item.width = 160; return 'ok' }
         function setDelay(ms) { find('doomedStickers').delay = ms; return 'ok' }
         function status(value) { loader.item.status = value; return 'ok' }
         function leaving() { return PageStatus.Deactivating }
@@ -377,7 +380,9 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
         // Leaving cuts the wait short.
         call!(qml, "setDelay", 60_000);
         call!(qml, "deleteTile", 0);
+        call!(qml, "narrow");
         call!(qml, "deleteTile", 1);
+        qml.record("countdown-narrow", call!(qml, "countdownBox", 1));
         let leaving = qml.ask("leaving", &[]);
         call!(qml, "status", leaving);
     });
@@ -394,8 +399,13 @@ fn the_page_shows_every_kind_newest_first_picks_once_and_deletes() {
         ("countdown", "true", "no countdown over the deleted one"),
         (
             "countdown-box",
-            "true::true",
+            "true::true::Tap to cancel",
             "countdown's words don't fit its tile",
+        ),
+        (
+            "countdown-narrow",
+            "true::true:icon:",
+            "words cut off where an icon should stand",
         ),
         ("waiting", "3", "deleted before the countdown ran out"),
         ("tap-on-going", "", "a sticker on its way out was sent"),
