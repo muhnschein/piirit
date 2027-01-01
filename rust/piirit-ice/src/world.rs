@@ -84,6 +84,8 @@ struct World {
     slow: HashMap<(IpAddr, IpAddr), Ms>,
     /// Engines have nothing to say.
     mute: bool,
+    /// Answerer's answers never arrive, its sound does.
+    unanswered: bool,
 }
 
 fn network(own: &str, outside: &str) -> Network {
@@ -139,6 +141,7 @@ impl World {
             relay_up: true,
             slow: HashMap::new(),
             mute: false,
+            unanswered: false,
         };
         world.look();
         world
@@ -263,6 +266,11 @@ impl World {
                     let passed = Message::parse(&packet).is_some_and(|one| one.id == [9; 12]);
                     assert!(!passed, "engine's own check went out");
                     self.ends[place].sent += 1;
+                    let answer =
+                        Message::parse(&packet).is_some_and(|one| one.is_ok(stun::BINDING));
+                    if answer && self.unanswered && place == 1 {
+                        continue;
+                    }
                     let end = &mut self.ends[place];
                     if let Some(own) = end
                         .networks
@@ -1289,6 +1297,22 @@ fn silence_for_good_ends_the_call_and_the_sending() {
     let (at, state) = *world.ends[0].states.last().unwrap();
     assert_eq!(state, State::Failed);
     assert!((29_000..=32_000).contains(&(at - from)));
+}
+
+#[test]
+fn sound_alone_keeps_the_call() {
+    let mut world = World::new(32);
+    world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+    world.look();
+    world.connect(100);
+    world.run(3_000);
+    world.unanswered = true;
+    world.run(90_000);
+    world.both_talk();
+    assert_eq!(world.ends[0].states.last().unwrap().1, State::Connected);
+    world.cut = true;
+    world.run(40_000);
+    assert_eq!(world.state(0), Some(State::Failed));
 }
 
 #[test]

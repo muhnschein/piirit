@@ -22,7 +22,7 @@ const LONG: u32 = 5;
 const UNANSWERED: Ms = 4_000;
 /// Nothing heard for this long: ways are asked anew.
 const QUIET: Ms = 2_500;
-/// RFC 7675: no answer, no more sending.
+/// RFC 7675: no sign of life, no more sending.
 const CONSENT: Ms = 30_000;
 /// Head start of direct ways.
 const HOLD: Ms = 500;
@@ -589,6 +589,10 @@ impl Agent {
         };
         way.heard = Some(now);
         let id = way.id;
+        // Sign of life too, as for libwebrtc: answers get lost in a full queue ahead of them.
+        if self.path == Some(id) && self.last_proof.is_some() {
+            self.last_proof = Some(now);
+        }
         // SRTP (RFC 7983), not DTLS.
         if packet
             .first()
