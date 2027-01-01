@@ -2650,6 +2650,22 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     </message>
 </context>
 <context>
+    <name>ReactionsPage</name>
+    <message numerus="yes">
+        <source>%n reaction(s)</source>
+        <extracomment>Heading of the page that lists who reacted to a message. %n is how many reactions there are. Delta Chat&apos;s &quot;n_reactions&quot;.</extracomment>
+        <translation>
+            <numerusform>%n reaksjon</numerusform>
+            <numerusform>%n reaksjoner</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channels do not show who reacted.</source>
+        <extracomment>On the page with a message&apos;s reactions, in a channel.</extracomment>
+        <translation>Kanaler viser ikke hvem som har reagert.</translation>
+    </message>
+</context>
+<context>
     <name>ReplyBar</name>
     <message>
         <source>Replying to %1</source>

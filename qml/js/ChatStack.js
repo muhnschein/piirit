@@ -10,9 +10,12 @@ function leave(stack, infoPage) {
     if (!top) {
         return
     }
-    var below = stack.previousPage(top)
-    while (below && below.chatId === infoPage.chatId) {
-        below = stack.previousPage(below)
+    // To the lowest: pages of no chat may lie between (who reacted).
+    var below = null
+    for (var page = top; page; page = stack.previousPage(page)) {
+        if (page === infoPage || page.chatId === infoPage.chatId) {
+            below = stack.previousPage(page)
+        }
     }
     stack.pop(below)
 }
