@@ -137,6 +137,9 @@ Page {
         id: notifier
         objectName: "notifier"
         accountId: page.accountId
+        // List on top: chat opening (loads before its page is there), or reader on way back.
+        covered: !!pageStack.currentPage && pageStack.currentPage !== page
+                 && !page.chatOnTop(page.accountId, notifier.viewingChatId)
         // Off: nothing announced, model still reports arrivals. Attached list sits beside window's
         // list of same profile: that one announces, else each twice.
         enabled: Settings.notificationsEnabled === true && !page.attached
@@ -236,7 +239,8 @@ Page {
         pageStack.replaceAbove(page, Qt.resolvedUrl("ConversationPage.qml"), properties)
     }
 
-    /// Chat page of this profile on screen, however opened: its arrivals not announced.
+    /// Chat page of this profile on screen, however opened: its arrivals not announced
+    /// till another page covers it.
     function chatOnScreen(chatId) {
         // Reader went on elsewhere: late jump would surprise.
         page.tapWaiting = null
@@ -244,27 +248,32 @@ Page {
         page.tellSeen()
     }
 
-    /// Reader opened chat, or came back to it: window takes its missed call down.
+    /// Reader opened chat, or came back to it: its notification goes, window takes its missed
+    /// call down.
     signal chatSeen(int accountId, int chatId)
 
     function tellSeen() {
         if (page.viewing(page.accountId, notifier.viewingChatId)) {
+            notifier.clear(notifier.viewingChatId)
             page.chatSeen(page.accountId, notifier.viewingChatId)
         }
     }
 
-    /// Reader has that chat before them, no page (gallery, contact) over it.
-    function viewing(accountId, chatId) {
+    /// That chat's own page on top, no other (gallery, contact) over it.
+    function chatOnTop(accountId, chatId) {
         var top = pageStack.currentPage
-        return notifier.appActive && !!top && top.holdsChat === true
+        return !!top && top.holdsChat === true
                 && top.accountId === accountId && top.chatId === chatId
     }
 
-    /// Arrival in that chat is notified from here: this profile's, and not held back as before
-    /// reader (page over chat counts as that too).
+    /// Reader has that chat before them.
+    function viewing(accountId, chatId) {
+        return notifier.appActive && page.chatOnTop(accountId, chatId)
+    }
+
+    /// Arrival in that chat is notified from here: this profile's, and not held back as seen.
     function announces(accountId, chatId) {
-        return accountId === page.accountId
-                && !(notifier.appActive && notifier.viewingChatId === chatId)
+        return accountId === page.accountId && !notifier.seeing(chatId)
     }
 
     /// That chat's page gone (back may land off list). Page below may have told already.
