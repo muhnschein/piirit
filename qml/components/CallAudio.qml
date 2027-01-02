@@ -575,7 +575,7 @@ Item {
         audio.routeKept = false
         audio.keeping = false
         audio.lent = false
-        audio.loanRefused = audio.held !== 0 && audio.cameraAside
+        audio.loanRefused = audio.held !== 0 && audio.heldLoud && audio.cameraAside
         audio.queue = audio.queue.filter(function (message) {
             return message.id !== audio.held
                     || (message.method !== "update" && message.method !== "acquire"

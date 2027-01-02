@@ -99,9 +99,8 @@ Item {
     /// That moment; goes on if call ends.
     property bool cameraDue: false
     readonly property bool cameraHeld: center.inCall && (call.camera || callAudio.heldLoud)
-    readonly property bool cameraFree: !callAudio.loanRefused
-                                       && (center.cameraHanded
-                                           || !(center.cameraHeld || center.cameraDue))
+    readonly property bool cameraFree: center.cameraHanded
+                                       || !(center.cameraHeld || center.cameraDue)
     onCameraTakenChanged: {
         center.cameraHanded = false
         center.cameraDue = center.cameraTaken && center.cameraHeld
@@ -117,7 +116,7 @@ Item {
         // first picture. Back: ScanView.qml unloads its own 1 s after.
         interval: center.cameraTaken ? 2000 : 1200
         onTriggered: {
-            center.cameraHanded = center.cameraTaken
+            center.cameraHanded = center.cameraTaken && !callAudio.loanRefused
             center.cameraLent = center.cameraTaken
         }
     }
@@ -522,6 +521,12 @@ Item {
         watching: center.watching
         appId: call.audio_id()
         cameraAside: center.cameraLent
+        // Refused: page waits. Over: platform needs its moment from here.
+        onLoanRefusedChanged: {
+            center.cameraHanded = false
+            center.cameraDue = center.cameraTaken
+            cameraMoves.restart()
+        }
         micKnown: micWatch.known
         micOpen: micWatch.open
         onMicWantedChanged: call.set_microphone(callAudio.micWanted)

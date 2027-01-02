@@ -102,6 +102,7 @@ const PROBE_QML: &str = r"
         // 0 unloaded, 1 only stopped, 2 on.
         function state() { return '' + camera().cameraState }
         function sliding() { loader.item.status = PageStatus.Deactivating; return state() }
+        function counts() { loader.item.countdown = 3; find(loader.item, 'selfTimer').start(); return 'ok' }
         function timer(name) { return '' + find(loader.item, name).running }
         function look() {
             return 'running=' + camera().running + ' filming=' + loader.item.filming
@@ -190,8 +191,18 @@ fn the_camera_waits_till_a_call_has_let_it_go() {
             "false",
             "busy over the picture"
         );
-        // Page covered meanwhile: stays off.
+        // Call needs it back with page up: off for good, not left on black.
+        call("counts", &[]);
         call("free", &["no"]);
+        assert_eq!(call("state", &[]), "0", "left on");
+        assert_eq!(call("timer", &["selfTimer"]), "false", "picture of nothing");
+        assert_eq!(call("free", &["yes"]), "true", "not started anew");
+        // Not before picture is written.
+        call("tap", &["shutter"]);
+        assert_eq!(call("free", &["no"]), "true", "picture lost");
+        call("failed", &[]);
+        assert_eq!(call("state", &[]), "0", "left on after the picture");
+        // Page covered meanwhile: stays off.
         call("covered", &[]);
         call("free", &["yes"]);
         assert_eq!(call("state", &[]), "0", "on under another page");

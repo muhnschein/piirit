@@ -179,7 +179,14 @@ const PROBE_QML: &str = r"
         // Call's camera off; free for a page.
         function cameraOff() { return center.item.cameraOff + ' ' + center.item.cameraFree }
         function cameraOn() { center.item.call.set_camera(true); return cameraOff() }
-        function cameraMoves() { item('cameraMoves').triggered(); return cameraOff() }
+        function cameraMoves() {
+            item('cameraMoves').stop()
+            item('cameraMoves').triggered()
+            return cameraOff()
+        }
+        // Refusal comes late; then call over.
+        function refusedLate() { refuse(true); item('callAudio').stay(); return cameraOff() }
+        function moment() { return center.item.cameraFree + ' ' + item('cameraMoves').running }
         // What mce was asked since: sensor held off (+), let go (-).
         function guarded() {
             var said = item('handGuardMce').called
@@ -239,6 +246,7 @@ const PROBE_QML: &str = r"
             item('callAudio').heldLoud = on
             return cameraOff()
         }
+        function setGone() { item('callAudio').letGo(); return cameraOff() }
         // Time given; whether loudspeaker makes way; camera free.
         function makesWay() {
             return [item('cameraMoves').interval, item('callAudio').cameraAside, center.item.cameraFree].join(' ')
@@ -433,6 +441,9 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         call!(qml, "refuse", true);
         call!(qml, "taken", true);
         ask(qml, "refused", "cameraMoves");
+        // Call's set let go: platform has its moment.
+        ask(qml, "refused-over", "setGone");
+        ask(qml, "refused-over-later", "cameraMoves");
         call!(qml, "taken", false);
         ask(qml, "refused-back", "cameraMoves");
         call!(qml, "refuse", false);
@@ -440,7 +451,17 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         ask(qml, "refused-later", "cameraMoves");
         call!(qml, "taken", false);
         call!(qml, "cameraMoves");
+        // Pictures come on with the page's camera on already.
+        call!(qml, "ownCamera", false);
+        call!(qml, "taken", true);
+        ask(qml, "late-before", "cameraMoves");
+        ask(qml, "late", "refusedLate");
+        ask(qml, "late-waits", "cameraMoves");
         call!(qml, "endThere");
+        call!(qml, "setGone");
+        ask(qml, "late-over", "moment");
+        ask(qml, "late-over-later", "cameraMoves");
+        call!(qml, "taken", false);
         ask(qml, "ended", "where");
         ask(qml, "ended-says", "lineSays");
     });
@@ -484,8 +505,15 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("camera-back", "false false"),
             ("camera-way-back", "1200 false false"),
             ("refused", "true false"),
+            ("refused-over", "true false"),
+            ("refused-over-later", "true true"),
             ("refused-back", "false false"),
             ("refused-later", "true true"),
+            ("late-before", "true true"),
+            ("late", "true false"),
+            ("late-waits", "true false"),
+            ("late-over", "false true"),
+            ("late-over-later", "true true"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
             ("forgotten", "none chat"),

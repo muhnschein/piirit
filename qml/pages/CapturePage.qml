@@ -39,10 +39,11 @@ Page {
     /// Call has let it go (CallCenter.qml).
     readonly property bool cameraFree: typeof appWindow === "undefined"
                                        || appWindow.cameraFree !== false
-    onCameraFreeChanged: {
-        if (page.cameraFree) {
-            page.followApp()
-        }
+    onCameraFreeChanged: page.followApp()
+    /// Camera not page's: app in background, or call holds it. Function: a binding lags behind
+    /// handlers of what it reads.
+    function cameraGone() {
+        return !page.appActive || (page.status === PageStatus.Active && !page.cameraFree)
     }
     function startCamera() {
         if (page.cameraFree) {
@@ -555,7 +556,7 @@ Page {
     onAppActiveChanged: page.followApp()
     // Made or given up out of sight: camera goes then.
     onMakingChanged: {
-        if (!page.making && !page.shown) {
+        if (!page.making && (!page.shown || page.cameraGone())) {
             selfTimer.stop()
             page.unloadCamera()
         }
@@ -569,7 +570,7 @@ Page {
         if (page.done || page.making) {
             return
         }
-        if (!page.appActive) {
+        if (page.cameraGone()) {
             selfTimer.stop()
             page.unloadCamera()
         } else if (page.status === PageStatus.Active) {

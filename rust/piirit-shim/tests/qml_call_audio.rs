@@ -1143,6 +1143,14 @@ fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
         qml.record("none-switch", moved());
         qml.record("none-switch-refused", call!(qml, "refused"));
         qml.record("none-switch-gone", set("cameraAside", false));
+        // Switched to earpiece before the answer: nothing to lend, camera is free.
+        call!(qml, "deferRoute");
+        call!(qml, "choose", false);
+        set("cameraAside", true);
+        set("micOpen", false);
+        call!(qml, "fire", "quieting");
+        call!(qml, "flushRoute");
+        qml.record("none-ear", call!(qml, "refused") + &call!(qml, "state"));
 
         // Call starts with the page still up.
         set("talking", false);
@@ -1220,12 +1228,16 @@ fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
         ("none-switch-refused", "true".into()),
         ("none-switch-gone", String::new()),
         (
+            "none-ear",
+            "false2|ear|earpiece|ready|shut|no-mic|switching|fixed".into(),
+        ),
+        (
             "start",
             format!(
                 "{};{};{}",
-                asked_after(2, 3, 39, true),
+                asked_after(2, 3, 45, true),
                 route("Enable"),
-                changed(3, 45, false)
+                changed(3, 51, false)
             ),
         ),
         ("start-refused", "false".into()),
