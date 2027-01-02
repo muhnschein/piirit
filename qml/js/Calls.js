@@ -39,11 +39,13 @@ function failed(state) {
 }
 
 /// Call page's words (its context: translated there), or connected time, short. Ended: says so.
-function underWay(state, connectedAt, now) {
+/// `sent`: call has left the phone, may ring there.
+function underWay(state, sent, connectedAt, now) {
     switch (state) {
     case "starting":
     case "connecting": return qsTranslate("CallPage", "Connecting…")
-    case "calling": return qsTranslate("CallPage", "Ringing…")
+    case "calling": return sent ? qsTranslate("CallPage", "Ringing…")
+                                : qsTranslate("CallPage", "Connecting…")
     case "reconnecting": return qsTranslate("CallPage", "Reconnecting…")
     case "ended": return qsTranslate("CallPage", "Call ended")
     case "connected": break

@@ -84,8 +84,8 @@ Item {
 
     property real now: Date.now()
     readonly property string status: !stage.call ? ""
-                                     : Calls.underWay(stage.call.state, stage.call.connected_at,
-                                                      stage.now)
+                                     : Calls.underWay(stage.call.state, stage.call.sent,
+                                                      stage.call.connected_at, stage.now)
 
     // Only while seen and counting.
     Timer {

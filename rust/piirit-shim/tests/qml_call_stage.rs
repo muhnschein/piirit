@@ -20,6 +20,7 @@ const PROBE_QML: &str = r"
         QtObject {
             id: phoneCall
             property string state: 'connected'
+            property bool sent: false
             property string url: 'http://127.0.0.1:1/index.html'
             property string peer_name: 'Anna'
             property real connected_at: Date.now() / 1000 - 252
@@ -265,6 +266,10 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
             ask(qml, "", "set", &["call", "state", "\"reconnecting\""]);
             ask(qml, "reconnecting", "line", &[]);
             ask(qml, "narrow", "squeezed", &[]);
+            ask(qml, "", "set", &["call", "state", "\"calling\""]);
+            ask(qml, "unsent", "line", &[]);
+            ask(qml, "", "set", &["call", "sent", "true"]);
+            ask(qml, "sent", "line", &[]);
             ask(qml, "", "set", &["call", "state", "\"ringing\""]);
             ask(qml, "ringing", "line", &[]);
             ask(qml, "", "set", &["call", "state", "\"connected\""]);
@@ -312,6 +317,8 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
             ("weak", "true"),
             ("reconnecting", "Reconnecting… · Anna"),
             ("narrow", "true"),
+            ("unsent", "Connecting… · Anna"),
+            ("sent", "Ringing… · Anna"),
             ("ringing", "none"),
             ("ticks", "true"),
             ("ticks-away", "false"),
