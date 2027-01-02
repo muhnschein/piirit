@@ -219,9 +219,12 @@ SilicaListView {
     }
 
     // View resized (keyboard, bars, growing field): Flickable keeps its top, so newest would slide
-    // under the edge.
+    // under the edge. Same frame, so they move with what pushes them; again once measured.
     onHeightChanged: {
         if (root.following && !root.menuOpen) {
+            if (root.reachedEnd) {
+                root.positionViewAtEnd()
+            }
             toEnd.restart()
         }
     }

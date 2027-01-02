@@ -3,16 +3,18 @@ import Sailfish.Silica 1.0
 import "../js/Icons.js" as Icons
 
 /*
- * "+" menu: one row of icons in message field's place, as message menu (MessageBar.qml).
- * Tap on "+" leaves it open for a tap. Hold: grown, name above icons, room for finger below;
- * slide, let go. Fills page; opens nothing itself: page does what was picked.
+ * "+" menu: one row of icons unfolds over message row, as message menu (MessageBar.qml).
+ * Tap on "+" leaves it open for a tap. Slide: grown, name above icons, room for finger below;
+ * let go picks. Fills page, drawn under message row; page makes room (`push`), lays a finger
+ * area over `block`, does what was picked.
  */
 Item {
     id: bar
 
-    /// Field's row, same parent as bar, and "+" in it.
-    property Item row
-    property Item plus
+    /// Top of message row, its draft folded to a line.
+    property real base
+    /// Height free over it: chat's.
+    property real space
     property bool stickersAvailable: false
     property bool appsAvailable: false
     property bool locationAvailable: false
@@ -22,20 +24,27 @@ Item {
     signal picked(string name)
 
     property bool open: false
-    /// Three lines high, while finger is on it.
+    /// Name and room for finger shown, while finger is on it.
     property bool grown: false
     /// Animated, 0 to 1.
     property real shown: bar.open ? 1 : 0
-    Behavior on shown { NumberAnimation { duration: 120 } }
+    Behavior on shown { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
     property real rise: bar.grown ? 1 : 0
-    // Closed: folds at once, or next tap's icons come down from above.
-    Behavior on rise { enabled: bar.open; NumberAnimation { duration: 150 } }
+    Behavior on rise { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
 
-    readonly property real line: Theme.itemSizeSmall
-    /// "+"'s top: icons' too, until grown.
-    readonly property real foot: bar.row.y + bar.plus.y
-    /// Name's top, once grown.
-    readonly property real crest: bar.foot - 2 * bar.line
+    /// Room for finger under icons: dropped where no short message would stay in view.
+    readonly property bool roomy:
+        bar.space - 3 * Theme.itemSizeSmall >= Theme.itemSizeExtraSmall
+    /// Lower where not even two fit; then over page's header.
+    readonly property real line: bar.roomy ? Theme.itemSizeSmall
+        : Math.min(Theme.itemSizeSmall, Math.max(Theme.iconSizeMedium, bar.space / 2))
+    /// Rows added when grown.
+    readonly property int more: bar.roomy ? 2 : 1
+    readonly property real size: bar.line * (bar.shown + bar.more * bar.rise)
+    /// How far chat moves up.
+    readonly property real push: Math.max(0, Math.min(bar.size, bar.space))
+    /// Top of coloured block, message row included, once unfolded.
+    readonly property real block: bar.base - bar.line * (bar.grown ? 1 + bar.more : 1)
 
     readonly property var offered: ({
         sticker: bar.stickersAvailable, app: bar.appsAvailable,
@@ -44,11 +53,10 @@ Item {
     /// As bar opened: a send that ends meanwhile would move icons under finger.
     property var kept: null
 
-    /// `{ name, icon, label, x, width }`, most used nearest thumb. `library` lies over "+": holding
-    /// without sliding picks it. Those after it share what is right of "+".
+    /// `{ name, icon, label }`, most used nearest thumb.
     readonly property var cells: {
         var offered = bar.kept || bar.offered
-        var all = [
+        return [
             //: Attach menu, name of one button: sends one of reader's stickers.
             { name: "sticker", label: qsTr("Sticker"), shown: offered.sticker,
               icon: Qt.resolvedUrl("../art/menu/sticker.svg") },
@@ -67,124 +75,124 @@ Item {
             { name: "voice", label: qsTr("Voice message"), shown: offered.voice,
               icon: "icon-m-mic" }
         ].filter(function(cell) { return cell.shown })
-        var last = all.length - 1
-        while (all[last].name !== "library") { last-- }
-        var start = bar.row.x + bar.plus.x
-        var end = last < all.length - 1 ? start + bar.plus.width : bar.width
-        var over = Math.max(end - start, end / (last + 1))
-        var x = 0
-        all.forEach(function(cell, at) {
-            cell.x = x
-            cell.width = at < last ? (end - over) / last
-                         : at === last ? over : (bar.width - end) / (all.length - 1 - last)
-            x += cell.width
-        })
-        return all
     }
+    readonly property real cell: bar.width / bar.cells.length
 
-    /// Finger on "+" or bar since press; its place, and where it was pressed.
+    /// Finger on "+" or block since press; its place, and where it was pressed.
     property bool held: false
     property point finger
     property point pressedAt
-    /// This press opened bar.
-    property bool opening: false
-    /// Cell under finger counts: moved, or longer than a tap.
+    /// What was pressed: bar already open; an icon.
+    property bool wasOpen: false
+    property bool onIcons: false
+    /// Cell under finger counts: on icons, or moved.
     property bool counts: false
 
-    /// Cell under finger, "" none: off bar, or a press still taken for a tap.
+    /// Cell under finger, "" none: off block, or a press still taken for a tap.
     readonly property string lit: bar.held && bar.open && bar.counts ? bar.cellAt(bar.finger) : ""
 
+    /// Anywhere on block, message row too: only sideways matters.
     function cellAt(at) {
-        if (at.y < (bar.grown ? bar.crest : bar.foot) || at.y >= bar.height + bar.line / 2) {
+        if (at.y < bar.block || at.y >= bar.height + bar.line / 2) {
             return ""
         }
-        for (var i = 0; i < bar.cells.length - 1; i++) {
-            if (at.x < bar.cells[i].x + bar.cells[i].width) {
-                return bar.cells[i].name
-            }
-        }
-        return bar.cells[i].name
+        var n = Math.floor(at.x / bar.cell)
+        return bar.cells[Math.max(0, Math.min(n, bar.cells.length - 1))].name
+    }
+
+    function lift() {
+        tap.stop()
+        hold.stop()
+        off.stop()
+        bar.held = false
     }
 
     function close() {
-        tap.stop()
-        hold.stop()
-        bar.held = false
+        bar.lift()
         bar.open = false
-    }
-
-    function grow() {
-        bar.open = true
-        bar.grown = true
+        bar.grown = false
     }
 
     function press(at) {
-        // Blank of a tall row, over icons: as beside bar.
-        if (bar.open && bar.cellAt(at) === "") {
-            bar.close()
-            return
-        }
+        bar.lift()
         bar.finger = bar.pressedAt = at
-        bar.opening = !bar.open
-        if (bar.opening) {
+        bar.wasOpen = bar.open
+        if (!bar.open) {
             bar.kept = bar.offered
-            bar.grown = false
         }
-        bar.counts = !bar.opening
+        bar.onIcons = at.y < bar.base
+        bar.counts = bar.onIcons
         bar.held = true
-        tap.restart()
-        hold.restart()
+        tap.start()
+        hold.start()
     }
 
     function move(at) {
         bar.finger = at
-        if (bar.held && Math.abs(at.x - bar.pressedAt.x) + Math.abs(at.y - bar.pressedAt.y)
-                > Theme.paddingMedium) {
+        if (!bar.held) {
+            return
+        }
+        if (!bar.counts && Math.abs(at.x - bar.pressedAt.x) + Math.abs(at.y - bar.pressedAt.y)
+                           > Theme.paddingMedium) {
             bar.counts = true
-            bar.grow()
+            bar.open = true
+            bar.grown = true
+        }
+        if (bar.lit !== "") {
+            off.stop()
+            bar.grown = true
+        } else if (bar.grown) {
+            off.start()
         }
     }
 
     function release() {
-        // Quick, and hardly moved or still on what it pressed: tap.
-        if (bar.opening && hold.running
-                && (!bar.counts || bar.lit === bar.cellAt(bar.pressedAt))) {
-            tap.stop()
-            hold.stop()
-            bar.held = false
-            bar.open = true
-            bar.grown = false
+        // Closed under finger.
+        if (!bar.held) {
             return
         }
         var name = bar.lit
-        bar.close()
-        if (name.length > 0) {
+        // Shaky: quick, and still over what it pressed.
+        var tapped = !bar.counts
+                     || !bar.onIcons && hold.running && name === bar.cellAt(bar.pressedAt)
+        bar.lift()
+        if (tapped && bar.wasOpen || !tapped && name !== "") {
+            bar.close()
+        } else {
+            bar.open = true
+            bar.grown = false
+        }
+        if (!tapped && name !== "") {
             bar.picked(name)
         }
     }
 
-    // Longer than a tap: grows.
+    // Longer than a tap: unfolds under finger on "+", grows under one on an icon.
     Timer {
         id: tap
         objectName: "tapTimer"
         interval: 150
-        onTriggered: bar.grow()
+        onTriggered: {
+            bar.open = true
+            if (bar.onIcons) {
+                bar.grown = true
+            }
+        }
     }
-    // Grown by then, name readable: letting go picks.
     Timer {
         id: hold
         objectName: "holdTimer"
         interval: 300
-        onTriggered: bar.counts = true
+    }
+    // Finger off block: back to one row, not at once, as edge moves with it.
+    Timer {
+        id: off
+        objectName: "offTimer"
+        interval: 150
+        onTriggered: bar.grown = false
     }
 
-    // Page dimmed, tap on it closes, as Silica menus.
-    Rectangle {
-        anchors.fill: parent
-        visible: bar.shown > 0
-        opacity: bar.shown * Theme.opacityHigh
-        color: Theme.highlightDimmerColor
-    }
+    // Tap on chat closes, as Silica menus.
     MouseArea {
         objectName: "attachDismiss"
         anchors.fill: parent
@@ -194,8 +202,7 @@ Item {
 
     Rectangle {
         objectName: "attachGround"
-        // Tall row, of a long draft: covers it all.
-        y: bar.row.y + (Math.min(bar.row.y, bar.crest) - bar.row.y) * bar.rise
+        y: bar.base - bar.size
         width: bar.width
         height: bar.height - y
         visible: bar.shown > 0
@@ -212,14 +219,19 @@ Item {
     }
 
     Item {
-        anchors.fill: parent
+        objectName: "attachRows"
+        y: bar.base - bar.size
+        width: bar.width
+        height: bar.size
         visible: bar.shown > 0
         opacity: bar.shown
+        // Unfolds, folds.
+        clip: true
 
         Label {
             objectName: "attachName"
             x: Theme.horizontalPageMargin
-            y: bar.foot - 2 * bar.line * bar.rise
+            y: bar.line * (bar.rise - 1)
             width: bar.width - 2 * x
             height: bar.line
             opacity: bar.rise
@@ -242,15 +254,15 @@ Item {
                 objectName: "attach-" + modelData.name
                 readonly property bool lit: bar.lit === modelData.name
                 readonly property color ink: place.lit ? Theme.highlightColor : Theme.primaryColor
-                x: modelData.x
-                y: bar.foot - bar.line * bar.rise
-                width: modelData.width
+                x: index * bar.cell
+                y: bar.line * bar.rise
+                width: bar.cell
                 height: bar.line
 
                 Rectangle {
                     objectName: "cellMark"
                     width: place.width
-                    height: bar.height - place.y
+                    height: bar.size - place.y
                     visible: place.lit
                     color: Theme.rgba(Theme.highlightBackgroundColor,
                                       Theme.highlightBackgroundOpacity)
@@ -275,14 +287,5 @@ Item {
                 }
             }
         }
-    }
-
-    AttachFinger {
-        objectName: "barFinger"
-        y: bar.row.y
-        width: bar.width
-        height: bar.height - y
-        enabled: bar.open
-        bar: bar
     }
 }

@@ -187,6 +187,7 @@ Page {
         interval: 2000
         // From when it is all in sight, or alone what send takes; not under a finger already on it.
         running: page.lateDraft.length > 0 && page.inFront && !page.editing && textField.visible
+                 && !attachBar.open
                  && !sendButton.pressed && (textField.implicitHeight <= textField.height
                                             || (page.attachmentPath.length === 0
                                                 && page.seenWords().trim().length === 0))
@@ -1158,6 +1159,7 @@ Page {
             left: parent.left
             right: parent.right
             bottom: inputRow.top
+            bottomMargin: attachBar.push
         }
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
@@ -1231,6 +1233,26 @@ Page {
         onClickedOutside: textField.focus = false
     }
 
+    // Before row: its ground lies under it.
+    AttachBar {
+        id: attachBar
+        objectName: "attachBar"
+        anchors.fill: parent
+        base: requestBar.y - inputRow.anchors.bottomMargin - inputRow.foldedHeight
+        space: base - topRow.y - topRow.height
+               - banner.height - replyBar.height - attachmentBar.height
+        voiceAvailable: voiceBar.available
+        appsAvailable: Settings.webxdcEnabled === true
+        locationAvailable: Settings.locationStreamingEnabled === true
+        // One send at a time: none to pick while one is out, or starts by itself meanwhile.
+        stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
+        onPicked: {
+            // Else keyboard comes back over what was picked.
+            textField.focus = false
+            page.startAttaching(name)
+        }
+    }
+
     Row {
         id: inputRow
         objectName: "inputRow"
@@ -1246,8 +1268,6 @@ Page {
             bottomMargin: inputRow.offered ? Theme.paddingLarge : 0
         }
         spacing: Theme.paddingSmall
-        // Attach bar takes its place. Not hidden: field would lose keyboard, "+" move from thumb.
-        opacity: 1 - attachBar.shown
 
         /// Field offered: not request (bar instead), not channel reader (only owner posts), not
         /// chat core sends nothing to (left group, keyless).
@@ -1256,7 +1276,12 @@ Page {
 
         // Field plus lifted buttons: Row ignores child anchors. Hidden: none.
         height: !inputRow.offered ? 0
-                : Math.max(textField.visible ? textField.height : 0,
+                : Math.max(fieldWindow.visible ? fieldWindow.height : 0,
+                           voiceBar.visible ? voiceBar.height : 0,
+                           sendButton.height + inputRow.buttonLift)
+        /// With draft folded to its last line, under attach bar.
+        readonly property real foldedHeight: !inputRow.offered ? 0
+                : Math.max(fieldWindow.visible ? fieldWindow.lastLine : 0,
                            voiceBar.visible ? voiceBar.height : 0,
                            sendButton.height + inputRow.buttonLift)
 
@@ -1285,34 +1310,55 @@ Page {
 
         // Both hidden while recording (Row lays out visible only). Multi-line:
         // return inserts newline; send is the button.
-        TextArea {
-            id: textField
-            objectName: "messageField"
+        // Long draft folds to its last line under attach bar; field itself keeps size and place.
+        Item {
+            id: fieldWindow
+            objectName: "fieldWindow"
+            /// Silica field's bottom line, and its room below.
+            readonly property real lastLine: Math.min(textField.height, oneLine.implicitHeight
+                                                      + Theme.paddingMedium + Theme.paddingSmall)
             visible: !voiceBar.recording
             // Visible buttons only; "+" hides on edit.
             width: parent.width - (attachButton.visible ? attachButton.width : 0)
                    - sendButton.width
+            height: textField.height - (textField.height - lastLine) * attachBar.shown
             // Row bottom: Row lays from top, field would rise with buttons.
             anchors.bottom: parent.bottom
-            //: Message field placeholder. Also the prompt for the caption
-            //: on a message that is carrying a file.
-            placeholderText: page.attachmentPath.length > 0
-                             ? qsTr("Caption") : qsTr("Message")
-            // Label as placeholder.
-            labelVisible: false
-            // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
-            focusOutBehavior: FocusBehavior.KeepFocus
-            // Grows to a third of screen, then scrolls.
-            height: Math.min(implicitHeight, page.height / 3)
-            // Kept in core across restarts; chat list shows it.
-            onTextChanged: {
-                draftDebounce.restart()
-                // Typing goes on: show it.
-                if (attachBar.open && !page.filling) {
-                    attachBar.close()
-                }
+            clip: attachBar.shown > 0
+
+            Label {
+                id: oneLine
+                visible: false
+                font: textField.font
+                text: " "
             }
-            onInputMethodComposingChanged: if (inputMethodComposing) attachBar.close()
+
+            TextArea {
+                id: textField
+                objectName: "messageField"
+                width: parent.width
+                anchors.bottom: parent.bottom
+                opacity: 1 - (1 - Theme.opacityHigh) * attachBar.shown
+                //: Message field placeholder. Also the prompt for the caption
+                //: on a message that is carrying a file.
+                placeholderText: page.attachmentPath.length > 0
+                                 ? qsTr("Caption") : qsTr("Message")
+                // Label as placeholder.
+                labelVisible: false
+                // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
+                focusOutBehavior: FocusBehavior.KeepFocus
+                // Grows to a third of screen, then scrolls.
+                height: Math.min(implicitHeight, page.height / 3)
+                // Kept in core across restarts; chat list shows it.
+                onTextChanged: {
+                    draftDebounce.restart()
+                    // Typing goes on: show it.
+                    if (attachBar.open && !page.filling) {
+                        attachBar.close()
+                    }
+                }
+                onInputMethodComposingChanged: if (inputMethodComposing) attachBar.close()
+            }
         }
 
         // Buttons at row bottom, beside draft's last line.
@@ -1324,6 +1370,8 @@ Page {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: inputRow.buttonLift
             icon.source: "image://theme/icon-m-add"
+            // Closes while open.
+            icon.rotation: 45 * attachBar.shown
             highlighted: attachFinger.pressed
             // Nothing to send to, or editing began.
             onVisibleChanged: if (!visible) attachBar.close()
@@ -1343,6 +1391,8 @@ Page {
             objectName: "sendButton"
             anchors.bottom: parent.bottom
             anchors.bottomMargin: inputRow.buttonLift
+            // As when disabled; that one is already.
+            opacity: enabled ? 1 - (1 - Theme.opacityLow) * attachBar.shown : 1
             // Hidden, not greyed, while sending (keeps row shape). Editing: tick.
             icon.source: messages.sending ? ""
                          : page.editing ? "image://theme/icon-m-accept"
@@ -1364,22 +1414,14 @@ Page {
         }
     }
 
-    AttachBar {
-        id: attachBar
-        objectName: "attachBar"
-        anchors.fill: parent
-        row: inputRow
-        plus: attachButton
-        voiceAvailable: voiceBar.available
-        appsAvailable: Settings.webxdcEnabled === true
-        locationAvailable: Settings.locationStreamingEnabled === true
-        // One send at a time: none to pick while one is out, or starts by itself meanwhile.
-        stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
-        onPicked: {
-            // Else keyboard comes back over what was picked.
-            textField.focus = false
-            page.startAttaching(name)
-        }
+    // Over row: slide may start there too; tap only closes.
+    AttachFinger {
+        objectName: "barFinger"
+        y: attachBar.block
+        width: parent.width
+        height: parent.height - y
+        enabled: attachBar.open
+        bar: attachBar
     }
 
     function startAttaching(name) {

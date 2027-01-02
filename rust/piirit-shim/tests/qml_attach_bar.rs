@@ -1,4 +1,4 @@
-//! "+" menu: one row of icons in field's place. Tap leaves it open for a tap; hold, slide, let go
+//! "+" menu: one row of icons unfolds over message row. Tap leaves it open for a tap; slide, let go
 //! picks at once.
 //!
 //! Timers fired by test, never waited for. Finger's place comes from test: real touches, and how
@@ -37,13 +37,11 @@ const PROBE_QML: &str = r"
         }
         function find(name) { return findIn(loader.item, name) }
 
-        // Field's row 60 high, 16 above page's foot, '+' at 380 to 440: as on a 540 px phone.
-        Item { id: row; y: 960 - 16 - height; width: 540; height: 60
-            Item { id: plus; x: 380; y: row.height - 60; width: 60; height: 60 }
-        }
+        // Message row 60 high, 16 above page's foot, as on a 540 px phone: icons 60 high, over it
+        // at 824 and, grown, name's top at 704. '+' about x 410.
         function bar() { return loader.item }
         function load(url, offers) {
-            var given = { row: row, plus: plus }
+            var given = { base: 884, space: 784 }
             offers.split(' ').forEach(function(one) { if (one) { given[one + 'Available'] = true } })
             loader.setSource(url, given)
             loader.item.picked.connect(function(name) { probe.log += name + ' ' })
@@ -70,28 +68,38 @@ const PROBE_QML: &str = r"
             bar().release()
             return down + '| ' + now()
         }
-        function tapTwice() {
+        function tapIcon() {
             tap()
-            press(100, 900)
+            press(100, 824)
             var down = now()
             bar().release()
             return down + '| ' + now()
+        }
+        // On '+', on draft, then long on draft.
+        function tapRow() {
+            tap()
+            press(410, 900)
+            var down = now()
+            bar().release()
+            var plus = now()
+            tap()
+            press(100, 884)
+            bar().release()
+            var draft = now()
+            tap()
+            press(100, 884)
+            fire('tapTimer')
+            fire('holdTimer')
+            bar().release()
+            return down + '| ' + plus + '| ' + draft + '| ' + now()
         }
         function holdStill() {
             press(410, 900)
             fire('tapTimer')
             var early = now()
             fire('holdTimer')
-            var held = now()
             bar().release()
-            return early + '| ' + held + '| ' + now()
-        }
-        // Between the two timers: seen grown, not lit yet.
-        function slowTap() {
-            press(410, 900)
-            fire('tapTimer')
-            bar().release()
-            return now()
+            return early + '| ' + now()
         }
         function slide() {
             press(410, 900)
@@ -104,43 +112,33 @@ const PROBE_QML: &str = r"
             bar().release()
             return still + '| ' + near + '| ' + far + '| ' + now()
         }
-        // Under both timers, on '+' all the way; then as quick, to another icon.
+        // Under both timers, over one icon all the way; then as quick, to another; then on open.
         function shaky() {
             press(410, 900)
             move(430, 900)
             bar().release()
-            var shaky = now()
-            bar().close()
+            var opened = now()
+            press(410, 900)
+            move(430, 900)
+            bar().release()
+            var closed = now()
             press(410, 900)
             move(200, 900)
             bar().release()
-            return shaky + '| ' + now()
+            return opened + '| ' + closed + '| ' + now()
         }
         // Hardly moved, yet over the next icon.
         function drift() {
-            press(438, 900)
-            move(442, 900)
+            press(404, 900)
+            move(408, 900)
             bar().release()
             return now()
-        }
-        // Row 300 high, icons in its last line: their name's top is at 764, grown or not.
-        function onLongDraft() {
-            row.height = 300
-            tap()
-            press(100, 883)
-            fire('tapTimer')
-            bar().release()
-            var blank = now()
-            tap()
-            press(100, 884)
-            var icon = now()
-            move(100, 763)
-            return blank + '| ' + icon + '| ' + now()
         }
         // Send ends with bar open: stickers are on offer again.
         function offeredLater() {
             tap()
             bar().stickersAvailable = true
+            press(100, 850)
             var open = cells()
             bar().close()
             var closing = cells()
@@ -157,32 +155,73 @@ const PROBE_QML: &str = r"
             bar().release()
             return now()
         }
-        // Three lines of 60 over '+', which is at 884: top is 764.
+        // Off top: one row, whose top is lower, and back on it.
         function slideOff() {
             press(410, 900)
-            move(200, 764)
+            move(200, 704)
             var top = now()
-            move(200, 763)
+            move(200, 703)
             var above = now()
-            move(200, 764)
+            var folds = fire('offTimer')
+            var folded = now()
+            move(200, 823)
+            var near = now()
+            move(200, 824)
             var back = now()
+            move(200, 989)
+            var low = now()
             move(200, 990)
             var below = now()
             bar().release()
-            return top + '| ' + above + '| ' + back + '| ' + below + '| ' + now()
+            return [top, above, folds, folded, near, back, low, below, now()].join('| ')
+        }
+        // Off and back before it folds.
+        function slip() {
+            press(410, 900)
+            move(200, 703)
+            move(200, 704)
+            return fire('offTimer') + ' ' + now()
+        }
+        // Moves on, off bar: must not put folding off.
+        function slipOn() {
+            press(410, 900)
+            move(200, 704)
+            move(200, 703)
+            var changes = 0
+            find('offTimer').runningChanged.connect(function() { changes++ })
+            move(200, 600)
+            return '' + changes
+        }
+        // Let go off bar, and back on an icon before it folds; picked, and open again.
+        function again() {
+            press(410, 900)
+            move(200, 600)
+            bar().release()
+            press(200, 850)
+            var late = fire('offTimer')
+            fire('tapTimer')
+            bar().release()
+            press(410, 900)
+            fire('tapTimer')
+            return late + ' ' + now()
         }
         function slideOnOpen() {
             tap()
+            press(100, 850)
+            move(140, 850)
+            var icons = now()
+            bar().close()
+            tap()
             press(100, 900)
             move(140, 900)
-            var on = now()
+            var draft = now()
             move(140, 500)
             bar().release()
-            return on + '| ' + now()
+            return icons + '| ' + draft + '| ' + now()
         }
         function holdOnOpen() {
             tap()
-            press(100, 900)
+            press(100, 850)
             fire('tapTimer')
             return now()
         }
@@ -204,30 +243,23 @@ const PROBE_QML: &str = r"
             bar().release()
             return timers + ' ' + moved + '| ' + now()
         }
-        // Touch taken away by system; moves, release as MouseArea tells them, at its corner.
-        function finger() {
-            var area = find('barFinger')
-            var taken = area.enabled + ' ' + area.preventStealing
-            tap()
-            var given = area.enabled + ' ' + area.y + ' ' + area.height
-            press(200, 900)
-            area.positionChanged(null)
-            var moved = now()
-            area.canceled()
-            var stolen = now()
-            tap()
-            press(200, 900)
-            area.released(null)
-            return [taken, given, moved, stolen, now()].join('| ')
-        }
 
         function cells() {
             return bar().cells.map(function(cell) {
-                return cell.name + ' ' + Math.round(cell.x) + '+' + Math.round(cell.width)
+                var place = find('attach-' + cell.name)
+                return cell.name + ' ' + Math.round(place.x) + '+' + Math.round(place.width)
             }).join(', ')
         }
-        // '+' further left: a sixth of what is left of its edge is narrower than it.
-        function cellsOnNarrowPhone() { plus.x = 280; return cells() }
+        // Each lit from its left edge to its right.
+        function edges() {
+            press(410, 900)
+            return bar().cells.map(function(cell, at) {
+                move(at * bar().cell, 900)
+                var left = bar().lit
+                move((at + 1) * bar().cell - 1, 900)
+                return left === cell.name && bar().lit === cell.name
+            }).join(' ') + [-50, 600].map(function(x) { move(x, 900); return ' ' + bar().lit }).join('')
+        }
         function icons() {
             return bar().cells.map(function(cell) {
                 var icon = findIn(find('attach-' + cell.name), 'cellIcon')
@@ -253,25 +285,30 @@ const PROBE_QML: &str = r"
                        + (mark.parent.y + mark.height)
             }).join(' ')
         }
-        // Ground's top, icons' top, name's top and strength; `tall`: draft of many lines.
-        function place(tall) {
-            row.height = tall
+        // Ground's top and foot, icons' top, name's top and strength, ground's.
+        function place() {
             var ground = find('attachGround')
-            var name = find('attachName')
-            return [ground.y, ground.y + ground.height, find('attach-camera').y, name.y,
-                    name.opacity, ground.opacity].join(' ')
+            var rows = find('attachRows')
+            return [ground.y, ground.y + ground.height, rows.y + find('attach-camera').y,
+                    rows.y + find('attachName').y, find('attachName').opacity, ground.opacity,
+                    rows.clip].join(' ')
         }
+        // Rows, their height, how far chat goes up; open and grown.
+        function room(space) {
+            Theme.iconSizeMedium = 40
+            bar().space = space
+            tap()
+            var open = bar().base - bar().block
+            press(100, 850)
+            fire('tapTimer')
+            return open + ', grown ' + (bar().base - bar().block) + ', row ' + bar().line
+        }
+        function pushed() { return bar().size + ' ' + bar().push }
         function grounds() {
             return [Theme.DarkOnLight, Theme.LightOnDark].map(function(scheme) {
                 Theme.colorScheme = scheme
                 return '' + find('attachGround').color
             }).join(' ')
-        }
-        // Grown, let go, and pressed again as it fades.
-        function pressAgain() {
-            bar().release()
-            press(410, 900)
-            return bar().rise + ', still seen ' + (bar().shown > 0)
         }
         function still() { return '' + (bar().shown === 1 && bar().rise === (bar().grown ? 1 : 0)) }
 
@@ -334,18 +371,116 @@ const PROBE_QML: &str = r"
             loader.item.editingMessageId = 5
             return left + '| ' + seen()
         }
+        // Touch taken away by system; moves, release as MouseArea tells them, at its corner.
+        function finger(url) {
+            page(url)
+            loader.item.width = 540
+            loader.item.height = 960
+            var menu = find('attachBar')
+            var area = find('barFinger')
+            var said = [area.enabled + ' ' + area.preventStealing]
+            menu.open = true
+            said.push(area.enabled, area.y === menu.base - menu.line, area.y + area.height)
+            menu.press(Qt.point(300, menu.base))
+            // Mouse is wherever Qt has it: not moved here.
+            var there = area.mapToItem(menu, area.mouseX, area.mouseY)
+            area.positionChanged(null)
+            said.push(menu.finger.x === there.x && menu.finger.y === there.y)
+            menu.move(Qt.point(0, menu.base))
+            said.push(menu.lit, area.y === menu.base - 3 * menu.line)
+            area.canceled()
+            said.push(menu.open, probe.log)
+            menu.open = true
+            menu.press(Qt.point(0, menu.base - 1))
+            area.released(null)
+            return said.concat(menu.open, probe.log).join(' ')
+        }
         function wiring(url) {
             page(url)
+            loader.item.width = 540
+            loader.item.height = 960
             var menu = find('attachBar')
             var area = find('attachFinger')
-            var before = find('inputRow').opacity
-            menu.press(Qt.point(0, menu.row.y))
-            menu.move(Qt.point(300, menu.row.y))
+            menu.press(Qt.point(0, menu.base))
+            menu.move(Qt.point(300, menu.base))
             area.positionChanged(null)
-            return [before, menu.row.objectName, area.parent.objectName, area.preventStealing,
+            return [area.parent.objectName, area.preventStealing,
                     menu.finger.x === area.mapToItem(menu, 0, 0).x].join(' ')
         }
-        function faded() { return '' + (find('inputRow').opacity === 0) }
+
+        function lines(count) {
+            var all = []
+            for (var i = 0; i < count; i++) { all.push('line') }
+            return all.join('\n')
+        }
+        function write(url, count) {
+            page(url)
+            loader.item.width = 540
+            loader.item.height = 960
+            loader.item.fillField(lines(count))
+            return ''
+        }
+        function openMenu() { find('attachBar').open = true }
+        function closeMenu() { find('attachBar').close() }
+        function rest() {
+            var menu = find('attachBar')
+            return '' + (menu.shown === (menu.open ? 1 : 0) && menu.rise === (menu.grown ? 1 : 0))
+        }
+        function footOf(item) { return item.y + item.height }
+        // What is where, from chat down; heights that depend on font only compared.
+        function layout() {
+            var menu = find('attachBar')
+            var row = find('inputRow')
+            var part = find('fieldWindow')
+            var field = find('messageField')
+            return ['chat to ' + footOf(find('messageList')),
+                    'row ' + row.y + ' to ' + footOf(row),
+                    'field ' + field.height + (footOf(field) === part.height ? '' : ' moved'),
+                    part.height === field.height ? 'whole' : part.height === part.lastLine
+                        ? 'last line' : 'part',
+                    part.clip ? 'cut' : 'uncut',
+                    'ink ' + field.opacity, 'send ' + find('sendButton').opacity,
+                    'plus ' + find('attachButton').icon.rotation,
+                    'base ' + menu.base, 'space ' + (menu.space + find('conversationHeader').height)
+                   ].join(', ')
+        }
+        function lastLine() {
+            var part = find('fieldWindow')
+            return '' + (part.lastLine > Theme.paddingMedium + Theme.paddingSmall + 5
+                         && part.lastLine < 60)
+        }
+        // Ground under message row, finger over it.
+        function order() {
+            var names = []
+            var kids = find('inputRow').parent.children
+            for (var i = 0; i < kids.length; i++) { names.push(kids[i].objectName) }
+            return ['messageList', 'attachmentBar', 'attachBar', 'inputRow', 'barFinger']
+                .map(function(name) { return names.indexOf(name) })
+                .every(function(at, n, all) { return at >= 0 && (n === 0 || at > all[n - 1]) })
+                + ''
+        }
+        // Empty draft: Send is off already.
+        function sendOff() { return find('sendButton').enabled + ' ' + find('sendButton').opacity }
+        // Bars between chat and field.
+        function bars() {
+            var menu = find('attachBar')
+            var before = menu.space
+            loader.item.replyAuthor = 'Ada'
+            loader.item.replyBody = 'hi'
+            loader.item.errorMessage = 'No'
+            return [before - menu.space === find('replyBar').height + find('errorBanner').height,
+                    footOf(find('attachmentBar'))].join(' ')
+        }
+        // Folded draft is not in sight.
+        function lateDraft(url) {
+            write(url, 2)
+            loader.item.inFront = true
+            loader.item.lateDraft = 'line'
+            var timer = find('lateDraftSeen')
+            var closed = timer.running
+            find('attachBar').open = true
+            return closed + ', open ' + timer.running
+        }
     }
 ";
 
@@ -365,22 +500,23 @@ fn said(script: &str, offers: &str) -> String {
 fn a_tap_opens_the_bar_and_a_second_tap_picks() {
     assert_eq!(said("tap", "voice"), "closed [: ] | open [: ] ");
     assert_eq!(
-        said("tapTwice", "voice"),
+        said("tapIcon", "voice"),
         "open [contact: Contact] | closed [: ] contact "
     );
 }
 
 #[test]
-fn holding_plus_without_sliding_picks_photo_or_file() {
+fn a_tap_on_the_message_row_closes_the_open_bar() {
     assert_eq!(
-        said("holdStill", "voice"),
-        "open grown [: ] | open grown [library: Photo or file] | closed [: ] library "
+        said("tapRow", "voice"),
+        "open [: ] | closed [: ] | closed [: ] | closed [: ] ",
+        "on plus, on draft, long on draft"
     );
-    assert_eq!(
-        said("slowTap", "voice"),
-        "open [: ] ",
-        "let go before an icon is lit, yet something was picked, or bar stayed grown"
-    );
+}
+
+#[test]
+fn holding_plus_without_sliding_only_opens() {
+    assert_eq!(said("holdStill", "voice"), "open [: ] | open [: ] ");
 }
 
 #[test]
@@ -390,21 +526,40 @@ fn sliding_lights_what_is_over_the_finger_and_letting_go_picks_it() {
         "closed [: ] | open grown [library: Photo or file] | open grown [camera: Camera] \
          | closed [: ] camera "
     );
-    assert_eq!(said("thereAndBack", "voice"), "closed [: ] library ");
+    assert_eq!(said("thereAndBack", "voice"), "closed [: ] voice ");
 }
 
 #[test]
 fn a_shaky_tap_is_a_tap_and_a_quick_slide_is_a_slide() {
-    assert_eq!(said("shaky", "voice"), "open [: ] | closed [: ] camera ");
+    assert_eq!(
+        said("shaky", "voice"),
+        "open [: ] | closed [: ] | closed [: ] camera "
+    );
     assert_eq!(said("drift", "voice"), "open [: ] ");
 }
 
 #[test]
-fn letting_go_off_the_bar_picks_nothing() {
+fn off_the_bar_it_folds_to_one_row_and_letting_go_picks_nothing() {
     assert_eq!(
         said("slideOff", "voice"),
-        "open grown [camera: Camera] | open grown [: ] | open grown [camera: Camera] \
-         | open grown [: ] | closed [: ] "
+        "open grown [camera: Camera] | open grown [: ] | true| open [: ] | open [: ] \
+         | open grown [camera: Camera] | open grown [camera: Camera] | open grown [: ] \
+         | open [: ] "
+    );
+    assert_eq!(said("slip", "voice"), "false open grown [camera: Camera] ");
+    assert_eq!(
+        said("slipOn", "voice"),
+        "0",
+        "a moving finger keeps bar grown"
+    );
+}
+
+#[test]
+fn a_press_finds_the_bar_as_if_new() {
+    assert_eq!(
+        said("again", "voice"),
+        "false open [: ] camera ",
+        "folds under the next finger, or opens grown after a pick"
     );
 }
 
@@ -412,7 +567,8 @@ fn letting_go_off_the_bar_picks_nothing() {
 fn an_open_bar_grows_under_a_finger_that_slides_or_stays() {
     assert_eq!(
         said("slideOnOpen", "voice"),
-        "open grown [contact: Contact] | closed [: ] "
+        "open grown [camera: Camera] | open grown [camera: Camera] | open [: ] ",
+        "from an icon; from draft; let go over chat"
     );
     assert_eq!(
         said("holdOnOpen", "voice"),
@@ -438,45 +594,62 @@ fn a_bar_closed_under_the_finger_stays_closed() {
 }
 
 #[test]
-fn finger_on_the_bar_is_followed_and_a_touch_taken_away_picks_nothing() {
-    assert_eq!(
-        said("finger", "voice"),
-        "false true| true 884 76| open grown [contact: Contact] | closed [: ] | closed [: ] camera "
-    );
-}
-
-#[test]
-fn icons_are_what_the_chat_can_send_with_photo_or_file_over_plus() {
-    // "+" is 380 to 440.
+fn icons_are_what_the_chat_can_send_each_as_wide() {
     assert_eq!(
         said("cells", "voice"),
-        "contact 0+147, camera 147+147, library 293+147, voice 440+100"
+        "contact 0+135, camera 135+135, library 270+135, voice 405+135"
     );
     assert_eq!(
         said("cells", "stickers apps location voice"),
-        "sticker 0+73, app 73+73, contact 147+73, location 220+73, camera 293+73, library 367+73, \
-         voice 440+100"
+        "sticker 0+77, app 77+77, contact 154+77, location 231+77, camera 309+77, library 386+77, \
+         voice 463+77"
     );
     assert_eq!(
         said("cells", ""),
-        "contact 0+180, camera 180+180, library 360+180",
-        "without a microphone icons leave a gap at the right"
-    );
-    assert_eq!(
-        said("cells", "stickers apps location"),
-        "sticker 0+76, app 76+76, contact 152+76, location 228+76, camera 304+76, library 380+160",
-        "without a microphone, holding \"+\" lights the camera"
-    );
-    assert_eq!(
-        said("cellsOnNarrowPhone", "stickers apps location voice"),
-        "sticker 0+56, app 56+56, contact 112+56, location 168+56, camera 224+56, library 280+60, \
-         voice 340+200",
-        "holding \"+\" at its left edge lights the camera"
+        "contact 0+180, camera 180+180, library 360+180"
     );
     assert_eq!(
         said("names", "stickers apps location voice"),
         "Sticker, App, Contact, Location, Camera, Photo or file, Voice message"
     );
+    assert_eq!(
+        said("edges", "voice"),
+        "true true true true contact voice",
+        "icon lit is not the one over the finger; beyond page's edge it is the last one"
+    );
+}
+
+/// What bar says of its size with `space` free over message row.
+fn room(space: i32) -> String {
+    let mut probe = probe(&format!("attach-bar-room-{space}"), "voice");
+    let said = call!(probe.qml(), "room", space);
+    probe.until(1, 20, |qml, last| {
+        let still = call!(qml, "still") == "true";
+        if still || last {
+            qml.record("pushed", call!(qml, "pushed"));
+        }
+        still
+    });
+    probe.run();
+    format!("{said}, size and push {}", probe.value("pushed"))
+}
+
+#[test]
+fn a_short_page_gets_two_rows_and_lower_ones_only_when_it_must() {
+    // Three rows of 60 and a message of 40.
+    assert_eq!(
+        room(220),
+        "60, grown 180, row 60, size and push 180 180",
+        "no room for finger although there is space"
+    );
+    assert_eq!(room(219), "60, grown 120, row 60, size and push 120 120");
+    assert_eq!(room(100), "50, grown 100, row 50, size and push 100 100");
+    assert_eq!(
+        room(30),
+        "40, grown 80, row 40, size and push 80 30",
+        "icons cut, or chat pushed out of page"
+    );
+    assert_eq!(room(-10), "40, grown 80, row 40, size and push 80 0");
 }
 
 /// What `script` says once bar has faded in and grown, finger slid to Camera: none of it counts as
@@ -501,7 +674,8 @@ fn said_when_grown(script: &'static str, offers: &str) -> String {
 fn one_icon_is_lit_down_to_the_finger() {
     assert_eq!(
         said_when_grown("marked", "voice"),
-        "attach-camera, 824 to 960"
+        "attach-camera, 60 to 180",
+        "down to message row"
     );
 }
 
@@ -515,66 +689,38 @@ fn every_choice_has_its_icon() {
 }
 
 #[test]
-fn a_tap_right_after_a_hold_finds_the_icons_in_their_place() {
-    assert_eq!(
-        said_when_grown("pressAgain", "voice"),
-        "0, still seen true",
-        "icons come down from above"
-    );
-}
-
-#[test]
 fn light_ambience_gets_a_light_ground_to_read_the_name_on() {
     assert_eq!(said("grounds", ""), "#ffffff #404040");
-}
-
-#[test]
-fn a_long_draft_s_blank_row_is_no_icon() {
-    assert_eq!(
-        said("onLongDraft", "voice"),
-        "closed [: ] | open [contact: Contact] | open grown [: ] "
-    );
 }
 
 #[test]
 fn icons_stand_still_while_the_bar_is_open() {
     assert_eq!(
         said("offeredLater", "voice"),
-        "sticker 0+110, contact 110+110, camera 220+110, library 330+110, voice 440+100"
+        "sticker 0+108, contact 108+108, camera 216+108, library 324+108, voice 432+108"
     );
 }
 
-/// Ground, icons, name at rest: open, grown, with a field of one line or many.
+/// Ground, icons, name at rest: open, grown.
 #[test]
-fn grown_bar_keeps_the_field_s_row_free_for_the_finger() {
+fn icons_lie_over_the_message_row_and_grown_leave_a_row_for_the_finger() {
     let mut probe = probe("attach-bar-place", "voice");
-    for (label, script, tall) in [
-        ("open", "tap", 60),
-        ("open, long draft", "tap", 300),
-        ("grown", "holdOnOpen", 60),
-        ("grown, long draft", "holdOnOpen", 300),
-    ] {
+    for (label, script) in [("open", "tap"), ("grown", "holdOnOpen")] {
         probe.after(0, move |qml| {
             call!(qml, script);
         });
         probe.until(1, 20, move |qml, last| {
             let still = call!(qml, "still") == "true";
             if still || last {
-                qml.record(label, call!(qml, "place", tall));
+                qml.record(label, call!(qml, "place"));
             }
             still
         });
     }
     probe.run();
-    for (label, expected) in [
-        // Ground top and foot, icons' top, name's top, name's and ground's strength.
-        ("open", "884 960 884 884 0 1"),
-        ("open, long draft", "644 960 884 884 0 1"),
-        ("grown", "764 960 824 764 1 1"),
-        ("grown, long draft", "644 960 824 764 1 1"),
-    ] {
-        assert_eq!(probe.value(label), expected, "{label}");
-    }
+    // Ground's top and foot, icons' top, name's top, name's and ground's strength, clipped.
+    assert_eq!(probe.value("open"), "824 960 824 764 0 1 true");
+    assert_eq!(probe.value("grown"), "704 960 764 704 1 1 true");
 }
 
 /// What `script` says of chat page.
@@ -641,29 +787,98 @@ fn the_bar_closes_with_the_chat_or_the_plus() {
 }
 
 #[test]
-fn plus_hands_its_finger_to_the_bar_that_takes_the_field_s_place() {
+fn fingers_on_plus_and_bar_are_followed_and_a_touch_taken_away_picks_nothing() {
+    assert_eq!(on_page("wiring"), "attachButton true true");
+    assert_eq!(
+        on_page("finger"),
+        "false true true true 960 true contact true false  false AttachContactPage.qml "
+    );
+}
+
+/// Chat page with a draft of `lines`, bar opened and closed: what `scripts` say, each at rest.
+fn page_says(lines: i32, scripts: &[&'static str]) -> Vec<String> {
     let tree = common::qml_tree_without_enter_key();
     let url = common::page_url_in(&tree, "ConversationPage.qml");
-    let mut probe = Probe::new("attach-page-wiring")
+    let mut probe = Probe::new(&format!("attach-page-{lines}-{}", scripts.join("-")))
         .core()
         .stubs()
         .load(PROBE_QML);
-    probe.after(0, move |qml| {
-        qml.record("wiring", call!(qml, "wiring", url));
-    });
-    probe.until(1, 20, |qml, last| {
-        let faded = call!(qml, "faded");
-        let done = faded == "true";
-        if done || last {
-            qml.record("faded", faded);
-        }
-        done
-    });
+    call!(probe.qml(), "write", url, lines);
+    for &script in scripts {
+        probe.until(1, 20, move |qml, last| {
+            let still = call!(qml, "rest") == "true";
+            if still || last {
+                qml.record(script, call!(qml, script));
+            }
+            still
+        });
+    }
     probe.run();
-    assert_eq!(probe.value("wiring"), "1 inputRow attachButton true true");
-    assert_eq!(
-        probe.value("faded"),
-        "true",
-        "field's row shows through the bar"
+    probe
+        .steps()
+        .into_iter()
+        .map(|(_, value)| value)
+        .filter(|value| !value.is_empty())
+        .collect()
+}
+
+#[test]
+fn a_long_draft_folds_to_its_last_line_while_the_bar_is_open() {
+    // Ten lines: 60 and 9 times 40, past a third of page.
+    let said = page_says(
+        10,
+        &[
+            "layout",
+            "openMenu",
+            "layout",
+            "lastLine",
+            "closeMenu",
+            "layout",
+        ],
     );
+    let shut = "chat to 624, row 624 to 944, field 320, whole, uncut, ink 1, send 1, plus 0, \
+                base 884, space 884";
+    assert_eq!(
+        said,
+        [
+            shut,
+            "chat to 824, row 884 to 944, field 320, last line, cut, ink 0.6, send 0.4, plus 45, \
+             base 884, space 884",
+            "true",
+            shut
+        ]
+    );
+}
+
+#[test]
+fn a_short_draft_stays_where_it_is_and_the_chat_moves_up() {
+    let said = page_says(1, &["layout", "openMenu", "layout"]);
+    assert_eq!(
+        said,
+        [
+            "chat to 884, row 884 to 944, field 60, whole, uncut, ink 1, send 1, plus 0, \
+             base 884, space 884",
+            "chat to 824, row 884 to 944, field 60, last line, cut, ink 0.6, send 0.4, plus 45, \
+             base 884, space 884",
+        ]
+    );
+}
+
+#[test]
+fn bar_lies_between_chat_and_message_row_with_its_colour_under_both() {
+    assert_eq!(
+        page_says(1, &["order", "openMenu", "bars"]),
+        ["true", "true 824"],
+        "drawn over or under the wrong thing; reply or error bar not counted or covered"
+    );
+    assert_eq!(
+        page_says(0, &["openMenu", "sendOff"]),
+        ["false 1"],
+        "greyed twice"
+    );
+}
+
+#[test]
+fn an_old_draft_folded_out_of_sight_does_not_count_as_seen() {
+    assert_eq!(on_page("lateDraft"), "true, open false");
 }

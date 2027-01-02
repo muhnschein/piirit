@@ -58,7 +58,7 @@ const PROBE_QML: &str = r"
             var item = findIn(loader.item, name)
             var row = findIn(loader.item, 'inputRow')
             if (!item || !row) { return 'missing:' + name }
-            var bottom = row.y + item.y + item.height
+            var bottom = item.mapToItem(loader.item, 0, item.height).y
             return '' + Math.round(loader.item.height - bottom)
         }
         function rowTopOf(name) {
