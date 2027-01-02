@@ -2615,6 +2615,17 @@ async fn serve() {
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
+                // Made if missing, as core.
+                "misc_get_sticker_folder" => {
+                    let folder =
+                        std::path::PathBuf::from(std::env::var_os("DC_ACCOUNTS_PATH").unwrap_or_default())
+                            .join(account_id().to_string())
+                            .join("stickers");
+                    match tokio::fs::create_dir_all(&folder).await {
+                        Ok(()) => ok(&id, &json!(folder.to_string_lossy())),
+                        Err(error) => err(&id, &error.to_string()),
+                    }
+                }
                 // Contact without key skipped, as core does; same address, same contact.
                 "import_vcard" => match tokio::fs::read_to_string(
                     positional(1).as_str().unwrap_or_default(),
