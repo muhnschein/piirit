@@ -39,6 +39,12 @@ class Track {
     getSettings() {
         return this.settings;
     }
+    clone() {
+        const copy = new Track(this.kind, this.label, this.settings);
+        copy.enabled = this.enabled;
+        copy.copyOf = this;
+        return copy;
+    }
     stop() {
         this.readyState = "ended";
         if (this.log) {
@@ -659,6 +665,68 @@ test("switched off, the camera is let go and the blank track goes back", async (
     assert.equal(box.style.display, "none", "an empty picture is still drawn");
 });
 
+/* Black frames of a track that is off keep the other end's sound waiting. */
+/* ICE, then DTLS: packets flow. */
+function flowing(connection) {
+    connection.iceConnectionState = "connected";
+    connection.fire("iceconnectionstatechange");
+    connection.connectionState = "connected";
+    connection.fire("connectionstatechange");
+}
+
+test("with the camera off, senders carry a blank track that is on, once packets flow", async () => {
+    const world = makeWorld(VOICE);
+    const { connection, stream } = await page(world);
+    const sender = videoSender(connection);
+    const own = stream.getVideoTracks()[0];
+    assert.equal(sender.track, own);
+
+    connection.iceConnectionState = "connected";
+    connection.fire("iceconnectionstatechange");
+    connection.connectionState = "connecting";
+    connection.fire("connectionstatechange");
+    assert.equal(sender.track, own, "replaced before packets flow: times are off then too");
+    flowing(connection);
+    const first = sender.track;
+    assert.equal(first.copyOf, own);
+    assert.equal(first.enabled, true);
+    assert.equal(own.enabled, false, "the page's own track says the camera is on");
+
+    // Up again: as it was.
+    connection.connectionState = "disconnected";
+    connection.fire("connectionstatechange");
+    flowing(connection);
+    assert.equal(sender.track, first);
+
+    await command(world, "camera-on");
+    assert.equal(sender.track.label, "camera-user");
+    await command(world, "camera-off");
+    assert.equal(sender.track.copyOf, stream.getVideoTracks()[0]);
+    assert.equal(sender.track.enabled, true);
+    assert.equal(stream.getVideoTracks()[0].enabled, false);
+});
+
+test("a camera switched off before the link is up gives way to a fresh blank track then", async () => {
+    const world = makeWorld(VIDEO);
+    const { connection } = await page(world);
+    const sender = videoSender(connection);
+    await command(world, "camera-off");
+    const early = sender.track;
+    assert.equal(early.label, "blank");
+
+    flowing(connection);
+    assert.notEqual(sender.track, early);
+    assert.equal(sender.track.label, "blank");
+    assert.equal(sender.track.enabled, true);
+});
+
+test("a camera that is on is not touched when the link comes up", async () => {
+    const world = makeWorld(VIDEO);
+    const { connection, stream } = await page(world);
+    flowing(connection);
+    assert.equal(videoSender(connection).track, stream.getVideoTracks()[0]);
+});
+
 test("turned, the open camera is let go before the other is opened, by its id", async () => {
     const world = makeWorld(VIDEO);
     const { connection, picture } = await page(world);
@@ -1240,6 +1308,23 @@ test("an engine with connectionState is left to it", async () => {
     assert.deepEqual(heard, []);
 });
 
+test("the page never hears of addresses for RTCP alone, which would send its offer too soon", async () => {
+    const { connection } = await page(makeWorld(VOICE));
+    const heard = [];
+    connection.addEventListener("icecandidate", (event) => heard.push(event.candidate?.candidate));
+    const say = (candidate) => {
+        let stopped = false;
+        const event = { candidate, stopImmediatePropagation: () => { stopped = true; } };
+        connection.listeners.icecandidate.forEach((fn) => stopped || fn(event));
+    };
+    const ours = "candidate:1 1 UDP 2122252543 192.0.2.7 4002 typ host";
+    say({ candidate: "candidate:1 2 UDP 2122252542 192.0.2.7 4003 typ host" });
+    say({ candidate: ours });
+    say({ candidate: "" });
+    say(null);
+    assert.deepEqual(heard, [ours, "", undefined]);
+});
+
 test("the ringback tone stands still until the call has left the phone", async () => {
     const said = [];
     class Tone {
@@ -1269,8 +1354,7 @@ test("the ringback tone stands still until the call has left the phone", async (
 
     // Said again, or a later sound: nothing held, nothing started twice.
     await command(world, "sent");
-    const later = new world.window.AudioContext();
-    assert.equal(later.state, "running");
+    assert.equal(new world.window.AudioContext().state, "running");
     assert.deepEqual(said, ["still", "still", "on"]);
 });
 
@@ -1791,8 +1875,7 @@ test("what a sender sends is told apart, and stats that say little say what they
     connection.getStats = () => Promise.resolve(new Map([
         ["o1", { type: "outbound-rtp", kind: "video", framesEncoded: 0, keyFramesEncoded: 0 }],
     ]));
-    connection.iceConnectionState = "completed";
-    connection.fire("iceconnectionstatechange");
+    flowing(connection);
     // First sample: blank track; others none.
     const due = world.timers.splice(0);
     due.slice(0, -2).forEach((fn) => fn());
@@ -1800,9 +1883,9 @@ test("what a sender sends is told apart, and stats that say little say what they
     due.slice(-2).forEach((fn) => fn());
     await settleAll();
     assert.deepEqual(statLines(world).map((line) => line.replace(/.* \(|;.*/g, "")),
-        ["blank off live", "nothing", "nothing"]);
+        ["blank on live", "nothing", "nothing"]);
     assert.equal(statLines(world)[0], "video sent: 0 frames 0 key PLI 0 FIR 0 NACK 0"
-        + " (blank off live; ours hidden paused 0x0 painted ?; theirs not drawn) | got: none");
+        + " (blank on live; ours hidden paused 0x0 painted ?; theirs not drawn) | got: none");
 
     connection.getStats = () => Promise.reject(new Error("closed"));
     await command(world, "camera-on");
@@ -2722,16 +2805,97 @@ test("while only the round trip stays long the camera waits, and comes back afte
     assert.equal(stream.getVideoTracks()[0].label, "camera-user");
 });
 
-test("a round trip that stays long without a picture is the route's own: the camera comes back", async () => {
+test("a round trip that stays long is found out with the camera open: a black picture goes out meanwhile", async () => {
+    const { world, stream, link, connection } = await weakCall(VIDEO);
+    await pass(world, 2);
+    const camera = stream.getVideoTracks()[0];
+    const sender = videoSender(connection);
+    link.trip = 0.6;
+    let held = 0;
+    for (let i = 0; i < 8; i += 1) {
+        await pass(world, 1);
+        if (sender.track !== camera) {
+            held += 1;
+            assert.deepEqual([sender.track.label, sender.track.enabled, scaleSent(connection)], ["blank", true, 1]);
+        }
+        assert.equal(lastVideo(world)?.paused, undefined);
+    }
+    assert.ok(held > 0 && held < 4, String(held));
+    assert.equal(sender.track, camera);
+    assert.equal(camera.readyState, "live");
+    assert.deepEqual([scaleSent(connection), lastVideo(world).weak], [1, undefined]);
+    for (let i = 0; i < 12; i += 1) {
+        await pass(world, 1);
+        assert.deepEqual([scaleSent(connection), lastVideo(world).weak], [1, undefined]);
+    }
+    // Link gone and back, by a longer way: found out anew.
+    const back = await outage(connection);
+    await pass(world, 3);
+    link.trip = 0.9;
+    back();
+    held = 0;
+    for (let i = 0; i < 12; i += 1) {
+        await pass(world, 1);
+        held += sender.track === camera ? 0 : 1;
+    }
+    assert.ok(held > 0);
+    assert.deepEqual([sender.track, scaleSent(connection), lastVideo(world).weak], [camera, 1, undefined]);
+});
+
+test("a black picture does not stay when the link goes down meanwhile and hardly a report comes after", async () => {
     const { world, stream, link, connection } = await weakCall(VIDEO);
     await pass(world, 2);
     link.trip = 0.6;
-    await pass(world, 14);
-    assert.equal(lastVideo(world).paused, true);
+    const sender = videoSender(connection);
+    for (let i = 0; i < 8 && sender.track.label !== "blank"; i += 1) {
+        await pass(world, 1);
+    }
+    assert.equal(sender.track.label, "blank");
+    for (let i = 0; i < 4; i += 1) {
+        const back = await outage(connection);
+        await pass(world, 4);
+        back(true);
+        await pass(world, 1);
+    }
+    assert.equal(sender.track, stream.getVideoTracks()[0]);
+    assert.equal(sender.track.label, "camera-user");
+});
+
+test("a camera switched off and on while a black picture stands in goes out again", async () => {
+    const { world, stream, link, connection } = await weakCall(VIDEO);
+    await pass(world, 2);
+    link.trip = 0.6;
+    const sender = videoSender(connection);
+    for (let i = 0; i < 8 && sender.track.label !== "blank"; i += 1) {
+        await pass(world, 1);
+    }
+    await command(world, "camera-off");
+    await command(world, "camera-on");
     await pass(world, 12);
     assert.equal(stream.getVideoTracks()[0].label, "camera-user");
-    await pass(world, 60);
-    assert.equal(scaleSent(connection), 1);
+    assert.deepEqual([sender.track.label, scaleSent(connection)], ["camera-user", 1]);
+});
+
+test("a black copy is stopped once another track took its place", async () => {
+    const world = makeWorld(VOICE);
+    const { connection } = await page(world);
+    flowing(connection);
+    const copy = videoSender(connection).track;
+    await command(world, "camera-on");
+    await settleAll();
+    assert.equal(copy.readyState, "ended");
+});
+
+test("in a voice call over a long way the notice goes, and does not come back", async () => {
+    const { world, link } = await weakCall(VOICE);
+    link.trip = 0.6;
+    await pass(world, 5);
+    assert.equal(lastVideo(world).weak, true);
+    await pass(world, 5);
+    for (let i = 0; i < 20; i += 1) {
+        await pass(world, 1);
+        assert.equal(lastVideo(world).weak, undefined, "look " + i);
+    }
 });
 
 test("a size is not judged by the report that covers the one before", async () => {
@@ -3046,12 +3210,14 @@ test("an outage while the camera is paused does not keep it off for a route's ow
     assert.equal(stream.getVideoTracks()[0].label, "camera-user");
 });
 
-test("their sound is judged without any report on ours, unless the link is down", async () => {
-    for (const [state, said] of [["connected", true], ["disconnected", undefined]]) {
+test("their sound is judged without any report on ours, a link called down only if much is lost", async () => {
+    for (const [state, got, said] of [
+        ["connected", 0.5, true], ["connected", 0.2, true], ["disconnected", 0.5, true], ["disconnected", 0.2, undefined],
+    ]) {
         const { world, connection, link } = await weakCall(VOICE);
         await outage(connection, true);
         connection.iceConnectionState = state;
-        link.got = 0.5;
+        link.got = got;
         await pass(world, 6);
         assert.equal(lastVideo(world)?.weak, said);
     }
@@ -3163,9 +3329,56 @@ test("without an audio context a weak connection is still said", async () => {
     assert.deepEqual(posts(world, "/log").filter((line) => line.startsWith("weak connection:")), []);
 });
 
+test("with both ways full the camera goes off although hardly a report comes through", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    await outage(connection, true);
+    link.got = 0.8;
+    // First look still has a report.
+    await pass(world, 5);
+    assert.equal(lastVideo(world).paused, true);
+});
+
+test("both ways full right after an outage, with one report only: the camera goes off too", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    const back = await outage(connection);
+    await pass(world, 3);
+    back();
+    await pass(world, 1);
+    await outage(connection, true);
+    connection.iceConnectionState = "connected";
+    link.got = 0.8;
+    await pass(world, 7);
+    assert.equal(lastVideo(world).paused, true);
+});
+
+/* One look each: G all is well, g too but no report; else half is lost both ways: N nothing comes, S sound of theirs
+ * only, O report only, R both. */
+async function looks(world, connection, link, each) {
+    const flowing = connection.getStats;
+    let last = await flowing();
+    for (const kind of each) {
+        Object.assign(link, kind.toUpperCase() === "G" ? { got: 0, out: 0 } : { got: 0.5, out: 0.5 });
+        const now = await flowing();
+        last = new Map([["v", ("GRO".includes(kind) ? now : last).get("v")], ["i", ("NO".includes(kind) ? last : now).get("i")]]);
+        connection.getStats = async () => last;
+        await pass(world, 1);
+    }
+    connection.getStats = flowing;
+}
+
+test("empty looks among full ones do not add up to an outage", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    connection.iceConnectionState = "disconnected";
+    // No good report yet, or one such look would do.
+    await looks(world, connection, link, "NSNR");
+    assert.equal(scaleSent(connection), 4, "report taken for the end of an outage");
+});
+
 test("sound is looked at till the call is over, and never after it", async () => {
     const { world, connection, link } = await weakCall(VOICE);
-    link.got = 0.5;
+    link.got = 0.2;
     const up = await outage(connection);
     await pass(world, 5);
     assert.equal(lastVideo(world)?.weak, undefined, "a dropped connection is said by the call screen, not judged");
@@ -3391,6 +3604,133 @@ test("while their sound comes, reports are waited for longer", async () => {
         await pass(world, 1);
         assert.equal(toldStates(world), "disconnected");
     }
+});
+
+test("sound back a look before the first report: the outage's loss shrinks nothing", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 5);
+    connection.iceConnectionState = "disconnected";
+    await looks(world, connection, link, "GNNNSR");
+    link.got = 0;
+    link.out = 0;
+    await pass(world, 3);
+    assert.deepEqual([scaleSent(connection), lastVideo(world)?.weak], [1, undefined]);
+});
+
+test("a gap too short for the engine to notice shrinks nothing, but only after a good report", async () => {
+    for (const [each, scale] of [["GNNSR", 1], ["GNSR", 1], ["GNR", 1], ["GNRNR", 4], ["GNRGGNR", 1], ["GNNRNNRNNR", 4]]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        await pass(world, 5);
+        await looks(world, connection, link, each);
+        link.got = 0;
+        link.out = 0;
+        await pass(world, 3);
+        assert.equal(scaleSent(connection), scale, each);
+    }
+});
+
+test("an outage called so by the engine is over with the first report, whatever came before", async () => {
+    for (const each of ["NNR", "NNNR"]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        connection.iceConnectionState = "disconnected";
+        await looks(world, connection, link, each);
+        assert.equal(scaleSent(connection), 1, each);
+    }
+});
+
+test("an outage is over with the first report, also if the engine calls the link up before it", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    await looks(world, connection, link, "GNR");
+    connection.iceConnectionState = "disconnected";
+    await looks(world, connection, link, "NNN");
+    connection.iceConnectionState = "connected";
+    await looks(world, connection, link, "R");
+    assert.equal(scaleSent(connection), 1);
+    // Forgiven once: that it was down says nothing of later reports.
+    await looks(world, connection, link, "RNNR");
+    assert.equal(scaleSent(connection), 4);
+});
+
+test("an empty look after a bad report is no gap: the camera goes as fast as without", async () => {
+    for (const about of ["video", "audio"]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        link.about = about;
+        await pass(world, 2);
+        await looks(world, connection, link, "GGRNRR");
+        assert.equal(lastVideo(world).paused, true, about);
+    }
+});
+
+test("camera that went before a hole is back soon after it, smallest first", async () => {
+    // Not back: too short, nothing in a row, much lost still, or lost again.
+    for (const [hole, back] of [["NNNNGGG", true], ["NNNNGgG", true], ["NNNGGGG", false], ["NNGNNGGG", false],
+        ["NNNNGSGG", false], ["NNNNGGGRRR", false]]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        await pass(world, 2);
+        await looks(world, connection, link, "GRRRRR");
+        assert.equal(lastVideo(world).paused, true, "camera is not off");
+        connection.iceConnectionState = "disconnected";
+        await looks(world, connection, link, hole);
+        assert.deepEqual([Boolean(lastVideo(world).paused), scaleSent(connection)], back ? [false, 4] : [true, 1], hole);
+    }
+});
+
+test("a report missing while their sound comes is no gap, link or not", async () => {
+    for (const each of ["GSR", "GgR", "GNGGGgR"]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        await pass(world, 2);
+        connection.iceConnectionState = "checking";
+        await looks(world, connection, link, each);
+        assert.equal(scaleSent(connection), 4, each);
+    }
+});
+
+test("much of their sound lost after an outage, and no report: the camera goes", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 2);
+    connection.iceConnectionState = "disconnected";
+    await looks(world, connection, link, "GNNSSSSSSS");
+    assert.equal(lastVideo(world).paused, true);
+});
+
+test("their sound gone for good after a gap is no gap for ever", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 5);
+    await looks(world, connection, link, "GNNONNONNO");
+    assert.equal(scaleSent(connection), 4);
+});
+
+test("where their sound never came, its absence is no gap", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    const flowing = connection.getStats;
+    connection.getStats = async () => new Map([["v", (await flowing()).get("v")]]);
+    await pass(world, 2);
+    const last = await connection.getStats();
+    const reporting = connection.getStats;
+    connection.getStats = async () => last;
+    await pass(world, 3);
+    connection.getStats = reporting;
+    link.out = 0.5;
+    await pass(world, 1);
+    assert.equal(scaleSent(connection), 4);
+});
+
+test("with Piirit at the other end the smallest picture goes out before none", async () => {
+    for (const [origin, scale] of [["o=mozilla...THIS_IS_SDPARTA-99.0 1 0 IN IP4 0.0.0.0", 4], ["o=- 1 2 IN IP4 127.0.0.1\r\ns=not mozilla", 1]]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        connection.remoteDescription = { sdp: `v=0\r\n${origin}\r\ns=-\r\n` };
+        await looks(world, connection, link, "SSSSS");
+        assert.deepEqual([scaleSent(connection), lastVideo(world)?.paused], [scale, scale === 1 ? true : undefined]);
+    }
+});
+
+test("one look without their sound among many with it does not make the link gone", async () => {
+    const { world, connection, link } = await weakCall(VIDEO);
+    await pass(world, 5);
+    engineSays(connection, "checking");
+    await looks(world, connection, link, "GSSSSSNS");
+    assert.equal(toldStates(world), "");
 });
 
 test("looks in vain are counted anew once the engine has its link back", async () => {
