@@ -149,6 +149,18 @@
     }
 
     /*
+     * Gecko gathers a second set of addresses for RTCP (component 2), never used here. Page sends
+     * its offer at first relay address: were it one of those, nobody could reach us.
+     */
+    function skipRtcpAddresses(connection) {
+        connection.addEventListener("icecandidate", function (event) {
+            if (/^candidate:\S+ 2 /.test(event.candidate?.candidate)) {
+                event.stopImmediatePropagation();
+            }
+        });
+    }
+
+    /*
      * Page rings back as soon as offer is out of its hands. Its tone stands still until call
      * has left the phone (host: "sent"), and ends with call, page kept or not.
      */
@@ -204,6 +216,7 @@
                 connection.setConfiguration = function () {};
             }
             speakConnectionState(connection);
+            skipRtcpAddresses(connection);
             piiritVideo.watch(connection);
             connection.addEventListener("iceconnectionstatechange", function () {
                 if (piiritVideo.passes(connection)) {
