@@ -6,6 +6,7 @@ BackgroundItem 1.0 BackgroundItem.qml
 Button 1.0 Button.qml
 Column 1.0 Column.qml
 ComboBox 1.0 ComboBox.qml
+DetailItem 1.0 DetailItem.qml
 Dialog 1.0 Dialog.qml
 DialogHeader 1.0 DialogHeader.qml
 FocusBehavior 1.0 FocusBehavior.qml

@@ -1,7 +1,8 @@
 //! Chat name, picture, members.
 //!
 //! One model for both kinds: group's name, picture, members editable; 1:1 chat has one member
-//! (the contact), so contact page needs nothing of its own.
+//! (the contact), so contact page needs nothing of its own. Contact without 1:1 chat: read by
+//! `contact_id`, chat facts stay off.
 
 use std::cell::RefCell;
 
@@ -17,6 +18,7 @@ use crate::reasons;
 /// Load result.
 // Bool facts, each read into same-named property; see `ChatInfo`.
 #[allow(clippy::struct_excessive_bools)]
+#[derive(Default)]
 struct Loaded {
     name: String,
     avatar_path: String,
@@ -27,6 +29,7 @@ struct Loaded {
     can_send: bool,
     can_call: bool,
     keyless: bool,
+    is_blocked: bool,
     ephemeral_timer: u32,
     is_muted: bool,
     description: String,
@@ -61,6 +64,8 @@ pub struct ChatInfo {
     pub account_id: qt_property!(u32; WRITE set_account_id NOTIFY chat_changed),
     /// Chat id. Set reloads.
     pub chat_id: qt_property!(u32; WRITE set_chat_id NOTIFY chat_changed),
+    /// Contact shown while `chat_id` is 0: they have no 1:1 chat. Set reloads.
+    pub contact_id: qt_property!(u32; WRITE set_contact_id NOTIFY chat_changed),
     /// Account/chat changed.
     pub chat_changed: qt_signal!(),
 
@@ -85,6 +90,8 @@ pub struct ChatInfo {
     /// No key to write with, so core sends nothing: old classic-email stub (core 2.71 migration
     /// 171: 1:1 with address contact, group nobody is in), or 1:1 whose key hasn't come (QR join).
     pub keyless: qt_property!(bool; NOTIFY loaded_changed),
+    /// 1:1's contact, or `contact_id`, is blocked already.
+    pub is_blocked: qt_property!(bool; NOTIFY loaded_changed),
     /// Group/channel description, line breaks kept; empty if none. From `get_chat_description`
     /// (`get_full_chat_by_id` lacks it).
     pub description: qt_property!(QString; NOTIFY loaded_changed),
@@ -182,6 +189,15 @@ fn matches(item: &ContactItem, query: &str) -> bool {
 }
 
 impl ChatInfo {
+    /// Set contact; reload if changed.
+    pub fn set_contact_id(&mut self, contact_id: u32) {
+        if self.contact_id != contact_id {
+            self.contact_id = contact_id;
+            self.chat_changed();
+            self.reload();
+        }
+    }
+
     /// Member count.
     pub fn member_count(&self) -> u32 {
         u32::try_from(self.all_members.len()).unwrap_or(u32::MAX)
@@ -239,8 +255,8 @@ impl ChatInfo {
 
     /// Reload all.
     pub fn reload(&mut self) {
-        let (account_id, chat_id) = (self.account_id, self.chat_id);
-        if account_id == 0 || chat_id == 0 {
+        let (account_id, chat_id, contact_id) = (self.account_id, self.chat_id, self.contact_id);
+        if account_id == 0 || (chat_id == 0 && contact_id == 0) {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
@@ -268,6 +284,7 @@ impl ChatInfo {
                         this_mut.can_send = found.can_send;
                         this_mut.can_call = found.can_call;
                         this_mut.keyless = found.keyless;
+                        this_mut.is_blocked = found.is_blocked;
                         this_mut.ephemeral_timer = found.ephemeral_timer;
                         this_mut.is_muted = found.is_muted;
                         this_mut.description = found.description.into();
@@ -301,7 +318,11 @@ impl ChatInfo {
         });
 
         runtime.spawn(async move {
-            done(fetch(&rpc, account_id, chat_id).await);
+            done(if chat_id == 0 {
+                fetch_contact(&rpc, account_id, contact_id).await
+            } else {
+                fetch(&rpc, account_id, chat_id).await
+            });
         });
     }
 
@@ -661,6 +682,28 @@ impl ChatInfo {
     }
 }
 
+/// Contact without 1:1 chat, as the only member of a chat that takes nothing.
+async fn fetch_contact(
+    rpc: &RpcClient,
+    account_id: u32,
+    contact_id: u32,
+) -> Result<Loaded, String> {
+    let contacts: serde_json::Value = rpc
+        .call("get_contacts_by_ids", (account_id, [contact_id]))
+        .await
+        .map_err(|err| err.to_string())?;
+    let contact = contacts.get(contact_id.to_string());
+    Ok(Loaded {
+        keyless: rpc
+            .call::<_, String>("get_contact_encryption_info", (account_id, contact_id))
+            .await
+            .map_or(true, |text| crate::encryption::is_keyless(&text)),
+        is_blocked: contact.is_some_and(|contact| json::flag(contact, "isBlocked")),
+        members: contact.map(contact_row).into_iter().collect(),
+        ..Loaded::default()
+    })
+}
+
 /// Chat and members.
 ///
 /// `get_full_chat_by_id` names members by id; `get_contacts_by_ids` keys by id string (JSON),
@@ -687,6 +730,10 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
             .await
             .map_err(|err| err.to_string())?
     };
+    let is_blocked = ids
+        .iter()
+        .filter_map(|id| contacts.get(id.to_string()))
+        .any(|contact| json::flag(contact, "isBlocked"));
     let members = ids
         .iter()
         .filter_map(|id| contacts.get(id.to_string()))
@@ -732,6 +779,7 @@ async fn fetch(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Result<Loaded,
         can_send,
         can_call: crate::chat::takes_calls(&chat, is_group, can_send),
         keyless,
+        is_blocked: is_blocked && !is_group,
         ephemeral_timer: json::u32_at(&chat, "ephemeralTimer"),
         is_muted: json::flag(&chat, "isMuted"),
         description,

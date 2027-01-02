@@ -162,6 +162,14 @@ const PROBE_QML: &str = r"
             contact.view_type = 'Vcard'
             contact.vcard_name = 'Ada'
             rows.append(contact)
+            // Stickers: one that draws, one that can't (moving WebP).
+            ;['photo.jpg', 'moving.webp'].forEach(function(name, at) {
+                var sticker = JSON.parse(JSON.stringify(rows.get(3)))
+                sticker.message_id = 16 + at
+                sticker.file_path = '/tmp/piirit-menu/' + name
+                sticker.view_type = 'Sticker'
+                rows.append(sticker)
+            })
             list.setSource(url, { model: rows })
             if (list.status !== Loader.Ready) { return 'load-failed' }
             list.item.openRequested.connect(function(fileUrl, fileName, viewType) {
@@ -169,6 +177,9 @@ const PROBE_QML: &str = r"
             })
             list.item.saveRequested.connect(function(fileUrl, fileName) {
                 raised += 'save:' + fileUrl + ':' + fileName + ';'
+            })
+            list.item.stickerRequested.connect(function(fileUrl) {
+                raised += 'sticker:' + fileUrl + ';'
             })
             return 'ok'
         }
@@ -316,6 +327,17 @@ fn a_message_carrying_a_file_offers_to_keep_it_and_a_sound_to_open_it() {
         ] {
             record!(label, call!("offered", row, QString::from("openItem")));
         }
+        for (label, row) in [
+            ("picture-sticker", 3),
+            ("drawn-sticker", 9),
+            ("moving-sticker", 10),
+        ] {
+            record!(label, call!("offered", row, QString::from("stickerItem")));
+        }
+        record!(
+            "picked-sticker",
+            call!("pick", 9, QString::from("stickerItem"))
+        );
         record!("raised", call!("raisedSignal"));
         engine_handle.quit();
     });
@@ -381,12 +403,22 @@ fn a_message_carrying_a_file_offers_to_keep_it_and_a_sound_to_open_it() {
             "true",
             "a picture that cannot be drawn cannot be kept",
         ),
+        ("picture-sticker", "false", "a photo offered as sticker"),
+        ("drawn-sticker", "true", "a sticker cannot be collected"),
+        (
+            "moving-sticker",
+            "false",
+            "a sticker that cannot be drawn is offered",
+        ),
     ] {
         assert_eq!(value(label), expected, "{label}: {why}. {context}");
     }
     assert_eq!(
         value("raised"),
-        format!("save:file://{files}/TODO.md:TODO.md;open:file://{files}/song.mp3:song.mp3:Audio;"),
+        format!(
+            "save:file://{files}/TODO.md:TODO.md;open:file://{files}/song.mp3:song.mp3:Audio;\
+             sticker:file://{files}/photo.jpg;"
+        ),
         "wrong file, or not as the sender named it. {context}"
     );
 }

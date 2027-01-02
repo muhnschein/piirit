@@ -570,16 +570,20 @@ var piiritWeak = (function () {
     /*
      * Sounds, made here: no file to load over the link in trouble. Notes: start s, Hz, loudness,
      * ring (1 = short knock). Warning: two knocks, then lower one that rings on. Good again: two
-     * rising, quieter.
+     * rising, quieter. Call ended: two falling, quieter. Lost: two low, slow, both ring on.
+     * Someone else calls: three high, quick.
      */
     var RATE = 24000;
     var KNOCKS = {
         weak: [[0, 392, 1, 1], [0.2, 392, 1, 1], [0.44, 294, 1.35, 2.4]],
-        good: [[0, 392, 0.9, 1], [0.16, 587, 1, 1]]
+        good: [[0, 392, 0.9, 1], [0.16, 587, 1, 1]],
+        ended: [[0, 392, 1, 1], [0.34, 294, 1, 1.8]],
+        lost: [[0, 294, 1, 2.6], [0.6, 220, 1.1, 2.6]],
+        second: [[0, 784, 1, 1], [0.11, 784, 1, 1], [0.22, 784, 1, 1]]
     };
-    var PEAK = { weak: 0.48, good: 0.39 };
+    var PEAK = { weak: 0.48, good: 0.39, ended: 0.39, lost: 0.48, second: 0.39 };
     /* Overdrive: evens out strike and ring, so small speaker carries it. */
-    var DRIVE = { weak: 16, good: 5 };
+    var DRIVE = { weak: 16, good: 5, ended: 5, lost: 16, second: 5 };
     /* Wooden bar: partials as multiple of Hz, loudness, fade per s. */
     var WOOD = [[1, 1, 16], [2.76, 0.8, 26], [5.4, 0.5, 45]];
 

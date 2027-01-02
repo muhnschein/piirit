@@ -382,6 +382,35 @@ fn an_own_icon_is_inked_at_its_size_with_soft_edges_on_clear_ground() {
     }
 }
 
+/// Video call icon: empty camera, lens at 0.6 of body, as `icon-m-call`'s two tones.
+#[test]
+fn the_video_call_icon_is_an_outline_in_the_call_icons_two_tones() {
+    let art = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../qml/art/video-call.svg")
+        .canonicalize()
+        .expect("the committed icon is there");
+    // Two pixels per unit of its 64 grid.
+    let (pixels, width, height) = made_from(
+        &format!(
+            "ink?file={}&ink=%23336699&lit=%23336699&inkStrength=1&litStrength=1",
+            art.display()
+        ),
+        128,
+    );
+    assert_eq!((width, height), (128, 128), "not made at its size");
+    for (name, x, y, strength) in [
+        ("ground", 1, 1, 0),
+        ("body's left edge", 9, 32, 255),
+        ("body's top edge", 23, 19, 255),
+        ("body's right edge", 37, 24, 255),
+        ("inside of the body", 23, 32, 0),
+        ("lens's right edge", 55, 32, 153),
+        ("inside of the lens", 47, 32, 0),
+    ] {
+        assert_eq!(at(&pixels, width, x * 2, y * 2).0, strength, "{name}");
+    }
+}
+
 /// About page's app icon: outline at full strength, bubble paler, dots clear, all one colour.
 #[test]
 fn the_app_icon_is_an_outline_round_a_paler_bubble_with_clear_dots() {

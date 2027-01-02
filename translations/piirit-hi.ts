@@ -444,6 +444,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>फिर से कॉल करें</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>बंद करें</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>फिर से कनेक्ट हो रहा है…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>कॉल का जवाब दूसरे डिवाइस पर दिया गया</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>कॉल विफल रही</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>मिस्ड कॉल</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>अस्वीकृत कॉल</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>कॉल समाप्त हुई</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>कनेक्शन कमज़ोर है।</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>कॉल जारी है</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>आने वाली कॉल</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>कॉल का जवाब दूसरे डिवाइस पर दिया गया</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>कोई जवाब नहीं</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>कनेक्शन टूट गया</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>कॉल विफल रही</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>कॉल समाप्त हुई</translation>
     </message>
 </context>
 <context>
@@ -1011,6 +1031,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>साझा करें</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>संदेश भेजें</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1089,6 +1114,16 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Delete</source>
         <translation>हटाएँ</translation>
     </message>
+    <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>संदेश की जानकारी</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>स्टिकर संग्रह में जोड़ें</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1174,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>चैनल</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>सहेजा गया</translation>
     </message>
 </context>
 <context>
@@ -1406,6 +1446,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>सर्वर से कनेक्ट नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जाँचें।</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>कनेक्शन नहीं हो सका। दूसरा नेटवर्क मदद कर सकता है।</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -1937,6 +1982,32 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>संदेश की जानकारी</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>भेजा गया</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>प्राप्त हुआ</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>%n ने पढ़ा</numerusform>
+            <numerusform>%n ने पढ़ा</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessagePage</name>
     <message>
         <source>Copy</source>
@@ -2209,6 +2280,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Do you want to open this link?</source>
         <translation>क्या आप यह लिंक खोलना चाहते हैं?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>यह लिंक ऐप के बाहर की एक वेबसाइट पर ले जाता है। वेबसाइट आपका IP पता और लिंक में मौजूद सब कुछ देख सकती है।</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2220,6 +2296,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>डिवाइस में सहेजें</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>स्टिकर संग्रह में जोड़ें</translation>
     </message>
 </context>
 <context>
@@ -2828,6 +2909,14 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>जवाब देने पर आपकी मौजूदा कॉल समाप्त हो जाएगी।</translation>
+    </message>
+</context>
+<context>
     <name>SecondDevicePage</name>
     <message>
         <source>Add a second device</source>
@@ -3218,6 +3307,18 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>स्थान साझा हो रहा है</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>स्टिकर</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>हटाएँ</translation>
     </message>
 </context>
 <context>

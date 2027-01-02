@@ -16,6 +16,8 @@ Page {
     property string viewType: "Image"
     /// Width conversation drew it at; 0 if not from there. See PictureView.
     property real previewWidth: 0
+    /// See PictureView.
+    property QtObject stickers: null
 
     // Black page: see GalleryPage.
     palette.colorScheme: Theme.LightOnDark
@@ -32,6 +34,7 @@ Page {
         fileName: page.fileName
         viewType: page.viewType
         previewWidth: page.previewWidth
+        stickers: page.stickers
         settled: page.settled
     }
 }

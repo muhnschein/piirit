@@ -43,6 +43,7 @@ const PROBE_QML: &str = r"
             property var said: []
             function push(url, props) {
                 pushes += 1
+                props.appActive = true
                 pageHolder.setSource(url, props)
                 var status = probe.findIn(pageHolder.item, 'callStatus')
                 said.push(status ? status.text : 'missing:callStatus')
@@ -309,9 +310,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
     plan.after(1, move || {
         record!("ended", call!("endedThere"));
         record!("ended-quiet", call!("quiet"));
-        record!("ended-status", get!("callStatus", "text"));
-        record!("ended-view", get!("callViewLoader", "status"));
-        record!("revoked", call!("engine"));
+        record!("ended-status", get!("overWhy", "text"));
     });
 
     // Said for a moment, then gone: page's own timer, started once core said how call ended.
@@ -322,6 +321,8 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         }
         record!("popped", call!("popped"));
         record!("after", call!("callState"));
+        record!("ended-view", get!("callViewLoader", "status"));
+        record!("revoked", call!("engine"));
         record!("after-mce", get!("mce", "called"));
         record!("after-awake", get!("callKeepAlive", "enabled"));
         call!("dropPage");

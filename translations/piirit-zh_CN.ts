@@ -443,6 +443,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>再次呼叫</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>关闭</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -459,26 +472,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>正在重新连接…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>已在其他设备上接听</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>通话失败</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>未接来电</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>已拒接来电</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>通话已结束</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -524,6 +517,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>连接较弱。</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>正在通话</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -566,6 +564,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>来电</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>已在其他设备上接听</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>无人接听</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>连接已断开</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>通话失败</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>通话已结束</translation>
     </message>
 </context>
 <context>
@@ -1007,6 +1027,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>共享</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>发送消息</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1085,6 +1110,16 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
+    <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>消息详情</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>添加到贴纸收藏</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1134,6 +1169,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>频道</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>已保存</translation>
     </message>
 </context>
 <context>
@@ -1400,6 +1440,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>无法连接到服务器。请检查你的互联网连接。</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>无法建立连接。换个网络可能会有帮助。</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -1927,6 +1972,31 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>消息详情</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>发送时间</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>接收时间</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>%n 人已读</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessagePage</name>
     <message>
         <source>Copy</source>
@@ -2195,6 +2265,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Do you want to open this link?</source>
         <translation>是否要打开此链接？</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>此链接指向应用之外的网站。该网站可以看到你的IP 地址以及链接中的所有内容。</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2206,6 +2281,11 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Save to device</source>
         <translation>保存到设备</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>添加到贴纸收藏</translation>
     </message>
 </context>
 <context>
@@ -2813,6 +2893,14 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>接听后，当前通话将结束。</translation>
+    </message>
+</context>
+<context>
     <name>SecondDevicePage</name>
     <message>
         <source>Add a second device</source>
@@ -3202,6 +3290,18 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>正在共享位置</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>贴纸</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
     </message>
 </context>
 <context>

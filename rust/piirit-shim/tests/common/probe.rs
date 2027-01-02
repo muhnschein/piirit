@@ -196,6 +196,11 @@ impl Probe {
         &self.temp
     }
 
+    /// What fake core was asked, for a step: [`Probe::calls`] reads it once run.
+    pub fn journal(&self) -> &Path {
+        &self.journal
+    }
+
     /// As [`Plan::after`].
     pub fn after(&mut self, wait: u64, step: impl FnOnce(&Qml) + 'static) {
         let qml = self.qml();
