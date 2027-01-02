@@ -1033,10 +1033,12 @@ impl State {
     fn script_call(&mut self, verb: &str, id: u32) {
         let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
         if matches!(verb, "call" | "late") {
+            let offer = std::env::var("PIIRIT_FAKE_THEIR_OFFER")
+                .unwrap_or_else(|_| "v=0 fake-offer".to_owned());
             let call = FakeCall {
                 incoming: true,
                 has_video: false,
-                offer: "v=0 fake-offer".to_owned(),
+                offer: offer.clone(),
                 accepted: false,
                 state: "Alerting",
             };
@@ -1048,7 +1050,7 @@ impl State {
             if rings && verb == "late" {
                 self.content_changed("IncomingMsg", id, msg);
             } else if rings && !self.is_request(id) {
-                let offer = json!({"place_call_info": "v=0 fake-offer", "has_video": false});
+                let offer = json!({"place_call_info": offer, "has_video": false});
                 self.call_event(1, "IncomingCall", msg, &offer);
             }
             return;
@@ -2786,7 +2788,14 @@ async fn serve() {
                     let msg = positional(1).as_u64().unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    ok(&id, &state.full_message(msg))
+                    let mut message = state.full_message(msg);
+                    let call = u32::try_from(msg).is_ok_and(|msg| state.calls.contains_key(&msg));
+                    drop(state);
+                    // Placed call, as core after sending: `MessageState::OutDelivered`.
+                    if call && std::env::var_os("PIIRIT_FAKE_CALL_LEFT").is_some() {
+                        message["state"] = json!(26);
+                    }
+                    ok(&id, &message)
                 }
                 // As core: message's own words, sender in groups; deleted one is an error.
                 "get_message_notification_info" => {
@@ -4316,7 +4325,16 @@ async fn serve() {
                         .unwrap_or_default();
                     match state.lock().await.calls.get(&msg) {
                         Some(call) => ok(&id, &call.info()),
-                        None => err(&id, "Attempting to get call state of non-call message"),
+                        // Call from before this server: state as test says.
+                        None => match std::env::var("PIIRIT_FAKE_OLD_CALL") {
+                            Ok(state) => ok(
+                                &id,
+                                &json!({"hasVideo": false, "sdpOffer": "", "state": {"kind": state}}),
+                            ),
+                            Err(_) => {
+                                err(&id, "Attempting to get call state of non-call message")
+                            }
+                        },
                     }
                 }
                 "get_next_event_batch" => {

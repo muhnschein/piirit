@@ -106,10 +106,10 @@ Page {
         if (state === "ringing") {
             return page.call.has_video ? qsTr("Incoming video call") : qsTr("Incoming call")
         }
-        if (state === "calling") {
+        if (state === "calling" && page.call.sent) {
             return qsTr("Ringing…")
         }
-        if (state === "starting" || state === "connecting") {
+        if (state === "starting" || state === "calling" || state === "connecting") {
             return qsTr("Connecting…")
         }
         if (state === "reconnecting") {
