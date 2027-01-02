@@ -3379,6 +3379,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
     }
     files.sort();
     let mut icons: Vec<_> = files.into_iter().map(|file| (file, 64.0)).collect();
+    icons.push((root.join("qml/art/video-call.svg"), 64.0));
     icons.push((root.join("qml/art/piirit.svg"), 128.0));
     for (file, shown) in icons {
         let text = fs::read_to_string(&file).expect("read an icon");
@@ -3413,7 +3414,25 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 19, "not every own icon was checked");
+    assert_eq!(checked, 20, "not every own icon was checked");
+}
+
+/// Theme's `icon-m-video` is solid among outlines: own drawing (`Icons.videoCall`) instead.
+#[test]
+fn the_video_call_icon_is_the_outlined_one() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let scripts = fs::read_dir(root.join("qml/js"))
+        .expect("read qml/js")
+        .map(|entry| entry.expect("read a directory entry").path());
+    let solid: Vec<_> = qml_files()
+        .into_iter()
+        .chain(scripts)
+        .filter(|file| {
+            let text = fs::read_to_string(file).expect("read qml");
+            text.contains("\"icon-m-video") || text.contains("/icon-m-video")
+        })
+        .collect();
+    assert!(solid.is_empty(), "solid video call icon in {solid:?}");
 }
 
 /// Own cover icons as bold as the platform's `icon-cover-*` (filled shapes, rings ~5 px at 32)

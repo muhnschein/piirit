@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Icons.js" as Icons
 
 /*
  * Cover call note (mic off, camera paused): icon, words on own ground.
@@ -10,7 +11,7 @@ Rectangle {
 
     /// Text.
     property string text
-    /// Theme icon name.
+    /// Theme icon name or own drawing (see Icons.js).
     property string iconName
     /// Actionable, not a fact.
     property bool loud: false
@@ -48,9 +49,7 @@ Rectangle {
         height: width
         sourceSize.width: width
         sourceSize.height: height
-        source: note.iconName.length > 0
-                ? "image://theme/" + note.iconName + "?" + note.ink
-                : ""
+        source: note.iconName.length > 0 ? Icons.source(note.iconName, note.ink) : ""
     }
 
     Label {

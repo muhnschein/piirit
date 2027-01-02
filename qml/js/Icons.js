@@ -1,5 +1,8 @@
 .pragma library
 
+/// Video call, outlined like `icon-m-call`: theme's `icon-m-video` is solid.
+var videoCall = Qt.resolvedUrl("../art/video-call.svg")
+
 /// `image://` source for `icon` in `tint`: theme's `icon-*`, or URL of own drawing
 /// (red strokes on black, src/pictures.rs: ink takes no alpha, so passed as strength).
 function source(icon, tint) {

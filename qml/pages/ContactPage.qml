@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 import "../js/ChatStack.js" as ChatStack
+import "../js/Icons.js" as Icons
 import "../js/Media.js" as Media
 import Piirit 1.0
 
@@ -441,7 +442,7 @@ Page {
                     objectName: "callButton"
                     x: Theme.horizontalPageMargin
                     width: (parent.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge) / 2
-                    iconSource: "image://theme/icon-m-call"
+                    iconName: "icon-m-call"
                     inkShift: Theme.dp(2)
                     //: Button on a contact's page: starts a voice call.
                     label: qsTr("Call")
@@ -451,8 +452,8 @@ Page {
                     objectName: "videoCallButton"
                     x: callButton.x + callButton.width + Theme.paddingLarge
                     width: callButton.width
-                    iconSource: "image://theme/icon-m-video"
-                    inkShift: Theme.dp(1)
+                    iconName: Icons.videoCall
+                    inkShift: Theme.dp(2)
                     //: Button on a contact's page: starts a call with camera on.
                     label: qsTr("Video call")
                     onClicked: page.placeCall(true)
