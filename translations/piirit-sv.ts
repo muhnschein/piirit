@@ -1089,6 +1089,11 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>Delete</source>
         <translation>Ta bort</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Lägg till i dekalsamlingen</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1144,11 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Sparat</translation>
     </message>
 </context>
 <context>
@@ -2221,6 +2231,11 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>Save to device</source>
         <translation>Spara på enheten</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Lägg till i dekalsamlingen</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3218,6 +3233,18 @@ I andra grupper med blockerade kontakter visas deras meddelanden fortfarande.</t
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Delar plats</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Dekaler</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Ta bort</translation>
     </message>
 </context>
 <context>

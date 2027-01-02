@@ -216,6 +216,9 @@ Item {
     property bool hasFile: filePath.length > 0
     // Sticker: picture, no bubble.
     readonly property bool isSticker: root.viewType === "Sticker" && root.hasFile
+    /// Sticker that draws: moving WebP, damaged file don't.
+    readonly property bool stickerDrawn: root.isSticker && attachment.item !== null
+                                         && !attachment.item.pictureFailed
 
     /// Shim's rendering, if any. Raw text as StyledText is what pinning prevents.
     readonly property bool drawsStyled: root.markdownMode === 0

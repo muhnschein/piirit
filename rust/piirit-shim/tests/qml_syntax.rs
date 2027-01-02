@@ -3414,7 +3414,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 18, "not every own icon was checked");
+    assert_eq!(checked, 20, "not every own icon was checked");
 }
 
 /// Theme's `icon-m-video` is solid among outlines: own drawing (`Icons.videoCall`) instead.

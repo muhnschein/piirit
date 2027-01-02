@@ -230,9 +230,9 @@ fn rows_from(
     rows
 }
 
-/// Stable number per address: FNV-1a, top bit dropped for QML `int`; keys removal countdown.
-/// Collision: one countdown on wrong row.
-fn row_id(addr: &str) -> u32 {
+/// Stable number per address (sticker: path): FNV-1a, top bit dropped for QML `int`; keys
+/// removal countdown. Collision: one countdown on wrong row.
+pub(crate) fn row_id(addr: &str) -> u32 {
     let hash = addr.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
         (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
     });

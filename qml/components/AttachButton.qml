@@ -1,9 +1,11 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Icons.js" as Icons
 
 /*
  * "+" beside message field: tray above it, under the thumb (shape: Whisperfish
- * qml/components/ChatTextInput.qml). Top down: contact (as vCard); camera; paper clip
+ * qml/components/ChatTextInput.qml). Top down: stickers, once reader has any; contact (as
+ * vCard); camera; paper clip
  * (platform picker over all indexed media and documents, not per kind); location; mic
  * (where recording works); apps grid (webxdc, if enabled). Opens nothing: page pushes pickers,
  * records, closes tray on outside tap, so this loads and tests alone.
@@ -19,6 +21,10 @@ Item {
     property bool appsAvailable: false
     /// Location entry offered; page binds setting.
     property bool locationAvailable: false
+    /// Stickers offered: reader has some.
+    property bool stickersAvailable: false
+    /// One of reader's stickers.
+    signal stickerRequested()
     /// Take picture or video now.
     signal cameraRequested()
     /// Indexed picture, video, song or document.
@@ -75,7 +81,32 @@ Item {
             anchors.centerIn: parent
             spacing: Theme.paddingSmall
 
-            // Topmost: buttons below keep their place over the thumb.
+            // Topmost: buttons below keep their place over the thumb. Theme has no such icon.
+            BackgroundItem {
+                id: stickerChoice
+                objectName: "attachSticker"
+                visible: root.stickersAvailable
+                width: toggle.width
+                height: toggle.height
+
+                Image {
+                    objectName: "stickerIcon"
+                    anchors.centerIn: parent
+                    width: Theme.iconSizeMedium
+                    height: width
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    source: Icons.source(Qt.resolvedUrl("../art/menu/sticker.svg"),
+                                         stickerChoice.highlighted ? Theme.highlightColor
+                                                                   : Theme.primaryColor)
+                }
+
+                onClicked: {
+                    root.close()
+                    root.stickerRequested()
+                }
+            }
+
             IconButton {
                 objectName: "attachContact"
                 icon.source: "image://theme/icon-m-contact"
