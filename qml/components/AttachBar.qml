@@ -27,10 +27,9 @@ Item {
     /// Animated, 0 to 1.
     property real shown: bar.open ? 1 : 0
     Behavior on shown { NumberAnimation { duration: 120 } }
-    // Folded out of sight: next tap's icons stand still.
-    onShownChanged: if (bar.shown === 0) bar.grown = false
     property real rise: bar.grown ? 1 : 0
-    Behavior on rise { NumberAnimation { duration: 150 } }
+    // Closed: folds at once, or next tap's icons come down from above.
+    Behavior on rise { enabled: bar.open; NumberAnimation { duration: 150 } }
 
     readonly property real line: Theme.itemSizeSmall
     /// "+"'s top: icons' too, until grown.
@@ -129,6 +128,7 @@ Item {
         bar.opening = !bar.open
         if (bar.opening) {
             bar.kept = bar.offered
+            bar.grown = false
         }
         bar.counts = !bar.opening
         bar.held = true
@@ -200,8 +200,10 @@ Item {
         height: bar.height - y
         visible: bar.shown > 0
         opacity: bar.shown
-        // Opaque: messages behind would show through the name.
-        color: Theme.highlightDimmerColor
+        // Opaque: messages behind would show through the name. Light ambience: Silica's dimmer is
+        // too near highlightColor to read name on.
+        color: Theme.colorScheme === Theme.DarkOnLight ? Theme.overlayBackgroundColor
+                                                       : Theme.highlightDimmerColor
 
         Rectangle {
             anchors.fill: parent

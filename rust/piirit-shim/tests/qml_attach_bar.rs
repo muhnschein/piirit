@@ -261,8 +261,18 @@ const PROBE_QML: &str = r"
             return [ground.y, ground.y + ground.height, find('attach-camera').y, name.y,
                     name.opacity, ground.opacity].join(' ')
         }
-        function gone() { return '' + (bar().shown === 0) }
-        function grown() { return '' + bar().grown }
+        function grounds() {
+            return [Theme.DarkOnLight, Theme.LightOnDark].map(function(scheme) {
+                Theme.colorScheme = scheme
+                return '' + find('attachGround').color
+            }).join(' ')
+        }
+        // Grown, let go, and pressed again as it fades.
+        function pressAgain() {
+            bar().release()
+            press(410, 900)
+            return bar().rise + ', still seen ' + (bar().shown > 0)
+        }
         function still() { return '' + (bar().shown === 1 && bar().rise === (bar().grown ? 1 : 0)) }
 
         function page(url) {
@@ -505,24 +515,17 @@ fn every_choice_has_its_icon() {
 }
 
 #[test]
-fn a_bar_picked_from_while_grown_is_folded_for_the_next_tap() {
-    let mut probe = probe("attach-bar-fold", "voice");
-    probe.after(0, |qml| {
-        call!(qml, "slideTo", 200);
-    });
-    probe.until(1, 20, |qml, _| call!(qml, "still") == "true");
-    probe.after(0, |qml| {
-        call!(qml, "holdStill");
-    });
-    probe.until(1, 20, |qml, last| {
-        let gone = call!(qml, "gone") == "true";
-        if gone || last {
-            qml.record("grown", call!(qml, "grown"));
-        }
-        gone
-    });
-    probe.run();
-    assert_eq!(probe.value("grown"), "false", "icons drop in from above");
+fn a_tap_right_after_a_hold_finds_the_icons_in_their_place() {
+    assert_eq!(
+        said_when_grown("pressAgain", "voice"),
+        "0, still seen true",
+        "icons come down from above"
+    );
+}
+
+#[test]
+fn light_ambience_gets_a_light_ground_to_read_the_name_on() {
+    assert_eq!(said("grounds", ""), "#ffffff #404040");
 }
 
 #[test]
