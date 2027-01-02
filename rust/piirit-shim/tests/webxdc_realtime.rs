@@ -4,7 +4,7 @@
 
 #![allow(clippy::expect_used)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -550,6 +550,7 @@ fn no_message_is_cut_off_for_the_rest() {
     let probe = Probe::new("webxdc-realtime-busy");
     let busy = probe.temp().join("busy");
     let fail = probe.temp().join("fail");
+    let hold = probe.temp().join("hold");
     let journal = probe.journal().to_owned();
     let caches = (probe.temp().join("cache"), probe.temp().join("data"));
     let mut probe = probe
@@ -557,6 +558,7 @@ fn no_message_is_cut_off_for_the_rest() {
         .env("XDG_DATA_HOME", caches.1)
         .env("PIIRIT_FAKE_BUSY", &busy)
         .env("PIIRIT_FAKE_FAIL_ONCE", &fail)
+        .env("PIIRIT_FAKE_HOLD", &hold)
         .core()
         .start();
     let told = |journal: &std::path::Path| {
@@ -592,7 +594,8 @@ fn no_message_is_cut_off_for_the_rest() {
         call!(qml, "away", false);
     });
     received(&mut probe);
-    leave(&mut probe, 2);
+    // Third look: called-off one looked once more.
+    leave(&mut probe, 3);
     received(&mut probe);
     let over = |probe: &mut Probe| {
         let seen = journal.clone();
@@ -602,21 +605,41 @@ fn no_message_is_cut_off_for_the_rest() {
     };
     over(&mut probe);
     // No answer how things stand: channel rests nonetheless.
-    let back = journal.clone();
-    probe.after(0, |qml| {
-        call!(qml, "away", false);
-    });
-    probe.until(1, 30, move |_, last| {
-        last || told(&back).0.ends_with("join")
-    });
+    let back = |probe: &mut Probe| {
+        let seen = journal.clone();
+        probe.after(0, |qml| {
+            call!(qml, "away", false);
+        });
+        probe.until(1, 30, move |_, last| {
+            last || told(&seen).0.ends_with("join")
+        });
+    };
+    back(&mut probe);
     probe.after(0, move |qml| {
         std::fs::write(fail, "get_connectivity").expect("next one fails");
         call!(qml, "away", true);
     });
     over(&mut probe);
+    // Back while core still answers: no restart either.
+    back(&mut probe);
+    let (answer, asked) = (hold.clone(), journal.clone());
+    let looks = Rc::new(Cell::new(0));
+    let before = Rc::clone(&looks);
+    probe.after(0, move |qml| {
+        before.set(told(&asked).1);
+        std::fs::write(answer, "get_connectivity").expect("answer held");
+        call!(qml, "away", true);
+    });
+    let seen = journal.clone();
+    probe.until(1, 30, move |_, last| last || told(&seen).1 > looks.get());
+    probe.after_busy(0, move |qml| {
+        call!(qml, "away", false);
+        std::fs::remove_file(hold).expect("answer comes");
+    });
+    probe.settle(0);
     probe.run();
     assert_eq!(
         told(&journal).0,
-        "join leave join leave rest wake join leave rest wake"
+        "join leave join leave rest wake join leave rest wake join leave join"
     );
 }

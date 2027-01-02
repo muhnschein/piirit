@@ -371,10 +371,11 @@ pub(crate) async fn rest(rpc: &RpcClient) {
             let mut changed = std::pin::pin!(changed);
             changed.as_mut().enable();
             let io = IO.write().await;
+            let band = rpc.call::<_, u32>("get_connectivity", (account_id,)).await;
+            // Last thing before restart: may have changed while core answered.
             if !AWAY.load(Ordering::SeqCst) || PAUSED.load(Ordering::SeqCst) {
                 return;
             }
-            let band = rpc.call::<_, u32>("get_connectivity", (account_id,)).await;
             // No answer (profile deleted): not to hold up the others.
             if !(WORKING..IDLE).contains(&band.unwrap_or(IDLE)) {
                 restart_io(rpc, account_id).await;
