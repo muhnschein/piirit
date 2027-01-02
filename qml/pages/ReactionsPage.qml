@@ -4,20 +4,17 @@ import "../components"
 import Piirit 1.0
 
 /*
- * Who reacted to message: held reaction in chat opens it. Chips as on message, tap adds or
- * removes own. Tap on person as on members page (MemberOpener).
+ * Who reacted to message: held reaction in chat opens it. Own reaction: in chat alone. Tap on
+ * person as on members page (MemberOpener).
  */
 Page {
     id: page
 
     property int accountId
     property int messageId
-    /// Chat's ChatMessages: sends own reaction.
-    property QtObject messages
-    property string errorMessage: ""
-
     /// Counts only, as reference clients: a joined channel's reader isn't told who.
-    readonly property bool channel: page.messages.is_channel
+    property bool channel: false
+    property string errorMessage: ""
 
     MessageReactions {
         id: reactions
@@ -35,12 +32,6 @@ Page {
                 reactions.reload()
             }
         }
-    }
-
-    // Own reaction refused.
-    Connections {
-        target: page.messages
-        onError: page.errorMessage = message
     }
 
     // Opener's `chat_with` only; no chat of its own.
@@ -73,7 +64,7 @@ Page {
         property bool moved: false
         onMovementStarted: list.moved = true
 
-        // Chips come in with the answer: see EncryptionPage.
+        // Counts come in with the answer: see EncryptionPage.
         Timer {
             id: toTop
             interval: 0
@@ -95,50 +86,44 @@ Page {
                 title: reactions.loaded ? qsTr("%n reaction(s)", "", reactions.count) : ""
             }
 
+            // Right-aligned as the heading; full width and more lines once one is too short.
             Flow {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingMedium
+                id: counts
+                objectName: "reactionCounts"
+                readonly property real room: parent.width - 2 * Theme.horizontalPageMargin
+                readonly property real oneLine: {
+                    var sum = 0
+                    for (var i = 0; i < pairs.count; i++) {
+                        var pair = pairs.itemAt(i)
+                        sum += pair ? pair.width + counts.spacing : 0
+                    }
+                    return Math.max(0, sum - counts.spacing)
+                }
+                width: Math.min(counts.room, Math.ceil(counts.oneLine))
+                x: parent.width - width - Theme.horizontalPageMargin
+                spacing: Theme.paddingLarge
 
                 Repeater {
+                    id: pairs
                     model: reactions.chips.length > 0 ? JSON.parse(reactions.chips) : []
 
-                    // Coloured as on the message.
-                    Rectangle {
-                        id: chip
-                        objectName: "reactionChip"
-                        readonly property bool mine: modelData.self === true
-                        readonly property string emoji: modelData.emoji
-                        width: chipCount.x + chipCount.width + Theme.paddingLarge
-                        height: chipCount.height + 2 * Theme.paddingMedium
-                        radius: height / 2
-                        color: chip.mine ? Theme.rgba(Theme.highlightBackgroundColor, 0.9)
-                                         : Theme.rgba(Theme.highlightDimmerColor, 0.9)
-                        opacity: chipTap.pressed ? Theme.opacityHigh : 1
+                    Item {
+                        objectName: "reactionCount"
+                        width: number.x + number.width
+                        height: number.height
 
                         EmojiGlyph {
-                            id: chipEmoji
-                            x: Theme.paddingLarge
+                            id: glyph
                             anchors.verticalCenter: parent.verticalCenter
-                            size: Theme.fontSizeLarge
-                            emoji: chip.emoji
+                            size: number.font.pixelSize
+                            emoji: modelData.emoji
                         }
-
                         Label {
-                            id: chipCount
-                            objectName: "chipCount"
-                            x: chipEmoji.x + chipEmoji.width + Theme.paddingSmall
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: Theme.primaryColor
+                            id: number
+                            x: glyph.width + Theme.paddingSmall
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.secondaryColor
                             text: modelData.count
-                        }
-
-                        MouseArea {
-                            id: chipTap
-                            anchors.fill: parent
-                            // As chat's `canReact`.
-                            enabled: page.messages.can_send || page.messages.is_channel_reader
-                            onClicked: page.messages.react(page.messageId, chip.emoji)
                         }
                     }
                 }
