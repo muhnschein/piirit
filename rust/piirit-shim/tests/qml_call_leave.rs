@@ -602,6 +602,39 @@ fn a_call_that_breaks_off_unseen_is_said_till_read_and_a_tap_tells_more() {
         call!(qml, "swipe");
         ask(qml, "under-left", "where");
     });
+    check(
+        &mut probe,
+        &[
+            ("no-news", "4000 true"),
+            ("no-news-tapped", "none chat"),
+            ("news", "ended chat line"),
+            ("news-says", "Declined call · chat 1"),
+            ("news-time", "10000 true"),
+            ("news-away", "10000 false"),
+            ("news-back", "10000 true"),
+            ("news-ear", "10000 false"),
+            ("news-off-ear", "10000 true"),
+            ("told", "ended call page"),
+            ("told-why", "Declined call"),
+            ("told-time", "10000 false"),
+            ("read", "ended chat"),
+            ("under", "ended photo line"),
+            ("under-later", "ended photo"),
+            ("under-back", "ended call page"),
+            ("under-why", "Declined call"),
+            ("under-read", "ended call page"),
+            ("under-left", "ended chat"),
+        ],
+    );
+}
+
+#[test]
+fn a_call_put_away_by_its_line_leaves_no_empty_page() {
+    let mut probe = in_call("call-put-away");
+    probe.after(0, |qml| {
+        call!(qml, "endThere");
+        call!(qml, "swipe");
+    });
     // Hung up there, line put away: nothing left to say on page either.
     probe.after(1, |qml| {
         call!(qml, "place");
@@ -635,25 +668,6 @@ fn a_call_that_breaks_off_unseen_is_said_till_read_and_a_tap_tells_more() {
     check(
         &mut probe,
         &[
-            ("no-news", "4000 true"),
-            ("no-news-tapped", "none chat"),
-            ("news", "ended chat line"),
-            ("news-says", "Declined call · chat 1"),
-            ("news-time", "10000 true"),
-            ("news-away", "10000 false"),
-            ("news-back", "10000 true"),
-            ("news-ear", "10000 false"),
-            ("news-off-ear", "10000 true"),
-            ("told", "ended call page"),
-            ("told-why", "Declined call"),
-            ("told-time", "10000 false"),
-            ("read", "ended chat"),
-            ("under", "ended photo line"),
-            ("under-later", "ended photo"),
-            ("under-back", "ended call page"),
-            ("under-why", "Declined call"),
-            ("under-read", "ended call page"),
-            ("under-left", "ended chat"),
             ("known", "ended photo line"),
             ("known-back", "pop;pop;"),
             ("put-away", "none chat"),

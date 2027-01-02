@@ -230,7 +230,6 @@ Item {
         if (!center.busy && call.state !== "ended") {
             return
         }
-        center.endUnseen = false
         if (center.page !== null && center.page.spent === true) {
             // Ended call's, under another page: would hide this one. Goes once reader is back at it.
             center.page.retire()
