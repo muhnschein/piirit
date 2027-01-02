@@ -24,6 +24,9 @@ const UNANSWERED: Ms = 4_000;
 const QUIET: Ms = 2_500;
 /// RFC 7675: no sign of life, no more sending.
 const CONSENT: Ms = 30_000;
+/// Engine's sound waits so long for a sign that their handshake is done. They can't read it
+/// before, and in a full queue it would cost them our last handshake packet, again and again.
+const SHAKING: Ms = 5_000;
 /// Head start of direct ways.
 const HOLD: Ms = 500;
 /// Same after a move, when direct ways seldom work.
@@ -114,6 +117,13 @@ impl Way {
     }
 }
 
+/// SRTP or SRTCP, not DTLS (RFC 7983).
+fn is_sound(packet: &[u8]) -> bool {
+    packet
+        .first()
+        .is_some_and(|first| (128..192).contains(first))
+}
+
 #[derive(Debug)]
 struct Check {
     id: Id,
@@ -161,6 +171,8 @@ pub(crate) struct Agent {
     /// Way told of as slow.
     slow: Option<u32>,
     last_proof: Option<Ms>,
+    /// Engine's sound goes out from then on; none: it had none yet.
+    speaks: Option<Ms>,
     sounded: bool,
     state: State,
     out: Vec<Out>,
@@ -198,6 +210,7 @@ impl Agent {
             well: false,
             slow: None,
             last_proof: None,
+            speaks: None,
             sounded: false,
             state: State::Checking,
             out: Vec::new(),
@@ -507,6 +520,14 @@ impl Agent {
             return;
         }
         self.engine_up = true;
+        if is_sound(packet)
+            && now
+                < *self
+                    .speaks
+                    .get_or_insert_with(|| now.saturating_add(SHAKING))
+        {
+            return;
+        }
         let allowed = self
             .last_proof
             .is_some_and(|at| now.saturating_sub(at) < CONSENT);
@@ -593,12 +614,12 @@ impl Agent {
         if self.path == Some(id) && self.last_proof.is_some() {
             self.last_proof = Some(now);
         }
-        // SRTP (RFC 7983), not DTLS.
-        if packet
-            .first()
-            .is_some_and(|first| (128..192).contains(first))
-        {
+        if is_sound(packet) {
             self.sounded = true;
+        }
+        // Or DTLS application data: their data channels.
+        if self.sounded || packet.first() == Some(&23) {
+            self.speaks = Some(0);
         }
         let left = self
             .path

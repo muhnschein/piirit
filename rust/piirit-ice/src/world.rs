@@ -245,7 +245,8 @@ impl World {
         }
         let packet = if end.up {
             end.talked += 1;
-            vec![128, 111, 1, 2, 3]
+            // Data channel now and then.
+            vec![if end.talked % 10 == 1 { 23 } else { 128 }, 111, 1, 2, 3]
         } else {
             Builder::new(stun::BINDING, [9; 12])
                 .with(
@@ -1517,5 +1518,40 @@ proptest::proptest! {
         world.trip = 20;
         world.run(12_000);
         world.both_talk();
+    }
+}
+
+#[test]
+fn sound_waits_till_they_can_read_it() {
+    let arrives = |world: &mut World, from: usize, first: u8| {
+        let (now, engine) = (world.now, world.ends[from].engine);
+        let before = world.ends[1 - from].heard.len();
+        let agent = &mut world.ends[from].agent;
+        agent.engine_sent(now, engine, &[first, 111, 1]);
+        world.run(200);
+        world.ends[1 - from].heard.len() > before
+    };
+    for sign in [23, 128] {
+        let mut world = World::new(33);
+        world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+        world.look();
+        world.mute = true;
+        world.connect(100);
+        world.run(2_000);
+        assert!(!arrives(&mut world, 0, 128));
+        // No hello of theirs is a sign.
+        let (now, engine) = (world.now, world.ends[1].engine);
+        world.ends[1].agent.engine_sent(now, engine, &[22, 1, 1]);
+        world.run(1_000);
+        assert!(!arrives(&mut world, 0, 128));
+        if sign == 23 {
+            assert!(arrives(&mut world, 1, sign));
+            assert!(arrives(&mut world, 0, 128));
+        } else {
+            world.run(5_000);
+            assert!(arrives(&mut world, 0, 128));
+            // Heard, so understood.
+            assert!(arrives(&mut world, 1, sign));
+        }
     }
 }
