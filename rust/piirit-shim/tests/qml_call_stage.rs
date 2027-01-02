@@ -21,6 +21,7 @@ const PROBE_QML: &str = r"
             id: phoneCall
             property string state: 'connected'
             property bool sent: false
+            property string end_reason: 'remote'
             property string url: 'http://127.0.0.1:1/index.html'
             property string peer_name: 'Anna'
             property real connected_at: Date.now() / 1000 - 252
@@ -285,6 +286,8 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
             ask(qml, "seen-end", "line", &[]);
             ask(qml, "", "set", &["center", "endUnseen", "true"]);
             ask(qml, "ended", "line", &[]);
+            ask(qml, "", "set", &["call", "end_reason", "\"failed\""]);
+            ask(qml, "failed", "line", &[]);
             ask(qml, "ended-mute", "get", &["callLineMute", "visible"]);
         },
         |_| (),
@@ -326,6 +329,7 @@ fn a_voice_call_left_is_a_line_that_pages_start_under() {
             ("back-room", "0,0,0,0"),
             ("seen-end", "none"),
             ("ended", "Call ended · Anna"),
+            ("failed", "Call failed · Anna"),
             ("ended-mute", "false"),
         ],
     );

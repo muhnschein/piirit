@@ -83,9 +83,7 @@ Item {
     Behavior on pictureShare { NumberAnimation { duration: Math.min(150, stage.lineTime) } }
 
     property real now: Date.now()
-    readonly property string status: !stage.call ? ""
-                                     : Calls.underWay(stage.call.state, stage.call.sent,
-                                                      stage.call.connected_at, stage.now)
+    readonly property string status: !stage.call ? "" : Calls.underWay(stage.call, stage.now)
 
     // Only while seen and counting.
     Timer {
