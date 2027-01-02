@@ -21,7 +21,7 @@ const PROBE_QML: &str = r"
             target: core
             onCore_event: call.handle_event(context_id, kind, payload_json)
         }
-        function place() { return call.place(1, 1, false) ? 'placed' : 'refused' }
+        function place() { return call.place(1, 1, false, false) ? 'placed' : 'refused' }
         function state() { return call.state + '|' + call.end_reason }
         function url() { return call.url }
         function hangUp() { call.hang_up(); return call.state }
@@ -283,7 +283,7 @@ fn app_connects_the_call_and_hands_it_back_when_the_engine_cannot_be_reached() {
         "calling|",
         "engine's link to the app taken for the call's. {context}"
     );
-    assert_eq!(value("engine-gave-up"), "ended|failed", "{context}");
+    assert_eq!(value("engine-gave-up"), "ended|not-connected", "{context}");
 
     assert!(
         value("ice-alone").contains("turn:127.0.0.1:3478"),

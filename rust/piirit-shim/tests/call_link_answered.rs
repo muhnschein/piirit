@@ -97,7 +97,7 @@ fn answer_nobody_can_reach_ends_the_call() {
     };
     assert!(value("url").contains("&piiritLink#"), "{steps:?}");
     assert!(value("accept").starts_with("HTTP/1.1 502"), "{steps:?}");
-    assert_eq!(value("state"), "ended|failed", "{steps:?}");
+    assert_eq!(value("state"), "ended|not-connected", "{steps:?}");
     let told = common::calls(&journal);
     assert!(
         !told
