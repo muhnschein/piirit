@@ -14,6 +14,7 @@ const PROBE_QML: &str = r"
         QtObject {
             id: phoneCall
             property string state: 'connected'
+            property bool sent: false
             property string end_reason: ''
             property string url: ''
             property string peer_name: 'Anna'
@@ -83,6 +84,7 @@ const PROBE_QML: &str = r"
             var clear = line.y + line.height <= row.y || line.y >= row.y + row.height
             return line.visible && clear ? line.text : 'nothing'
         }
+        function leaves() { phoneCall.sent = true; return 'ok' }
         function connection(state) { phoneCall.state = state; return 'ok' }
         function seen() {
             var status = named(holder.item, 'callStatus')
@@ -119,6 +121,11 @@ fn a_video_call_says_what_went_wrong_over_its_pictures() {
         ask("idle", &[]);
         assert_eq!(ask("seen", &[]), "Reconnecting…", "video: {video}");
     }
+    // Ringing there only once call is out of the phone.
+    ask("connection", &[word("calling")]);
+    assert_eq!(ask("seen", &[]), "Connecting…");
+    ask("leaves", &[]);
+    assert_eq!(ask("seen", &[]), "Ringing…");
     // Back: time puts them away again.
     ask("connection", &[word("connected")]);
     ask("idle", &[]);

@@ -105,6 +105,11 @@ Item {
     readonly property int callLatency: 256
     readonly property int usualLatency: 1200
 
+    /// Time engine looks for a route, ms. Its 5 s end a call whose answer, by mail, needs over
+    /// 11 s. Past calls.rs `limit`, which ends call instead. Read once, by first call; no one
+    /// else's: not put back.
+    readonly property int patience: 100000
+
     /// Latency set for call; put back at end: engine-wide, hits webxdc apps too.
     property bool tuned: false
 
@@ -123,6 +128,8 @@ Item {
         var where = root.allowed ? root.url : ""
         root.grant(root.authorityOf(where))
         if (where.length > 0) {
+            WebEngineSettings.setPreference("media.peerconnection.ice.trickle_grace_period",
+                                            root.patience, WebEngineSettings.IntPref)
             root.tune(root.callLatency)
             root.tuned = true
         }

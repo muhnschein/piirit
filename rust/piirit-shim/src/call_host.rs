@@ -23,13 +23,14 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
-use deltachat_jsonrpc::{log_line, RpcClient};
+use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
+use crate::core::{closing, connection};
 use crate::json;
 use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
 
@@ -178,6 +179,8 @@ struct Shared {
     ending_call: tokio::sync::Mutex<()>,
     /// Page asked call placed; second ask = second call.
     placing: AtomicBool,
+    /// Page's offer, once made.
+    offer: Mutex<Option<String>>,
     /// Hash commands awaiting bridge.
     commands: Mutex<VecDeque<String>>,
     /// Woken on queued command or drop.
@@ -202,12 +205,51 @@ impl Shared {
             return;
         }
         self.told.store(true, Ordering::SeqCst);
-        let ended: Result<serde_json::Value, _> = self
-            .rpc
-            .call("end_call", (self.account_id, message_id))
+        tell_ended(Arc::clone(&self.rpc), self.account_id, message_id, "Active").await;
+    }
+}
+
+/// Wait between looks for core after it died.
+const CORE_BACK_POLL: Duration = Duration::from_millis(500);
+
+/// How long a hang-up waits for core to come back.
+const CORE_BACK_WAIT: Duration = Duration::from_secs(120);
+
+/// Tell core call is over. Core died: told again once back, or other end stays in call. Then only
+/// if call still stands (`Alerting`, or `standing`): declined here, answered on another device
+/// meanwhile, it is that device's.
+pub(crate) async fn tell_ended(
+    rpc: Arc<RpcClient>,
+    account_id: u32,
+    message_id: u32,
+    standing: &'static str,
+) {
+    // Told once core answers, even with no.
+    let end = |rpc: Arc<RpcClient>| async move {
+        let told = rpc
+            .call::<_, serde_json::Value>("end_call", (account_id, message_id))
             .await;
-        if let Err(err) = ended {
+        if let Err(err) = &told {
             log_line!("piirit: end_call: {err:#}");
+        }
+        matches!(told, Ok(_) | Err(RpcError::Remote(_)))
+    };
+    if end(Arc::clone(&rpc)).await {
+        return;
+    }
+    let waited = Instant::now();
+    let mut dead = rpc;
+    while waited.elapsed() < CORE_BACK_WAIT && !closing() {
+        tokio::time::sleep(CORE_BACK_POLL).await;
+        let Some((back, _)) = connection().filter(|(rpc, _)| !Arc::ptr_eq(rpc, &dead)) else {
+            continue;
+        };
+        match crate::calls::summary(&back, account_id, message_id).await {
+            Ok(call) if call.state != "Alerting" && call.state != standing => return,
+            Ok(_) if end(Arc::clone(&back)).await => return,
+            Ok(_) => dead = back,
+            // Not known: another device may be in the call.
+            Err(_) => {}
         }
     }
 }
@@ -232,6 +274,15 @@ impl Host {
     pub(crate) fn command(&self, command: String) {
         self.shared.queue().push_back(command);
         self.shared.changed.notify_waiters();
+    }
+
+    /// Page's offer, if made.
+    pub(crate) fn offer(&self) -> Option<String> {
+        self.shared
+            .offer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// Core already knows call over: drop tells nothing.
@@ -289,6 +340,7 @@ pub(crate) async fn start(
         told: AtomicBool::new(false),
         ending_call: tokio::sync::Mutex::new(()),
         placing: AtomicBool::new(false),
+        offer: Mutex::new(None),
         commands: Mutex::new(VecDeque::new()),
         changed: Notify::new(),
         report,
@@ -696,6 +748,10 @@ async fn place(shared: &Arc<Shared>, offer: String) -> Response {
     if shared.ending.load(Ordering::SeqCst) || shared.placing.swap(true, Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
+    *shared
+        .offer
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(offer.clone());
     let placed: Result<u32, _> = shared
         .rpc
         .call(
@@ -805,6 +861,9 @@ fn ice_servers(shared: &Shared) -> Response {
 pub(crate) fn command(name: &str, sdp: &str) -> String {
     format!("{name}={}", percent_encode(&encode_base64(sdp.as_bytes())))
 }
+
+/// Call has left the phone: bridge lets page's ringback sound.
+pub(crate) const SENT_COMMAND: &str = "sent";
 
 /// Mic off/on: bridge (`calls.js`) presses page's switch.
 pub(crate) fn mute_command(on: bool) -> String {
