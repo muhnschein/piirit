@@ -169,6 +169,16 @@ var piiritWeak = (function () {
             return bad.sound >= times || bad.picture >= times;
         }
 
+        /* Counts towards FLOOD. `through`: report says ours gets there. */
+        function drown(look, through) {
+            if (look.got < HEAVY || through) {
+                flood = 0;
+            } else if (!fresh) {
+                var most = look.kin && level === OFF - 1 ? look.got >= DROWNED : !good;
+                flood += most ? 2 : 1;
+            }
+        }
+
         /* What came since last look, both ways. */
         function hear(look, harm) {
             var news = count("sound", look.sound, look) + count("picture", look.picture, look);
@@ -182,11 +192,7 @@ var piiritWeak = (function () {
             if (look.got !== null) {
                 badHere = look.got >= LOST ? badHere + 1 : 0;
                 cleanHere = look.got >= LOST ? 0 : cleanHere + 1;
-                if (look.got < HEAVY || (news && harm < 2)) {
-                    flood = 0;
-                } else if (!fresh) {
-                    flood += (look.kin && level === OFF - 1 ? look.got >= DROWNED : !good) ? 2 : 1;
-                }
+                drown(look, news && harm < 2);
             }
             good = news ? harm === 0 : good;
             fresh = false;
