@@ -13,6 +13,7 @@
 pub mod http;
 pub mod probe;
 pub mod shared;
+pub mod webxdc_app;
 
 #[allow(unused_imports)]
 pub(crate) use probe::{call, Probe, Qml};

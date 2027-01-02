@@ -2310,6 +2310,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>Do you want to open this link?</source>
         <translation>Ali želite odpreti to povezavo?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Ta povezava vodi na spletno mesto zunaj aplikacije. Spletno mesto lahko vidi vaš naslov IP in vse, kar vsebuje povezava.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

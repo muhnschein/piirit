@@ -2280,6 +2280,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Do you want to open this link?</source>
         <translation>ನೀವು ಈ ಲಿಂಕ್ ಅನ್ನು ತೆರೆಯಲು ಬಯಸುವಿರಾ?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>ಈ ಲಿಂಕ್ ಆ್ಯಪ್‌ನ ಹೊರಗಿನ ವೆಬ್‌ಸೈಟ್‌ಗೆ ಕರೆದೊಯ್ಯುತ್ತದೆ. ವೆಬ್‌ಸೈಟ್ ನಿಮ್ಮ IP ವಿಳಾಸವನ್ನು ಮತ್ತು ಲಿಂಕ್‌ನಲ್ಲಿರುವ ಎಲ್ಲವನ್ನೂ ನೋಡಬಹುದು.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

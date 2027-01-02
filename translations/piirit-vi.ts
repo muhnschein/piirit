@@ -2265,6 +2265,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Do you want to open this link?</source>
         <translation>Bạn có muốn mở liên kết này không?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Liên kết này dẫn đến một trang web bên ngoài ứng dụng. Trang web có thể thấy địa chỉ IP của bạn và mọi thứ trong liên kết.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
