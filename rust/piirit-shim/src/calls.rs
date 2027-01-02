@@ -108,7 +108,7 @@ struct Prepared {
 ///
 /// ```qml
 /// Call { id: call }
-/// // call.place(accountId, chatId, false)   -> state "starting", "calling", ...
+/// // call.place(accountId, chatId, false, false) -> state "starting", "calling", ...
 /// // onRinging: ...call.answer() or call.hang_up()
 /// WebView { url: call.url }
 /// ```
@@ -150,9 +150,18 @@ pub struct Call {
 
     /// State; see list above.
     pub state: qt_property!(QString; NOTIFY state_changed),
-    /// Why ended: `hung-up` (here), `declined` (here, ringing), `remote` (other end),
-    /// `answered-elsewhere` (other device), `missed` (unanswered), `failed` (gave up).
+    /// Why ended. Here: `hung-up`, `declined`. Other device: `answered-elsewhere`. Came in,
+    /// unanswered: `missed`. Other end: `remote` (hung up), `rejected`, `no-answer`. Link: `lost`,
+    /// `not-connected` (agreed, no way through), `not-sent` (never left phone). Else `failed`.
     pub end_reason: qt_property!(QString; NOTIFY state_changed),
+    /// What failed, for `Errors.js`; empty if unknown.
+    pub end_detail: qt_property!(QString; NOTIFY state_changed),
+    /// Secs both heard each other, once over.
+    pub lasted: qt_property!(f64; NOTIFY state_changed),
+    /// Over, and someone who called meanwhile rings at once: call screen is theirs.
+    pub next_rings: qt_property!(bool; NOTIFY state_changed),
+    /// Over, page kept a moment for end's sound: audio route must stay too.
+    pub closing: qt_property!(bool; NOTIFY state_changed),
     /// Call placed here has left the phone; until then other end cannot ring.
     pub sent: qt_property!(bool; NOTIFY state_changed),
     /// Unix secs both first heard each other, else 0; clock base.
@@ -199,6 +208,17 @@ pub struct Call {
     /// Emitted when page comes or goes.
     pub url_changed: qt_signal!(),
 
+    /// Someone else calls during this call: call's message, 0 none. Chat as `peer_name` etc.
+    pub second_id: qt_property!(u32; NOTIFY second_changed),
+    /// Their name; empty until read.
+    pub second_name: qt_property!(QString; NOTIFY second_changed),
+    /// They call with video.
+    pub second_video: qt_property!(bool; NOTIFY second_changed),
+    /// Their video call is taken with camera on.
+    pub second_camera: qt_property!(bool; NOTIFY second_changed),
+    /// Emitted when they call, are known, or are gone.
+    pub second_changed: qt_signal!(),
+
     /// Ringing here.
     pub ringing: qt_signal!(),
     /// Call over; `end_reason` says why.
@@ -209,8 +229,9 @@ pub struct Call {
     /// Failed, with core's message.
     pub error: qt_signal!(message: QString),
 
-    /// Place call. False if already in one.
-    pub place: qt_method!(fn(&mut self, account_id: u32, chat_id: u32, video: bool) -> bool),
+    /// Place call; `camera`: on from the start, in a video call. False if already in one.
+    pub place:
+        qt_method!(fn(&mut self, account_id: u32, chat_id: u32, video: bool, camera: bool) -> bool),
     /// Take up call core still rings, from chat row (rang unheard: app starting, event
     /// missed). Sets `state` `ringing`, no `ringing` signal: reader already sees it.
     pub pick_up: qt_method!(fn(&mut self, account_id: u32, chat_id: u32, message_id: u32)),
@@ -218,6 +239,12 @@ pub struct Call {
     pub answer: qt_method!(fn(&mut self)),
     /// Decline ringing, or end call.
     pub hang_up: qt_method!(fn(&mut self)),
+    /// Decline second caller; call goes on.
+    pub decline_second: qt_method!(fn(&mut self)),
+    /// Camera on or off for second caller's video call.
+    pub set_second_camera: qt_method!(fn(&mut self, on: bool)),
+    /// Answer second caller, this call over.
+    pub answer_second: qt_method!(fn(&mut self)),
     /// Forget ended call.
     pub reset: qt_method!(fn(&mut self)),
     /// Mic off or on, call under way.
@@ -243,8 +270,11 @@ pub struct Call {
     /// Ring limit ms; 0 = `RING_LIMIT`. Tests only.
     pub ring_limit_ms: qt_property!(u32),
 
-    /// Limit of every other state, and `CROSSING_WAIT`, ms; 0 = as they are. Tests only.
+    /// Limit of every other state, `CROSSING_WAIT` and `CLOSING`, ms; 0 = as they are. Tests only.
     pub limit_ms: qt_property!(u32),
+
+    /// In `state` since.
+    since: Option<std::time::Instant>,
 
     /// Platform back-camera ring labels ("1.0,0.5"). Empty if none.
     pub back_lenses: qt_property!(QString),
@@ -259,6 +289,12 @@ pub struct Call {
     stretch: u64,
     /// Calls that came during this one: rung in turn once this is over. This peer's first.
     waiting: Vec<Came>,
+    /// Of `waiting`: video calls, as core's event had it. Known before anything is offered.
+    waiting_video: Vec<Came>,
+    /// Of `waiting`: one reader is told of. Another person's: this peer's settles itself.
+    second: Option<Came>,
+    /// Waiting video call whose camera reader switched off.
+    second_dark: Option<Came>,
     /// Other half of two calls that crossed, or call its caller placed anew: not missed.
     crossed: Option<Came>,
     /// `crossed` that ended before ours was answered: missed after all, if ours comes to nothing.
@@ -318,6 +354,49 @@ fn limit(state: &str, incoming: bool, sent: bool) -> Option<std::time::Duration>
     Some(std::time::Duration::from_secs(seconds))
 }
 
+/// End of a state that outlasted [`limit`].
+fn outlasted(state: &str, sent: bool) -> &'static str {
+    match state {
+        "calling" if sent => "no-answer",
+        "calling" => "not-sent",
+        "connecting" => "not-connected",
+        "reconnecting" => "lost",
+        _ => "failed",
+    }
+}
+
+/// Core (2.73) reports declined and unanswered alike. Its 120 s run from before we learn call's id,
+/// so its timeout comes a little sooner here.
+const UNANSWERED: std::time::Duration = std::time::Duration::from_secs(115);
+
+/// Link gone at the other end's hang-up, before its word is here by mail; or hung up while
+/// connecting. No client gives up a link so soon.
+const HUNG_UP: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// End said by core, call in `state` for `stood`. Android gives up before we do: its hang-up while
+/// link is gone is no hang-up. `incoming`, connecting: may only be waiting for our answer's mail.
+fn ended_there(state: &str, incoming: bool, stood: std::time::Duration) -> &'static str {
+    match state {
+        "calling" if stood < UNANSWERED => "rejected",
+        "calling" => "no-answer",
+        "connecting" if !incoming && stood >= HUNG_UP => "not-connected",
+        "reconnecting" if stood >= HUNG_UP => "lost",
+        _ => "remote",
+    }
+}
+
+/// Sound that says this end at the ear (`call_weak.js`); none where reader did it.
+fn sound_of(reason: &str) -> Option<&'static str> {
+    match reason {
+        "remote" | "rejected" | "no-answer" => Some("ended"),
+        "lost" | "not-connected" | "not-sent" | "failed" => Some("lost"),
+        _ => None,
+    }
+}
+
+/// Page outlives call by this: longest end sound (1.45 s) and its way out.
+const CLOSING: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Both called each other: does call placed here stay? Only if peer goes by this rule too
 /// (`MARK`, set by `calls.js`); else ours makes way, as no other client's would. Key
 /// fingerprints differ per call: lower stays.
@@ -357,8 +436,10 @@ impl Call {
                 call_host::label_call_audio(talking(state));
             }
             self.state = state.into();
+            self.since = Some(std::time::Instant::now());
             self.watch_limit();
             self.state_changed();
+            self.look_at_second();
         }
     }
 
@@ -373,7 +454,7 @@ impl Call {
             0 => limit,
             ms => std::time::Duration::from_millis(u64::from(ms)),
         };
-        let Some((_, runtime)) = connection().or_else(|| self.line.clone()) else {
+        let Some((_, runtime)) = self.line() else {
             return;
         };
         let stretch = self.stretch;
@@ -391,9 +472,8 @@ impl Call {
                 return;
             }
             log_line!("piirit: call: {state} for {limit:?}, given up");
-            let rang = this.borrow().sent && state == "calling";
-            this.borrow_mut()
-                .finish(if rang { "remote" } else { "failed" });
+            let reason = outlasted(&state, this.borrow().sent);
+            this.borrow_mut().finish(reason);
         });
         runtime.spawn_untracked(async move {
             tokio::time::sleep(limit).await;
@@ -416,7 +496,7 @@ impl Call {
     /// New call: last forgotten, its answers turned away.
     fn begin(&mut self, account_id: u32, chat_id: u32, message_id: u32, incoming: bool) {
         self.generation = self.generation.wrapping_add(1);
-        self.host = None;
+        self.unload();
         self.early.clear();
         self.unsaid = None;
         self.line = connection();
@@ -431,7 +511,9 @@ impl Call {
         self.peer_avatar = QString::default();
         self.peer_color = QString::default();
         self.end_reason = QString::default();
+        self.end_detail = QString::default();
         self.connected_at = 0.0;
+        self.lasted = 0.0;
         self.sent = false;
         self.call_changed();
         self.camera = false;
@@ -453,7 +535,7 @@ impl Call {
     }
 
     /// Place a call.
-    pub fn place(&mut self, account_id: u32, chat_id: u32, video: bool) -> bool {
+    pub fn place(&mut self, account_id: u32, chat_id: u32, video: bool, camera: bool) -> bool {
         if self.busy() || account_id == 0 || chat_id == 0 {
             return false;
         }
@@ -461,7 +543,7 @@ impl Call {
         self.has_video = video;
         self.offer.clear();
         self.call_changed();
-        self.camera = video;
+        self.camera = video && camera;
         self.video_changed();
         self.set_state("starting");
         self.serve("startCall".to_owned());
@@ -485,26 +567,20 @@ impl Call {
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(move |found: Result<Summary, String>| {
             let Some(this) = ptr.as_pinned() else { return };
+            let came = (account_id, chat_id, message_id);
             // Busy: a waiting one waits on.
             if this.borrow().busy() {
                 return;
             }
             let Some(call) = found.ok().filter(|call| call.state == "Alerting") else {
                 if ring {
-                    this.borrow_mut()
-                        .waiting
-                        .retain(|came| *came != (account_id, chat_id, message_id));
+                    this.borrow_mut().waiting.retain(|waiting| *waiting != came);
                     this.borrow_mut().ring_next();
                 }
                 return;
             };
             let mut this_mut = this.borrow_mut();
-            this_mut.begin(account_id, chat_id, message_id, true);
-            this_mut.has_video = call.has_video;
-            this_mut.offer = call.sdp_offer;
-            this_mut.call_changed();
-            this_mut.camera = call.has_video;
-            this_mut.video_changed();
+            this_mut.take(came, call);
             this_mut.set_state("ringing");
             this_mut.watch_ringing();
             if ring {
@@ -516,6 +592,16 @@ impl Call {
         });
     }
 
+    /// New call, as core has it. Camera on with video, unless switched off as it waited.
+    fn take(&mut self, came: Came, call: Summary) {
+        self.begin(came.0, came.1, came.2, true);
+        self.has_video = call.has_video;
+        self.offer = call.sdp_offer;
+        self.call_changed();
+        self.camera = call.has_video && self.second_dark != Some(came);
+        self.video_changed();
+    }
+
     /// Ring call that came during the one just over, if it still does.
     fn ring_next(&mut self) {
         if let Some(&(account_id, chat_id, message_id)) = self.waiting.first() {
@@ -525,12 +611,115 @@ impl Call {
 
     /// Answer ringing call.
     pub fn answer(&mut self) {
-        if self.state.to_string() != "ringing" {
-            return;
+        if self.state.to_string() == "ringing" {
+            self.accept();
         }
+    }
+
+    fn accept(&mut self) {
         self.set_state("starting");
         let command = call_host::command("acceptCall", &self.offer);
         self.serve(command);
+    }
+
+    /// First waiting call of another chat, told to reader and, by sound, at the ear.
+    fn look_at_second(&mut self) {
+        let peer = (self.account_id, self.chat_id);
+        let second = (self.waiting.iter().copied()).find(|came| (came.0, came.1) != peer);
+        if second == self.second {
+            return;
+        }
+        self.second = second;
+        self.second_id = second.map_or(0, |came| came.2);
+        self.second_name = QString::default();
+        let waiting = &self.waiting;
+        self.waiting_video.retain(|came| waiting.contains(came));
+        self.second_video = second.is_some_and(|came| self.waiting_video.contains(&came));
+        self.second_camera = self.second_dark != second;
+        self.second_changed();
+        self.tell(call_host::second_command(second.is_some()));
+        if let Some(came) = second {
+            self.load_second(came);
+        }
+    }
+
+    /// Who calls; and gone past [`RING_LIMIT`], should core not say.
+    fn load_second(&self, came: Came) {
+        let Some((rpc, runtime)) = self.line() else {
+            return;
+        };
+        let limit = self.ring_limit();
+        let ptr: QPointer<Self> = QPointer::from(self);
+        let gone_ptr = ptr.clone();
+        let done = queued_callback(move |name: String| {
+            let Some(this) = ptr.as_pinned() else { return };
+            if this.borrow().second == Some(came) {
+                this.borrow_mut().second_name = name.into();
+                this.borrow().second_changed();
+            }
+        });
+        let gone = queued_callback(move |()| {
+            let Some(this) = gone_ptr.as_pinned() else {
+                return;
+            };
+            if this.borrow().second == Some(came) {
+                this.borrow_mut().waiting.retain(|waiting| *waiting != came);
+                this.borrow_mut().look_at_second();
+                this.borrow().look_at_unrung(came.0, came.1, came.2);
+            }
+        });
+        runtime.spawn_untracked(async move {
+            let face = face(&rpc, came.0, came.1).await;
+            done(face.map(|(name, ..)| name).unwrap_or_default());
+            tokio::time::sleep(limit).await;
+            gone(());
+        });
+    }
+
+    /// Decline second caller.
+    pub fn decline_second(&mut self) {
+        let (Some(came), Some((rpc, runtime))) = (self.second, self.line()) else {
+            return;
+        };
+        self.waiting.retain(|waiting| *waiting != came);
+        runtime.spawn(call_host::tell_ended(rpc, came.0, came.2, "Alerting"));
+        self.look_at_second();
+    }
+
+    /// Camera for the second caller's video call, also if it rings by itself later.
+    pub fn set_second_camera(&mut self, on: bool) {
+        self.second_dark = self.second.filter(|_| !on);
+        self.second_camera = on;
+        self.second_changed();
+    }
+
+    /// Answer second caller. Core asked first: given up meanwhile, this call goes on.
+    pub fn answer_second(&mut self) {
+        let (Some(came), Some((rpc, runtime))) = (self.second, connection()) else {
+            return;
+        };
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |found: Result<Summary, String>| {
+            let (Some(this), Ok(call)) = (ptr.as_pinned(), found) else {
+                return;
+            };
+            let mut this = this.borrow_mut();
+            if this.second != Some(came) {
+                return;
+            }
+            this.waiting.retain(|waiting| *waiting != came);
+            if call.state == "Alerting" {
+                this.close(None);
+                this.say_reason("hung-up");
+                this.take(came, call);
+                this.accept();
+            } else {
+                this.look_at_second();
+            }
+        });
+        runtime.spawn(async move {
+            done(summary(&rpc, came.0, came.2).await);
+        });
     }
 
     /// Decline, or hang up.
@@ -692,6 +881,7 @@ impl Call {
     /// Forget an ended call.
     pub fn reset(&mut self) {
         if self.state.to_string() == "ended" {
+            self.unload();
             self.end_reason = QString::default();
             self.set_state("");
         }
@@ -699,22 +889,78 @@ impl Call {
 
     /// Call over: page goes, reason said.
     fn finish(&mut self, reason: &str) {
-        if self.close() {
+        if self.close(sound_of(reason)) {
             self.say_ended(reason);
         }
     }
 
-    /// Ending: page goes, answers turned away. False if no call.
-    fn close(&mut self) -> bool {
-        if !self.busy() {
-            return false;
+    /// Call over, `message` says what failed.
+    fn fail(&mut self, message: String) {
+        self.error(message.clone().into());
+        if self.busy() {
+            self.end_detail = message.into();
+            self.finish("failed");
         }
-        self.generation = self.generation.wrapping_add(1);
+    }
+
+    /// Core, or while it restarts the one call began with.
+    fn line(&self) -> Option<(Arc<RpcClient>, CoreRuntime)> {
+        connection().or_else(|| self.line.clone())
+    }
+
+    /// Page gone, if any.
+    fn unload(&mut self) {
         self.host = None;
         self.line = None;
         if !self.url.to_string().is_empty() {
             self.url = QString::default();
             self.url_changed();
+        }
+        if self.closing {
+            self.closing = false;
+            self.state_changed();
+        }
+    }
+
+    /// Page kept for [`CLOSING`] to play `sound`; core told now.
+    fn linger(&mut self, sound: &str) {
+        let (Some(host), Some((_, runtime))) = (&self.host, self.line()) else {
+            self.unload();
+            return;
+        };
+        host.part(sound);
+        self.closing = true;
+        let closing = match self.limit_ms {
+            0 => CLOSING,
+            ms => std::time::Duration::from_millis(u64::from(ms)),
+        };
+        let generation = self.generation;
+        let ptr: QPointer<Self> = QPointer::from(&*self);
+        let done = queued_callback(move |()| {
+            let Some(this) = ptr.as_pinned() else { return };
+            if this.borrow().generation == generation {
+                this.borrow_mut().unload();
+            }
+        });
+        runtime.spawn_untracked(async move {
+            tokio::time::sleep(closing).await;
+            done(());
+        });
+    }
+
+    /// Ending: page goes, after `sound` if any; answers turned away. False if no call.
+    fn close(&mut self, sound: Option<&str>) -> bool {
+        if !self.busy() {
+            return false;
+        }
+        self.generation = self.generation.wrapping_add(1);
+        if self.connected_at > 0.0 {
+            self.lasted = (now() - self.connected_at).max(0.0);
+        }
+        match sound {
+            // Page may not be up: it would open mic after the end.
+            Some(sound) if self.state.to_string() != "starting" => self.linger(sound),
+            _ => self.unload(),
         }
         self.end_reason = QString::default();
         self.set_weak(false);
@@ -735,15 +981,20 @@ impl Call {
         true
     }
 
-    /// Say why call ended.
+    /// Say why call ended; next in line rings.
     fn say_ended(&mut self, reason: &str) {
+        self.next_rings = !self.waiting.is_empty();
+        self.say_reason(reason);
+        self.ring_next();
+    }
+
+    fn say_reason(&mut self, reason: &str) {
         self.end_reason = reason.into();
         self.state_changed();
         self.ended(reason.into());
         if let Some((account_id, chat_id, message_id)) = self.unsaid.take() {
             self.look_at_unrung(account_id, chat_id, message_id);
         }
-        self.ring_next();
     }
 
     /// Core needs nothing more; see `settled`.
@@ -760,7 +1011,7 @@ impl Call {
         if message_id == 0 {
             return;
         }
-        let Some((rpc, runtime)) = connection().or_else(|| self.line.clone()) else {
+        let Some((rpc, runtime)) = self.line() else {
             return;
         };
         // Ending reaches page as core's event.
@@ -794,25 +1045,14 @@ impl Call {
             this.borrow().call_changed();
         });
         runtime.spawn(async move {
-            let info: Option<serde_json::Value> = rpc
-                .call("get_basic_chat_info", (account_id, chat_id))
-                .await
-                .ok();
-            done(info.map(|chat| {
-                (
-                    json::str_at(&chat, "name").to_owned(),
-                    json::str_at(&chat, "profileImage").to_owned(),
-                    json::str_at(&chat, "color").to_owned(),
-                )
-            }));
+            done(face(&rpc, account_id, chat_id).await);
         });
     }
 
     /// Bring page up on `command`.
     fn serve(&mut self, command: String) {
         let Some((rpc, runtime)) = connection() else {
-            self.error(QString::from("not started"));
-            self.finish("failed");
+            self.fail("not started".into());
             return;
         };
         let setup = (
@@ -876,13 +1116,15 @@ impl Call {
                         if this_mut.small {
                             host.command(call_host::small_command(true));
                         }
+                        if this_mut.second.is_some() {
+                            host.command(call_host::second_command(true));
+                        }
                         this_mut.host = Some(host);
                     }
                     this.borrow().url_changed();
                 }
                 Err(err) => {
-                    this.borrow().error(err.into());
-                    this.borrow_mut().finish("failed");
+                    this.borrow_mut().fail(err);
                 }
             }
         });
@@ -931,8 +1173,7 @@ impl Call {
             // Host told core.
             Report::EndedByPage => self.finish("hung-up"),
             Report::Failed(message) => {
-                self.error(message.into());
-                self.finish("failed");
+                self.fail(message);
             }
         }
     }
@@ -955,7 +1196,8 @@ impl Call {
                 self.set_state("reconnecting");
                 self.weigh_anew();
             }
-            "failed" => self.finish("failed"),
+            "failed" if self.connected_at > 0.0 => self.finish("lost"),
+            "failed" => self.finish("not-connected"),
             _ => {}
         }
     }
@@ -1018,6 +1260,7 @@ impl Call {
             "IncomingCallAccepted" if !ours => {
                 let there = (context_id, message_id);
                 self.waiting.retain(|came| (came.0, came.2) != there);
+                self.look_at_second();
             }
             "IncomingCallAccepted" => {
                 if !json::flag(&payload, "from_this_device") && self.busy() {
@@ -1051,12 +1294,15 @@ impl Call {
                 if self.state.to_string() == "ringing" {
                     self.finish_unanswered();
                 } else {
-                    self.finish("remote");
+                    let stood = self.since.map_or(UNANSWERED, |since| since.elapsed());
+                    let reason = ended_there(&self.state.to_string(), self.incoming, stood);
+                    self.finish(reason);
                 }
             }
             "CallEnded" if !ours => {
                 let came = (context_id, json::u32_at(&payload, "chat_id"), message_id);
                 self.waiting.retain(|waiting| *waiting != came);
+                self.look_at_second();
                 if self.placing() && (came.0, came.1) == (self.account_id, self.chat_id) {
                     self.unsaid = Some(came);
                 } else if self.crossed != Some(came) {
@@ -1102,8 +1348,12 @@ impl Call {
             self.begin_again(came.2, has_video, camera);
             return true;
         }
+        if has_video {
+            self.waiting_video.push(came);
+        }
         if !same {
             self.waiting.push(came);
+            self.look_at_second();
             return false;
         }
         self.waiting.insert(0, came);
@@ -1185,8 +1435,6 @@ impl Call {
             return;
         }
         self.begin_again(came.2, theirs.has_video, self.camera);
-        self.url = QString::default();
-        self.url_changed();
         theirs.sdp_offer.clone_into(&mut self.offer);
         self.set_state("starting");
         // Same state maybe, but another call: limit of its own.
@@ -1213,16 +1461,20 @@ impl Call {
         });
     }
 
+    fn ring_limit(&self) -> std::time::Duration {
+        match self.ring_limit_ms {
+            0 => RING_LIMIT,
+            ms => std::time::Duration::from_millis(u64::from(ms)),
+        }
+    }
+
     /// Stop ringing past [`RING_LIMIT`] without core's word. Core counts it stale 120 s after
     /// send regardless (`call_info`): end as rung out, asking core which way.
     fn watch_ringing(&self) {
         let Some((_, runtime)) = connection() else {
             return;
         };
-        let limit = match self.ring_limit_ms {
-            0 => RING_LIMIT,
-            ms => std::time::Duration::from_millis(u64::from(ms)),
-        };
+        let limit = self.ring_limit();
         let generation = self.generation;
         let ptr: QPointer<Self> = QPointer::from(self);
         let done = queued_callback(move |()| {
@@ -1246,7 +1498,7 @@ impl Call {
     fn finish_unanswered(&mut self) {
         let (account_id, chat_id, message_id) = (self.account_id, self.chat_id, self.message_id);
         let known = self.peer_name.clone();
-        if !self.close() {
+        if !self.close(None) {
             return;
         }
         let Some((rpc, runtime)) = connection() else {
@@ -1291,6 +1543,16 @@ async fn delivered(account_id: u32, message_id: u32) -> bool {
     rpc.call::<_, serde_json::Value>("get_message", (account_id, message_id))
         .await
         .is_ok_and(|message| json::i64_at(&message, "state") >= DELIVERED)
+}
+
+/// Chat's name, picture, colour.
+async fn face(rpc: &RpcClient, account_id: u32, chat_id: u32) -> Option<(String, String, String)> {
+    let chat: serde_json::Value = rpc
+        .call("get_basic_chat_info", (account_id, chat_id))
+        .await
+        .ok()?;
+    let text = |key: &str| json::str_at(&chat, key).to_owned();
+    Some((text("name"), text("profileImage"), text("color")))
 }
 
 /// Chat a call came from, as its missed-call notification needs it.
@@ -1376,9 +1638,47 @@ fn now() -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{audio_app_id, limit, main_back_camera, ours_stays, talking, Summary, MARK};
+    use super::{
+        audio_app_id, ended_there, limit, main_back_camera, ours_stays, outlasted, sound_of,
+        talking, Summary, MARK,
+    };
     use serde_json::json;
     use std::time::Duration;
+
+    #[test]
+    fn an_end_is_named_by_what_the_call_was_doing() {
+        for (state, sent, reason, sound) in [
+            ("calling", true, "no-answer", "ended"),
+            ("calling", false, "not-sent", "lost"),
+            ("connecting", true, "not-connected", "lost"),
+            ("reconnecting", true, "lost", "lost"),
+            ("starting", false, "failed", "lost"),
+        ] {
+            assert_eq!(outlasted(state, sent), reason, "{state}, sent {sent}");
+            assert_eq!(sound_of(reason), Some(sound), "{reason}");
+        }
+        for (state, incoming, stood, reason) in [
+            ("calling", false, 0, "rejected"),
+            ("calling", false, 114, "rejected"),
+            // Core's own 120 s, learnt of a little late.
+            ("calling", false, 115, "no-answer"),
+            // Answered here, accept not out yet.
+            ("starting", true, 5, "remote"),
+            ("connected", false, 500, "remote"),
+            ("reconnecting", false, 9, "remote"),
+            ("reconnecting", true, 10, "lost"),
+            ("connecting", false, 9, "remote"),
+            ("connecting", false, 10, "not-connected"),
+            // Our answer may still be on its way.
+            ("connecting", true, 60, "remote"),
+        ] {
+            let said = ended_there(state, incoming, Duration::from_secs(stood));
+            assert_eq!(said, reason, "{state} after {stood} s");
+        }
+        for reason in ["hung-up", "declined", "answered-elsewhere", "missed"] {
+            assert_eq!(sound_of(reason), None, "{reason}");
+        }
+    }
 
     #[test]
     fn a_state_lasts_as_long_as_the_other_end_may_need() {

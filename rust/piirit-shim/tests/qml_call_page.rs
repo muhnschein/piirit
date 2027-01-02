@@ -46,6 +46,7 @@ const PROBE_QML: &str = r"
             property var said: []
             function push(url, props) {
                 pushes += 1
+                props.appActive = true
                 pageHolder.setSource(url, props)
                 var status = probe.findIn(pageHolder.item, 'callStatus')
                 said.push(status ? status.text : 'missing:callStatus')
@@ -319,7 +320,7 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("ended", call!("endedThere"));
         record!("ended-held", call!("held"));
         record!("ended-line", get!("callLineBar", "visible"));
-        record!("ended-status", get!("callStatus", "text"));
+        record!("ended-status", get!("overWhy", "text"));
         record!("ended-view", get!("callViewLoader", "status"));
         record!("revoked", call!("engine"));
     });
@@ -332,6 +333,8 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         }
         record!("popped", call!("popped"));
         record!("after", call!("callState"));
+        record!("ended-view", get!("callViewLoader", "status"));
+        record!("revoked", call!("engine"));
         record!("after-mce", get!("mce", "called"));
         record!("after-awake", get!("callKeepAlive", "enabled"));
         call!("dropPage");

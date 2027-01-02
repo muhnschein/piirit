@@ -276,6 +276,14 @@ impl Host {
         self.shared.changed.notify_waiters();
     }
 
+    /// Call over, page stays to play `sound`: core told now.
+    pub(crate) fn part(&self, sound: &str) {
+        self.shared.ending.store(true, Ordering::SeqCst);
+        self.command(format!("over-{sound}"));
+        let shared = Arc::clone(&self.shared);
+        drop(self.runtime.spawn(async move { shared.end().await }));
+    }
+
     /// Page's offer, if made.
     pub(crate) fn offer(&self) -> Option<String> {
         self.shared
@@ -909,6 +917,11 @@ pub(crate) fn shown_command(shown: bool) -> String {
 /// Bridge: page drawn small, or whole.
 pub(crate) fn small_command(small: bool) -> String {
     (if small { "small" } else { "whole" }).to_owned()
+}
+
+/// Bridge: someone else calls (sounds at ear), or no longer.
+pub(crate) fn second_command(calls: bool) -> String {
+    (if calls { "second" } else { "second-gone" }).to_owned()
 }
 
 /// Standard base64, padded, for `atob`.

@@ -238,7 +238,9 @@ Item {
                         view.item.allowed = Qt.binding(function () {
                             return stage.center.audio === null || stage.center.audio.ready
                         })
-                        view.item.holding = Qt.binding(function () { return stage.center.busy })
+                        view.item.holding = Qt.binding(function () {
+                            return stage.center.busy || stage.call.closing === true
+                        })
                         // What WebView.qml would bind `active` to.
                         view.item.shown = Qt.binding(function () {
                             return stage.appActive
@@ -336,13 +338,20 @@ Item {
     }
 
     // Held to ear: cheek mustn't touch. App can't blank display: black shield eats touch. Not
-    // while ringing or video (held in front), nor in other pages with loudspeaker on.
+    // while ringing or video (held in front), nor in other pages with loudspeaker on. Over: till
+    // phone has left ear.
     ProximitySensor {
         id: proximity
         objectName: "proximity"
-        active: stage.inCall && !stage.video && !stage.call.camera && stage.appActive
-                && (stage.center.pageUp || stage.center.audio === null
-                    || !stage.center.audio.speaker)
+        readonly property bool near: proximity.active && proximity.reading !== null
+                                     && proximity.reading.near === true
+        active: stage.appActive && stage.call !== null
+                && (stage.call.state === "ended"
+                    ? stage.center.atEar
+                    : stage.inCall && !stage.video && !stage.call.camera
+                      && (stage.center.pageUp || stage.center.audio === null
+                          || !stage.center.audio.speaker))
+        onNearChanged: stage.center.atEar = proximity.near
     }
 
     Rectangle {
@@ -352,8 +361,7 @@ Item {
         onVisibleChanged: if (earShield.visible) Qt.inputMethod.hide()
         anchors.fill: parent
         color: "black"
-        visible: proximity.active && proximity.reading !== null
-                 && proximity.reading.near === true
+        visible: proximity.near
 
         MouseArea {
             anchors.fill: parent

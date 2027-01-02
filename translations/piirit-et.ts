@@ -444,6 +444,19 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Helista uuesti</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Sulge</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Reconnecting…</source>
         <translation>Ühendan uuesti…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Kõnele vastati teises seadmes</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Kõne ebaõnnestus</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Vastamata kõne</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Tagasi lükatud kõne</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Kõne lõppes</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Ühendus on nõrk.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Kõne käib</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Incoming call</source>
         <translation>Sissetulev kõne</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Kõnele vastati teises seadmes</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Ei vastata</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Ühendus katkes</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Kõne ebaõnnestus</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Kõne lõppes</translation>
     </message>
 </context>
 <context>
@@ -1431,6 +1451,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Serveriga ei õnnestunud ühendust luua. Palun kontrolli oma internetiühendust.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Ühendust ei saadud. Abiks võib olla mõni teine võrk.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2886,6 +2911,14 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
     <message>
         <source>Nothing found</source>
         <translation>Midagi ei leitud</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Vastamine lõpetab praeguse kõne.</translation>
     </message>
 </context>
 <context>

@@ -443,6 +443,19 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Hívás újra</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Bezárás</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -459,26 +472,6 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Reconnecting…</source>
         <translation>Újrakapcsolódás…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>A hívást egy másik eszközön fogadták</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>A hívás sikertelen</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Nem fogadott hívás</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Elutasított hívás</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>A hívás véget ért</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -524,6 +517,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>A kapcsolat gyenge.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Folyamatban lévő hívás</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -566,6 +564,28 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Incoming call</source>
         <translation>Bejövő hívás</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>A hívást egy másik eszközön fogadták</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Nincs válasz</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>A kapcsolat megszakadt</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>A hívás sikertelen</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>A hívás véget ért</translation>
     </message>
 </context>
 <context>
@@ -1425,6 +1445,11 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>A kiszolgáló nem érhető el. Kérjük, ellenőrizze az internetkapcsolatát.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Nem sikerült kapcsolatot létesíteni. Egy másik hálózat segíthet.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2870,6 +2895,14 @@ Más csoportokban a letiltott névjegyek üzenetei továbbra is megjelennek.</tr
     <message>
         <source>Nothing found</source>
         <translation>Nincs találat</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Ha fogadja, a jelenlegi hívása véget ér.</translation>
     </message>
 </context>
 <context>

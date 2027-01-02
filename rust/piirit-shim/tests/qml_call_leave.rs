@@ -5,6 +5,7 @@
 #![allow(clippy::expect_used)]
 
 mod common;
+use common::http::{api_of, authority_of, post};
 use common::probe::{call, Probe, Qml};
 
 const PROBE_QML: &str = r"
@@ -247,6 +248,29 @@ const PROBE_QML: &str = r"
             return cameraOff()
         }
         function setGone() { item('callAudio').letGo(); return cameraOff() }
+        function second(messageId) {
+            event('IncomingCall', { msg_id: messageId, chat_id: 2,
+                                    place_call_info: 'v=0 third', has_video: false })
+            return 'ok'
+        }
+        function band() {
+            var it = named(center.item.page, 'callBand')
+            return it && it.visible ? it.what : 'none'
+        }
+        // Line over an ended call: how long, whether it counts.
+        function endSaid() { return item('endSaid').interval + ' ' + item('endSaid').running }
+        function saidLong() {
+            item('endSaid').stop()
+            item('endSaid').triggered()
+            return where()
+        }
+        function url() { return center.item.call.url }
+        function home(on) { center.item.away = on; return endSaid() }
+        function ear(on) { center.item.atEar = on; return endSaid() }
+        function why() {
+            var over = named(center.item.page, 'callOver')
+            return over && over.visible ? named(over, 'overWhy').text : 'none'
+        }
         // Time given; whether loudspeaker makes way; camera free.
         function makesWay() {
             return [item('cameraMoves').interval, item('callAudio').cameraAside, center.item.cameraFree].join(' ')
@@ -291,6 +315,29 @@ fn in_call(name: &str) -> Probe {
         up || last
     });
     probe
+}
+
+/// Call placed, its offer made: `step` once it rings there.
+fn once_calling(probe: &mut Probe, step: impl FnOnce(&Qml) + 'static) {
+    probe.after(0, |qml| {
+        call!(qml, "place");
+    });
+    probe.until(1, 30, |qml, last| {
+        let url = call!(qml, "url");
+        if url.is_empty() && !last {
+            return false;
+        }
+        post(
+            &authority_of(&url),
+            &format!("{}/start", api_of(&url)),
+            "v=0",
+        );
+        true
+    });
+    probe.until(1, 30, |qml, last| {
+        call!(qml, "where") == "calling call page" || last
+    });
+    probe.after(0, step);
 }
 
 fn check(probe: &mut Probe, expected: &[(&str, &str)]) {
@@ -437,9 +484,13 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         qml.record("camera-page-gone", call!(qml, "taken", false));
         ask(qml, "camera-back", "cameraMoves");
         ask(qml, "camera-way-back", "makesWay");
+        call!(qml, "refuse", true);
         call!(qml, "endThere");
         ask(qml, "ended", "where");
         ask(qml, "ended-says", "lineSays");
+        // Its last sound still has the loudspeaker.
+        ask(qml, "ended-loud", "cameraOff");
+        ask(qml, "ended-gone", "setGone");
     });
     probe.after(6, |qml| {
         ask(qml, "forgotten", "where");
@@ -482,6 +533,8 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("camera-way-back", "1200 false false"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
+            ("ended-loud", "false false"),
+            ("ended-gone", "false true"),
             ("forgotten", "none chat"),
             ("next", "ringing call page"),
             ("put-away", "none chat"),
@@ -494,6 +547,115 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("placed-free", "true true"),
             ("placed-gone", "true true"),
             ("no-call", "true true"),
+        ],
+    );
+}
+
+#[test]
+fn a_call_that_breaks_off_unseen_is_said_till_read_and_a_tap_tells_more() {
+    let mut probe = in_call("call-news-unseen");
+    probe.after(0, |qml| {
+        call!(qml, "swipe");
+        call!(qml, "endThere");
+        ask(qml, "no-news", "endSaid");
+        call!(qml, "tap", "callLineTap");
+        ask(qml, "no-news-tapped", "where");
+    });
+    once_calling(&mut probe, |qml| {
+        call!(qml, "swipe");
+        call!(qml, "log");
+        call!(qml, "endThere");
+        ask(qml, "news", "where");
+        ask(qml, "news-says", "lineSays");
+        ask(qml, "news-time", "endSaid");
+        qml.record("news-away", call!(qml, "home", true));
+        qml.record("news-back", call!(qml, "home", false));
+        qml.record("news-ear", call!(qml, "ear", true));
+        qml.record("news-off-ear", call!(qml, "ear", false));
+        call!(qml, "tap", "callLineTap");
+    });
+    probe.after(1, |qml| {
+        ask(qml, "told", "where");
+        ask(qml, "told-why", "why");
+        ask(qml, "told-time", "endSaid");
+        call!(qml, "swipe");
+        ask(qml, "read", "where");
+    });
+    // Call page under another as call ends: line goes, page keeps the reason.
+    once_calling(&mut probe, |qml| {
+        call!(qml, "cover");
+        call!(qml, "endThere");
+        ask(qml, "under", "where");
+        ask(qml, "under-later", "saidLong");
+        call!(qml, "swipe");
+        ask(qml, "under-back", "where");
+        ask(qml, "under-why", "why");
+    });
+    check(
+        &mut probe,
+        &[
+            ("no-news", "4000 true"),
+            ("no-news-tapped", "none chat"),
+            ("news", "ended chat line"),
+            ("news-says", "Declined call · chat 1"),
+            ("news-time", "10000 true"),
+            ("news-away", "10000 false"),
+            ("news-back", "10000 true"),
+            ("news-ear", "10000 false"),
+            ("news-off-ear", "10000 true"),
+            ("told", "ended call page"),
+            ("told-why", "Declined call"),
+            ("told-time", "10000 false"),
+            ("read", "ended chat"),
+            ("under", "ended photo line"),
+            ("under-later", "ended photo"),
+            ("under-back", "ended call page"),
+            ("under-why", "Declined call"),
+        ],
+    );
+}
+
+#[test]
+fn someone_else_calling_brings_the_call_page_back_with_their_band() {
+    let mut probe = in_call("call-second-unseen");
+    probe.after(0, |qml| {
+        call!(qml, "swipe");
+        ask(qml, "chat", "where");
+        call!(qml, "second", 9300);
+    });
+    probe.until(1, 15, |qml, last| {
+        let up = call!(qml, "where") == "starting call page";
+        if up || last {
+            ask(qml, "second", "where");
+            ask(qml, "band", "band");
+            // Left again: stays left, same caller.
+            call!(qml, "swipe");
+        }
+        up || last
+    });
+    probe.after(2, |qml| {
+        ask(qml, "left", "where");
+        call!(qml, "tap", "callLineTap");
+    });
+    probe.after(1, |qml| {
+        // Page under another: that one stays, it may hold something unsent.
+        call!(qml, "cover");
+        call!(qml, "tap", "declineSecond");
+        call!(qml, "second", 9400);
+    });
+    probe.after(2, |qml| {
+        ask(qml, "covered", "where");
+        ask(qml, "covered-band", "band");
+    });
+    check(
+        &mut probe,
+        &[
+            ("chat", "starting chat line"),
+            ("second", "starting call page"),
+            ("band", "Incoming call"),
+            ("left", "starting chat line"),
+            ("covered", "starting photo line"),
+            ("covered-band", "Incoming call"),
         ],
     );
 }

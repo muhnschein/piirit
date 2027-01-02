@@ -33,6 +33,36 @@ function detail(state, duration, outgoing) {
     return ""
 }
 
+/// Why call is over (`Call.end_reason`), in few words.
+function ended(reason) {
+    switch (reason) {
+    case "answered-elsewhere":
+        return qsTr("Call answered on another device")
+    case "missed":
+        return qsTr("Missed call")
+    case "declined":
+    case "rejected":
+        return qsTr("Declined call")
+    case "no-answer":
+        //: On the call screen, after a call that the other person did not answer.
+        return qsTr("No answer")
+    case "lost":
+        //: On the call screen, after a call that ended because the connection broke off.
+        return qsTr("Connection lost")
+    case "failed":
+    case "not-sent":
+    case "not-connected":
+        return qsTr("Call failed")
+    }
+    return qsTr("Call ended")
+}
+
+/// Reader learns something from it: call screen stays, notification if app is away.
+function endIsNews(reason) {
+    return ["rejected", "no-answer", "lost", "failed", "not-sent", "not-connected"]
+        .indexOf(reason) >= 0
+}
+
 /// Call that didn't happen: warning colour.
 function failed(state) {
     return state === "Missed" || state === "Declined" || state === "Canceled"
@@ -46,8 +76,7 @@ function underWay(call, now) {
     case "calling": return call.sent ? qsTranslate("CallPage", "Ringing…")
                                      : qsTranslate("CallPage", "Connecting…")
     case "reconnecting": return qsTranslate("CallPage", "Reconnecting…")
-    case "ended": return call.end_reason === "failed" ? qsTranslate("CallPage", "Call failed")
-                                                      : qsTranslate("CallPage", "Call ended")
+    case "ended": return ended(call.end_reason)
     case "connected": break
     default: return ""
     }

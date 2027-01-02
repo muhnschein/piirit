@@ -38,7 +38,7 @@ const PROBE_QML: &str = r"
             return 'weak=' + call.weak + ' paused=' + call.camera_paused + ' camera=' + call.camera
                    + ' told=' + weakChanges
         }
-        function place(video) { return call.place(1, 1, video) ? 'placed' : 'refused' }
+        function place(video) { return call.place(1, 1, video, video) ? 'placed' : 'refused' }
         function url() { return call.url }
         function camera(on) { call.set_camera(on); return video() }
         function flip() { call.flip_camera(); return video() }

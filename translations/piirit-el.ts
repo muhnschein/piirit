@@ -444,6 +444,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Κλήση ξανά</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Κλείσιμο</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>Επανασύνδεση…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Η κλήση απαντήθηκε σε άλλη συσκευή</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Η κλήση απέτυχε</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Αναπάντητη κλήση</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Απορριφθείσα κλήση</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Η κλήση τερματίστηκε</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Η σύνδεση είναι ασθενής.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Κλήση σε εξέλιξη</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>Εισερχόμενη κλήση</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Η κλήση απαντήθηκε σε άλλη συσκευή</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Καμία απάντηση</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Η σύνδεση χάθηκε</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Η κλήση απέτυχε</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Η κλήση τερματίστηκε</translation>
     </message>
 </context>
 <context>
@@ -1431,6 +1451,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Δεν ήταν δυνατή η σύνδεση με τον διακομιστή. Ελέγξτε τη σύνδεσή σας στο διαδίκτυο.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Δεν ήταν δυνατή η σύνδεση. Ίσως βοηθήσει ένα άλλο δίκτυο.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2886,6 +2911,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>Δεν βρέθηκε τίποτα</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Αν απαντήσετε, η τρέχουσα κλήση θα τερματιστεί.</translation>
     </message>
 </context>
 <context>

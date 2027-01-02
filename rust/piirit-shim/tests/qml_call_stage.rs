@@ -61,6 +61,7 @@ const PROBE_QML: &str = r"
             property bool inCall: busy && phoneCall.state !== 'ringing'
             property bool cameraLent: false
             property bool endUnseen: false
+            property bool atEar: false
             property string asked: ''
             function show() { asked += 'show;' }
             function back() { asked += 'back;' }
@@ -194,6 +195,7 @@ const PROBE_QML: &str = r"
                     + (Math.min(frame.x, 540 - frame.x - frame.width) === Theme.paddingLarge
                        ? '' : ' loose')
         }
+        function atEar() { return '' + center.atEar }
         function ear(near) {
             item('proximity').reading = { near: near }
             return item('proximity').active + ' ' + item('earShield').visible
@@ -494,6 +496,15 @@ fn a_voice_call_at_the_ear_is_shielded_on_any_page() {
             ask(qml, "", "set", &["call", "camera", "false"]);
             ask(qml, "", "set", &["call", "state", "\"ringing\""]);
             qml.record("ringing", call!(qml, "ear", true));
+            // Over at ear: till phone has left it, or app is gone.
+            ask(qml, "", "set", &["call", "state", "\"connected\""]);
+            qml.record("again", call!(qml, "ear", true));
+            ask(qml, "", "set", &["call", "state", "\"ended\""]);
+            qml.record("over", call!(qml, "get", "earShield", "visible"));
+            qml.record("over-known", call!(qml, "atEar"));
+            qml.record("over-left", call!(qml, "ear", false));
+            qml.record("over-hand", call!(qml, "ear", true));
+            qml.record("over-left-known", call!(qml, "atEar"));
         },
         |_| (),
     );
@@ -508,6 +519,12 @@ fn a_voice_call_at_the_ear_is_shielded_on_any_page() {
             ("video", "false false"),
             ("camera", "false false"),
             ("ringing", "false false"),
+            ("again", "true true"),
+            ("over", "true"),
+            ("over-known", "true"),
+            ("over-left", "false false"),
+            ("over-hand", "false false"),
+            ("over-left-known", "false"),
         ],
     );
 }
