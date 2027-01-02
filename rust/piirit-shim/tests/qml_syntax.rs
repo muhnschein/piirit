@@ -216,7 +216,7 @@ fn delegates_bind_only_roles_their_models_have() {
     }
 
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let cases: [(&str, Vec<String>); 17] = [
+    let cases: [(&str, Vec<String>); 18] = [
         (
             "qml/components/ConversationList.qml",
             names_of::<piirit_shim::MessageListItem>(),
@@ -264,6 +264,10 @@ fn delegates_bind_only_roles_their_models_have() {
         (
             "qml/pages/MembersPage.qml",
             names_of::<piirit_shim::ContactItem>(),
+        ),
+        (
+            "qml/pages/MessageInfoPage.qml",
+            names_of::<piirit_shim::ReaderItem>(),
         ),
         (
             "qml/pages/ReactionsPage.qml",
@@ -3414,7 +3418,7 @@ fn own_icons_draw_their_lines_as_wide_as_the_theme_does() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 20, "not every own icon was checked");
+    assert_eq!(checked, 21, "not every own icon was checked");
 }
 
 /// Theme's `icon-m-video` is solid among outlines: own drawing (`Icons.videoCall`) instead.

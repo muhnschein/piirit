@@ -1132,6 +1132,20 @@ async fn offline_round_trip_against_real_core() {
         Some(false),
         "a three-word message was marked as one the core had to cut:          {short_message:?}"
     );
+    // Message info page: error null if none; readers as a list, filled by receipts.
+    assert!(
+        short_message.get("timestamp").is_some_and(Value::is_i64)
+            && short_message
+                .get("receivedTimestamp")
+                .is_some_and(Value::is_i64)
+            && short_message.get("error").is_some_and(Value::is_null),
+        "{short_message:?}"
+    );
+    let receipts: Value = client
+        .call("get_message_read_receipts", (sender_id, first))
+        .await
+        .expect("get_message_read_receipts");
+    assert_eq!(receipts, serde_json::json!([]));
 
     // Core types view from file; app classifies no attachment itself.
     let picture = std::env::temp_dir().join("piirit-real-server-dot.png");

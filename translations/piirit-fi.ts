@@ -1095,6 +1095,11 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <translation>Poista</translation>
     </message>
     <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>Viestin tiedot</translation>
+    </message>
+    <message>
         <source>Add to sticker collection</source>
         <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
         <translation>Lisää tarrakokoelmaan</translation>
@@ -1949,6 +1954,32 @@ Muissa ryhmissä estettyjen yhteystietojen viestit näytetään edelleen.</trans
         <source>Location</source>
         <extracomment>In a message that carries a place; tapping it shows the place on a map.</extracomment>
         <translation>Sijainti</translation>
+    </message>
+</context>
+<context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>Viestin tiedot</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>Lähetetty</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>Vastaanotettu</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>%n henkilö on lukenut</numerusform>
+            <numerusform>%n henkilöä on lukenut</numerusform>
+        </translation>
     </message>
 </context>
 <context>

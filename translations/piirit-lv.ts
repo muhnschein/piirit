@@ -1099,6 +1099,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Dzēst</translation>
     </message>
     <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>Informācija par ziņu</translation>
+    </message>
+    <message>
         <source>Add to sticker collection</source>
         <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
         <translation>Pievienot uzlīmju kolekcijai</translation>
@@ -1959,6 +1964,33 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Location</source>
         <extracomment>In a message that carries a place; tapping it shows the place on a map.</extracomment>
         <translation>Atrašanās vieta</translation>
+    </message>
+</context>
+<context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>Informācija par ziņu</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>Nosūtīta</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>Saņemta</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>Izlasīja %n</numerusform>
+            <numerusform>Izlasīja %n</numerusform>
+            <numerusform>Izlasīja %n</numerusform>
+        </translation>
     </message>
 </context>
 <context>
