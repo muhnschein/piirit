@@ -29,6 +29,7 @@ rqrr = { version = "0.10", default-features = false }
 # Voice MP3 (every client plays it). LAME via mp3lame-sys. Sailfish: no iOS-playable encoder.
 mp3lame-encoder = "0.2"
 # Picked video, small enough to send (src/video.rs). FFmpeg + x264 from source.
+piirit-ice = { path = "../piirit-ice" }
 piirit-video = { path = "../piirit-video" }
 # Voice message transcription (src/transcripts.rs). whisper.cpp from source.
 piirit-speech = { path = "../piirit-speech" }

@@ -15,6 +15,7 @@
 mod attached_file;
 mod backup;
 mod call_host;
+mod call_link;
 mod calls;
 mod capture;
 mod chat;

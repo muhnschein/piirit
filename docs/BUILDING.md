@@ -140,9 +140,24 @@ Few, each justified; `cargo tree` = list, table = why, so drop proposal starts f
 | `rusqlite` 0.31 (+ `libsqlite3-sys`, `hashlink`, `hashbrown` 0.14, `ahash`, `zerocopy`, `fallible-*`, `smallvec`, `bitflags`; build: `pkg-config`, `vcpkg`, `version_check`) | voice transcripts (`transcripts/store.rs`), sounds' waveforms and heard marks (`sounds/store.rs`), full-text index for search later | standard SQLite binding; links phone's `libsqlite3.so.0` (Harbour-allowed), no bundled copy; 0.32+ use `c"…"` literals (Rust 1.77) |
 | `miniz_oxide` 0.8 (+ `adler2`) | office file's stored page picture, webxdc app's icon and name out of the zip (`page_preview.rs`) | inflate only, pure Rust, what `flate2` and std's backtrace use; zip directory read by hand: `zip` 2.x pulls a dozen crates, some past 1.75 |
 | `cc` (build) | compiles whisper.cpp, ggml, C glue from `build.rs` (`piirit-speech`, `piirit-video`); finds target compiler for FFmpeg, x264 `configure` | rust-lang's own; knows cargo's target, sb2 compiler; else hand-built compiler calls |
+| `hmac` 0.12, `sha1` 0.10, `md-5` 0.10 (+ `digest`, `crypto-common`, `block-buffer`, `generic-array`, `subtle`, `typenum`, `cpufeatures`) | signatures of ICE and TURN messages (`piirit-ice`) | what both protocols ask for (RFC 8489); RustCrypto, used all over; `webrtc` crates bring dozens more, need newer Rust |
 | `proptest` 1.8 (+ `rand` 0.9, `rand_chacha`, `rand_core`, `rand_xorshift`, `ppv-lite86`, `getrandom` 0.3, `num-traits`, `autocfg`, `unarray`; lock only, other targets: `r-efi`, `wasi`, `wit-bindgen-rt`), tests only | random text into message parsers (`parser_checks.rs`) | standard Rust property testing, shrinks failing input to smallest; `std` feature only (no fork, timeout: nextest does both); 1.9+ needs Rust 1.82; `getrandom` held at 0.3.3 in lock (0.3.4 brings edition-2024 `wit-bindgen`: vendored build fails to parse at cargo 1.75); `quickcheck` shrinks strings worse, no string-from-pattern |
 
 - `mp3lame-sys` carries LAME 3.100 C source, builds via its `configure` + `make` (C++ build host has both). Only non-Qt C dep; `rust/deny.toml` allows LGPL-3.0 for its two crates only (LGPL code conveyable in GPLv3 work).
+
+### Calls and a change of network
+
+- Gecko binds call to address phone had at start, never gathers again: on another network call is over 30 s later. So app does ICE, STUN, TURN with other end (`rust/piirit-ice`); Gecko does small ICE with app on loopback (`call_link.rs`, `calls.js`). DTLS, SRTP pass through unread: still end to end.
+- One UDP socket a family for whole call, unbound: kernel picks address. Own address looked up twice a second (route lookup, nothing sent). Another one: relay servers and ways asked anew; old way stays until another is proven.
+- Description names phone's other private IPv4 addresses too (hotspot, USB, VPN; `/proc/net/fib_trie`), as engine did; no public one beside a VPN. Change of those alone is no move.
+- Queue full ahead of weak link (answers 0.3 s late, or none for 4 s while packets still come): page is told (`link-slow`), sends small voice. Engine sees only loopback, its own ICE no longer notices.
+- Way is taken only if they signed from there and answered our own signed check in last 5 s; kept while they are heard over it. No answer and no packet over it for 30 s: call over, nothing more sent. RFC 7675 wants answers for that; packets count too, our choice: full queue eats answers while sound arrives. While they are heard, other ways are asked seldom: checks would fill link further.
+- Engine's sound is held till other end is known to read it (its sound or data channel came; 5 s at most): on 30 kbit/s it filled the queue, our last DTLS flight was lost there again and again, call connected after 16 s or never. Costs about one round trip of first sound at most, usually none: they can't read it sooner.
+- Needs pref `media.peerconnection.ice.loopback` before engine's first call (`web_profile.rs`), and microphone: without it Gecko hides loopback, connects by itself. Engine shows no loopback although it should: later calls are its own until app restarts. That one: placed, it goes out without relays; answered, it ends as failed. Engine without `setConfiguration` asks for servers before microphone is known: `/ice-early`, real ones.
+- Relay server on IPv6 asked for IPv6 address (RFC 6156): unless told server takes IPv4 to be meant, chatmail-turn refuses that there.
+- Other end on Piirit ≤ 2.7.0 never follows: its Gecko takes no packets from new address.
+- dconf `/apps/harbour-piirit/call_link` false: engine connects, as before.
+- Tests: `world.rs`, two ends, routers, relay server, loss, moves, no clock. Real engines: lab bench, phone.
 
 ### Making a video smaller
 

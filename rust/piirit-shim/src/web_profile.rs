@@ -33,6 +33,8 @@ const PREFS: &[(&str, Pref)] = &[
     ("network.dns.disablePrefetch", Pref::Bool(true)),
     // On, preconnect fetches name's HTTPS record before limit applies. Off in 115; pinned.
     ("network.dns.echconfig.enabled", Pref::Bool(false)),
+    // Engine talks to app over loopback in a call (`call_link.rs`). Read at first connection only.
+    ("media.peerconnection.ice.loopback", Pref::Bool(true)),
 ];
 
 /// Set once [`prepare`] ran; engine keeps first profile anyway.

@@ -96,6 +96,7 @@ Item {
         objectName: "call"
         // Main lens: back camera.
         back_lenses: String(Settings.backLensLabels)
+        own_link: Settings.callLink === true
         onRinging: center.ring()
         onEnded: center.over()
         onMissed: center.missed(account_id, chat_id, name, muted, told)

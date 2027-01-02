@@ -371,6 +371,15 @@ function makeWorld(search, options) {
             return Promise.resolve({ type: "answer", sdp: "v=0\r\n" });
         }
         setConfiguration() {}
+        async addIceCandidate(candidate) {
+            this.said.push("address " + candidate.candidate);
+        }
+        get onicecandidate() {
+            return this.heardBy || null;
+        }
+        set onicecandidate(fn) {
+            this.heardBy = fn;
+        }
         addEventListener(name, fn) {
             (this.listeners[name] = this.listeners[name] || []).push(fn);
         }
@@ -403,9 +412,10 @@ function makeWorld(search, options) {
     }
 
     class XMLHttpRequest {
-        open(method, url) {
+        open(method, url, later) {
             this.method = method;
             this.url = url;
+            this.later = later;
         }
         setRequestHeader() {}
         send(body) {
@@ -413,16 +423,24 @@ function makeWorld(search, options) {
             requests.push(this);
             // POST answered at once unless test holds host back; GET waits
             // for test.
-            if (this.method === "POST" && !world.holdPosts) {
+            if (this.later === false || (this.method === "POST" && !world.holdPosts)) {
                 this.done();
             }
         }
+        /* `world.replies`: route to host's words. */
         done() {
-            this.status = 204;
+            const said = world.replies?.[this.url.split("/").pop()];
+            this.status = said === undefined ? 204 : 200;
+            this.responseText = said;
+            this.onload?.();
             if (this.onloadend) {
                 this.onloadend();
             }
         }
+    }
+
+    if (opts.oldEngine) {
+        delete PeerConnection.prototype.setConfiguration;
     }
 
     // Media element: srcObject accessor on prototype.
@@ -1085,6 +1103,83 @@ test("a page drawn late still gets its switch pressed and its picture placed", a
 
     assert.ok(world.log.includes("press:late"), "the late switch was never pressed");
     assert.equal(box.style.display, "block", "the late picture was never placed");
+});
+
+/* Requests for relay servers; page asks as soon as it loads. */
+function asksServers(world) {
+    return world.requests.filter((r) => /\/ice(-alone)?$/.test(r.url));
+}
+
+const LINKED = "?noOutgoingVideoInitially&key=ab12&piiritLink";
+
+test("the app connects the call: engine and other end see only the app's addresses", async () => {
+    const world = makeWorld(LINKED);
+    world.replies = { theirs: "v=0\r\na=from-host\r\n" };
+    const servers = world.window.calls.getIceServers();
+    await settleAll();
+    assert.equal(asksServers(world).length, 0, "asked before it is known if there is a microphone");
+    const { connection } = await page(world);
+    const [ask] = asksServers(world);
+    assert.match(ask.url, /\/ice$/);
+    Object.assign(ask, { status: 200, responseText: "[]" }).onload();
+    assert.equal(await servers, "[]");
+
+    const set = [];
+    const describe = connection.describe;
+    connection.describe = function (whose, description) {
+        set.push([whose, description.type, description.sdp]);
+        return describe.call(this, whose, description);
+    };
+    await connection.setRemoteDescription({ type: "answer", sdp: "v=0\r\na=theirs\r\n" });
+    assert.deepEqual(posts(world, "/theirs"), ["v=0\r\na=theirs\r\n"]);
+    assert.deepEqual(set, [["theirs", "answer", "v=0\r\na=from-host\r\n"]]);
+
+    const before = connection.said.length;
+    await connection.addIceCandidate({ candidate: "candidate:1 1 udp 1 192.0.2.1 5 typ host" });
+    await connection.addIceCandidate({ candidate: "" });
+    await connection.addIceCandidate(null);
+    assert.deepEqual(posts(world, "/candidate"), ["candidate:1 1 udp 1 192.0.2.1 5 typ host"]);
+    assert.equal(connection.said.length, before, "the engine was given an address of theirs");
+    connection.onicecandidate = () => assert.fail("the other end is told of the engine's address");
+    assert.equal(connection.onicecandidate, null);
+
+    world.replies = {};
+    await assert.rejects(connection.setRemoteDescription({ type: "answer", sdp: "no" }));
+});
+
+test("an engine that takes servers only at the start gets the real ones, microphone or not", () => {
+    const world = makeWorld(LINKED, { oldEngine: true });
+    world.replies = { "ice-early": "[{\"urls\":[\"turn:192.0.2.1:3478\"]}]", ice: "[]" };
+    const connection = new world.window.RTCPeerConnection({});
+    assert.deepEqual(connection.configuration.iceServers, [{ urls: ["turn:192.0.2.1:3478"] }]);
+});
+
+test("without a microphone, or without the app's offer, the engine connects as ever", async () => {
+    for (const search of [LINKED, VOICE]) {
+        const world = makeWorld(search);
+        const connection = new world.window.RTCPeerConnection({});
+        const servers = world.window.calls.getIceServers();
+        if (search === LINKED) {
+            world.micFails = () => true;
+            const media = world.window.navigator.mediaDevices;
+            await assert.rejects(media.getUserMedia({ video: true, audio: true }));
+            await settleAll();
+            assert.equal(asksServers(world).length, 0, "the page asks once more, without a camera");
+            await assert.rejects(media.getUserMedia({ audio: true }));
+        }
+        await settleAll();
+        const [ask] = asksServers(world);
+        assert.match(ask.url, search === LINKED ? /\/ice-alone$/ : /\/ice$/);
+        Object.assign(ask, { status: 200, responseText: "[1]" }).onload();
+        assert.equal(await servers, "[1]");
+        await connection.setRemoteDescription({ type: "answer", sdp: "v=0\r\n" });
+        await connection.addIceCandidate({ candidate: "theirs" });
+        const mine = () => {};
+        connection.onicecandidate = mine;
+        assert.deepEqual(connection.said, ["theirs:answer", "address theirs"]);
+        assert.equal(connection.onicecandidate, mine);
+        assert.deepEqual([posts(world, "/theirs"), posts(world, "/candidate")], [[], []]);
+    }
 });
 
 test("a microphone that will not open leaves nothing looking for the camera switch", async () => {
@@ -3176,6 +3271,27 @@ test("a link so bad that the engine calls it down is still judged while word com
     }
 });
 
+test("what an outage lost is not held against the link, when only the app knows of it", async () => {
+    for (const told of [false, true]) {
+        const { world, connection, link } = await weakCall(VIDEO);
+        await pass(world, 5);
+        const up = await outage(connection, true);
+        connection.iceConnectionState = "connected";
+        link.out = 0.5;
+        if (told) {
+            await command(world, "link-down");
+        }
+        await pass(world, 4);
+        up();
+        link.out = 0;
+        if (told) {
+            await command(world, "link-up");
+        }
+        await pass(world, 2);
+        assert.equal(lastVideo(world).weak, told ? undefined : true);
+    }
+});
+
 test("the warning sounds in the call's own audio, over a quieter voice, and is put to rest", async () => {
     const { world, link, theirs } = await weakCall(VOICE);
     const held = world.contexts[0].deref();
@@ -3349,6 +3465,20 @@ test("our voice goes small as soon as the connection drops, not while the pictur
         connection.fire("iceconnectionstatechange");
         await pass(world, 1);
         assert.equal(connection.said.length, times);
+    }
+});
+
+test("our voice goes small once the app says the link is slow, not while the picture is sent", async () => {
+    for (const [search, times] of [[VOICE, 2], [VIDEO, 0]]) {
+        const { world, connection } = await weakCall(search);
+        await pass(world, 2);
+        assert.equal(connection.said.length, 0);
+        await command(world, "link-slow");
+        await pass(world, 1);
+        assert.equal(connection.said.length, times);
+        await command(world, "link-well");
+        await pass(world, 35);
+        assert.equal(connection.said.length, 2 * times);
     }
 });
 

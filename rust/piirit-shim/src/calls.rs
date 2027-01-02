@@ -279,6 +279,9 @@ pub struct Call {
     /// Platform back-camera ring labels ("1.0,0.5"). Empty if none.
     pub back_lenses: qt_property!(QString),
 
+    /// App connects calls itself, so they survive a change of network (`call_link.rs`).
+    pub own_link: qt_property!(bool),
+
     /// Loopback host serving page, if any.
     host: Option<Host>,
     /// Offer for incoming call.
@@ -1061,6 +1064,7 @@ impl Call {
             self.message_id,
             self.has_video,
         );
+        let own_link = self.own_link;
         let generation = self.generation;
 
         // Host reports, raised on Qt thread.
@@ -1141,6 +1145,7 @@ impl Call {
                     has_video,
                     ice_servers: prepared.ice_servers,
                     avatar_path: prepared.avatar_path,
+                    own_link,
                 },
                 report,
             )

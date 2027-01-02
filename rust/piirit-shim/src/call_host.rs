@@ -24,12 +24,14 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
+use piirit_ice::Event;
 use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
+use crate::call_link::{self, CallLink};
 use crate::core::{closing, connection};
 use crate::json;
 use crate::webxdc_host::{content_type, read_body, read_head, token, MAX_BODY};
@@ -83,6 +85,8 @@ pub(crate) struct Setup {
     pub(crate) ice_servers: String,
     /// Other end's picture file; empty for none.
     pub(crate) avatar_path: String,
+    /// App connects call, not engine (`call_link.rs`).
+    pub(crate) own_link: bool,
 }
 
 /// Result to call.
@@ -159,6 +163,7 @@ struct Shared {
     has_video: bool,
     ice_servers: String,
     avatar_path: String,
+    link: CallLink,
     /// Call message; 0 until known.
     message_id: AtomicU32,
     /// Core-route token: in page address, not served content.
@@ -195,6 +200,22 @@ impl Shared {
         self.commands
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// For bridge to collect.
+    fn command(&self, command: String) {
+        self.queue().push_back(command);
+        self.changed.notify_waiters();
+    }
+
+    /// Page's offer or answer as it goes out. `Err`: as page made it, engine is on its own.
+    async fn outgoing(&self, sdp: String) -> Result<String, String> {
+        let ours = self.link.ours(sdp).await;
+        if ours.is_err() {
+            self.log
+                .write("link: engine cannot be reached on this device, later calls go without");
+        }
+        ours
     }
 
     /// Tell core call over, once, if there is a call.
@@ -267,13 +288,20 @@ pub(crate) struct Host {
 impl Host {
     /// `WebView` URL: `options` and key in query, `command` as hash.
     pub(crate) fn url(&self, options: &str, command: &str) -> String {
-        format!("{}?{options}&key={}#{command}", self.page, self.shared.key)
+        let link = if self.shared.link.is_open() {
+            LINK_OPTION
+        } else {
+            ""
+        };
+        format!(
+            "{}?{options}&key={}{link}#{command}",
+            self.page, self.shared.key
+        )
     }
 
     /// Command for bridge to collect.
     pub(crate) fn command(&self, command: String) {
-        self.shared.queue().push_back(command);
-        self.shared.changed.notify_waiters();
+        self.shared.command(command);
     }
 
     /// Call over, page stays to play `sound`: core told now.
@@ -303,6 +331,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         self.shared.running.store(false, Ordering::SeqCst);
         self.shared.ending.store(true, Ordering::SeqCst);
+        self.shared.link.close();
         self.task.abort();
         // Answer waiting long poll now.
         self.shared.changed.notify_waiters();
@@ -338,6 +367,7 @@ pub(crate) async fn start(
         has_video: setup.has_video,
         ice_servers: setup.ice_servers,
         avatar_path: setup.avatar_path,
+        link: CallLink::default(),
         message_id: AtomicU32::new(setup.message_id),
         api: format!("/call-api/{key}"),
         key,
@@ -361,6 +391,9 @@ pub(crate) async fn start(
         "sound server properties: {}",
         std::env::var(PULSE_PROP).unwrap_or_default()
     ));
+    if setup.own_link {
+        open_link(&shared).await;
+    }
     {
         let mut hosts = HOSTS
             .lock()
@@ -375,6 +408,54 @@ pub(crate) async fn start(
         task,
         runtime: Handle::current(),
     })
+}
+
+/// Page option: app connects call (`calls.js`).
+const LINK_OPTION: &str = "&piiritLink";
+
+/// Take connection in hand. Not possible: engine connects, as without.
+async fn open_link(shared: &Arc<Shared>) {
+    let weak = Arc::downgrade(shared);
+    let heard = move |event| {
+        if let Some(shared) = weak.upgrade() {
+            take_link_event(&shared, event);
+        }
+    };
+    match shared.link.open(&shared.ice_servers, heard).await {
+        Ok(()) => shared.log.write("link: open"),
+        Err(err) => shared.log.write(&format!("link: not open: {err}")),
+    }
+}
+
+fn take_link_event(shared: &Arc<Shared>, event: Event) {
+    match event {
+        Event::State(state) => {
+            let word = call_link::word(state);
+            shared.log.write(&format!("link: {word}"));
+            if let Some(command) = call_link::command(state) {
+                shared.command(command.to_owned());
+            }
+            (shared.report)(Report::Connection(word.to_owned()));
+        }
+        Event::Slow(slow) => {
+            let command = call_link::weak_command(slow);
+            shared.log.write(&format!("link: {command}"));
+            shared.command(command.to_owned());
+        }
+        Event::Moved => {
+            shared.log.write("link: phone is on another network");
+            let shared = Arc::clone(shared);
+            tokio::spawn(async move {
+                let servers: Result<String, _> =
+                    shared.rpc.call("ice_servers", (shared.account_id,)).await;
+                // None: those at hand may do.
+                if let Ok(servers) = servers {
+                    shared.link.servers(servers);
+                }
+            });
+        }
+        Event::Note(note) => shared.log.write(&format!("link: {note}")),
+    }
 }
 
 /// End hosted calls at app exit, before core stops (which precedes Qt dropping hosts); caller
@@ -716,7 +797,11 @@ async fn route(
             ("POST", "/accept") => accept_call(shared, text).await,
             ("POST", "/end") => end(shared).await,
             ("POST", "/state") => {
-                (shared.report)(Report::Connection(text.trim().to_owned()));
+                let state = text.trim();
+                // Engine's word is about loopback then: only its giving up counts.
+                if !shared.link.is_open() || state == "failed" {
+                    (shared.report)(Report::Connection(state.to_owned()));
+                }
                 Response::empty("204 No Content")
             }
             ("POST", "/video") => match Video::from_json(&text) {
@@ -732,6 +817,21 @@ async fn route(
             }
             ("GET", "/commands") => commands(shared).await,
             ("GET", "/ice") => ice_servers(shared),
+            // Engine that takes servers only before mic is known (`calls.js`).
+            ("GET", "/ice-early") => core_servers(shared),
+            ("GET", "/ice-alone") => {
+                shared.link.close();
+                shared.log.write("link: closed, engine connects");
+                ice_servers(shared)
+            }
+            ("POST", "/theirs") => match shared.link.theirs(text).await {
+                Some(sdp) => Response::new("application/sdp; charset=utf-8", sdp.into_bytes()),
+                None => Response::empty("400 Bad Request"),
+            },
+            ("POST", "/candidate") => {
+                shared.link.candidate(text);
+                Response::empty("204 No Content")
+            }
             ("GET", "/avatar") => avatar(shared).await,
             _ => Response::empty("404 Not Found"),
         };
@@ -754,6 +854,14 @@ async fn route(
 async fn place(shared: &Arc<Shared>, offer: String) -> Response {
     // One call per page, none once this end let go.
     if shared.ending.load(Ordering::SeqCst) || shared.placing.swap(true, Ordering::SeqCst) {
+        return Response::empty("409 Conflict");
+    }
+    // Engine alone, without relay servers: may still do, on one network.
+    let offer = match shared.outgoing(offer).await {
+        Ok(offer) | Err(offer) => offer,
+    };
+    // Hung up meanwhile.
+    if shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
     *shared
@@ -790,6 +898,15 @@ async fn accept_call(shared: &Arc<Shared>, answer: String) -> Response {
     if message_id == 0 || shared.ending.load(Ordering::SeqCst) {
         return Response::empty("409 Conflict");
     }
+    let answer = shared.outgoing(answer).await;
+    if shared.ending.load(Ordering::SeqCst) {
+        return Response::empty("409 Conflict");
+    }
+    // Engine was told of app alone: nothing would come of it.
+    let Ok(answer) = answer else {
+        (shared.report)(Report::Connection("failed".to_owned()));
+        return Response::empty("502 Bad Gateway");
+    };
     let accepted: Result<serde_json::Value, _> = shared
         .rpc
         .call(
@@ -855,8 +972,16 @@ async fn avatar(shared: &Arc<Shared>) -> Response {
     }
 }
 
-/// Core's ICE servers JSON; else `[]` (direct reach still works).
+/// What engine needs: nothing while app connects call.
 fn ice_servers(shared: &Shared) -> Response {
+    if shared.link.is_open() {
+        return Response::new("application/json; charset=utf-8", b"[]".to_vec());
+    }
+    core_servers(shared)
+}
+
+/// Core's ICE servers JSON; else `[]` (direct reach still works).
+fn core_servers(shared: &Shared) -> Response {
     let servers = if serde_json::from_str::<serde_json::Value>(&shared.ice_servers).is_ok() {
         shared.ice_servers.as_bytes().to_vec()
     } else {
@@ -994,8 +1119,25 @@ mod tests {
         shown_command, small_command, CallLog, Video, BRIDGE, BUNDLED_ENCODER, LOG_LINE_MAX, PAGE,
         PULSE_LATENCY, PULSE_PROP,
     };
+    use crate::call_link;
     use crate::webxdc_host::decode_base64;
+    use piirit_ice::State;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn page_is_told_of_the_link_in_words_it_knows() {
+        let page = include_str!("call_video.js");
+        let words = [
+            call_link::weak_command(true),
+            call_link::weak_command(false),
+            call_link::command(State::Connected).unwrap(),
+            call_link::command(State::Disconnected).unwrap(),
+        ];
+        assert_eq!(words, ["link-slow", "link-well", "link-up", "link-down"]);
+        for word in words {
+            assert!(page.contains(&format!("case \"{word}\":")), "{word}");
+        }
+    }
 
     #[test]
     fn base64_is_what_atob_reads_and_round_trips() {

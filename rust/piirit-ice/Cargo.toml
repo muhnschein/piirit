@@ -1,0 +1,25 @@
+[package]
+name = "piirit-ice"
+version = "2.7.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Carries a call's packets between the browser engine and the other end, and keeps the way open when the phone changes network. ICE, STUN and TURN over UDP."
+
+[dependencies]
+# STUN signatures (RFC 8489): HMAC-SHA1 per message, MD5 for TURN's long-term key. Wire format,
+# no choice of hash. RustCrypto, pure Rust.
+hmac = "0.12"
+sha1 = "0.10"
+md-5 = "0.10"
+# Sockets, timer. Same version as piirit-shim's.
+tokio = { version = "1", features = ["rt", "sync", "net", "time"] }
+serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+proptest = { version = "1.8", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

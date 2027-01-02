@@ -6,6 +6,7 @@ members = [
     "piirit-app",
     "piirit-video",
     "piirit-speech",
+    "piirit-ice",
 ]
 
 [workspace.package]

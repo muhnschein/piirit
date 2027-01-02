@@ -19,6 +19,11 @@
     }());
     /* Core path behind host. */
     var API = "/call-api/" + KEY;
+    /*
+     * App connects call, not engine: engine gets to see app alone, on loopback, other end
+     * app's addresses alone (call_link.rs). Not without mic: engine then hides loopback.
+     */
+    var linked = /[?&]piiritLink(&|$)/.test(window.location.search);
     /* Retry delay, ms, after host failure. */
     var RETRY = 1000;
 
@@ -119,7 +124,8 @@
     function iceServersNow() {
         try {
             var xhr = new XMLHttpRequest();
-            xhr.open("GET", API + "/ice", false);
+            /* Mic may yet be refused, and then engine connects. */
+            xhr.open("GET", API + "/ice-early", false);
             xhr.send();
             return xhr.status === 200 ? JSON.parse(xhr.responseText) : [];
         } catch (err) {
@@ -201,6 +207,57 @@
         });
     }
 
+    /* Their description as engine is to get it. */
+    function theirs(description) {
+        return new Promise(function (resolve, reject) {
+            var xhr = new XMLHttpRequest();
+            xhr.open("POST", API + "/theirs", true);
+            xhr.setRequestHeader("Content-Type", "text/plain; charset=utf-8");
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    resolve({ type: description.type, sdp: xhr.responseText });
+                } else {
+                    reject(new Error("their description was not taken"));
+                }
+            };
+            xhr.onerror = function () {
+                reject(new Error("call is over"));
+            };
+            xhr.send(description.sdp);
+        });
+    }
+
+    /* Addresses go through app, both ways. */
+    function link(connection) {
+        var set = connection.setRemoteDescription;
+        connection.setRemoteDescription = function (description) {
+            return linked ? theirs(description).then(function (ours) {
+                return set.call(connection, ours);
+            }) : set.apply(connection, arguments);
+        };
+        var add = connection.addIceCandidate;
+        connection.addIceCandidate = function (candidate) {
+            if (!linked) {
+                return add.apply(connection, arguments);
+            }
+            if (candidate?.candidate) {
+                post("/candidate", candidate.candidate);
+            }
+            return Promise.resolve();
+        };
+        /* Page would tell them of each. */
+        var told = Object.getOwnPropertyDescriptor(Native.prototype, "onicecandidate");
+        Object.defineProperty(connection, "onicecandidate", {
+            configurable: true,
+            get: function () {
+                return told.get.call(connection);
+            },
+            set: function (handler) {
+                told.set.call(connection, linked ? null : handler);
+            }
+        });
+    }
+
     if (Native) {
         var Watched = function (configuration) {
             var settings = configuration;
@@ -218,6 +275,9 @@
             speakConnectionState(connection);
             skipRtcpAddresses(connection);
             piiritVideo.watch(connection);
+            if (linked) {
+                link(connection);
+            }
             connection.addEventListener("iceconnectionstatechange", function () {
                 if (piiritVideo.passes(connection)) {
                     post("/state", connection.iceConnectionState);
@@ -327,6 +387,21 @@
         return sdp.replace(/\r\nm=/, "\r\n" + MARK + "\r\nm=");
     }
 
+    function iceServers(heard) {
+        linked = linked && heard;
+        return new Promise(function (resolve) {
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", API + (heard ? "/ice" : "/ice-alone"), true);
+            xhr.onload = function () {
+                resolve(xhr.status === 200 ? xhr.responseText : "[]");
+            };
+            xhr.onerror = function () {
+                resolve("[]");
+            };
+            xhr.send();
+        });
+    }
+
     window.calls = {
         /* Gathered offer; core places call. */
         startCall: function (offer) {
@@ -344,17 +419,7 @@
         },
         /* JSON string; fetched so TURN credentials stay behind key. */
         getIceServers: function () {
-            return new Promise(function (resolve) {
-                var xhr = new XMLHttpRequest();
-                xhr.open("GET", API + "/ice", true);
-                xhr.onload = function () {
-                    resolve(xhr.status === 200 ? xhr.responseText : "[]");
-                };
-                xhr.onerror = function () {
-                    resolve("[]");
-                };
-                xhr.send();
-            });
+            return (linked ? piiritVideo.microphone() : Promise.resolve(true)).then(iceServers);
         },
         /* Over page's placeholder, shown if host has none. */
         getAvatar: function () {
