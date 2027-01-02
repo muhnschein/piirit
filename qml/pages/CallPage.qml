@@ -322,6 +322,15 @@ Page {
         onTriggered: page.close()
     }
 
+    /// Same call once more; camera stays off if it was.
+    function again() {
+        var camera = page.call.camera
+        if (page.call.place(page.call.account_id, page.call.chat_id, page.call.has_video)
+                && !camera) {
+            page.call.set_camera(false)
+        }
+    }
+
     function close() {
         if (page.busy) {
             return
@@ -867,7 +876,7 @@ Page {
         lasted: page.over ? page.elapsed() : ""
         head: who.y + who.height
         foot: hangUp.anchors.bottomMargin
-        onAgain: page.call.place(page.call.account_id, page.call.chat_id, page.call.has_video)
+        onAgain: page.again()
         onClose: page.close()
     }
 

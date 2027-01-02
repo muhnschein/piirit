@@ -99,7 +99,7 @@ Item {
         var wanted = center.callWaiting
         if (wanted !== null && core.status === "ready") {
             center.callWaiting = null
-            center.place(wanted.accountId, wanted.chatId, wanted.video)
+            center.place(wanted.accountId, wanted.chatId, wanted.video, wanted.dark)
         }
     }
 
@@ -121,13 +121,16 @@ Item {
         }
     }
 
-    /// Call chat (camera on if video). False if in call already.
-    function place(accountId, chatId, video) {
+    /// Call chat (camera on if video, unless `dark`). False if in call already.
+    function place(accountId, chatId, video, dark) {
         if (center.busy) {
             return false
         }
         if (!call.place(accountId, chatId, video === true)) {
             return false
+        }
+        if (dark === true) {
+            call.set_camera(false)
         }
         center.show()
         return true
@@ -463,6 +466,7 @@ Item {
              "      <arg name=\"accountId\" type=\"i\" direction=\"in\"/>\n" +
              "      <arg name=\"chatId\" type=\"i\" direction=\"in\"/>\n" +
              "      <arg name=\"video\" type=\"b\" direction=\"in\"/>\n" +
+             "      <arg name=\"dark\" type=\"b\" direction=\"in\"/>\n" +
              "    </method>\n" +
              "    <method name=\"callBack\">\n" +
              "      <arg name=\"accountId\" type=\"i\" direction=\"in\"/>\n" +
@@ -488,13 +492,13 @@ Item {
             missedCalls.withdraw(accountId, chatId)
             center.chatRequested(accountId, chatId)
         }
-        function callAgain(accountId, chatId, video) {
+        function callAgain(accountId, chatId, video, dark) {
             center.raise()
             if (center.busy) {
                 center.show()
                 return
             }
-            center.callWaiting = { accountId: accountId, chatId: chatId, video: video }
+            center.callWaiting = { accountId: accountId, chatId: chatId, video: video, dark: dark }
             center.placeWaiting()
         }
         function callBack(accountId, chatId) {
@@ -599,7 +603,7 @@ Item {
             overNote.remoteActions = [
                 center.action("default", "", "show", []),
                 center.action("callAgain", qsTranslate("CallOver", "Call again"), "callAgain",
-                              [call.account_id, call.chat_id, call.has_video])
+                              [call.account_id, call.chat_id, call.has_video, !call.camera])
             ]
             overNote.up = true
             overNote.publish()

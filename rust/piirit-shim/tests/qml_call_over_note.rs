@@ -58,6 +58,8 @@ const PROBE_QML: &str = r"
             }))
             return note()
         }
+        function film(on) { holder.item.call.set_camera(on); return films() }
+        function films() { return holder.item.call.has_video + ' ' + holder.item.call.camera }
         function hangUp() { holder.item.call.hang_up(); return note() }
         function url() { return holder.item.call.url }
         function state() { return holder.item.call.state + ' ' + holder.item.call.has_video }
@@ -72,7 +74,7 @@ const PROBE_QML: &str = r"
         function press(index) {
             var it = named('overNote').remoteActions[index]
             var args = it['arguments']
-            StubBus.objects[it.path][it.method](args[0], args[1], args[2])
+            StubBus.objects[it.path][it.method](args[0], args[1], args[2], args[3])
             return it.name
         }
         // Covered by a page: on its way off first, as Silica says it.
@@ -173,6 +175,29 @@ fn a_call_over_while_the_app_is_away_is_told() {
     });
     probe.run();
     assert_eq!(probe.value("done"), "yes");
+}
+
+#[test]
+fn called_again_from_there_the_camera_is_as_it_was_left() {
+    for (name, on) in [("call-over-film", true), ("call-over-dark", false)] {
+        let mut probe = ready(name);
+        in_call(&mut probe, move |qml| {
+            assert_eq!(call!(qml, "film", on), format!("true {on}"));
+            call!(qml, "away", true);
+            call!(qml, "turnedDown");
+            assert_eq!(call!(qml, "press", 1), "callAgain");
+            // Window comes forward.
+            call!(qml, "away", false);
+        });
+        once_calling(&mut probe, move |qml| {
+            assert_eq!(call!(qml, "films"), format!("true {on}"));
+            let dark = call!(qml, "url").contains("noOutgoingVideoInitially");
+            assert_eq!(dark, !on, "camera opened with the page");
+            qml.record("done", "yes");
+        });
+        probe.run();
+        assert_eq!(probe.value("done"), "yes");
+    }
 }
 
 #[test]

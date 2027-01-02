@@ -47,9 +47,11 @@ const PAGE_QML: &str = r"
             signal video_changed()
             function place(account, chat, video) {
                 probe.log += 'call ' + [account, chat, video] + ';'
+                camera = video
                 state = 'starting'
                 return true
             }
+            function set_camera(on) { camera = on }
             function reset() { probe.log += 'reset;' }
         }
         Loader { id: holder; width: 540; height: 960 }
@@ -119,6 +121,8 @@ const PAGE_QML: &str = r"
             return '' + unread.interval
         }
         function tap(name) { named(holder.item, name).clicked(null); return probe.log }
+        function film(on) { phoneCall.camera = on; return '' + on }
+        function films() { return '' + phoneCall.camera }
         function later() { named(holder.item, 'leave').triggered(); return probe.log }
         function status(value) { holder.item.status = value; return '' + holder.item.spent }
         function popped() { return probe.log }
@@ -295,5 +299,25 @@ fn an_ended_calls_page_under_another_makes_way_for_the_next() {
         assert_eq!(call!(qml, "retire"), "");
         assert_eq!(call!(qml, "status", 2), "false");
         assert_eq!(call!(qml, "popped"), "pop;", "took the next call's reason");
+    });
+}
+
+#[test]
+fn called_again_the_camera_is_as_it_was_left() {
+    on_page("call-over-camera", |qml, page| {
+        for (video, camera, then) in [
+            (true, true, "true"),
+            (true, false, "false"),
+            // Voice call the camera was switched on in: voice call again.
+            (false, true, "false"),
+        ] {
+            call!(qml, "load", page.clone(), video);
+            call!(qml, "film", camera);
+            call!(qml, "end", "lost", "", 5.0);
+            call!(qml, "read");
+            let placed = format!("call 1,7,{video};");
+            assert_eq!(call!(qml, "tap", "againButton"), placed);
+            assert_eq!(call!(qml, "films"), then, "{video} {camera}");
+        }
     });
 }
