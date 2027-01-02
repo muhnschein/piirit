@@ -27,11 +27,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use deltachat_jsonrpc::{log_line, RpcClient};
+use deltachat_jsonrpc::log_line;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
+
+use crate::core::client;
+use crate::webxdc_realtime::{Channel, Sent, MAX_DATA};
 
 /// API JS, compiled in: packaged file could go missing on phone only.
 const BRIDGE: &str = include_str!("webxdc.js");
@@ -71,6 +74,15 @@ pub(crate) const MAX_BODY: usize = 512 * 1024;
 /// sees unreachable host.
 const MAX_DRAIN: usize = 256 * 1024 * 1024;
 
+/// What app may ask about reader's part in it.
+#[derive(Clone, Copy)]
+pub(crate) struct Role {
+    /// `window.webxdc.isAppSender`: message sent by this profile.
+    pub(crate) app_sender: bool,
+    /// `window.webxdc.isBroadcast`: message in a channel, own or followed.
+    pub(crate) broadcast: bool,
+}
+
 /// Served app and what it is told.
 pub(crate) struct Instance {
     /// Account of message.
@@ -87,6 +99,10 @@ pub(crate) struct Instance {
     pub(crate) send_update_max_size: u64,
     /// Core lets app online (integration): tiles served, see [`TILES`].
     pub(crate) internet_access: bool,
+    /// This profile's part in app.
+    pub(crate) role: Role,
+    /// Chat accepted, no contact request: app may connect to its members, see `webxdc_realtime.rs`.
+    pub(crate) accepted: bool,
 }
 
 /// Hands file to page, which asks reader: API says `sendToChat`, but reader picks destination.
@@ -98,7 +114,6 @@ pub(crate) type NotSent = Arc<dyn Fn() + Send + Sync>;
 
 /// Shared by all connections.
 struct Shared {
-    rpc: Arc<RpcClient>,
     instance: Instance,
     /// Handed-over file sink.
     to_chat: HandedOver,
@@ -117,6 +132,8 @@ struct Shared {
     running: Arc<AtomicBool>,
     /// Woken on chat news and host stop.
     changed: Arc<Notify>,
+    /// App's realtime channel.
+    realtime: Arc<Channel>,
 }
 
 /// Served app: URL for `WebView`, serving task. Drop (closing page) stops host.
@@ -125,6 +142,7 @@ pub(crate) struct Host {
     url: String,
     running: Arc<AtomicBool>,
     changed: Arc<Notify>,
+    realtime: Arc<Channel>,
     /// One per listener: IPv4, IPv6 if phone has it.
     tasks: Vec<JoinHandle<()>>,
 }
@@ -150,6 +168,7 @@ impl Drop for Host {
         }
         // Waiting update answers now: its page is gone.
         self.changed.notify_waiters();
+        self.realtime.close();
     }
 }
 
@@ -159,7 +178,6 @@ impl Drop for Host {
 ///
 /// Port can't bind.
 pub(crate) fn start(
-    rpc: Arc<RpcClient>,
     instance: Instance,
     to_chat: HandedOver,
     not_sent: NotSent,
@@ -183,8 +201,8 @@ pub(crate) fn start(
     let changed = Arc::new(Notify::new());
     // Last run's leftovers; see `empty_outbox`.
     empty_outbox(instance.message_id);
+    let realtime = Channel::new(instance.account_id, instance.message_id, instance.accepted);
     let shared = Arc::new(Shared {
-        rpc,
         instance,
         to_chat,
         not_sent,
@@ -194,6 +212,7 @@ pub(crate) fn start(
         authority,
         running: Arc::clone(&running),
         changed: Arc::clone(&changed),
+        realtime: Arc::clone(&realtime),
     });
     let mut tasks = Vec::with_capacity(2);
     if let Some(beside) = beside {
@@ -204,6 +223,7 @@ pub(crate) fn start(
         url,
         running,
         changed,
+        realtime,
         tasks,
     })
 }
@@ -552,6 +572,16 @@ async fn route(shared: &Shared, request: &Request) -> Response {
         return match (request.method.as_str(), rest) {
             ("GET", "/updates") => updates(shared, query).await,
             ("POST", "/send") => send(shared, &request.body).await,
+            ("POST", "/realtime/join") => {
+                shared.realtime.join().await;
+                Response::empty("204 No Content")
+            }
+            ("POST", "/realtime/send") => send_realtime(shared, &request.body).await,
+            ("POST", "/realtime/leave") => {
+                shared.realtime.leave().await;
+                Response::empty("204 No Content")
+            }
+            ("GET", "/realtime/receive") => receive_realtime(shared).await,
             ("GET", tile) if shared.instance.internet_access => match tile_url(tile) {
                 Some(url) => fetch_tile(shared, &url).await,
                 None => Response::empty("404 Not Found"),
@@ -646,8 +676,10 @@ fn tile_url(path: &str) -> Option<String> {
 
 /// One tile via core. Not a PNG: refused, page shows gap.
 async fn fetch_tile(shared: &Shared, url: &str) -> Response {
-    let answer: Result<serde_json::Value, _> = shared
-        .rpc
+    let Some(rpc) = client() else {
+        return Response::empty("502 Bad Gateway");
+    };
+    let answer: Result<serde_json::Value, _> = rpc
         .call("get_http_response", (shared.instance.account_id, url))
         .await;
     let Ok(answer) = answer else {
@@ -694,8 +726,8 @@ async fn updates(shared: &Shared, query: &str) -> Response {
 /// Core's answer since `serial`; `None` if none. Map integration: points named, see
 /// [`named_points`].
 async fn status_updates(shared: &Shared, serial: u32) -> Option<String> {
-    let answer: Result<String, _> = shared
-        .rpc
+    let rpc = client()?;
+    let answer: Result<String, _> = rpc
         .call(
             "get_webxdc_status_updates",
             (
@@ -756,8 +788,11 @@ async fn send(shared: &Shared, body: &[u8]) -> Response {
     if serde_json::from_str::<serde_json::Value>(update).is_err() {
         return Response::empty("400 Bad Request");
     }
-    let answer: Result<serde_json::Value, _> = shared
-        .rpc
+    let Some(rpc) = client() else {
+        (shared.not_sent)();
+        return Response::empty("502 Bad Gateway");
+    };
+    let answer: Result<serde_json::Value, _> = rpc
         .call(
             "send_webxdc_status_update",
             (
@@ -773,6 +808,30 @@ async fn send(shared: &Shared, body: &[u8]) -> Response {
         return Response::empty("502 Bad Gateway");
     }
     Response::empty("204 No Content")
+}
+
+/// One piece of realtime data from app: body is the bytes.
+async fn send_realtime(shared: &Shared, body: &[u8]) -> Response {
+    if body.len() > MAX_DATA {
+        return Response::empty("413 Payload Too Large");
+    }
+    Response::empty(match shared.realtime.send(body).await {
+        Sent::Done => "204 No Content",
+        Sent::NotIn => "409 Conflict",
+        Sent::Refused => "502 Bad Gateway",
+    })
+}
+
+/// Realtime data for app, long poll: JSON list of byte lists, as core gives each.
+async fn receive_realtime(shared: &Shared) -> Response {
+    let Some(data) = shared.realtime.receive().await else {
+        return Response::empty("404 Not Found");
+    };
+    Response::new(
+        "application/json; charset=utf-8",
+        // Straight to text: a `Value` per byte is 30 times the data.
+        serde_json::to_vec(&data).unwrap_or_default(),
+    )
 }
 
 /// App's own `sendUpdate`? From head: decides how much body is read.
@@ -967,8 +1026,8 @@ pub(crate) fn empty_outbox(message_id: u32) {
 
 /// One archive file via core; error is core's words.
 async fn file(shared: &Shared, name: &str) -> Result<Vec<u8>, String> {
-    let answer: Result<String, _> = shared
-        .rpc
+    let rpc = client().ok_or("not started")?;
+    let answer: Result<String, _> = rpc
         .call(
             "get_webxdc_blob",
             (shared.instance.account_id, shared.instance.message_id, name),
@@ -1002,30 +1061,79 @@ fn fill(script: &str, shared: &Shared) -> String {
             "__MAX_SIZE__",
             &shared.instance.send_update_max_size.to_string(),
         )
+        .replace(
+            "__IS_APP_SENDER__",
+            &shared.instance.role.app_sender.to_string(),
+        )
+        .replace(
+            "__IS_BROADCAST__",
+            &shared.instance.role.broadcast.to_string(),
+        )
+        .replace("__MAX_REALTIME__", &MAX_DATA.to_string())
         .replace("__RETRY__", &RETRY_INTERVAL.to_string())
 }
 
-/// index.html with API script first in `<head>`, or at front.
+/// index.html with API script before app's own: in `<head>`, else after `<html>` or doctype (before
+/// doctype = quirks mode, page sized wrong), else at front.
 fn inject(html: &str) -> String {
     const TAG: &str = "<script src=\"webxdc.js\"></script>";
-    // ASCII only: offsets must match `html`; full lowercase changes length.
-    let lower = html.to_ascii_lowercase();
-    let at = lower
-        .find("<head")
-        .and_then(|start| {
-            let end = lower.get(start..)?.find('>')?;
-            Some(start.saturating_add(end).saturating_add(1))
-        })
-        .unwrap_or(0);
-    let (before, after) = match (html.get(..at), html.get(at..)) {
-        (Some(before), Some(after)) => (before, after),
-        _ => ("", html),
-    };
-    let mut out = String::with_capacity(html.len().saturating_add(TAG.len()));
-    out.push_str(before);
-    out.push_str(TAG);
-    out.push_str(after);
-    out
+    let rest = after_prologue(html);
+    let before = html.strip_suffix(rest).unwrap_or_default();
+    format!("{before}{TAG}{rest}")
+}
+
+/// Document past its opening: doctype, comments, `<html>`, `<head>`, whichever are there. Not
+/// searched for further down: app's scripts may hold such tags as text.
+fn after_prologue(html: &str) -> &str {
+    let mut rest = html;
+    loop {
+        // Byte order mark too.
+        let next = rest.trim_start_matches(|c: char| c == '\u{feff}' || c.is_ascii_whitespace());
+        if let Some(inside) = after_tag(next, "<head") {
+            return inside;
+        }
+        let after = if next.starts_with("<!--") {
+            // `<!-->` is a whole one.
+            next.get(2..).and_then(|from| past(from, "-->"))
+        } else if next.starts_with("<!") || next.starts_with("<?") {
+            past(next, ">")
+        } else {
+            after_tag(next, "<html")
+        };
+        let Some(after) = after else {
+            return rest;
+        };
+        rest = after;
+    }
+}
+
+/// Text behind first `end`.
+fn past<'a>(text: &'a str, end: &str) -> Option<&'a str> {
+    text.split_once(end).map(|(_, after)| after)
+}
+
+/// Text behind tag `name` (with its `<`) it starts with. Whole name: `<header>` is no `<head>`.
+/// `>` in a quoted value ends nothing; quote opens one only behind `=`, stray ones are ignored.
+fn after_tag<'a>(text: &'a str, name: &str) -> Option<&'a str> {
+    let (start, rest) = (text.get(..name.len())?, text.get(name.len()..)?);
+    if !start.eq_ignore_ascii_case(name)
+        || !rest.starts_with(|next: char| next == '>' || next == '/' || next.is_ascii_whitespace())
+    {
+        return None;
+    }
+    let (mut quote, mut last) = (None, ' ');
+    let end = rest.find(|c: char| {
+        if quote == Some(c) {
+            quote = None;
+        } else if quote.is_none() && last == '=' && matches!(c, '"' | '\'') {
+            quote = Some(c);
+        }
+        if !c.is_ascii_whitespace() {
+            last = c;
+        }
+        quote.is_none() && c == '>'
+    })?;
+    rest.get(end..)?.strip_prefix('>')
 }
 
 /// Archive entry from request path: decoded, no leading slash, no escape.
@@ -1313,17 +1421,54 @@ mod tests {
     }
 
     #[test]
-    fn text_that_lowercases_longer_does_not_move_the_cut() {
-        // "İ" lowercases to three bytes; cut panicked in lowercased copy.
+    fn a_tag_in_a_comment_or_a_script_is_no_place_for_the_api() {
+        const TAG: &str = "<script src=\"webxdc.js\"></script>";
+        for (before, after) in [
+            (
+                "<!doctype html>",
+                "<title>x</title><script>const page = '<html><head></head></html>'</script>",
+            ),
+            ("", "<script>const page = '<head>'</script>"),
+            (
+                "<!-- \u{130} <html><head> --><!DOCTYPE html>\n<!-- <head> -->\n<html>",
+                "<p>x",
+            ),
+            ("<!--><html>", "<p>x --> y"),
+            ("\u{feff}<?xml version=\"1.0\"?><html>\n<head>", "<p>x"),
+            (
+                "<html data-a=\"1 > 0\" data-b='\"><head>'>\n<head data-c='>'>",
+                "<p>x",
+            ),
+            ("<html lang=en'>", "<script>const quote = '>'</script>"),
+            ("<html lang=\"en\"\"><head>", "<p title=\"x\">"),
+            ("", "<!-- never closed <head>"),
+            ("", "\u{130}<head>"),
+        ] {
+            assert_eq!(
+                inject(&format!("{before}{after}")),
+                format!("{before}{TAG}{after}")
+            );
+        }
+    }
+
+    #[test]
+    fn a_page_without_a_head_tag_gets_the_api_before_its_own_scripts() {
+        // `<header>` is no head: API went behind it, after the app's script.
         assert_eq!(
-            inject("İ<head>"),
-            "İ<head><script src=\"webxdc.js\"></script>"
+            inject(
+                "<!DOCTYPE html><html lang=en><script src=game.js></script>\
+                 <body><header>x</header>"
+            ),
+            "<!DOCTYPE html><html lang=en><script src=\"webxdc.js\"></script>\
+             <script src=game.js></script><body><header>x</header>"
         );
-        // Same shift, inside a character.
+        // Before doctype = quirks mode.
         assert_eq!(
-            inject("İ<head>é"),
-            "İ<head><script src=\"webxdc.js\"></script>é"
+            inject("<!doctype html><title>x</title><script src=a.js></script>"),
+            "<!doctype html><script src=\"webxdc.js\"></script>\
+             <title>x</title><script src=a.js></script>"
         );
+        assert!(inject("<htmlfoo><p>hi</p>").starts_with("<script src=\"webxdc.js\"></script>"));
     }
 
     #[test]

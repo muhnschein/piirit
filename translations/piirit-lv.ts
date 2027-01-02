@@ -483,6 +483,19 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Zvanīt vēlreiz</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Aizvērt</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -499,26 +512,6 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Reconnecting…</source>
         <translation>Atjauno savienojumu…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Uz zvanu atbildēja citā ierīcē</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Zvans neizdevās</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Neatbildēts zvans</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Noraidīts zvans</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Zvans beidzās</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -564,6 +557,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Savienojums ir vājš.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Notiek zvans</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -608,6 +606,28 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Incoming call</source>
         <translation>Ienākošs zvans</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Uz zvanu atbildēja citā ierīcē</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Nav atbildes</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Savienojums zudis</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Zvans neizdevās</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Zvans beidzās</translation>
     </message>
 </context>
 <context>
@@ -1472,6 +1492,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <translation>Neizdevās izveidot savienojumu ar serveri. Lūdzu, pārbaudiet interneta savienojumu.</translation>
     </message>
     <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Neizdevās izveidot savienojumu. Var palīdzēt cits tīkls.</translation>
+    </message>
+    <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
         <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
         <translation>Jūs nevarat rakstīt šim kontaktam, jo kontakta kartītē nav derīgas atslēgas.</translation>
@@ -2308,6 +2333,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Do you want to open this link?</source>
         <translation>Vai vēlaties atvērt šo saiti?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Šī saite ved uz tīmekļa vietni ārpus lietotnes. Tīmekļa vietne var redzēt jūsu IP adresi un visu, kas ir saitē.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2930,6 +2960,14 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Nothing found</source>
         <translation>Nekas nav atrasts</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Atbildot pašreizējais zvans tiks beigts.</translation>
     </message>
 </context>
 <context>

@@ -54,4 +54,4 @@ By priority:
 
 1. **Harbour submission.** Source-checkable rules = mandatory CI gate (`ci/harbour-check.sh`, `HARBOUR.md`); real validator on each built RPM. Last known blocker (bundled `deltachat-rpc-server`, second ELF executable) gone since sailfishos/sdk-harbour-rpmvalidator#189 merged 2026-11-12 (`HARBOUR.md`).
 2. **Message polish**: avatars on bubbles.
-3. **Rest of webxdc API.** Apps sent, shown, run (`webxdc.rs`, `WebxdcPage.qml`); status updates both ways. Missing: `importFiles`, realtime channels; `source_code_url` not shown.
+3. **Rest of webxdc API.** Apps sent, shown, run (`webxdc.rs`, `WebxdcPage.qml`); status updates, realtime channel both ways. Missing: `update.href` (tap on an app's line in chat opens app there), `update.notify`; `source_code_url` not shown.

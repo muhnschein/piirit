@@ -70,6 +70,7 @@ mod web_profile;
 mod webp;
 mod webxdc;
 mod webxdc_host;
+mod webxdc_realtime;
 
 /// `Debug` by name only: fields hold what people wrote, and Qt's base has none.
 macro_rules! debug_by_name {

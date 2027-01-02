@@ -13,20 +13,42 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         property string log: ''
+        property bool lingers: false
         Call {
             id: call
-            onEnded: log += 'ended:' + reason + ';'
+            onEnded: {
+                log += 'ended:' + reason + ';'
+                lingers = closing
+            }
         }
         Connections {
             target: core
             onCore_event: call.handle_event(context_id, kind, payload_json)
         }
         function limit(ms) { call.limit_ms = ms; return '' }
-        function place() { return '' + call.place(1, 1, false) }
+        function place() { return '' + call.place(1, 1, false, false) }
         function state() { return call.state + '|' + call.end_reason + '|' + (call.sent ? 'sent' : 'unsent') }
         function message() { return '' + call.message_id }
         function url() { return call.url }
         function said() { return log }
+        function lingered() { return '' + lingers }
+        // Two other people's calls, during this one.
+        function others() {
+            for (var chat = 2; chat < 4; chat++) {
+                call.handle_event(1, 'IncomingCall', JSON.stringify({
+                    kind: 'IncomingCall', msg_id: 9000 + chat, chat_id: chat,
+                    place_call_info: 'v=0', has_video: false
+                }))
+            }
+            return second()
+        }
+        function second() { return '' + call.second_id }
+        function declineSecond() {
+            call.ring_limit_ms = 1000
+            call.decline_second()
+            return second()
+        }
+        function page_gone() { return '' + (!call.closing && call.url === '') }
         function coreStatus() { return core.status }
         function hangUp() { call.hang_up(); return state() }
         function ask() { core.set_stock_strings(JSON.stringify({ 1: 'word' })); return '' }
@@ -136,7 +158,7 @@ fn a_call_that_leaves_but_rings_on_ends_as_unanswered() {
         let id = call!(qml, "message");
         call!(qml, "message_is", "MsgDelivered", id);
     });
-    assert_eq!(later, "ended|remote|sent");
+    assert_eq!(later, "ended|no-answer|sent");
 }
 
 #[test]
@@ -145,7 +167,7 @@ fn a_dropped_call_that_never_returns_is_given_up() {
         page(qml, "/state", "connected");
         page(qml, "/state", "disconnected");
     });
-    assert_eq!(later, "ended|failed|sent");
+    assert_eq!(later, "ended|lost|sent");
 }
 
 #[test]
@@ -160,7 +182,7 @@ fn a_call_under_way_is_never_given_up() {
 #[test]
 fn an_answered_call_that_never_connects_is_given_up() {
     let later = outlasts("limit-no-route", "connecting", |_| {});
-    assert_eq!(later, "ended|failed|sent");
+    assert_eq!(later, "ended|not-connected|sent");
 
     std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "500");
     let mut probe = Probe::new("limit-connecting")
@@ -182,7 +204,7 @@ fn an_answered_call_that_never_connects_is_given_up() {
     probe.after(3, |qml| qml.record("later", call!(qml, "state")));
     probe.run();
     assert_eq!(probe.value("state"), "connecting||unsent");
-    assert_eq!(probe.value("later"), "ended|failed|unsent");
+    assert_eq!(probe.value("later"), "ended|not-connected|unsent");
 }
 
 /// Core sent the call, but its word got lost: no giving up on a phone that rings.
@@ -209,7 +231,7 @@ fn a_call_that_left_unheard_rings_on() {
         let wanted = if left {
             "calling||sent"
         } else {
-            "ended|failed|unsent"
+            "ended|not-sent|unsent"
         };
         assert_eq!(probe.value("later"), wanted, "{:?}", probe.steps());
     }
@@ -388,11 +410,54 @@ fn a_limit_counts_while_core_restarts_too() {
     probe.until(1, 10, |qml, last| !call!(qml, "said").is_empty() || last);
     probe.after_busy(0, move |qml| {
         qml.record("said", call!(qml, "said"));
+        qml.record("lingered", call!(qml, "lingered"));
+    });
+    // Limit of 500 ms holds for that stay too.
+    probe.until(1, 10, |qml, last| call!(qml, "page_gone") == "true" || last);
+    probe.after_busy(0, move |qml| {
+        qml.record("gone", call!(qml, "page_gone"));
         back();
     });
     probe.run();
     assert_eq!(probe.value("core"), "reconnecting");
-    assert_eq!(probe.value("said"), "ended:failed;", "{:?}", probe.steps());
+    assert_eq!(probe.value("said"), "ended:lost;", "{:?}", probe.steps());
+    assert_eq!(probe.value("lingered"), "true", "no sound of the end");
+    assert_eq!(probe.value("gone"), "true", "microphone stays open");
+}
+
+#[test]
+fn a_second_caller_declined_while_core_restarts_is_told_once_it_is_back() {
+    let (probe, die, back) = mortal("second-away");
+    let mut probe = (probe.env("PIIRIT_FAKE_OLD_CALL", "Alerting").core().start()).load(PROBE_QML);
+    placed(&mut probe, "v=0 answer-me", 0);
+    probe.after(1, move |qml| {
+        qml.record("second", call!(qml, "others"));
+        die(qml);
+    });
+    until_core(&mut probe, false);
+    probe.after_busy(0, move |qml| {
+        qml.record("core", call!(qml, "coreStatus"));
+        qml.record("declined", call!(qml, "declineSecond"));
+        back();
+    });
+    until_core(&mut probe, true);
+    // Long poll's look or two.
+    probe.after_busy(2, |qml| {
+        qml.record("state", call!(qml, "state"));
+        qml.record("later", call!(qml, "second"));
+    });
+    probe.run();
+    assert_eq!(probe.value("second"), "9002");
+    assert_eq!(probe.value("core"), "reconnecting");
+    assert_eq!(probe.value("declined"), "9003");
+    assert_eq!(probe.value("later"), "0", "next one stays for good");
+    let mut told = probe.calls();
+    told.retain(|(name, _)| name == "end_call");
+    assert_eq!(
+        told,
+        [("end_call".to_owned(), serde_json::json!([1, 9002]))]
+    );
+    assert!(probe.value("state").starts_with("connecting|"), "own call");
 }
 
 /// Decline lost with core, or `late`: made while core restarts. Back, core counts call as `state`
