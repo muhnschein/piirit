@@ -980,6 +980,10 @@ Page {
             page.errorMessage = ""
             invites.ask(link)
         }
+        onCardRequested: {
+            page.errorMessage = ""
+            invites.askCard(path, name)
+        }
         onAppRequested: page.openApp(messageId)
         onCallRequested: page.callFromRow(messageId, outgoing, callState, hasVideo)
         onDownloadRequested: messages.download_full(messageId)
@@ -988,7 +992,7 @@ Page {
         onReactionsRequested: pageStack.push(Qt.resolvedUrl("ReactionsPage.qml"), {
             accountId: page.accountId,
             messageId: messageId,
-            messages: messages
+            channel: messages.is_channel
         })
         // Other emoji: page; id captured now (row may go).
         onReactionPickerRequested: {

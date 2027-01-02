@@ -1019,6 +1019,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Deli</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Pošlji sporočilo</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1423,6 +1428,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Povezava s strežnikom ni uspela. Preverite internetno povezavo.</translation>
+    </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>Temu stiku ne morete pisati, ker vizitka ne vsebuje veljavnega ključa.</translation>
     </message>
 </context>
 <context>

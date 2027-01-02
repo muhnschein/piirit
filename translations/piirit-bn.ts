@@ -1011,6 +1011,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>শেয়ার করুন</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>বার্তা পাঠান</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1411,6 +1416,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>সার্ভারের সঙ্গে সংযোগ করা যায়নি। অনুগ্রহ করে আপনার ইন্টারনেট সংযোগ দেখুন।</translation>
+    </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>আপনি এই পরিচিতিকে লিখতে পারবেন না, কারণ পরিচিতি কার্ডে কোনো বৈধ কী নেই।</translation>
     </message>
 </context>
 <context>

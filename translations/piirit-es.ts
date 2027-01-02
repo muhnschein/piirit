@@ -1011,6 +1011,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Compartir</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Enviar mensaje</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1411,6 +1416,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>No se pudo conectar con el servidor. Comprueba tu conexión a internet.</translation>
+    </message>
+    <message>
+        <source>You cannot write to this contact because the contact card has no valid key.</source>
+        <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
+        <translation>No puedes escribir a este contacto porque la tarjeta de contacto no tiene una clave válida.</translation>
     </message>
 </context>
 <context>

@@ -295,6 +295,10 @@ impl State {
             if std::env::var_os("PIIRIT_FAKE_MEDIA").is_some() {
                 self.chats.insert(2, vec![10, 12, 13, 14, 15]);
             }
+            // Ada's contact cards, `card-20.vcf` and `card-21.vcf` in that folder.
+            if std::env::var_os("PIIRIT_FAKE_CARDS").is_some() {
+                self.chats.insert(2, vec![10, 20, 21]);
+            }
             // Voice message last: chat-list row previews it.
             if std::env::var_os("PIIRIT_FAKE_VOICE_LAST").is_some() {
                 self.chats.insert(2, vec![10, 13]);
@@ -1067,10 +1071,12 @@ impl State {
     fn script_call(&mut self, verb: &str, id: u32) {
         let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
         if matches!(verb, "call" | "late") {
+            let offer = std::env::var("PIIRIT_FAKE_THEIR_OFFER")
+                .unwrap_or_else(|_| "v=0 fake-offer".to_owned());
             let call = FakeCall {
                 incoming: true,
                 has_video: false,
-                offer: "v=0 fake-offer".to_owned(),
+                offer: offer.clone(),
                 accepted: false,
                 state: "Alerting",
             };
@@ -1082,7 +1088,7 @@ impl State {
             if rings && verb == "late" {
                 self.content_changed("IncomingMsg", id, msg);
             } else if rings && !self.is_request(id) {
-                let offer = json!({"place_call_info": "v=0 fake-offer", "has_video": false});
+                let offer = json!({"place_call_info": offer, "has_video": false});
                 self.call_event(1, "IncomingCall", msg, &offer);
             }
             return;
@@ -1418,6 +1424,15 @@ fn message_object(msg: u64) -> Value {
             message["fileBytes"] = json!(1_048_576);
             // Ms, as sender writes: viewer shows it till player has file.
             message["duration"] = json!(7_000);
+        }
+        20 | 21 => {
+            if let Ok(folder) = std::env::var("PIIRIT_FAKE_CARDS") {
+                message["viewType"] = json!("Vcard");
+                message["file"] = json!(format!("{folder}/card-{msg}.vcf"));
+                message["fileName"] = json!("contact.vcf");
+                message["fileMime"] = json!("text/vcard");
+                message["vcardContact"] = vcard_contact(&message["file"]);
+            }
         }
         _ => {}
     }
@@ -2638,6 +2653,28 @@ async fn serve() {
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
+                // Contact without key skipped, as core does; same address, same contact.
+                "import_vcard" => match tokio::fs::read_to_string(
+                    positional(1).as_str().unwrap_or_default(),
+                )
+                .await
+                {
+                    Ok(card) if card.contains("\nKEY:") => {
+                        let addr = vcard_contact(&positional(1))["addr"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_owned();
+                        let mut state = state.lock().await;
+                        state.seed_chats();
+                        let known = state.contacts.iter().find(|(_, known)| **known == addr);
+                        let contact = known.map_or(77, |(contact, _)| *contact);
+                        state.contacts.insert(contact, addr);
+                        drop(state);
+                        ok(&id, &json!([contact]))
+                    }
+                    Ok(_) => ok(&id, &json!([])),
+                    Err(_) => err(&id, "No such file or directory (os error 2)"),
+                },
                 // Card as core writes it: address, then name they chose (never reader's nickname).
                 "make_vcard" => {
                     let mut state = state.lock().await;
@@ -2789,7 +2826,14 @@ async fn serve() {
                     let msg = positional(1).as_u64().unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    ok(&id, &state.full_message(msg))
+                    let mut message = state.full_message(msg);
+                    let call = u32::try_from(msg).is_ok_and(|msg| state.calls.contains_key(&msg));
+                    drop(state);
+                    // Placed call, as core after sending: `MessageState::OutDelivered`.
+                    if call && std::env::var_os("PIIRIT_FAKE_CALL_LEFT").is_some() {
+                        message["state"] = json!(26);
+                    }
+                    ok(&id, &message)
                 }
                 "get_message_read_receipts" => {
                     let msg = positional(1)
@@ -3230,6 +3274,9 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     match state.contact_object(account_id(), contact) {
+                        Some(_) if env_ids("PIIRIT_FAKE_KEYLESS").contains(&u64::from(contact)) => {
+                            ok(&id, &json!("No encryption."))
+                        }
                         Some(object) => ok(
                             &id,
                             &json!(format!(
@@ -4335,7 +4382,16 @@ async fn serve() {
                         .unwrap_or_default();
                     match state.lock().await.calls.get(&msg) {
                         Some(call) => ok(&id, &call.info()),
-                        None => err(&id, "Attempting to get call state of non-call message"),
+                        // Call from before this server: state as test says.
+                        None => match std::env::var("PIIRIT_FAKE_OLD_CALL") {
+                            Ok(state) => ok(
+                                &id,
+                                &json!({"hasVideo": false, "sdpOffer": "", "state": {"kind": state}}),
+                            ),
+                            Err(_) => {
+                                err(&id, "Attempting to get call state of non-call message")
+                            }
+                        },
                     }
                 }
                 "get_next_event_batch" => {

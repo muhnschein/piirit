@@ -1548,6 +1548,15 @@ async fn offline_round_trip_against_real_core() {
         .await
         .expect("parse_vcard");
     assert_eq!(read[0].get("key"), Some(&Value::Null), "{read:?}");
+    // No error either: skipped (`ContactList.open_card`).
+    let imported: Vec<u32> = client
+        .call(
+            "import_vcard",
+            (sender_id, card_path.to_string_lossy().into_owned()),
+        )
+        .await
+        .expect("import_vcard of a card without key");
+    assert!(imported.is_empty(), "{imported:?}");
     let card: String = client
         .call("make_vcard", (sender_id, vec![1]))
         .await
@@ -2804,15 +2813,30 @@ async fn calls_against(client: &RpcClient, mailbox: (u16, u16)) {
         .call("make_vcard", (other_end, vec![1_u32]))
         .await
         .unwrap_or_else(|err| panic!("make_vcard: {err}"));
+    // As app opens a received card (`ContactList.open_card`).
+    let card_path = std::env::temp_dir().join("piirit-real-server-callee.vcf");
+    std::fs::write(&card_path, &card).unwrap_or_else(|err| panic!("write vcard: {err}"));
     let imported: Vec<u32> = client
-        .call("import_vcard_contents", (caller, card))
+        .call(
+            "import_vcard",
+            (caller, card_path.to_string_lossy().into_owned()),
+        )
         .await
-        .unwrap_or_else(|err| panic!("import_vcard_contents: {err}"));
+        .unwrap_or_else(|err| panic!("import_vcard: {err}"));
     let contact = imported[0];
     let chat: u32 = client
         .call("create_chat_by_contact_id", (caller, contact))
         .await
         .unwrap_or_else(|err| panic!("create_chat_by_contact_id: {err}"));
+    let opened: Value = client
+        .call("get_full_chat_by_id", (caller, chat))
+        .await
+        .unwrap_or_else(|err| panic!("get_full_chat_by_id: {err}"));
+    assert_eq!(
+        opened.get("canSend"),
+        Some(&Value::Bool(true)),
+        "a shared contact cannot be written to: {opened:?}"
+    );
     a_call_is_placed_and_hung_up(client, caller, chat).await;
     calls_are_refused_where_the_core_refuses_them(client, caller, chat).await;
     // Same key contact: only one can join a group.

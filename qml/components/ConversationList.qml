@@ -130,6 +130,8 @@ SilicaListView {
     signal fullTextRequested(int messageId, string author)
     /// Invite link tapped; page asks, follows.
     signal inviteRequested(string link)
+    /// Contact card tapped; page asks, opens chat.
+    signal cardRequested(string path, string name)
     /// Rest of a message held back by the download limit.
     signal downloadRequested(int messageId)
     /// Webxdc app tapped; page runs it.
@@ -991,6 +993,7 @@ SilicaListView {
                 onFullTextRequested: root.fullTextRequested(model.message_id,
                                                            model.sender_name)
                 onInviteRequested: root.inviteRequested(link)
+                onCardRequested: root.cardRequested(model.file_path, model.vcard_name)
                 onAppRequested: root.appRequested(model.message_id)
                 onCallRequested: root.callRequested(model.message_id,
                                                     model.is_outgoing,

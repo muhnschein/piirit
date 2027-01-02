@@ -58,6 +58,9 @@ pub struct ContactList {
 
     /// One-to-one chat, created if needed. Answers `chat_ready`.
     pub open_chat_with: qt_method!(fn(&mut self, contact_id: u32)),
+    /// Received contact card (`.vcf`): its contact and key kept, one-to-one chat opened. Answers
+    /// `chat_ready`.
+    pub open_card: qt_method!(fn(&mut self, path: QString)),
 
     /// Create and open group; picture after (core needs existing chat). Answers `chat_ready`.
     pub create_group:
@@ -329,6 +332,33 @@ impl ContactList {
                 .call::<_, u32>("create_chat_by_contact_id", (account_id, contact_id))
                 .await
                 .map_err(|err| err.to_string());
+            done(result);
+        });
+    }
+
+    /// One-to-one chat with card's contact.
+    pub fn open_card(&mut self, path: QString) {
+        let account_id = self.account_id;
+        let Some((rpc, runtime)) = connection() else {
+            self.error(QString::from("not started"));
+            return;
+        };
+        let done = self.chat_callback();
+
+        let path = path.to_string();
+        runtime.spawn(async move {
+            let result = async {
+                // Core skips, and only logs, a contact it cannot use (no key, bad key).
+                let imported = rpc
+                    .call::<_, Vec<u32>>("import_vcard", (account_id, path))
+                    .await
+                    .map_err(|err| err.to_string())?;
+                let contact_id = imported.first().ok_or(reasons::CARD_WITHOUT_KEY)?;
+                rpc.call::<_, u32>("create_chat_by_contact_id", (account_id, *contact_id))
+                    .await
+                    .map_err(|err| err.to_string())
+            }
+            .await;
             done(result);
         });
     }

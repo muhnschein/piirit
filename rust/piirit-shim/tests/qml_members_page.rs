@@ -1,7 +1,7 @@
 //! Members page: every member, search by name (never address), pulley's invite opens group's QR
-//! code, tap opens a member's page where a chat with them exists, else their menu; Send message
-//! makes the chat and opens it; Remove waits out platform's countdown, then asks core. Search
-//! cleared once page gone (model shared with group page).
+//! code, tap opens a member's page, chat with them or not; Send message makes the chat and
+//! opens it; Remove waits out platform's countdown, then asks core. Search cleared once page gone
+//! (model shared with group page).
 
 #![allow(
     clippy::expect_used,
@@ -19,7 +19,7 @@ mod common;
 #[derive(QObject, Default)]
 struct PageStackProbe {
     base: qt_base_class!(trait QObject),
-    /// `push:ContactPage.qml(chat=1)|...`
+    /// `push:ContactPage.qml(chat=1,person=0)|...`
     log: qt_property!(QString; NOTIFY log_changed),
     log_changed: qt_signal!(),
     push: qt_method!(fn(&mut self, page: QString, properties: QVariantMap) -> QVariant),
@@ -36,8 +36,11 @@ impl PageStackProbe {
         let kind =
             bool::from_qvariant(properties.value(QString::from("isChannel"), QVariant::default()))
                 .map_or(String::new(), |channel| format!(",channel={channel}"));
+        let person =
+            i32::from_qvariant(properties.value(QString::from("personId"), QVariant::default()))
+                .map_or(String::new(), |person| format!(",person={person}"));
         let current = self.log.to_string();
-        self.log = format!("{current}push:{name}(chat={chat}{kind})|").into();
+        self.log = format!("{current}push:{name}(chat={chat}{kind}{person})|").into();
         self.log_changed();
         QVariant::default()
     }
@@ -170,6 +173,7 @@ fn the_members_page_finds_opens_and_removes_members() {
 
     let core_handle = core_box.handle();
     let stack_handle = stack_box.handle();
+    let stack_early = stack_box.handle();
     let journal_path = journal.clone();
     let mut plan = common::Plan::default();
     plan.until(1, 30, move |_| common::ready(&core_handle.get()));
@@ -230,7 +234,7 @@ fn the_members_page_finds_opens_and_removes_members() {
         if !log.contains("ContactPage") && !last {
             return false;
         }
-        // member0: none, menu instead.
+        // member0: none, page all the same, no chat made.
         record!(
             "tap-stranger",
             call!("click", QString::from("memberRow1000"))
@@ -238,8 +242,8 @@ fn the_members_page_finds_opens_and_removes_members() {
         true
     });
     plan.until(1, 20, move |last| {
-        let open = get!("memberRow1000", "menuOpen") == "true";
-        if !open && !last {
+        let log = stack_early.get().pinned().borrow().log.to_string();
+        if !log.contains("ContactPage.qml(chat=0") && !last {
             return false;
         }
         record!("stranger-menu", get!("memberRow1000", "menuOpen"));
@@ -378,8 +382,8 @@ fn assert_members(steps: &[(&str, String)], navigation: &str, calls: &[(String, 
         ),
         (
             "stranger-menu",
-            "true",
-            "a tap on a member with no chat did not open their menu",
+            "false",
+            "a tap on a member with no chat opened their menu",
         ),
         (
             "ada-menu",
@@ -407,11 +411,12 @@ fn assert_members(steps: &[(&str, String)], navigation: &str, calls: &[(String, 
         assert_eq!(value(label), expected, "{complaint}. {context}");
     }
 
-    // Add members, group's own invite; Ada's page on her chat; member0's new chat opened, not
-    // their page.
+    // Add members, group's own invite; Ada's page on her chat; member0's page on none, then
+    // their new chat.
     assert_eq!(
         navigation,
-        "push:AddMembersPage.qml(chat=0)|push:QrPage.qml(chat=2,channel=false)|push:ContactPage.qml(chat=1)|\
+        "push:AddMembersPage.qml(chat=0)|push:QrPage.qml(chat=2,channel=false)|push:ContactPage.qml(chat=1,person=0)|\
+         push:ContactPage.qml(chat=0,person=1000)|\
          push:ConversationPage.qml(chat=501)|",
         "a tap did not open the right page. {context}"
     );
