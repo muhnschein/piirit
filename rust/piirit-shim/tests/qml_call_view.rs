@@ -125,7 +125,9 @@ fn the_page_waits_for_the_engine_and_is_granted_first() {
         "once the engine was up, the page's origin was not granted the \
          microphone and the view pointed at the page: {up}. {context}"
     );
-    let tuned = "pref media.cubeb_latency_mtg_frames=256 kind=2;";
+    // Engine waits for a slow answer; call's sound delay cut.
+    let tuned = "pref media.peerconnection.ice.trickle_grace_period=100000 kind=2;\
+                 pref media.cubeb_latency_mtg_frames=256 kind=2;";
     assert!(
         up.contains(&format!("{tuned}|")),
         "with the page, the engine's audio latency was not cut, after the grants: {up}. \
