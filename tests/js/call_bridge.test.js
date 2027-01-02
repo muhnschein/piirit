@@ -3258,7 +3258,7 @@ test("what an outage lost is not held against the link, when only the app knows 
     for (const told of [false, true]) {
         const { world, connection, link } = await weakCall(VIDEO);
         await pass(world, 5);
-        const up = await outage(connection);
+        const up = await outage(connection, true);
         connection.iceConnectionState = "connected";
         link.out = 0.5;
         if (told) {
