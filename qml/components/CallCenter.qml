@@ -192,6 +192,9 @@ Item {
             if (call.state !== "ringing") {
                 // Stopped before ngfd answered: stop now.
                 center.stopRinging(id)
+            } else if (center.ringId !== 0) {
+                // Same person called anew before ngfd answered: one ringtone is enough.
+                center.stopRinging(id)
             } else if (id === 0) {
                 // Refused: no such event.
                 center.fallBack()
