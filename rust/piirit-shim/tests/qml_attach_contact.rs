@@ -1,7 +1,6 @@
-//! Sending a contact, from where it starts: attach tray's Contact, the picker it opens, and
-//! Share on a contact's page.
+//! Sending a contact: picker that attach bar's Contact opens, and Share on a contact's page.
 //!
-//! Tray only asks. Picker: tap makes the card, reports its file, leaves. Contact page: chat is
+//! Picker: tap makes the card, reports its file, leaves. Contact page: chat is
 //! picked first, card made after (backing out of picker leaves no file). Core side:
 //! `send_contact.rs`.
 
@@ -44,7 +43,6 @@ const PROBE_QML: &str = r"
                 log += 'above:' + chatId + ':' + chatName + ':' + file + '|'
             }
         }
-        property string asked: ''
         property string pickedPath: ''
         Loader { id: loader }
         function load(url, properties) {
@@ -78,15 +76,10 @@ const PROBE_QML: &str = r"
             item.clicked()
             return 'ok'
         }
-        function watchTray() {
-            loader.item.contactRequested.connect(function () { asked += 'contact;' })
-            return 'ok'
-        }
         function watchPicker() {
             loader.item.picked.connect(function (path) { pickedPath = path })
             return 'ok'
         }
-        function askedSoFar() { return asked }
         function picked() { return pickedPath }
         function pickChat(chatId, chatName) { chatPicker.chatPicked(chatId, chatName); return 'ok' }
         function useList() { appWindow.chatList = otherList; return 'ok' }
@@ -111,7 +104,7 @@ fn shape(log: &str, captures: &std::path::Path) -> String {
 
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
+fn a_contact_is_attached_from_the_picker_and_shared_from_its_page() {
     let temp = std::env::temp_dir().join(format!("piirit-attach-contact-{}", std::process::id()));
     let journal = common::fresh_journal(&temp);
     std::fs::create_dir_all(temp.join("accounts")).expect("create temp dirs");
@@ -156,31 +149,8 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
 
     let mut plan = common::Plan::default();
 
-    // Tray.
     let recorded = Rc::clone(&steps);
     plan.after(1, move || {
-        let tray = text!(common::component_url("AttachButton.qml"));
-        common::record(&recorded, "tray-load", call!("load", tray, text!("{}")));
-        call!("watchTray");
-        call!("set", text!("open"), true);
-    });
-    // Tick later: tray fades in (see qml_components.rs).
-    let recorded = Rc::clone(&steps);
-    plan.after(1, move || {
-        common::record(
-            &recorded,
-            "tray-entry",
-            format!(
-                "{} {}",
-                call!("get", text!("attachContact"), text!("visible")),
-                call!("get", text!("attachContact"), text!("icon.source"))
-            )
-            .into(),
-        );
-        call!("tap", text!("attachContact"));
-        common::record(&recorded, "tray-asked", call!("askedSoFar"));
-        common::record(&recorded, "tray-closed", call!("own", text!("open")));
-
         // Picker.
         let page = text!(common::page_url("AttachContactPage.qml"));
         common::record(
@@ -254,18 +224,6 @@ fn a_contact_is_attached_from_the_tray_and_shared_from_its_page() {
     let steps = steps.borrow();
     let value = |label: &str| common::value_of(&steps, label);
     let context = format!("steps: {steps:?}");
-
-    assert_eq!(value("tray-load"), "ok", "the tray did not load. {context}");
-    assert_eq!(
-        value("tray-entry"),
-        "true image://theme/icon-m-contact",
-        "the open tray does not offer a contact, under the system's contact icon. {context}"
-    );
-    assert_eq!(
-        (value("tray-asked"), value("tray-closed")),
-        ("contact;", "false"),
-        "the contact entry does not ask for a contact once and put the tray away. {context}"
-    );
 
     assert_eq!(
         value("picker-load"),

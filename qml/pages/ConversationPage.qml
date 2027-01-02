@@ -343,8 +343,8 @@ Page {
             page.commitWord()
             page.takeSharedText()
             page.storeDraft()
-            // Close tray, else it reopens on return over picked file.
-            attachButton.close()
+            // Else open on return.
+            attachBar.close()
             // Deletes asked for go now, same reason as draft.
             listView.flushDeletes()
         } else if (page.status === PageStatus.Active) {
@@ -409,7 +409,7 @@ Page {
     }
 
     /// Own message being edited; 0 none. Field mode: its text, bar says so, no
-    /// tray, send sends change (as deltachat-android/ios).
+    /// "+", send sends change (as deltachat-android/ios).
     property int editingMessageId: 0
     /// Text as sent, for bar.
     property string editingBody: ""
@@ -1202,15 +1202,6 @@ Page {
         || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)
 
-    // Tap outside tray closes it, as Silica menus. Declared here: over list and
-    // bars, under input row.
-    MouseArea {
-        objectName: "trayDismiss"
-        anchors.fill: parent
-        visible: attachButton.open
-        onClicked: attachButton.close()
-    }
-
     // Unanswered contact request: answer in field's place (can't send till accepted).
     RequestBar {
         id: requestBar
@@ -1231,7 +1222,7 @@ Page {
     InverseMouseArea {
         objectName: "keyboardDismiss"
         anchors.fill: inputRow
-        enabled: textField.activeFocus
+        enabled: textField.activeFocus && !attachBar.open
         onClickedOutside: textField.focus = false
     }
 
@@ -1250,6 +1241,8 @@ Page {
             bottomMargin: inputRow.offered ? Theme.paddingLarge : 0
         }
         spacing: Theme.paddingSmall
+        // Attach bar takes its place. Not hidden: field would lose keyboard, "+" move from thumb.
+        opacity: 1 - attachBar.shown
 
         /// Field offered: not request (bar instead), not channel reader (only owner posts), not
         /// chat core sends nothing to (left group, keyless).
@@ -1291,7 +1284,7 @@ Page {
             id: textField
             objectName: "messageField"
             visible: !voiceBar.recording
-            // Visible buttons only; tray hides on edit.
+            // Visible buttons only; "+" hides on edit.
             width: parent.width - (attachButton.visible ? attachButton.width : 0)
                    - sendButton.width
             // Row bottom: Row lays from top, field would rise with buttons.
@@ -1307,34 +1300,37 @@ Page {
             // Grows to a third of screen, then scrolls.
             height: Math.min(implicitHeight, page.height / 3)
             // Kept in core across restarts; chat list shows it.
-            onTextChanged: draftDebounce.restart()
-            // Typing isn't a tap on tray.
-            onActiveFocusChanged: if (activeFocus) attachButton.close()
+            onTextChanged: {
+                draftDebounce.restart()
+                // Typing goes on: show it. Finger on bar types nothing: word put in, or field sent.
+                if (!attachBar.held) {
+                    attachBar.close()
+                }
+            }
+            onInputMethodComposingChanged: if (inputMethodComposing) attachBar.close()
         }
 
         // Buttons at row bottom, beside draft's last line.
-        AttachButton {
+        IconButton {
             id: attachButton
             objectName: "attachButton"
             // Not while editing.
             visible: !voiceBar.recording && !page.editing
             anchors.bottom: parent.bottom
             anchors.bottomMargin: inputRow.buttonLift
-            voiceAvailable: voiceBar.available
-            appsAvailable: Settings.webxdcEnabled === true
-            locationAvailable: Settings.locationStreamingEnabled === true
-            // One send at a time: none to pick while one is out, or starts by itself meanwhile.
-            stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
-            onStickerRequested: page.pickSticker()
-            onCameraRequested: page.pickWith("CapturePage.qml")
-            onLibraryRequested: page.pickWith("AttachLibraryPage.qml")
-            onLocationRequested: page.pickLocation()
-            onVoiceRequested: voiceBar.start()
-            onContactRequested: page.pickContact()
-            // `.xdc` sent as file; core makes it an app.
-            onAppRequested: page.pickApp()
-            // Tray and keyboard take turns: field keeps focus over a tap outside it.
-            onOpenChanged: if (attachButton.open) textField.focus = false
+            icon.source: "image://theme/icon-m-add"
+            highlighted: attachFinger.pressed
+            // Nothing to send to, or editing began.
+            onVisibleChanged: if (!visible) attachBar.close()
+
+            AttachFinger {
+                id: attachFinger
+                objectName: "attachFinger"
+                anchors.fill: parent
+                bar: attachBar
+                // Word being typed first: its next letter closes bar, as it starts a new one.
+                onPressed: page.commitWord()
+            }
         }
 
         IconButton {
@@ -1360,6 +1356,43 @@ Page {
                 size: BusyIndicatorSize.Small
                 running: messages.sending
             }
+        }
+    }
+
+    AttachBar {
+        id: attachBar
+        objectName: "attachBar"
+        anchors.fill: parent
+        row: inputRow
+        plus: attachButton
+        voiceAvailable: voiceBar.available
+        appsAvailable: Settings.webxdcEnabled === true
+        locationAvailable: Settings.locationStreamingEnabled === true
+        // One send at a time: none to pick while one is out, or starts by itself meanwhile.
+        stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
+        onPicked: {
+            // Else keyboard comes back over what was picked.
+            textField.focus = false
+            page.startAttaching(name)
+        }
+    }
+
+    function startAttaching(name) {
+        if (name === "sticker") {
+            page.pickSticker()
+        } else if (name === "app") {
+            // `.xdc` sent as file; core makes it an app.
+            page.pickApp()
+        } else if (name === "contact") {
+            page.pickContact()
+        } else if (name === "location") {
+            page.pickLocation()
+        } else if (name === "camera") {
+            page.pickWith("CapturePage.qml")
+        } else if (name === "library") {
+            page.pickWith("AttachLibraryPage.qml")
+        } else if (name === "voice") {
+            voiceBar.start()
         }
     }
 

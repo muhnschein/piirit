@@ -60,10 +60,10 @@ const PROBE_QML: &str = r"
             return 'ok'
         }
         function setLocations(on) { Settings.locationStreamingEnabled = on; return 'ok' }
-        // What page hands on: list's map taps, tray's location entry.
+        // What page hands on: list's map taps, attach bar's location entry.
         function gates() {
             var list = findIn(loader.item, 'messageList')
-            var attach = findIn(loader.item, 'attachButton')
+            var attach = findIn(loader.item, 'attachBar')
             if (!list || !attach) { return 'missing' }
             return list.locationsEnabled + ',' + attach.locationAvailable
         }

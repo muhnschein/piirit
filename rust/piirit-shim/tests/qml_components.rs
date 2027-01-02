@@ -71,22 +71,6 @@ const PROBE_QML: &str = r"
             return found
         }
         function themedIconCount() { return '' + themedIcons(loader.item) }
-        // What the tray reports when one of its choices is taken, and
-        // whether it puts itself away afterwards.
-        property string asked: ''
-        function watchTray() {
-            asked = ''
-            loader.item.appRequested.connect(function () { asked += 'app;' })
-            loader.item.libraryRequested.connect(function () { asked += 'library;' })
-            return 'ok'
-        }
-        function askedSoFar() { return asked }
-        function tap(name) {
-            var item = findIn(loader.item, name)
-            if (!item) { return 'missing:' + name }
-            item.clicked()
-            return 'ok'
-        }
     }
 ";
 
@@ -282,36 +266,6 @@ fn the_reply_bar_keeps_to_one_line_the_jump_button_is_opaque_and_a_notice_is_qui
             "tone-info-colour",
             call!("get", QString::from("errorLabel"), QString::from("color"))
         );
-
-        // Attach tray: four choices; app entry says so and puts tray away, not left over picker it
-        // opens. App entry only when asked for (webxdc off until settings page turns it on).
-        record!(
-            "tray-load",
-            call!(
-                "load",
-                QString::from(common::component_url("AttachButton.qml"))
-            )
-        );
-        record!("tray-watch", call!("watchTray"));
-        call!("set", QString::from("open"), true);
-        record!("tray-open", call!("own", QString::from("open")));
-    });
-
-    // Tick later: child of tray still fading in reads invisible (`visible` includes parent's; tray
-    // follows 150ms opacity animation).
-    plan.after(1, move || {
-        record!(
-            "tray-app-hidden",
-            call!("get", QString::from("attachApp"), QString::from("visible"))
-        );
-        call!("set", QString::from("appsAvailable"), true);
-        record!(
-            "tray-app-shown",
-            call!("get", QString::from("attachApp"), QString::from("visible"))
-        );
-        record!("tray-tap", call!("tap", QString::from("attachApp")));
-        record!("tray-asked", call!("askedSoFar"));
-        record!("tray-closed", call!("own", QString::from("open")));
         engine_handle.quit();
     });
 
@@ -450,43 +404,5 @@ fn assert_outcome(steps: &[(&str, String)]) {
         "a confirmation is dressed as a failure: switching tone left the \
          colour where it was ({}). {context}",
         value("tone-info-colour")
-    );
-
-    assert_eq!(
-        value("tray-load"),
-        "ok",
-        "the attach tray did not load. {context}"
-    );
-    assert_eq!(
-        value("tray-open"),
-        "true",
-        "the tray did not open. {context}"
-    );
-    assert_eq!(
-        value("tray-app-hidden"),
-        "false",
-        "the tray offers an app before webxdc has been asked for, so the \
-         setting hides nothing. {context}"
-    );
-    assert_eq!(
-        value("tray-app-shown"),
-        "true",
-        "the tray still hides the app entry with webxdc turned on, so \
-         there is no way to send one. {context}"
-    );
-    assert_eq!(
-        value("tray-tap"),
-        "ok",
-        "the tray offers no way to send an app. {context}"
-    );
-    assert_eq!(
-        value("tray-asked"),
-        "app;",
-        "tapping the app entry asked for something else. {context}"
-    );
-    assert_eq!(
-        value("tray-closed"),
-        "false",
-        "the tray stayed open over the picker it opened. {context}"
     );
 }

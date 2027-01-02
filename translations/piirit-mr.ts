@@ -203,6 +203,44 @@
     </message>
 </context>
 <context>
+    <name>AttachBar</name>
+    <message>
+        <source>Sticker</source>
+        <extracomment>Attach menu, name of one button: sends one of reader&apos;s stickers.</extracomment>
+        <translation>स्टिकर</translation>
+    </message>
+    <message>
+        <source>App</source>
+        <extracomment>Attach menu, name of one button: sends a mini app (webxdc).</extracomment>
+        <translation>अ‍ॅप</translation>
+    </message>
+    <message>
+        <source>Contact</source>
+        <extracomment>Attach menu, name of one button: sends a person&apos;s contact card.</extracomment>
+        <translation>संपर्क</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <extracomment>Attach menu, name of one button: sends reader&apos;s place, once or live.</extracomment>
+        <translation>स्थान</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <extracomment>Attach menu, name of one button: takes a photo or video.</extracomment>
+        <translation>कॅमेरा</translation>
+    </message>
+    <message>
+        <source>Photo or file</source>
+        <extracomment>Attach menu, name of one button: sends a photo or any other file from the phone.</extracomment>
+        <translation>फोटो किंवा फाइल</translation>
+    </message>
+    <message>
+        <source>Voice message</source>
+        <extracomment>Attach menu, name of one button: records a voice message.</extracomment>
+        <translation>व्हॉइस संदेश</translation>
+    </message>
+</context>
+<context>
     <name>AttachContactPage</name>
     <message>
         <source>Contact</source>

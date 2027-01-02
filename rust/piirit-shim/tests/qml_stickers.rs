@@ -1,4 +1,4 @@
-//! Sending a sticker: kept from a message, tray entry once there is one, page of them, tap sends
+//! Sending a sticker: kept from a message, attach bar's icon once there is one, page of them, tap sends
 //! as `Sticker`, hold deletes.
 //!
 //! Unseen: what Silica draws, hold on a real tile, icon's look.
@@ -76,17 +76,18 @@ const PROBE_QML: &str = r"
             item.clicked()
             return 'ok'
         }
+        function pickFromBar() { find('attachBar').picked('sticker'); return 'ok' }
         function reload() { collection.reload(); return 'ok' }
         function kept() { return '' + collection.count }
         function keep(url) { find('messageList').stickerRequested(url); return 'ok' }
         function pick(path) { picker.picked(path); return 'ok' }
         function type(text) { find('messageField').text = text; return 'ok' }
         // Shared video still shrinking, goes out once done; then given up.
-        function trayWhileWaiting() {
+        function offeredWhileWaiting() {
             loader.item.sendWhenReady = true
-            var seen = find('attachButton').stickersAvailable
+            var seen = find('attachBar').stickersAvailable
             loader.item.sendWhenReady = false
-            return seen + ':' + find('attachButton').stickersAvailable
+            return seen + ':' + find('attachBar').stickersAvailable
         }
         function send() { loader.item.sendCurrentText(); return 'ok' }
         function quote(id) { find('messages').quoted_message_id = id; return 'ok' }
@@ -202,7 +203,7 @@ fn sends(probe: &Probe) -> Vec<Value> {
 
 #[test]
 #[allow(clippy::too_many_lines)]
-fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
+fn a_kept_sticker_is_sent_from_the_bar_and_leaves_the_typed_text() {
     let mut probe = Probe::new("stickers-send");
     let temp = probe.temp().to_owned();
     let gate = temp.join("send-gate");
@@ -227,13 +228,13 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
     let keep = url.clone();
     probe.after(1, move |qml| {
         qml.record(
-            "tray-before",
-            call!(qml, "get", "attachButton", "stickersAvailable"),
+            "bar-before",
+            call!(qml, "get", "attachBar", "stickersAvailable"),
         );
         call!(qml, "keep", keep.as_str());
     });
     wait(&mut probe, |qml| {
-        call!(qml, "get", "attachButton", "stickersAvailable") == "true"
+        call!(qml, "get", "attachBar", "stickersAvailable") == "true"
     });
     let again = url.clone();
     probe.after(0, move |qml| {
@@ -246,7 +247,7 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
         qml.record("error", call!(qml, "own", "errorMessage"));
         call!(qml, "type", "half a thought");
         call!(qml, "quote", 7);
-        qml.record("tap", call!(qml, "tap", "attachSticker"));
+        qml.record("tap", call!(qml, "pickFromBar"));
         qml.record("pushed", call!(qml, "stackLog"));
         qml.record("handed", call!(qml, "handed"));
     });
@@ -262,7 +263,7 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
     });
     let other = pack;
     probe.after(1, move |qml| {
-        qml.record("tray-while-waiting", call!(qml, "trayWhileWaiting"));
+        qml.record("bar-while-waiting", call!(qml, "offeredWhileWaiting"));
         qml.record("newest", call!(qml, "own", "newestWanted"));
         qml.record("field", call!(qml, "get", "messageField", "text"));
         qml.record("quote", call!(qml, "get", "messages", "quoted_message_id"));
@@ -273,13 +274,13 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
         std::fs::write(&gate, b"").expect("shut gate");
         call!(qml, "send");
         qml.record(
-            "tray-while-sending",
-            call!(qml, "get", "attachButton", "stickersAvailable"),
+            "bar-while-sending",
+            call!(qml, "get", "attachBar", "stickersAvailable"),
         );
         std::fs::remove_file(&gate).expect("open gate");
     });
     wait(&mut probe, |qml| {
-        call!(qml, "get", "attachButton", "stickersAvailable") == "true"
+        call!(qml, "get", "attachBar", "stickersAvailable") == "true"
     });
     wait(&mut probe, |qml| {
         call!(qml, "get", "stickers", "count") == "2"
@@ -295,27 +296,27 @@ fn a_kept_sticker_is_sent_from_the_tray_and_leaves_the_typed_text() {
 
     for (label, expected, why) in [
         ("load", "ok", "chat page does not load"),
-        ("tray-before", "false", "tray offers stickers, none kept"),
+        ("bar-before", "false", "bar offers stickers, none kept"),
         ("said", "Saved", "keeping a sticker says nothing"),
         ("kept-twice", "cat face.jpg", "same sticker is there twice"),
         ("error", "", "keeping it twice is an error"),
-        ("tap", "ok", "no sticker entry in the tray"),
+        ("tap", "ok", "page has no attach bar"),
         (
             "pushed",
             "push:StickersPage.qml|",
-            "tray entry opens another page",
+            "bar's sticker opens another page",
         ),
         ("handed", "true", "page shows another collection"),
         ("field", "half a thought", "sticker took the typed text"),
         ("quote", "0", "reply stays on after the sticker took it"),
         ("newest", "true", "sent sticker may be out of sight"),
         (
-            "tray-while-waiting",
+            "bar-while-waiting",
             "false:true",
             "a shared video may go out while a sticker is picked, and the sticker be lost",
         ),
         (
-            "tray-while-sending",
+            "bar-while-sending",
             "false",
             "sticker picked while a message is going out would be lost",
         ),

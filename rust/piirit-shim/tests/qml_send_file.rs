@@ -51,23 +51,6 @@ const PROBE_QML: &str = r"
         function attach(path) { loader.item.attach(path); return 'ok' }
         function send() { loader.item.sendCurrentText(); return 'ok' }
         function pending() { return '' + loader.item.attachmentPath }
-        // The tray is closed until the plus is tapped, and the choices in
-        // it must reach the page rather than stopping at the component.
-        function toggleTray() {
-            var button = findIn(loader.item, 'attachButton')
-            if (!button) { return 'missing:attachButton' }
-            button.open = !button.open
-            return '' + button.open
-        }
-        // A tap anywhere else while the tray is open lands on the area
-        // the page puts under it, and closes it. Its clicked() carries
-        // the event, and QML refuses to emit it without one.
-        function tapBesideTray() {
-            var area = findIn(loader.item, 'trayDismiss')
-            if (!area) { return 'missing:trayDismiss' }
-            area.clicked(null)
-            return 'ok'
-        }
     }
 ";
 
@@ -166,13 +149,6 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
         ));
         probe!("bar-before", "attachmentBar", "visible");
         probe!("send-enabled-before", "sendButton", "enabled");
-        probe!("tray-closed", "attachTray", "visible");
-        probe!("dismiss-before", "trayDismiss", "visible");
-        steps_handle.push(("tray-open", call!("toggleTray")));
-        probe!("dismiss-armed", "trayDismiss", "visible");
-        steps_handle.push(("tap-beside", call!("tapBesideTray")));
-        probe!("tray-after-tap", "attachTray", "visible");
-        steps_handle.push(("tray-open-again", call!("toggleTray")));
         steps_handle.push(("settle", call!("settle")));
     });
 
@@ -204,7 +180,6 @@ fn a_picked_file_shows_above_the_field_and_leaves_with_the_message() {
     engine.exec();
     let steps = steps.take();
 
-    assert_tray(&steps);
     assert_outcome(&steps, &journal);
 }
 
@@ -214,43 +189,6 @@ fn value_of<'a>(steps: &'a [(&str, String)], label: &str) -> &'a str {
         .iter()
         .find(|(name, _)| *name == label)
         .map_or("", |(_, value)| value.as_str())
-}
-
-/// Tray: closed until plus; tap beside closes it; next plus reopens.
-fn assert_tray(steps: &[(&str, String)]) {
-    let value = |label: &str| value_of(steps, label);
-    let context = format!("steps: {steps:?}");
-
-    assert_eq!(
-        value("tray-closed"),
-        "false",
-        "the attach tray is open before the plus was tapped, over the conversation. {context}"
-    );
-    assert_eq!(
-        value("tray-open"),
-        "true",
-        "the plus does not open the tray. {context}"
-    );
-    assert_eq!(
-        value("dismiss-before"),
-        "false",
-        "the area that closes the tray is there with the tray closed, and would eat a tap on the conversation. {context}"
-    );
-    assert_eq!(
-        value("dismiss-armed"),
-        "true",
-        "nothing under the open tray takes a tap beside it. {context}"
-    );
-    assert_eq!(
-        value("tray-after-tap"),
-        "false",
-        "a tap beside the open tray does not close it. {context}"
-    );
-    assert_eq!(
-        value("tray-open-again"),
-        "true",
-        "the plus does not open the tray a second time. {context}"
-    );
 }
 
 /// Run's assertions, out of test body (Qt harness limit).
