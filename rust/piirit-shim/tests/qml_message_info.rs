@@ -17,7 +17,7 @@ const PROBE_QML: &str = r"
         property QtObject pageStack: QtObject {
             function push(page, properties) {
                 var name = ('' + page).split('/').pop()
-                probe.log += name + '|'
+                probe.log += name + (properties.personId ? ' of ' + properties.personId : '') + '|'
                 if (name !== 'MessageInfoPage.qml') { return null }
                 opened.setSource(page, properties)
                 return opened.item
@@ -165,16 +165,19 @@ fn the_message_menu_opens_times_and_readers() {
     });
     shows(&mut probe, "renamed", RENAMED);
 
-    // No 1:1 chat with them: row's menu, as on the members page.
+    // No 1:1 chat with them: their page, as on the members page.
     probe.after(0, |qml| {
         call!(qml, "tapPerson", 1000);
     });
     probe.until(1, 6, |qml, last| {
-        let open = call!(qml, "get", "reader1000", "menuOpen");
-        if open != "true" && !last {
+        let said = call!(qml, "said");
+        if !said.contains("ContactPage.qml of 1000") && !last {
             return false;
         }
-        qml.record("person", open);
+        qml.record(
+            "person",
+            format!("{said} {}", call!(qml, "get", "reader1000", "menuOpen")),
+        );
         true
     });
 
@@ -237,7 +240,10 @@ fn the_message_menu_opens_times_and_readers() {
         ("unread", UNREAD),
         ("read", READ),
         ("renamed", RENAMED),
-        ("person", "true"),
+        (
+            "person",
+            "MessageInfoPage.qml|ContactPage.qml of 1000| false",
+        ),
         ("failed", FAILED),
         ("restarted", UNREAD),
         ("unanswered", "true "),
