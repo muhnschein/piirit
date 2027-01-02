@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 import "../js/ChatStack.js" as ChatStack
+import "../js/Icons.js" as Icons
 import "../js/Media.js" as Media
 import Piirit 1.0
 
@@ -13,12 +14,19 @@ import Piirit 1.0
  *
  * Same ChatInfo as group page; one member, the contact. Row read into
  * properties: reload after a change rebuilds nothing on screen.
+ *
+ * No chat with them yet (`chatId` 0, `personId` given; from MemberOpener): Send
+ * message instead of calls, rows on the chat gone.
  */
 Page {
     id: page
 
     property int accountId
-    property int chatId
+    /// 0: no chat with them yet.
+    property int chatId: 0
+    readonly property bool hasChat: page.chatId > 0
+    /// Whose page it is then.
+    property int personId: 0
     /// Name shown until core answers.
     property string chatName
     property string errorMessage: ""
@@ -28,6 +36,7 @@ Page {
         objectName: "chat"
         account_id: page.accountId
         chat_id: page.chatId
+        contact_id: page.personId
         onError: page.errorMessage = message
         onClosed: page.leaveChat()
     }
@@ -64,7 +73,8 @@ Page {
         }
     }
 
-    onContactIdChanged: page.loadCommonChats()
+    // Not onContactIdChanged: isPerson is still the old one there.
+    onIsPersonChanged: page.loadCommonChats()
     onStatusChanged: page.loadCommonChats()
 
     /// The one member, lifted from row.
@@ -238,6 +248,12 @@ Page {
         })
     }
 
+    MemberOpener {
+        id: opener
+        chatInfo: chat
+        accountId: page.accountId
+    }
+
     MapOpener {
         id: map
         objectName: "map"
@@ -304,13 +320,14 @@ Page {
             }
             MenuItem {
                 objectName: "deleteChat"
+                visible: page.hasChat
                 //: Pulley on a contact's page: deletes the chat with them from this device.
                 text: qsTr("Delete chat")
                 onClicked: page.deleteChat()
             }
             MenuItem {
                 objectName: "blockContact"
-                visible: page.isPerson
+                visible: page.isPerson && !chat.is_blocked
                 text: qsTr("Block contact")
                 onClicked: page.confirmBlock()
             }
@@ -335,6 +352,7 @@ Page {
             headerBottom: pageHeader.y + pageHeader.height
             pictureTop: identity.y + identity.pictureTop
             lastBottom: callButtons.visible ? callButtons.y + callButtons.height
+                        : messageButton.visible ? messageButton.y + messageButton.height
                         : statusText.visible ? statusText.y + statusText.height
                         : identity.y + identity.height - identity.pictureTop
         }
@@ -441,7 +459,7 @@ Page {
                     objectName: "callButton"
                     x: Theme.horizontalPageMargin
                     width: (parent.width - 2 * Theme.horizontalPageMargin - Theme.paddingLarge) / 2
-                    iconSource: "image://theme/icon-m-call"
+                    iconName: "icon-m-call"
                     inkShift: Theme.dp(2)
                     //: Button on a contact's page: starts a voice call.
                     label: qsTr("Call")
@@ -451,12 +469,27 @@ Page {
                     objectName: "videoCallButton"
                     x: callButton.x + callButton.width + Theme.paddingLarge
                     width: callButton.width
-                    iconSource: "image://theme/icon-m-video"
-                    inkShift: Theme.dp(1)
+                    iconName: Icons.videoCall
+                    inkShift: Theme.dp(2)
                     //: Button on a contact's page: starts a call with camera on.
                     label: qsTr("Video call")
                     onClicked: page.placeCall(true)
                 }
+            }
+
+            // Makes the chat, opens it.
+            Button {
+                id: messageButton
+                objectName: "messageButton"
+                // Blocked: core would show the chat again, them still blocked. Keyless: chat takes
+                // nothing.
+                visible: !page.hasChat && page.isPerson && !chat.keyless && !chat.is_blocked
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                //: Button on the page of a contact there is no chat with yet:
+                //: makes the chat and opens it. Delta Chat's "Send Message".
+                text: qsTr("Send message")
+                onClicked: opener.sendMessage(page.contactId, nameLabel.name)
             }
 
             // More air between band's edge and first heading. Not 0 high: Column skips it.
@@ -467,6 +500,7 @@ Page {
             }
 
             SectionHeader {
+                visible: page.hasChat
                 //: Over the rows to a chat's pictures, files, apps, calls and map.
                 text: qsTr("In this chat")
             }
@@ -474,18 +508,21 @@ Page {
             // `=== true`: dconf gives undefined before read.
             DoorGrid {
                 objectName: "doors"
+                visible: page.hasChat
                 kinds: Media.doors(Settings.webxdcEnabled === true, chat.can_call,
                                    Settings.locationStreamingEnabled === true)
                 onOpened: page.openMedia(kind)
             }
 
             SectionHeader {
+                visible: page.hasChat
                 //: Over a chat's notifications and disappearing messages.
                 text: qsTr("Settings")
             }
 
             ChatNotifications {
                 objectName: "notifications"
+                visible: page.hasChat
                 width: parent.width
                 accountId: page.accountId
                 chatId: page.chatId
@@ -496,6 +533,7 @@ Page {
 
             DisappearingMessages {
                 objectName: "disappearing"
+                visible: page.hasChat
                 seconds: chat.ephemeral_timer
                 canChange: chat.can_send
                 onChosen: chat.set_ephemeral_timer(seconds)

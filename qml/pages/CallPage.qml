@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 
 /*
  * Call app is in: ringing, setting up, in progress, over. Call is window's (`CallCenter.qml`).
@@ -412,27 +413,23 @@ Page {
             border.width: Math.max(1, Theme.paddingSmall / 4)
             border.color: Theme.rgba(page.palette.primaryColor, Theme.opacityLow)
 
-            HighlightImage {
+            Image {
+                objectName: "pausedIcon"
                 anchors.centerIn: parent
-                source: "image://theme/icon-m-video"
-                color: page.palette.primaryColor
+                sourceSize: Qt.size(Theme.iconSizeMedium, Theme.iconSizeMedium)
+                source: Icons.source(Icons.videoCall, page.palette.primaryColor)
             }
 
-            // Struck through: theme has no such icon. Dark edge parts stroke from icon's body.
+            // Struck through as `icon-m-mic-mute`: theme has no such camera.
             Rectangle {
+                objectName: "pausedStroke"
                 anchors.centerIn: parent
                 width: Theme.iconSizeMedium
-                height: 3 * stroke.height
+                height: Theme.iconSizeMedium / 32
+                radius: height / 2
                 rotation: -45
-                color: "black"
-
-                Rectangle {
-                    id: stroke
-                    anchors.centerIn: parent
-                    width: parent.width
-                    height: Math.max(2, Theme.paddingSmall / 2)
-                    color: page.palette.primaryColor
-                }
+                antialiasing: true
+                color: page.palette.primaryColor
             }
         }
 
@@ -679,7 +676,9 @@ Page {
 
         Switch {
             objectName: "cameraSwitch"
-            icon.source: "image://theme/icon-m-video"
+            // White: Silica tints it, as theme's.
+            icon.source: Icons.source(Icons.videoCall, "#ffffff")
+            icon.sourceSize: Qt.size(Theme.iconSizeMedium, Theme.iconSizeMedium)
             automaticCheck: false
             enabled: page.call !== null && (page.call.camera || !page.microphoneFailed)
             checked: page.call !== null && page.call.camera

@@ -1988,11 +1988,12 @@ async fn serve() {
             state.lock().await.drafts.insert(1, text);
         }
     }
-    // Call ringing after delay: first chat's peer, audio, offer page would answer. Core sends
-    // `IncomingCall` and `MsgsChanged`.
+    // Call ringing after delay: first chat's peer, audio (`PIIRIT_FAKE_INCOMING_CALL_VIDEO`:
+    // video), offer page would answer. Core sends `IncomingCall` and `MsgsChanged`.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_INCOMING_CALL_MS") {
         if let Ok(millis) = after.parse() {
             let state = Arc::clone(&state);
+            let has_video = std::env::var_os("PIIRIT_FAKE_INCOMING_CALL_VIDEO").is_some();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
                 let mut state = state.lock().await;
@@ -2001,7 +2002,7 @@ async fn serve() {
                     1,
                     FakeCall {
                         incoming: true,
-                        has_video: false,
+                        has_video,
                         offer: "v=0 fake-offer".to_owned(),
                         accepted: false,
                         state: "Alerting",
@@ -2011,7 +2012,7 @@ async fn serve() {
                     1,
                     "IncomingCall",
                     id,
-                    &json!({"place_call_info": "v=0 fake-offer", "has_video": false}),
+                    &json!({"place_call_info": "v=0 fake-offer", "has_video": has_video}),
                 );
                 drop(state);
             });
@@ -2614,6 +2615,17 @@ async fn serve() {
                     let contact = vcard_contact(&request["params"][0]);
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
+                }
+                // Made if missing, as core.
+                "misc_get_sticker_folder" => {
+                    let folder =
+                        std::path::PathBuf::from(std::env::var_os("DC_ACCOUNTS_PATH").unwrap_or_default())
+                            .join(account_id().to_string())
+                            .join("stickers");
+                    match tokio::fs::create_dir_all(&folder).await {
+                        Ok(()) => ok(&id, &json!(folder.to_string_lossy())),
+                        Err(error) => err(&id, &error.to_string()),
+                    }
                 }
                 // Contact without key skipped, as core does; same address, same contact.
                 "import_vcard" => match tokio::fs::read_to_string(
@@ -3220,6 +3232,9 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     match state.contact_object(account_id(), contact) {
+                        Some(_) if env_ids("PIIRIT_FAKE_KEYLESS").contains(&u64::from(contact)) => {
+                            ok(&id, &json!("No encryption."))
+                        }
                         Some(object) => ok(
                             &id,
                             &json!(format!(

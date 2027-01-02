@@ -349,6 +349,8 @@ Page {
             listView.flushDeletes()
         } else if (page.status === PageStatus.Active) {
             listView.restorePlace()
+            // Chat opened over this one may have added some.
+            stickers.reload()
             if (page.newestWanted) {
                 page.showNewest()
             }
@@ -566,6 +568,7 @@ Page {
             if (core.status === "ready") {
                 messages.reload()
                 pins.reload()
+                stickers.reload()
             }
         }
         onCore_error: page.errorMessage = message
@@ -969,6 +972,7 @@ Page {
         onOpenRequested: page.openAttachment(fileUrl, fileName, viewType,
                                              previewWidth, messageId)
         onSaveRequested: attachmentSaver.keep(fileUrl, fileName)
+        onStickerRequested: stickers.add(fileUrl)
         onFullTextRequested: pageStack.push(Qt.resolvedUrl("MessagePage.qml"), {
             accountId: page.accountId,
             chatId: page.chatId,
@@ -992,7 +996,7 @@ Page {
         onReactionsRequested: pageStack.push(Qt.resolvedUrl("ReactionsPage.qml"), {
             accountId: page.accountId,
             messageId: messageId,
-            messages: messages
+            channel: messages.is_channel
         })
         // Other emoji: page; id captured now (row may go).
         onReactionPickerRequested: {
@@ -1315,6 +1319,9 @@ Page {
             voiceAvailable: voiceBar.available
             appsAvailable: Settings.webxdcEnabled === true
             locationAvailable: Settings.locationStreamingEnabled === true
+            // One send at a time: none to pick while one is out, or starts by itself meanwhile.
+            stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
+            onStickerRequested: page.pickSticker()
             onCameraRequested: page.pickWith("CapturePage.qml")
             onLibraryRequested: page.pickWith("AttachLibraryPage.qml")
             onLocationRequested: page.pickLocation()
@@ -1373,7 +1380,8 @@ Page {
                 fileUrl: fileUrl,
                 fileName: fileName,
                 viewType: viewType,
-                previewWidth: previewWidth > 0 ? previewWidth : 0
+                previewWidth: previewWidth > 0 ? previewWidth : 0,
+                stickers: stickers
             })
         } else {
             attachmentSaver.open(fileUrl, fileName)
@@ -1430,6 +1438,27 @@ Page {
                                     { accountId: page.accountId })
         if (picker) {
             picker.picked.connect(page.attach)
+        }
+    }
+
+    StickerCollection {
+        id: stickers
+        objectName: "stickers"
+        account_id: page.accountId
+        //: Said once a sticker is in the reader's collection.
+        onAdded: page.say(qsTr("Saved"))
+        onError: page.errorMessage = message
+    }
+
+    function pickSticker() {
+        var picker = pageStack.push(Qt.resolvedUrl("StickersPage.qml"), { stickers: stickers })
+        if (picker) {
+            picker.picked.connect(function (path) {
+                page.errorMessage = ""
+                page.startSend("", function () { messages.send_sticker(path) })
+                // After place is restored: sent one in sight.
+                page.showNewest()
+            })
         }
     }
 

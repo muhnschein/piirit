@@ -1016,6 +1016,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>ಹಂಚಿಕೊಳ್ಳಿ</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>ಸಂದೇಶ ಕಳುಹಿಸಿ</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1094,6 +1099,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Delete</source>
         <translation>ಅಳಿಸಿ</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>ಸ್ಟಿಕ್ಕರ್ ಸಂಗ್ರಹಕ್ಕೆ ಸೇರಿಸಿ</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1144,6 +1154,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>ಚಾನಲ್</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>ಉಳಿಸಲಾಗಿದೆ</translation>
     </message>
 </context>
 <context>
@@ -2226,6 +2241,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Save to device</source>
         <translation>ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿ</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>ಸ್ಟಿಕ್ಕರ್ ಸಂಗ್ರಹಕ್ಕೆ ಸೇರಿಸಿ</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3223,6 +3243,18 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತಿದೆ</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>ಸ್ಟಿಕ್ಕರ್‌ಗಳು</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>ಅಳಿಸಿ</translation>
     </message>
 </context>
 <context>
