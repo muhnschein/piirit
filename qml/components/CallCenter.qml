@@ -99,8 +99,9 @@ Item {
     /// That moment; goes on if call ends.
     property bool cameraDue: false
     readonly property bool cameraHeld: center.inCall && (call.camera || callAudio.heldLoud)
-    readonly property bool cameraFree: center.cameraHanded
-                                       || !(center.cameraHeld || center.cameraDue)
+    readonly property bool cameraFree: !callAudio.loanRefused
+                                       && (center.cameraHanded
+                                           || !(center.cameraHeld || center.cameraDue))
     onCameraTakenChanged: {
         center.cameraHanded = false
         center.cameraDue = center.cameraTaken && center.cameraHeld

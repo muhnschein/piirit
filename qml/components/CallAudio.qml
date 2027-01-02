@@ -63,6 +63,8 @@ Item {
     /// neither). Lent then, route manager's `speaker` keeping sound where it is: mic stays open.
     property bool cameraAside: false
     property bool lent: false
+    /// Not lent though asked: page's camera would get nothing, silently.
+    property bool loanRefused: false
     /// Route manager's `speaker`: asked for with this loan; sent, not taken back yet.
     property bool keeping: false
     property bool routeKept: false
@@ -404,6 +406,7 @@ Item {
     /// Video playback to camera page, or back from it. `still`: sound stays where it is, so sent
     /// with mic open too. False: nothing to do.
     function lend(still) {
+        audio.loanRefused = false
         var lent = audio.held !== 0 && audio.heldLoud && audio.cameraAside
         if (lent === audio.lent) {
             return false
@@ -452,6 +455,7 @@ Item {
         var id = audio.held
         audio.held = 0
         audio.lent = false
+        audio.loanRefused = false
         audio.keeping = false
         audio.parked = audio.named
         audio.named = 0
@@ -571,6 +575,7 @@ Item {
         audio.routeKept = false
         audio.keeping = false
         audio.lent = false
+        audio.loanRefused = audio.held !== 0 && audio.cameraAside
         audio.queue = audio.queue.filter(function (message) {
             return message.id !== audio.held
                     || (message.method !== "update" && message.method !== "acquire"

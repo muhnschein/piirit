@@ -232,6 +232,13 @@ const PROBE_QML: &str = r"
             return guarded()
         }
         function taken(on) { center.item.cameraTaken = on; return cameraOff() }
+        // Loudspeaker on, route manager won't keep sound there; or as it was.
+        function refuse(on) {
+            item('routes').failure = on ? ['org.freedesktop.DBus.Error.Failed', 'no feature'] : undefined
+            item('callAudio').held = on ? 7 : 0
+            item('callAudio').heldLoud = on
+            return cameraOff()
+        }
         // Time given; whether loudspeaker makes way; camera free.
         function makesWay() {
             return [item('cameraMoves').interval, item('callAudio').cameraAside, center.item.cameraFree].join(' ')
@@ -422,6 +429,17 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         qml.record("camera-page-gone", call!(qml, "taken", false));
         ask(qml, "camera-back", "cameraMoves");
         ask(qml, "camera-way-back", "makesWay");
+        // Loudspeaker can't make way: page's camera would show black, so it waits.
+        call!(qml, "refuse", true);
+        call!(qml, "taken", true);
+        ask(qml, "refused", "cameraMoves");
+        call!(qml, "taken", false);
+        ask(qml, "refused-back", "cameraMoves");
+        call!(qml, "refuse", false);
+        call!(qml, "taken", true);
+        ask(qml, "refused-later", "cameraMoves");
+        call!(qml, "taken", false);
+        call!(qml, "cameraMoves");
         call!(qml, "endThere");
         ask(qml, "ended", "where");
         ask(qml, "ended-says", "lineSays");
@@ -465,6 +483,9 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("camera-page-gone", "true false"),
             ("camera-back", "false false"),
             ("camera-way-back", "1200 false false"),
+            ("refused", "true false"),
+            ("refused-back", "false false"),
+            ("refused-later", "true true"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
             ("forgotten", "none chat"),
