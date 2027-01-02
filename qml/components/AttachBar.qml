@@ -27,41 +27,52 @@ Item {
     /// Animated, 0 to 1.
     property real shown: bar.open ? 1 : 0
     Behavior on shown { NumberAnimation { duration: 120 } }
+    // Folded out of sight: next tap's icons stand still.
+    onShownChanged: if (bar.shown === 0) bar.grown = false
     property real rise: bar.grown ? 1 : 0
     Behavior on rise { NumberAnimation { duration: 150 } }
 
     readonly property real line: Theme.itemSizeSmall
     /// "+"'s top: icons' too, until grown.
     readonly property real foot: bar.row.y + bar.plus.y
-    /// Grown top: no lower than row's, tall with a long draft.
-    readonly property real crest: Math.min(bar.row.y, bar.foot - 2 * bar.line)
+    /// Name's top, once grown.
+    readonly property real crest: bar.foot - 2 * bar.line
+
+    readonly property var offered: ({
+        sticker: bar.stickersAvailable, app: bar.appsAvailable,
+        location: bar.locationAvailable, voice: bar.voiceAvailable
+    })
+    /// As bar opened: a send that ends meanwhile would move icons under finger.
+    property var kept: null
 
     /// `{ name, icon, label, x, width }`, most used nearest thumb. `library` lies over "+": holding
     /// without sliding picks it. Those after it share what is right of "+".
     readonly property var cells: {
+        var offered = bar.kept || bar.offered
         var all = [
             //: Attach menu, name of one button: sends one of reader's stickers.
-            { name: "sticker", label: qsTr("Sticker"), shown: bar.stickersAvailable,
+            { name: "sticker", label: qsTr("Sticker"), shown: offered.sticker,
               icon: Qt.resolvedUrl("../art/menu/sticker.svg") },
             //: Attach menu, name of one button: sends a mini app (webxdc).
-            { name: "app", label: qsTr("App"), shown: bar.appsAvailable, icon: "" },
+            { name: "app", label: qsTr("App"), shown: offered.app, icon: "" },
             //: Attach menu, name of one button: sends a person's contact card.
             { name: "contact", label: qsTr("Contact"), shown: true, icon: "icon-m-contact" },
             //: Attach menu, name of one button: sends reader's place, once or live.
-            { name: "location", label: qsTr("Location"), shown: bar.locationAvailable,
+            { name: "location", label: qsTr("Location"), shown: offered.location,
               icon: "icon-m-location" },
             //: Attach menu, name of one button: takes a photo or video.
             { name: "camera", label: qsTr("Camera"), shown: true, icon: "icon-m-camera" },
             //: Attach menu, name of one button: sends a photo or any other file from the phone.
             { name: "library", label: qsTr("Photo or file"), shown: true, icon: "icon-m-attach" },
             //: Attach menu, name of one button: records a voice message.
-            { name: "voice", label: qsTr("Voice message"), shown: bar.voiceAvailable,
+            { name: "voice", label: qsTr("Voice message"), shown: offered.voice,
               icon: "icon-m-mic" }
         ].filter(function(cell) { return cell.shown })
         var last = all.length - 1
         while (all[last].name !== "library") { last-- }
-        var end = last < all.length - 1 ? bar.row.x + bar.plus.x + bar.plus.width : bar.width
-        var over = Math.max(bar.plus.width, end / (last + 1))
+        var start = bar.row.x + bar.plus.x
+        var end = last < all.length - 1 ? start + bar.plus.width : bar.width
+        var over = Math.max(end - start, end / (last + 1))
         var x = 0
         all.forEach(function(cell, at) {
             cell.x = x
@@ -85,7 +96,7 @@ Item {
     readonly property string lit: bar.held && bar.open && bar.counts ? bar.cellAt(bar.finger) : ""
 
     function cellAt(at) {
-        if (at.y < bar.crest || at.y >= bar.height + bar.line / 2) {
+        if (at.y < (bar.grown ? bar.crest : bar.foot) || at.y >= bar.height + bar.line / 2) {
             return ""
         }
         for (var i = 0; i < bar.cells.length - 1; i++) {
@@ -109,10 +120,15 @@ Item {
     }
 
     function press(at) {
+        // Blank of a tall row, over icons: as beside bar.
+        if (bar.open && bar.cellAt(at) === "") {
+            bar.close()
+            return
+        }
         bar.finger = bar.pressedAt = at
         bar.opening = !bar.open
         if (bar.opening) {
-            bar.grown = false
+            bar.kept = bar.offered
         }
         bar.counts = !bar.opening
         bar.held = true
@@ -130,8 +146,9 @@ Item {
     }
 
     function release() {
-        // Quick, and still on what it pressed: tap, however shaky.
-        if (bar.opening && hold.running && bar.cellAt(bar.finger) === bar.cellAt(bar.pressedAt)) {
+        // Quick, and hardly moved or still on what it pressed: tap.
+        if (bar.opening && hold.running
+                && (!bar.counts || bar.lit === bar.cellAt(bar.pressedAt))) {
             tap.stop()
             hold.stop()
             bar.held = false
@@ -177,7 +194,8 @@ Item {
 
     Rectangle {
         objectName: "attachGround"
-        y: bar.row.y + (bar.crest - bar.row.y) * bar.rise
+        // Tall row, of a long draft: covers it all.
+        y: bar.row.y + (Math.min(bar.row.y, bar.crest) - bar.row.y) * bar.rise
         width: bar.width
         height: bar.height - y
         visible: bar.shown > 0
@@ -247,6 +265,7 @@ Item {
                 }
                 // Drawn, not named: see AppMark.
                 AppMark {
+                    objectName: "cellAppMark"
                     anchors.centerIn: parent
                     visible: modelData.name === "app"
                     size: Theme.iconSizeSmall

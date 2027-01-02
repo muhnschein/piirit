@@ -33,9 +33,9 @@ QtObject {
     property alias chatListProfile: chatListProfileValue.value
     /// Last chat-list profile, 0 = none. Read before core starts (slow).
     property alias lastAccountId: lastAccountValue.value
-    /// Webxdc apps offered (tray, store, running). Off until asked.
+    /// Webxdc apps offered (attach bar, store, running). Off until asked.
     property alias webxdcEnabled: webxdcEnabledValue.value
-    /// Location offered (tray, maps). Off until asked, as reference clients.
+    /// Location offered (attach bar, maps). Off until asked, as reference clients.
     property alias locationStreamingEnabled: locationStreamingEnabledValue.value
     /// Contact calls ring here. Core's `who_can_call_me`, all profiles. On for all
     /// since #119; old key /apps/harbour-piirit/calls_enabled unread.

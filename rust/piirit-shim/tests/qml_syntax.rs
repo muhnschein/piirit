@@ -642,6 +642,15 @@ fn the_conversation_page_uses_the_pieces_that_are_tested() {
         "the attach bar's Contact does not open the contact picker for this profile, or the \
          picked contact's card never reaches the attachment bar"
     );
+    // Attach bar's press, in text only: a test can't raise `pressed` (MouseArea has a property of
+    // that name). Moves and letting go: `qml_attach_bar.rs`.
+    let finger = fs::read_to_string(path.with_file_name("../components/AttachFinger.qml"))
+        .expect("read AttachFinger.qml");
+    assert!(
+        finger.contains("onPressed: area.bar.press(area.at())")
+            && text.contains("onPressed: page.commitWord()"),
+        "the plus does not hand a press to the attach bar, or a word being typed is not put in first"
+    );
     // Save, Unsave, Show in chat: list only asks (`qml_save_message.rs`), model acts
     // (`save_message.rs`); the page joins them, and says which chat is Saved Messages.
     assert!(

@@ -207,7 +207,7 @@
     <message>
         <source>Sticker</source>
         <extracomment>Attach menu, name of one button: sends one of reader&apos;s stickers.</extracomment>
-        <translation>Klistermærker</translation>
+        <translation>Klistermærke</translation>
     </message>
     <message>
         <source>App</source>

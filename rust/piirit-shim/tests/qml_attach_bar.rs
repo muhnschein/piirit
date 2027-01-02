@@ -4,8 +4,6 @@
 //! Timers fired by test, never waited for. Finger's place comes from test: real touches, and how
 //! bar looks over chat, only on a phone.
 
-use qmetaobject::*;
-
 mod common;
 
 use common::probe::{call, Probe};
@@ -88,12 +86,6 @@ const PROBE_QML: &str = r"
             bar().release()
             return early + '| ' + held + '| ' + now()
         }
-        // Grown by last pick; folded before next one shows.
-        function pressAfterHold() {
-            holdStill()
-            press(410, 900)
-            return 'grown ' + bar().grown
-        }
         // Between the two timers: seen grown, not lit yet.
         function slowTap() {
             press(410, 900)
@@ -123,6 +115,37 @@ const PROBE_QML: &str = r"
             move(200, 900)
             bar().release()
             return shaky + '| ' + now()
+        }
+        // Hardly moved, yet over the next icon.
+        function drift() {
+            press(438, 900)
+            move(442, 900)
+            bar().release()
+            return now()
+        }
+        // Row 300 high, icons in its last line: their name's top is at 764, grown or not.
+        function onLongDraft() {
+            row.height = 300
+            tap()
+            press(100, 883)
+            fire('tapTimer')
+            bar().release()
+            var blank = now()
+            tap()
+            press(100, 884)
+            var icon = now()
+            move(100, 763)
+            return blank + '| ' + icon + '| ' + now()
+        }
+        // Send ends with bar open: stickers are on offer again.
+        function offeredLater() {
+            tap()
+            bar().stickersAvailable = true
+            var open = cells()
+            bar().close()
+            var closing = cells()
+            press(410, 900)
+            return open === closing && open.indexOf('sticker') < 0 ? cells() : 'moved: ' + open
         }
         // Slow, back to '+': no tap any more.
         function thereAndBack() {
@@ -177,8 +200,9 @@ const PROBE_QML: &str = r"
             bar().close()
             var timers = fire('tapTimer') || fire('holdTimer')
             move(200, 900)
+            var moved = now()
             bar().release()
-            return timers + ' ' + now()
+            return timers + ' ' + moved + '| ' + now()
         }
         // Touch taken away by system; moves, release as MouseArea tells them, at its corner.
         function finger() {
@@ -204,6 +228,14 @@ const PROBE_QML: &str = r"
         }
         // '+' further left: a sixth of what is left of its edge is narrower than it.
         function cellsOnNarrowPhone() { plus.x = 280; return cells() }
+        function icons() {
+            return bar().cells.map(function(cell) {
+                var icon = findIn(find('attach-' + cell.name), 'cellIcon')
+                var mark = findIn(find('attach-' + cell.name), 'cellAppMark')
+                return (icon.visible ? '' + icon.source : '').split('file=').pop().split(/[?&]/)[0].split('/').pop()
+                       + (mark.visible ? 'grid' : '')
+            }).join(', ')
+        }
         function names() {
             return bar().cells.map(function(cell) { return cell.label }).join(', ')
         }
@@ -211,7 +243,6 @@ const PROBE_QML: &str = r"
             press(410, 900)
             move(x, 900)
         }
-        // Once bar is up: none of it counts as visible before.
         function marked() {
             return bar().cells.map(function(cell) {
                 return findIn(find('attach-' + cell.name), 'cellMark')
@@ -230,6 +261,8 @@ const PROBE_QML: &str = r"
             return [ground.y, ground.y + ground.height, find('attach-camera').y, name.y,
                     name.opacity, ground.opacity].join(' ')
         }
+        function gone() { return '' + (bar().shown === 0) }
+        function grown() { return '' + bar().grown }
         function still() { return '' + (bar().shown === 1 && bar().rise === (bar().grown ? 1 : 0)) }
 
         function page(url) {
@@ -268,9 +301,8 @@ const PROBE_QML: &str = r"
             menu.open = true
             field.inputMethodComposing = true
             var composing = seen()
-            menu.press(Qt.point(10, 950))
             menu.open = true
-            field.text = ''
+            loader.item.fillField('')
             return [opened, typed, composing, seen()].join('| ')
         }
         function choices(url) {
@@ -334,7 +366,6 @@ fn holding_plus_without_sliding_picks_photo_or_file() {
         said("holdStill", "voice"),
         "open grown [: ] | open grown [library: Photo or file] | closed [: ] library "
     );
-    assert_eq!(said("pressAfterHold", "voice"), "grown false");
     assert_eq!(
         said("slowTap", "voice"),
         "open [: ] ",
@@ -355,6 +386,7 @@ fn sliding_lights_what_is_over_the_finger_and_letting_go_picks_it() {
 #[test]
 fn a_shaky_tap_is_a_tap_and_a_quick_slide_is_a_slide() {
     assert_eq!(said("shaky", "voice"), "open [: ] | closed [: ] camera ");
+    assert_eq!(said("drift", "voice"), "open [: ] ");
 }
 
 #[test]
@@ -389,7 +421,10 @@ fn a_tap_beside_the_open_bar_closes_it() {
 
 #[test]
 fn a_bar_closed_under_the_finger_stays_closed() {
-    assert_eq!(said("closedUnderFinger", "voice"), "false closed [: ] ");
+    assert_eq!(
+        said("closedUnderFinger", "voice"),
+        "false closed [: ] | closed [: ] "
+    );
 }
 
 #[test]
@@ -418,6 +453,11 @@ fn icons_are_what_the_chat_can_send_with_photo_or_file_over_plus() {
         "without a microphone icons leave a gap at the right"
     );
     assert_eq!(
+        said("cells", "stickers apps location"),
+        "sticker 0+76, app 76+76, contact 152+76, location 228+76, camera 304+76, library 380+160",
+        "without a microphone, holding \"+\" lights the camera"
+    );
+    assert_eq!(
         said("cellsOnNarrowPhone", "stickers apps location voice"),
         "sticker 0+56, app 56+56, contact 112+56, location 168+56, camera 224+56, library 280+60, \
          voice 340+200",
@@ -429,21 +469,76 @@ fn icons_are_what_the_chat_can_send_with_photo_or_file_over_plus() {
     );
 }
 
-#[test]
-fn one_icon_is_lit_down_to_the_finger() {
-    let mut probe = probe("attach-bar-lit", "voice");
+/// What `script` says once bar has faded in and grown, finger slid to Camera: none of it counts as
+/// visible before.
+fn said_when_grown(script: &'static str, offers: &str) -> String {
+    let mut probe = probe(&format!("attach-bar-{script}"), offers);
     probe.after(0, |qml| {
         call!(qml, "slideTo", 200);
     });
-    probe.until(1, 20, |qml, last| {
+    probe.until(1, 20, move |qml, last| {
         let still = call!(qml, "still") == "true";
         if still || last {
-            qml.record("marked", call!(qml, "marked"));
+            qml.record("said", call!(qml, script));
         }
         still
     });
     probe.run();
-    assert_eq!(probe.value("marked"), "attach-camera, 824 to 960");
+    probe.value("said")
+}
+
+#[test]
+fn one_icon_is_lit_down_to_the_finger() {
+    assert_eq!(
+        said_when_grown("marked", "voice"),
+        "attach-camera, 824 to 960"
+    );
+}
+
+#[test]
+fn every_choice_has_its_icon() {
+    assert_eq!(
+        said_when_grown("icons", "stickers apps location voice"),
+        "sticker.svg, grid, icon-m-contact, icon-m-location, icon-m-camera, icon-m-attach, \
+         icon-m-mic"
+    );
+}
+
+#[test]
+fn a_bar_picked_from_while_grown_is_folded_for_the_next_tap() {
+    let mut probe = probe("attach-bar-fold", "voice");
+    probe.after(0, |qml| {
+        call!(qml, "slideTo", 200);
+    });
+    probe.until(1, 20, |qml, _| call!(qml, "still") == "true");
+    probe.after(0, |qml| {
+        call!(qml, "holdStill");
+    });
+    probe.until(1, 20, |qml, last| {
+        let gone = call!(qml, "gone") == "true";
+        if gone || last {
+            qml.record("grown", call!(qml, "grown"));
+        }
+        gone
+    });
+    probe.run();
+    assert_eq!(probe.value("grown"), "false", "icons drop in from above");
+}
+
+#[test]
+fn a_long_draft_s_blank_row_is_no_icon() {
+    assert_eq!(
+        said("onLongDraft", "voice"),
+        "closed [: ] | open [contact: Contact] | open grown [: ] "
+    );
+}
+
+#[test]
+fn icons_stand_still_while_the_bar_is_open() {
+    assert_eq!(
+        said("offeredLater", "voice"),
+        "sticker 0+110, contact 110+110, camera 220+110, library 330+110, voice 440+100"
+    );
 }
 
 /// Ground, icons, name at rest: open, grown, with a field of one line or many.
@@ -496,7 +591,7 @@ fn the_keyboard_stays_up_under_the_bar_and_typing_closes_it() {
         on_page("typing"),
         "open true, field focused\
          | open false, field focused| open false, field focused| open true, field focused",
-        "opened; letter; word begun; field emptied by a send while finger is on bar"
+        "opened; letter; word begun; field emptied as its text went out"
     );
 }
 

@@ -425,9 +425,14 @@ Page {
         }
     }
 
+    /// `fillField` at work: new text is not typed.
+    property bool filling: false
+
     /// Field takes text; typing goes on after it (new text alone leaves cursor before it).
     function fillField(text) {
+        page.filling = true
         textField.text = text
+        page.filling = false
         textField.cursorPosition = textField.text.length
     }
 
@@ -1302,8 +1307,8 @@ Page {
             // Kept in core across restarts; chat list shows it.
             onTextChanged: {
                 draftDebounce.restart()
-                // Typing goes on: show it. Finger on bar types nothing: word put in, or field sent.
-                if (!attachBar.held) {
+                // Typing goes on: show it.
+                if (attachBar.open && !page.filling) {
                     attachBar.close()
                 }
             }
@@ -1459,7 +1464,7 @@ Page {
     }
 
     // App store reports saved file. By URL (`Sailfish.WebView`): missing type
-    // costs this button. Apps-on checked by tray/row.
+    // costs this button. Apps-on checked by attach bar/row.
     function pickApp() {
         core.prepare_web_engine()
         var store = pageStack.push(Qt.resolvedUrl("WebxdcStorePage.qml"),

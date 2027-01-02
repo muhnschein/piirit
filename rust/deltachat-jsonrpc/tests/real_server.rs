@@ -1607,7 +1607,7 @@ async fn offline_round_trip_against_real_core() {
         ]),
     )
     .expect("write webxdc");
-    // Sent as plain file, as attach tray does; core turns .xdc into app.
+    // Sent as plain file, as attach bar does; core turns .xdc into app.
     let (app_id, _): (u32, Value) = client
         .call(
             "misc_send_msg",
@@ -1632,7 +1632,7 @@ async fn offline_round_trip_against_real_core() {
         sent_app.get("viewType").and_then(Value::as_str),
         Some("Webxdc"),
         "the core did not turn a .xdc sent as a file into an app, so the \
-         attach tray would send a paperclip: {sent_app:?}"
+         attach bar would send a paperclip: {sent_app:?}"
     );
 
     // Row draw and app self-info.
