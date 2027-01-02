@@ -2260,6 +2260,11 @@ Gli altri gruppi con contatti bloccati continueranno a visualizzare i loro messa
         <source>Do you want to open this link?</source>
         <translation>Vuoi aprire questo collegamento?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Questo link porta a un sito web esterno all’app. Il sito web può vedere il tuo indirizzo IP e tutto ciò che è contenuto nel link.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

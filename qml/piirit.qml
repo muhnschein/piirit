@@ -430,9 +430,26 @@ ApplicationWindow {
     // Back in app: connection may be dead after network change (IDLE takes 5 min). Reconnect.
     onAppActiveChanged: {
         if (appWindow.appActive) {
+            appWindow.liveAway = false
             appWindow.resumeIo()
             appWindow.updated = core.was_updated()
         }
+    }
+
+    /// Web apps' live channels rest. Not at once: each return is told to chat by hidden message.
+    /// Not in a call: its end must get through, resting restarts IO.
+    property bool liveAway: false
+    onCallBusyChanged: {
+        if (appWindow.callBusy) {
+            appWindow.liveAway = false
+        }
+    }
+    onLiveAwayChanged: core.set_live_away(appWindow.liveAway)
+    Timer {
+        objectName: "liveRest"
+        interval: 60000
+        running: !appWindow.appActive && !appWindow.callBusy && !appWindow.liveAway
+        onTriggered: appWindow.liveAway = true
     }
 
     /// Update replaced files of running app: pages not opened yet no longer fit it.

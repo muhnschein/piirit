@@ -2275,6 +2275,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>Do you want to open this link?</source>
         <translation>Přejete si otevřít tento odkaz?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Tento odkaz vede na webovou stránku mimo aplikaci. Webová stránka může vidět vaši IP adresu a vše, co odkaz obsahuje.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

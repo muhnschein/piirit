@@ -2275,6 +2275,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Do you want to open this link?</source>
         <translation>Vai vēlaties atvērt šo saiti?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Šī saite ved uz tīmekļa vietni ārpus lietotnes. Tīmekļa vietne var redzēt jūsu IP adresi un visu, kas ir saitē.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
