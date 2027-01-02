@@ -3,6 +3,8 @@ import Nemo.DBus 2.0
 
 // Stub: session-bus object, held in StubBus as Nemo's adaptor and QDBusConnection leave it.
 // Path taken: registering fails. Teardown unregisters path and name, whoever holds them.
+// Registers at `componentComplete`, as Nemo's: before any `Component.onCompleted`. QML type has
+// no such hook; a Loader builds its item in its own.
 QtObject {
     id: adaptor
     property string service
@@ -10,7 +12,11 @@ QtObject {
     property string iface
     property string xml
 
-    Component.onCompleted: {
+    property Loader registrar: Loader {
+        sourceComponent: Component { QtObject {} }
+        onLoaded: adaptor.register()
+    }
+    function register() {
         if (adaptor.path.length > 0 && !(adaptor.path in StubBus.objects)) {
             StubBus.objects[adaptor.path] = adaptor
         }
