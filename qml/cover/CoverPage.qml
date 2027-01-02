@@ -148,10 +148,10 @@ CoverBackground {
             return cover.call.has_video ? qsTranslate("CallPage", "Incoming video call")
                                         : qsTranslate("CallPage", "Incoming call")
         }
-        if (state === "calling") {
+        if (state === "calling" && cover.call.sent) {
             return qsTranslate("CallPage", "Ringing…")
         }
-        if (state === "starting" || state === "connecting") {
+        if (state === "starting" || state === "calling" || state === "connecting") {
             return qsTranslate("CallPage", "Connecting…")
         }
         if (state === "reconnecting") {
