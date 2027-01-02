@@ -13,6 +13,8 @@ Item {
 
     /// Top of message row, its draft folded to a line.
     property real base
+    /// Same, as draft folds: icons ride on it.
+    property real rowTop
     /// Height free over it: chat's.
     property real space
     property bool stickersAvailable: false
@@ -35,7 +37,7 @@ Item {
     /// Room for finger under icons: dropped where no short message would stay in view.
     readonly property bool roomy:
         bar.space - 3 * Theme.itemSizeSmall >= Theme.itemSizeExtraSmall
-    /// Lower where not even two fit; then over page's header.
+    /// Lower where not even two fit; then over what is above chat's foot.
     readonly property real line: bar.roomy ? Theme.itemSizeSmall
         : Math.min(Theme.itemSizeSmall, Math.max(Theme.iconSizeMedium, bar.space / 2))
     /// Rows added when grown.
@@ -51,11 +53,13 @@ Item {
         location: bar.locationAvailable, voice: bar.voiceAvailable
     })
     /// As bar opened: a send that ends meanwhile would move icons under finger.
-    property var kept: null
+    property var kept: ({})
+    // Before a press: new cells mean new items, too slow under a finger.
+    onOfferedChanged: if (!bar.open) bar.kept = bar.offered
 
     /// `{ name, icon, label }`, most used nearest thumb.
     readonly property var cells: {
-        var offered = bar.kept || bar.offered
+        var offered = bar.kept
         return [
             //: Attach menu, name of one button: sends one of reader's stickers.
             { name: "sticker", label: qsTr("Sticker"), shown: offered.sticker,
@@ -82,13 +86,13 @@ Item {
     property bool held: false
     property point finger
     property point pressedAt
-    /// What was pressed: bar already open; an icon.
+    /// At press: bar already open; finger on an icon.
     property bool wasOpen: false
     property bool onIcons: false
-    /// Cell under finger counts: on icons, or moved.
+    /// Cell under finger counts: on icons, or slid. Else a tap.
     property bool counts: false
 
-    /// Cell under finger, "" none: off block, or a press still taken for a tap.
+    /// Cell under finger, "" none: off block, or a tap.
     readonly property string lit: bar.held && bar.open && bar.counts ? bar.cellAt(bar.finger) : ""
 
     /// Anywhere on block, message row too: only sideways matters.
@@ -102,7 +106,6 @@ Item {
 
     function lift() {
         tap.stop()
-        hold.stop()
         off.stop()
         bar.held = false
     }
@@ -117,14 +120,13 @@ Item {
         bar.lift()
         bar.finger = bar.pressedAt = at
         bar.wasOpen = bar.open
-        if (!bar.open) {
+        if (!bar.open && bar.kept !== bar.offered) {
             bar.kept = bar.offered
         }
         bar.onIcons = at.y < bar.base
         bar.counts = bar.onIcons
         bar.held = true
         tap.start()
-        hold.start()
     }
 
     function move(at) {
@@ -132,15 +134,17 @@ Item {
         if (!bar.held) {
             return
         }
-        if (!bar.counts && Math.abs(at.x - bar.pressedAt.x) + Math.abs(at.y - bar.pressedAt.y)
-                           > Theme.paddingMedium) {
+        var way = Math.abs(at.x - bar.pressedAt.x) + Math.abs(at.y - bar.pressedAt.y)
+        // Half of "+": a thumb rolls that far in a tap, and icons' edges lie over it.
+        if (!bar.counts && way > Theme.itemSizeSmall / 2) {
             bar.counts = true
             bar.open = true
             bar.grown = true
         }
         if (bar.lit !== "") {
             off.stop()
-            bar.grown = true
+            // Taps on icons don't grow it.
+            bar.grown = bar.grown || way > Theme.paddingMedium
         } else if (bar.grown) {
             off.start()
         }
@@ -152,17 +156,15 @@ Item {
             return
         }
         var name = bar.lit
-        // Shaky: quick, and still over what it pressed.
         var tapped = !bar.counts
-                     || !bar.onIcons && hold.running && name === bar.cellAt(bar.pressedAt)
         bar.lift()
-        if (tapped && bar.wasOpen || !tapped && name !== "") {
+        if (tapped && bar.wasOpen || name !== "") {
             bar.close()
         } else {
             bar.open = true
             bar.grown = false
         }
-        if (!tapped && name !== "") {
+        if (name !== "") {
             bar.picked(name)
         }
     }
@@ -178,11 +180,6 @@ Item {
                 bar.grown = true
             }
         }
-    }
-    Timer {
-        id: hold
-        objectName: "holdTimer"
-        interval: 300
     }
     // Finger off block: back to one row, not at once, as edge moves with it.
     Timer {
@@ -202,7 +199,7 @@ Item {
 
     Rectangle {
         objectName: "attachGround"
-        y: bar.base - bar.size
+        y: bar.rowTop - bar.size
         width: bar.width
         height: bar.height - y
         visible: bar.shown > 0
@@ -220,7 +217,7 @@ Item {
 
     Item {
         objectName: "attachRows"
-        y: bar.base - bar.size
+        y: bar.rowTop - bar.size
         width: bar.width
         height: bar.size
         visible: bar.shown > 0

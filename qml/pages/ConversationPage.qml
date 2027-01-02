@@ -1239,6 +1239,7 @@ Page {
         objectName: "attachBar"
         anchors.fill: parent
         base: requestBar.y - inputRow.anchors.bottomMargin - inputRow.foldedHeight
+        rowTop: inputRow.y
         space: base - topRow.y - topRow.height
                - banner.height - replyBar.height - attachmentBar.height
         voiceAvailable: voiceBar.available
@@ -1314,9 +1315,12 @@ Page {
         Item {
             id: fieldWindow
             objectName: "fieldWindow"
-            /// Silica field's bottom line, and its room below.
-            readonly property real lastLine: Math.min(textField.height, oneLine.implicitHeight
-                                                      + Theme.paddingMedium + Theme.paddingSmall)
+            readonly property bool scrolls: textField.implicitHeight > textField.height
+            /// Room under text in Silica's field, less once it scrolls.
+            readonly property real underText:
+                Theme.paddingSmall + (scrolls ? Theme.paddingSmall : Theme.paddingMedium)
+            readonly property real lastLine:
+                Math.min(textField.height, oneLine.implicitHeight + underText)
             visible: !voiceBar.recording
             // Visible buttons only; "+" hides on edit.
             width: parent.width - (attachButton.visible ? attachButton.width : 0)
@@ -1333,12 +1337,30 @@ Page {
                 text: " "
             }
 
+            // Scrolled field may show other lines at its foot: draft's end, laid out as in it.
+            Label {
+                objectName: "draftEnd"
+                visible: fieldWindow.scrolls && attachBar.shown > 0
+                opacity: Theme.opacityHigh * attachBar.shown
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x - Theme.paddingSmall
+                anchors { bottom: parent.bottom; bottomMargin: fieldWindow.underText }
+                font: textField.font
+                color: textField.activeFocus ? Theme.highlightColor : Theme.primaryColor
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: visible ? textField.text : ""
+            }
+
             TextArea {
                 id: textField
                 objectName: "messageField"
                 width: parent.width
                 anchors.bottom: parent.bottom
                 opacity: 1 - (1 - Theme.opacityHigh) * attachBar.shown
+                // `draftEnd` stands for its text; underline stays.
+                color: Theme.rgba(activeFocus ? Theme.highlightColor : Theme.primaryColor,
+                                  fieldWindow.scrolls ? 1 - attachBar.shown : 1)
                 //: Message field placeholder. Also the prompt for the caption
                 //: on a message that is carrying a file.
                 placeholderText: page.attachmentPath.length > 0
