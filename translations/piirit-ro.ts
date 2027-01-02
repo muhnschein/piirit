@@ -2270,6 +2270,11 @@ Mesajele directe și grupurile create de contacte blocate nu vor fi afișate.
         <source>Do you want to open this link?</source>
         <translation>Vrei să deschizi acest link?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Acest link duce la un site web din afara aplicației. Site-ul web poate vedea adresa ta IP și tot ce conține linkul.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

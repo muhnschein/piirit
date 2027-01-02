@@ -2270,6 +2270,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Do you want to open this link?</source>
         <translation>Chcete otvoriť tento odkaz?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Tento odkaz vedie na webovú stránku mimo aplikácie. Webová stránka môže vidieť vašu IP adresu a všetko, čo odkaz obsahuje.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>

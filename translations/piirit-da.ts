@@ -2255,6 +2255,11 @@ I andre grupper med blokerede kontakter vises deres beskeder stadig.</translatio
         <source>Do you want to open this link?</source>
         <translation>Vil du åbne dette link?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Dette link fører til et websted uden for appen. Webstedet kan se din IP-adresse og alt, hvad linket indeholder.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
