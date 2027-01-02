@@ -35,6 +35,7 @@ const PROBE_QML: &str = r"
         QtObject {
             id: fakeCall
             property string state: ''
+            property bool sent: false
             property string peer_name: ''
             property string peer_avatar: ''
             property string peer_color: '#3080c0'
@@ -93,7 +94,7 @@ const PROBE_QML: &str = r"
         }
         // Every name the stand-in has that the real call lacks.
         function missingNames() {
-            var names = ['state', 'peer_name', 'peer_avatar', 'peer_color',
+            var names = ['state', 'sent', 'peer_name', 'peer_avatar', 'peer_color',
                          'connected_at', 'muted', 'camera', 'has_video']
             var missing = []
             for (var i = 0; i < names.length; i++) {
@@ -123,6 +124,7 @@ const PROBE_QML: &str = r"
             fakeCall.state = state
             return 'ok'
         }
+        function leaves() { fakeCall.sent = true; return 'ok' }
         function setMuted(on) { fakeCall.muted = on === 'true'; return 'ok' }
         function setCamera(on) { fakeCall.camera = on === 'true'; return 'ok' }
         function shown(name) {
@@ -470,6 +472,8 @@ fn the_cover_shows_the_call_while_one_is_up() {
             "calling",
             state!("calling", "Bob", "", -1, "false", "false")
         );
+        record!("unsent-time", text!("callTime"));
+        call!("leaves");
         record!("calling-time", text!("callTime"));
         record!("calling-lists", call!("lists"));
         record!("calling-drawn", call!("drawn"));
@@ -796,6 +800,7 @@ fn the_cover_shows_the_call_while_one_is_up() {
     );
 
     // Unconnected: call page's words.
+    assert_eq!(value("unsent-time"), "Connecting…", "{context}");
     assert_eq!(value("calling-time"), "Ringing…", "{context}");
     assert_eq!(value("connecting-time"), "Connecting…", "{context}");
     assert_eq!(

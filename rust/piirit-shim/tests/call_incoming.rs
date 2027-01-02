@@ -45,9 +45,9 @@ const PROBE_QML: &str = r"
         function hangUp() { call.hang_up(); return call.state }
         function reset() { call.reset(); return call.state }
         // The core's own shapes, snake_case and all.
-        function ring(messageId) {
+        function ring(messageId, chat) {
             call.handle_event(1, 'IncomingCall', JSON.stringify({
-                kind: 'IncomingCall', msg_id: messageId, chat_id: 1,
+                kind: 'IncomingCall', msg_id: messageId, chat_id: chat,
                 place_call_info: 'v=0 other-offer', has_video: false
             }))
             return call.state + '|' + call.message_id
@@ -132,8 +132,8 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
             return false;
         }
         record!("ringing", call!("state"));
-        // Second call while one rings: rings nowhere.
-        record!("second", call!("ring", 9000));
+        // Second call, other person, while one rings: rings nowhere.
+        record!("second", call!("ring", 9000, 2));
         // Taken up by object that heard nothing: core still rings it.
         let first: u32 = call!("state")
             .split('|')
@@ -178,17 +178,17 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         record!("reset-first", call!("reset"));
 
         // Another device answers.
-        record!("ring-2", call!("ring", 9002));
+        record!("ring-2", call!("ring", 9002, 1));
         record!("elsewhere", call!("takenElsewhere", 9002));
         call!("reset");
 
         // Declined here.
-        record!("ring-3", call!("ring", 9003));
+        record!("ring-3", call!("ring", 9003, 1));
         record!("decline", call!("hangUp"));
         call!("reset");
 
         // Caller gives up, or nobody answers in time.
-        record!("ring-4", call!("ring", 9004));
+        record!("ring-4", call!("ring", 9004, 1));
         record!("gone", call!("endedThere", 9004));
     });
 
@@ -199,7 +199,7 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         call!("reset");
 
         // Taken elsewhere while page comes up: core drops this accept.
-        record!("ring-5", call!("ring", 9005));
+        record!("ring-5", call!("ring", 9005, 1));
         record!("answer-5", call!("answer"));
     });
 
@@ -208,7 +208,7 @@ fn a_call_rings_is_answered_and_ends_every_way_a_ringing_call_can() {
         call!("reset");
 
         // Same before page up.
-        call!("ring", 9006);
+        call!("ring", 9006, 1);
         call!("answer");
         record!("elsewhere-6", call!("takenElsewhere", 9006));
     });
