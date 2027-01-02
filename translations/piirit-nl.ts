@@ -1011,6 +1011,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Delen</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Bericht sturen</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1089,6 +1094,16 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>Delete</source>
         <translation>Verwijderen</translation>
     </message>
+    <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>Berichtinfo</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Toevoegen aan stickerverzameling</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1154,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanaal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Opgeslagen</translation>
     </message>
 </context>
 <context>
@@ -1937,6 +1957,32 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     </message>
 </context>
 <context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>Berichtinfo</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>Verstuurd</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>Ontvangen</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>Gelezen door %n</numerusform>
+            <numerusform>Gelezen door %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessagePage</name>
     <message>
         <source>Copy</source>
@@ -2225,6 +2271,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     <message>
         <source>Save to device</source>
         <translation>Opslaan op apparaat</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Toevoegen aan stickerverzameling</translation>
     </message>
 </context>
 <context>
@@ -3223,6 +3274,18 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Locatie wordt gedeeld</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Stickers</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Verwijderen</translation>
     </message>
 </context>
 <context>

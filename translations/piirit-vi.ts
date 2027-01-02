@@ -1007,6 +1007,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Chia sẻ</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Gửi tin nhắn</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1085,6 +1090,16 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Delete</source>
         <translation>Xóa</translation>
     </message>
+    <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>Thông tin tin nhắn</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Thêm vào bộ sưu tập hình dán</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1134,6 +1149,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kênh</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Đã lưu</translation>
     </message>
 </context>
 <context>
@@ -1927,6 +1947,31 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     </message>
 </context>
 <context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>Thông tin tin nhắn</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>Đã gửi</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>Đã nhận</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>%n người đã đọc</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessagePage</name>
     <message>
         <source>Copy</source>
@@ -2211,6 +2256,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
     <message>
         <source>Save to device</source>
         <translation>Lưu vào thiết bị</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Thêm vào bộ sưu tập hình dán</translation>
     </message>
 </context>
 <context>
@@ -3207,6 +3257,18 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Đang chia sẻ vị trí</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Hình dán</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Xóa</translation>
     </message>
 </context>
 <context>

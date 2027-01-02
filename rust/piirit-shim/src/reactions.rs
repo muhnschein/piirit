@@ -3,12 +3,11 @@
 //! Chat rows carry counts only (`MessageListItem::reactions`); names are asked for here.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 use qmetaobject::*;
 
 use crate::chat::reactions_json;
-use crate::contacts::contact_row;
+use crate::contacts::{concerns_one_of, contact_row, contacts_by_id, ContactsById};
 use crate::core::{connection, reconcile_rows};
 use crate::json;
 use crate::models::{ReactorItem, ReactorListModel};
@@ -84,19 +83,16 @@ impl MessageReactions {
             && json::u32_opt(&payload, "msgId") == Some(self.message_id)
         {
             self.generation = self.generation.wrapping_add(1);
-            self.take(&serde_json::Value::Null, &Contacts::new());
+            self.take(&serde_json::Value::Null, &ContactsById::new());
             self.loaded_changed();
             return;
         }
         let concerns = match kind.to_string().as_str() {
             "ReactionsChanged" => json::u32_opt(&payload, "msgId") == Some(self.message_id),
-            // Also each time a contact writes (last seen): only those listed.
-            "ContactsChanged" => json::u32_opt(&payload, "contactId").map_or(true, |contact_id| {
-                self.people
-                    .borrow()
-                    .iter()
-                    .any(|row| row.contact_id == contact_id)
-            }),
+            "ContactsChanged" => concerns_one_of(
+                &payload,
+                self.people.borrow().iter().map(|row| row.contact_id),
+            ),
             // Dropped events: may be wrong, nothing will say.
             "EventChannelOverflow" => true,
             _ => false,
@@ -119,7 +115,7 @@ impl MessageReactions {
         let generation = self.generation;
         let ptr: QPointer<Self> = QPointer::from(&*self);
         let done = queued_callback(
-            move |result: Result<(serde_json::Value, Contacts), String>| {
+            move |result: Result<(serde_json::Value, ContactsById), String>| {
                 let Some(this) = ptr.as_pinned() else { return };
                 if this.borrow().generation != generation {
                     return;
@@ -142,11 +138,7 @@ impl MessageReactions {
                     .into_iter()
                     .map(|(contact_id, _)| contact_id)
                     .collect();
-                let contacts = if ids.is_empty() {
-                    Contacts::new()
-                } else {
-                    rpc.call("get_contacts_by_ids", (account_id, ids)).await?
-                };
+                let contacts = contacts_by_id(&rpc, account_id, ids).await?;
                 Ok((reactions, contacts))
             };
             done(
@@ -158,7 +150,7 @@ impl MessageReactions {
     }
 
     /// Answer into properties.
-    fn take(&mut self, reactions: &serde_json::Value, contacts: &Contacts) {
+    fn take(&mut self, reactions: &serde_json::Value, contacts: &ContactsById) {
         // As a message carries them.
         self.chips = reactions_json(&serde_json::json!({ "reactions": reactions })).into();
         self.count = reactions
@@ -177,9 +169,6 @@ impl MessageReactions {
     }
 }
 
-/// `get_contacts_by_ids` answer.
-type Contacts = BTreeMap<u32, serde_json::Value>;
-
 /// Contact and their emoji, as core maps them: a list each, but one reaction per person.
 fn given(reactions: &serde_json::Value) -> Vec<(u32, String)> {
     reactions
@@ -195,7 +184,7 @@ fn given(reactions: &serde_json::Value) -> Vec<(u32, String)> {
 }
 
 /// Rows: most frequent emoji first, as chips; reader first in theirs, then by name.
-fn people(reactions: &serde_json::Value, contacts: &Contacts) -> Vec<ReactorItem> {
+fn people(reactions: &serde_json::Value, contacts: &ContactsById) -> Vec<ReactorItem> {
     let order: Vec<&str> = reactions
         .get("reactions")
         .and_then(serde_json::Value::as_array)
@@ -233,17 +222,17 @@ fn people(reactions: &serde_json::Value, contacts: &Contacts) -> Vec<ReactorItem
 
 #[cfg(test)]
 mod tests {
-    use super::{people, Contacts};
+    use super::{people, ContactsById};
     use serde_json::json;
 
-    fn contacts(names: &[(u32, &str)]) -> Contacts {
+    fn contacts(names: &[(u32, &str)]) -> ContactsById {
         names
             .iter()
             .map(|(id, name)| (*id, json!({"id": id, "displayName": name})))
             .collect()
     }
 
-    fn listed(reactions: &serde_json::Value, contacts: &Contacts) -> Vec<String> {
+    fn listed(reactions: &serde_json::Value, contacts: &ContactsById) -> Vec<String> {
         people(reactions, contacts)
             .iter()
             .map(|row| format!("{} {}", row.display_name, row.emoji))
@@ -267,7 +256,7 @@ mod tests {
     fn nobody_is_made_up() {
         // None at all, core's null; emptied list; contact core no longer has.
         let nobody: [String; 0] = [];
-        assert_eq!(listed(&json!(null), &Contacts::new()), nobody);
+        assert_eq!(listed(&json!(null), &ContactsById::new()), nobody);
         let gone = json!({
             "reactions": [{"emoji": "👍", "count": 1}],
             "reactionsByContact": {"10": [], "11": ["👍"]},

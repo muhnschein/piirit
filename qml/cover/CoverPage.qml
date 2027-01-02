@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import Piirit 1.0
 import "../components"
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 import "../js/QuickActions.js" as QuickActions
 
 /*
@@ -148,10 +149,10 @@ CoverBackground {
             return cover.call.has_video ? qsTranslate("CallPage", "Incoming video call")
                                         : qsTranslate("CallPage", "Incoming call")
         }
-        if (state === "calling") {
+        if (state === "calling" && cover.call.sent) {
             return qsTranslate("CallPage", "Ringing…")
         }
-        if (state === "starting" || state === "connecting") {
+        if (state === "starting" || state === "calling" || state === "connecting") {
             return qsTranslate("CallPage", "Connecting…")
         }
         if (state === "reconnecting") {
@@ -655,7 +656,7 @@ CoverBackground {
                     ground: cover.callGround
                     maximumWidth: callBody.width
                     ratio: callBody.ratio
-                    iconName: "icon-m-video"
+                    iconName: Icons.videoCall
                     //: On the cover during a video call: the camera sends
                     //: nothing while the app is in the background, and comes
                     //: back on when the app is opened.

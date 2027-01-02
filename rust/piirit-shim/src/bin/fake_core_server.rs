@@ -133,6 +133,10 @@ struct State {
     io_stopped: bool,
     /// Realtime channels core is in, by account and message. IO stop ends all, as core's.
     realtime: std::collections::BTreeSet<(u32, u64)>,
+    /// Read receipts by message: contact, time, as they came.
+    receipts: std::collections::BTreeMap<u32, Vec<(u32, i64)>>,
+    /// Errors by message.
+    failures: std::collections::BTreeMap<u32, String>,
     /// Seconds until chat messages vanish.
     timers: std::collections::BTreeMap<u32, u32>,
     /// Config values per account.
@@ -364,6 +368,27 @@ impl State {
                     .insert(10, vec!["👍".to_owned()]);
             }
         }
+    }
+
+    /// Peer read own message: contact, time. `MsgRead` for the first alone, as core.
+    fn receipt(&mut self, msg: u32, text: &str) {
+        let mut words = text.split_whitespace();
+        let contact = words.next().and_then(|id| id.parse().ok()).unwrap_or(10);
+        let at = words.next().and_then(|at| at.parse().ok()).unwrap_or(0);
+        let receipts = self.receipts.entry(msg).or_default();
+        receipts.push((contact, at));
+        if receipts.len() == 1 {
+            self.tell_of_message("MsgRead", msg);
+        }
+        self.tell_of_message("MsgReadCountChanged", msg);
+    }
+
+    fn tell_of_message(&mut self, kind: &str, msg: u32) {
+        let chat = self.chat_of(msg);
+        self.events.push_back(json!({
+            "contextId": script_owner(chat),
+            "event": {"kind": kind, "chatId": chat, "msgId": msg},
+        }));
     }
 
     /// `contact`'s reaction set (empty: taken back), core's event out.
@@ -877,9 +902,16 @@ impl State {
         if self.scripted {
             message["state"] = json!(self.state_of(msg));
         }
-        if self.late_calls.contains(&msg) {
-            message["receivedTimestamp"] =
-                json!(message["timestamp"].as_i64().unwrap_or_default() + 300);
+        // Own messages too: core has a mini app's last update there.
+        let took = if self.late_calls.contains(&msg) {
+            300
+        } else {
+            5
+        };
+        message["receivedTimestamp"] =
+            json!(message["timestamp"].as_i64().unwrap_or_default() + took);
+        if let Some(words) = self.failures.get(&msg) {
+            message["error"] = json!(words);
         }
         message
     }
@@ -927,7 +959,8 @@ impl State {
     }
 
     /// One `PIIRIT_FAKE_SCRIPT` line, `VERB ID TEXT`, events as core's. Peer: `arrive`, `answer`
-    /// (TEXT: quoted id), `edit`, `delete`, `react` (TEXT: contact, emoji; none takes it back).
+    /// (TEXT: quoted id), `edit`, `delete`, `react` (TEXT: contact, emoji; none takes it back),
+    /// `receipt MSG` (TEXT: contact, time), `fail MSG` (TEXT: core's words).
     /// Reader elsewhere: `read`, `see MSG`, `say`, `draft`,
     /// `mute`, `unmute`, `archive`, `block`, `drop` (chat). `garble N`: next N `get_messages` broken.
     /// Calls: `call CHAT` rings if core lets it, `late CHAT` rang while phone was offline, `giveup
@@ -958,6 +991,11 @@ impl State {
                 self.content_changed("MsgsChanged", id, msg);
             }
             "garble" => self.garbled = id,
+            "receipt" => self.receipt(id, &text.unwrap_or_default()),
+            "fail" => {
+                self.failures.insert(id, text.unwrap_or_default());
+                self.tell_of_message("MsgFailed", id);
+            }
             "react" => self.script_react(id, &text.unwrap_or_default()),
             "call" | "late" | "giveup" | "refuse" => self.script_call(verb, id),
             "draft" => {
@@ -1035,10 +1073,12 @@ impl State {
     fn script_call(&mut self, verb: &str, id: u32) {
         let rings = self.config(1, "who_can_call_me").as_deref() != Some("2");
         if matches!(verb, "call" | "late") {
+            let offer = std::env::var("PIIRIT_FAKE_THEIR_OFFER")
+                .unwrap_or_else(|_| "v=0 fake-offer".to_owned());
             let call = FakeCall {
                 incoming: true,
                 has_video: false,
-                offer: "v=0 fake-offer".to_owned(),
+                offer: offer.clone(),
                 accepted: false,
                 state: "Alerting",
             };
@@ -1050,7 +1090,7 @@ impl State {
             if rings && verb == "late" {
                 self.content_changed("IncomingMsg", id, msg);
             } else if rings && !self.is_request(id) {
-                let offer = json!({"place_call_info": "v=0 fake-offer", "has_video": false});
+                let offer = json!({"place_call_info": offer, "has_video": false});
                 self.call_event(1, "IncomingCall", msg, &offer);
             }
             return;
@@ -1988,11 +2028,12 @@ async fn serve() {
             state.lock().await.drafts.insert(1, text);
         }
     }
-    // Call ringing after delay: first chat's peer, audio, offer page would answer. Core sends
-    // `IncomingCall` and `MsgsChanged`.
+    // Call ringing after delay: first chat's peer, audio (`PIIRIT_FAKE_INCOMING_CALL_VIDEO`:
+    // video), offer page would answer. Core sends `IncomingCall` and `MsgsChanged`.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_INCOMING_CALL_MS") {
         if let Ok(millis) = after.parse() {
             let state = Arc::clone(&state);
+            let has_video = std::env::var_os("PIIRIT_FAKE_INCOMING_CALL_VIDEO").is_some();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
                 let mut state = state.lock().await;
@@ -2001,7 +2042,7 @@ async fn serve() {
                     1,
                     FakeCall {
                         incoming: true,
-                        has_video: false,
+                        has_video,
                         offer: "v=0 fake-offer".to_owned(),
                         accepted: false,
                         state: "Alerting",
@@ -2011,7 +2052,7 @@ async fn serve() {
                     1,
                     "IncomingCall",
                     id,
-                    &json!({"place_call_info": "v=0 fake-offer", "has_video": false}),
+                    &json!({"place_call_info": "v=0 fake-offer", "has_video": has_video}),
                 );
                 drop(state);
             });
@@ -2627,6 +2668,17 @@ async fn serve() {
                     let contacts = if contact.is_null() { vec![] } else { vec![contact] };
                     ok(&id, &Value::Array(contacts))
                 }
+                // Made if missing, as core.
+                "misc_get_sticker_folder" => {
+                    let folder =
+                        std::path::PathBuf::from(std::env::var_os("DC_ACCOUNTS_PATH").unwrap_or_default())
+                            .join(account_id().to_string())
+                            .join("stickers");
+                    match tokio::fs::create_dir_all(&folder).await {
+                        Ok(()) => ok(&id, &json!(folder.to_string_lossy())),
+                        Err(error) => err(&id, &error.to_string()),
+                    }
+                }
                 // Contact without key skipped, as core does; same address, same contact.
                 "import_vcard" => match tokio::fs::read_to_string(
                     positional(1).as_str().unwrap_or_default(),
@@ -2815,7 +2867,30 @@ async fn serve() {
                     let msg = positional(1).as_u64().unwrap_or_default();
                     let mut state = state.lock().await;
                     state.seed_chats();
-                    ok(&id, &state.full_message(msg))
+                    let mut message = state.full_message(msg);
+                    let call = u32::try_from(msg).is_ok_and(|msg| state.calls.contains_key(&msg));
+                    drop(state);
+                    // Placed call, as core after sending: `MessageState::OutDelivered`.
+                    if call && std::env::var_os("PIIRIT_FAKE_CALL_LEFT").is_some() {
+                        message["state"] = json!(26);
+                    }
+                    ok(&id, &message)
+                }
+                "get_message_read_receipts" => {
+                    let msg = positional(1)
+                        .as_u64()
+                        .and_then(|value| u32::try_from(value).ok())
+                        .unwrap_or_default();
+                    let state = state.lock().await;
+                    let receipts: Vec<Value> = state
+                        .receipts
+                        .get(&msg)
+                        .into_iter()
+                        .flatten()
+                        .map(|(contact, at)| json!({"contactId": contact, "timestamp": at}))
+                        .collect();
+                    drop(state);
+                    ok(&id, &json!(receipts))
                 }
                 // As core: message's own words, sender in groups; deleted one is an error.
                 "get_message_notification_info" => {
@@ -3240,6 +3315,9 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     match state.contact_object(account_id(), contact) {
+                        Some(_) if env_ids("PIIRIT_FAKE_KEYLESS").contains(&u64::from(contact)) => {
+                            ok(&id, &json!("No encryption."))
+                        }
                         Some(object) => ok(
                             &id,
                             &json!(format!(
@@ -4379,7 +4457,16 @@ async fn serve() {
                         .unwrap_or_default();
                     match state.lock().await.calls.get(&msg) {
                         Some(call) => ok(&id, &call.info()),
-                        None => err(&id, "Attempting to get call state of non-call message"),
+                        // Call from before this server: state as test says.
+                        None => match std::env::var("PIIRIT_FAKE_OLD_CALL") {
+                            Ok(state) => ok(
+                                &id,
+                                &json!({"hasVideo": false, "sdpOffer": "", "state": {"kind": state}}),
+                            ),
+                            Err(_) => {
+                                err(&id, "Attempting to get call state of non-call message")
+                            }
+                        },
                     }
                 }
                 "get_next_event_batch" => {

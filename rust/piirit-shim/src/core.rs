@@ -124,6 +124,7 @@ pub const HANDLED_EVENT_KINDS: &[&str] = &[
     "MsgDelivered",
     "MsgFailed",
     "MsgRead",
+    "MsgReadCountChanged",
     "MsgsChanged",
     "MsgsNoticed",
     "OutgoingCallAccepted",

@@ -1132,6 +1132,20 @@ async fn offline_round_trip_against_real_core() {
         Some(false),
         "a three-word message was marked as one the core had to cut:          {short_message:?}"
     );
+    // Message info page: error null if none; readers as a list, filled by receipts.
+    assert!(
+        short_message.get("timestamp").is_some_and(Value::is_i64)
+            && short_message
+                .get("receivedTimestamp")
+                .is_some_and(Value::is_i64)
+            && short_message.get("error").is_some_and(Value::is_null),
+        "{short_message:?}"
+    );
+    let receipts: Value = client
+        .call("get_message_read_receipts", (sender_id, first))
+        .await
+        .expect("get_message_read_receipts");
+    assert_eq!(receipts, serde_json::json!([]));
 
     // Core types view from file; app classifies no attachment itself.
     let picture = std::env::temp_dir().join("piirit-real-server-dot.png");
@@ -2358,11 +2372,66 @@ async fn offline_round_trip_against_real_core() {
     calls_against(&client, mailbox).await;
     channels_against(&client, mailbox).await;
     locations_against(&client, sender_id, saved).await;
+    stickers_against(&client, sender_id, saved).await;
 
     std::fs::remove_file(&attachment).ok();
     handle.stop();
     client.shutdown().await.expect("shutdown");
     std::fs::remove_dir_all(&accounts_dir).ok();
+}
+
+/// Sticker collection (piirit-shim/src/stickers.rs): folder is per account and there once asked
+/// for. Picture sent as `Sticker` keeps type, name and bytes, without transparency too.
+#[allow(clippy::expect_used)]
+async fn stickers_against(client: &RpcClient, account: u32, chat: u32) {
+    let folder: String = client
+        .call("misc_get_sticker_folder", (account,))
+        .await
+        .expect("misc_get_sticker_folder");
+    assert!(
+        std::path::Path::new(&folder).is_dir(),
+        "no sticker folder at {folder}"
+    );
+    let bytes = plain_png(600);
+    let path = std::path::Path::new(&folder).join("plain.png");
+    std::fs::write(&path, &bytes).expect("write sticker");
+    let message_id: u32 = client
+        .call(
+            "send_msg",
+            (
+                account,
+                chat,
+                serde_json::json!({
+                    "file": path.to_string_lossy(),
+                    "filename": "plain.png",
+                    "viewtype": "Sticker",
+                }),
+            ),
+        )
+        .await
+        .expect("send_msg with a Sticker view type");
+    let messages: std::collections::HashMap<u32, Value> = client
+        .call("get_messages", (account, vec![message_id]))
+        .await
+        .expect("get_messages for the sticker");
+    let sent = &messages[&message_id];
+    assert_eq!(
+        (
+            sent.get("viewType").and_then(Value::as_str),
+            sent.get("fileName").and_then(Value::as_str),
+        ),
+        (Some("Sticker"), Some("plain.png")),
+        "the core turned a sticker into something else: {sent:?}"
+    );
+    let file = sent
+        .get("file")
+        .and_then(Value::as_str)
+        .expect("sticker has a file");
+    assert_eq!(
+        std::fs::read(file).expect("read sent sticker"),
+        bytes,
+        "the core recoded a sticker"
+    );
 }
 
 /// Location as shim reads it (`location.rs`, `chat.rs`): one-off point carried and found by

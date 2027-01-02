@@ -1015,6 +1015,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Kopīgot</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Sūtīt ziņu</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>
@@ -1093,6 +1098,16 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Delete</source>
         <translation>Dzēst</translation>
     </message>
+    <message>
+        <source>Message info</source>
+        <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
+        <translation>Informācija par ziņu</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Pievienot uzlīmju kolekcijai</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1144,6 +1159,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanāls</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Saglabāts</translation>
     </message>
 </context>
 <context>
@@ -1947,6 +1967,33 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     </message>
 </context>
 <context>
+    <name>MessageInfoPage</name>
+    <message>
+        <source>Message info</source>
+        <extracomment>Heading of the page with a message&apos;s times and who read it.</extracomment>
+        <translation>Informācija par ziņu</translation>
+    </message>
+    <message>
+        <source>Sent</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_sent_desktop&quot;.</extracomment>
+        <translation>Nosūtīta</translation>
+    </message>
+    <message>
+        <source>Received</source>
+        <extracomment>On the page about a message, beside date and time. Delta Chat&apos;s &quot;message_detail_received_desktop&quot;.</extracomment>
+        <translation>Saņemta</translation>
+    </message>
+    <message numerus="yes">
+        <source>Read by %n</source>
+        <extracomment>Over the people who read a message. %n is how many they are. Delta Chat&apos;s &quot;read_by&quot;.</extracomment>
+        <translation>
+            <numerusform>Izlasīja %n</numerusform>
+            <numerusform>Izlasīja %n</numerusform>
+            <numerusform>Izlasīja %n</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MessagePage</name>
     <message>
         <source>Copy</source>
@@ -2239,6 +2286,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
     <message>
         <source>Save to device</source>
         <translation>Saglabāt ierīcē</translation>
+    </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Pievienot uzlīmju kolekcijai</translation>
     </message>
 </context>
 <context>
@@ -3239,6 +3291,18 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Kopīgo atrašanās vietu</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Uzlīmes</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Dzēst</translation>
     </message>
 </context>
 <context>

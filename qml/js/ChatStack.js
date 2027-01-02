@@ -3,17 +3,19 @@
 
 /// Pop `infoPage` (contact, group) and the pages of its chat under it. Swipe back cuts Silica's
 /// countdown short: `infoPage` is off the stack by then (`previousPage` throws), chat's page is not.
+/// Contact's page without a chat (`chatId` 0) goes alone.
 function leave(stack, infoPage) {
-    var top = stack.find(function (page) {
-        return page === infoPage || page.chatId === infoPage.chatId
-    })
+    function goes(page) {
+        return page === infoPage || (infoPage.chatId > 0 && page.chatId === infoPage.chatId)
+    }
+    var top = stack.find(goes)
     if (!top) {
         return
     }
-    // To the lowest: pages of no chat may lie between (who reacted).
+    // To the lowest: pages of no chat may lie between (who reacted, message info).
     var below = null
     for (var page = top; page; page = stack.previousPage(page)) {
-        if (page === infoPage || page.chatId === infoPage.chatId) {
+        if (goes(page)) {
             below = stack.previousPage(page)
         }
     }
