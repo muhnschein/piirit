@@ -1338,11 +1338,12 @@ Page {
                 text: " "
             }
 
-            // Scrolled field may show other lines at its foot: draft's end, laid out as in it.
+            // Scrolled field may show other lines at its foot: draft's end instead, laid out as in
+            // it. Swapped at once: faded, both would show.
             Label {
                 objectName: "draftEnd"
                 visible: fieldWindow.scrolls && attachBar.shown > 0
-                opacity: Theme.opacityHigh * attachBar.shown
+                opacity: textField.opacity
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x - Theme.paddingSmall
                 anchors { bottom: parent.bottom; bottomMargin: fieldWindow.underText }
@@ -1361,7 +1362,9 @@ Page {
                 opacity: 1 - (1 - Theme.opacityHigh) * attachBar.shown
                 // `draftEnd` stands for its text; underline stays.
                 color: Theme.rgba(activeFocus ? Theme.highlightColor : Theme.primaryColor,
-                                  fieldWindow.scrolls ? 1 - attachBar.shown : 1)
+                                  fieldWindow.scrolls && attachBar.shown > 0 ? 0 : 1)
+                // Its place is not in the folded line.
+                cursorColor: attachBar.shown > 0 ? "transparent" : Theme.primaryColor
                 //: Message field placeholder. Also the prompt for the caption
                 //: on a message that is carrying a file.
                 placeholderText: page.attachmentPath.length > 0

@@ -482,6 +482,22 @@ const PROBE_QML: &str = r"
                     end.visible, end.opacity, footOf(end) === part.height - part.underText,
                     end.text === find('messageField').text].join(' ')
         }
+        // Field scrolled, seen on each frame while it folds: one text, as strong as field; no cursor.
+        property var halfway: []
+        function openWatched() {
+            var menu = find('attachBar')
+            var field = find('messageField')
+            var end = find('draftEnd')
+            halfway = ['before ' + field.cursorColor.a]
+            menu.shownChanged.connect(function() {
+                if (menu.shown === 0 || menu.shown === 1) { return }
+                var seen = [field.color.a, end.visible, field.opacity < 1 && field.opacity > 0.6,
+                            end.opacity === field.opacity, field.cursorColor.a].join(' ')
+                if (halfway.indexOf(seen) < 0) { halfway.push(seen) }
+            })
+            menu.open = true
+        }
+        function watched() { return halfway.join(', ') }
         // Ground under message row, finger over it.
         function order() {
             var names = []
@@ -897,6 +913,14 @@ fn a_long_draft_folds_to_its_last_line_while_the_bar_is_open() {
             "true 8 0 true 0.6 true true",
             shut
         ]
+    );
+}
+
+#[test]
+fn a_folding_draft_is_drawn_once_without_its_cursor() {
+    assert_eq!(
+        page_says(10, &["openWatched", "watched"]),
+        ["before 1, 0 true true true 0"]
     );
 }
 
