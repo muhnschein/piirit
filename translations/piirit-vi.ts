@@ -713,6 +713,11 @@ Các nhóm khác có liên hệ bị chặn vẫn sẽ hiển thị tin nhắn c
         <source>The video could not be saved</source>
         <translation>Không thể lưu video</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Không thể quay video trong khi gọi.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4214,6 +4219,11 @@ Nếu trước đây bạn dùng các cuộc trò chuyện không mã hóa, chú
     <message>
         <source>Restart Piirit.</source>
         <translation>Hãy khởi động lại Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Không thể phát hoặc ghi âm thanh trong khi gọi.</translation>
     </message>
 </context>
 </TS>

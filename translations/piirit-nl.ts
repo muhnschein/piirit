@@ -715,6 +715,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>The video could not be saved</source>
         <translation>De video kon niet worden opgeslagen</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Tijdens een oproep kunnen geen video&apos;s worden opgenomen.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4231,6 +4236,11 @@ Als je vroeger onversleutelde gesprekken gebruikte, zijn ze niet verloren en bli
     <message>
         <source>Restart Piirit.</source>
         <translation>Start Piirit opnieuw.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Tijdens een oproep kan geen geluid worden afgespeeld of opgenomen.</translation>
     </message>
 </context>
 </TS>

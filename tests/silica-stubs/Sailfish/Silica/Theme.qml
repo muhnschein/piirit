@@ -37,7 +37,7 @@ QtObject {
     property color secondaryHighlightColor: "#6090c0"
     property color highlightBackgroundColor: "#2060a0"
     property color highlightDimmerColor: "#404040"
-    property color overlayBackgroundColor: "#ffffff"
+    property color overlayBackgroundColor: "#000000"
     property color errorColor: "#ff4040"
     property real opacityLow: 0.4
     property real opacityHigh: 0.6

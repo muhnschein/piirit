@@ -39,12 +39,18 @@ Item {
     property bool appActive: Qt.application.state === Qt.ApplicationActive
     /// Done; `path` to send.
     signal recorded(string path)
+    /// Asked to record during a call.
+    signal refused()
     /// Failed; platform's message.
     signal failed(string message)
 
     /// Start into fresh capture.
     function start() {
-        if (root.recording || root.callBusy || !recorder.available) {
+        if (root.callBusy) {
+            root.refused()
+            return
+        }
+        if (root.recording || !recorder.available) {
             return
         }
         root.holding = false

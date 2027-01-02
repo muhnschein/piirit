@@ -258,6 +258,8 @@ pub struct Call {
     pub set_microphone: qt_method!(fn(&mut self, on: bool)),
     /// Away: camera let go (peer told off), pictures not drawn. Back: camera reopens if on.
     pub set_background: qt_method!(fn(&mut self, away: bool)),
+    /// Call drawn small over other pages: own picture left out of it.
+    pub set_small: qt_method!(fn(&mut self, small: bool)),
     /// Audio policy id; call's resource set names streams by it (`CallAudio.qml`). Empty if
     /// `/proc` lacks it.
     pub audio_id: qt_method!(fn(&self) -> QString),
@@ -308,6 +310,8 @@ pub struct Call {
     line: Option<(Arc<RpcClient>, CoreRuntime)>,
     /// App in background.
     away: bool,
+    /// Drawn small (`set_small`).
+    small: bool,
     /// Page keeps mic shut.
     mic_shut: bool,
 }
@@ -814,6 +818,14 @@ impl Call {
         }
     }
 
+    /// Call drawn small, or whole again.
+    pub fn set_small(&mut self, small: bool) {
+        if self.small != small {
+            self.small = small;
+            self.tell(call_host::small_command(small));
+        }
+    }
+
     fn set_weak(&mut self, weak: bool) {
         if self.weak != weak {
             self.weak = weak;
@@ -1100,6 +1112,9 @@ impl Call {
                         }
                         if this_mut.away {
                             host.command(call_host::shown_command(false));
+                        }
+                        if this_mut.small {
+                            host.command(call_host::small_command(true));
                         }
                         if this_mut.second.is_some() {
                             host.command(call_host::second_command(true));

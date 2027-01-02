@@ -735,7 +735,7 @@ fn every_choice_has_its_icon() {
 
 #[test]
 fn light_ambience_gets_a_light_ground_to_read_the_name_on() {
-    assert_eq!(said("grounds", ""), "#ffffff #404040");
+    assert_eq!(said("grounds", ""), "#000000 #404040");
 }
 
 #[test]

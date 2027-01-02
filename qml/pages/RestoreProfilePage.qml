@@ -31,6 +31,9 @@ Page {
     property string from: "device"
     readonly property bool fromDevice: page.from !== "file"
 
+    /// Call lets phone's camera go for it (piirit.qml).
+    readonly property bool takesCamera: page.fromDevice
+
     /// True while core transfers.
     property bool busy: false
     /// Progress, permille.

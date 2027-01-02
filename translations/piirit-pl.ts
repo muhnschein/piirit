@@ -717,6 +717,11 @@ Wiadomości innych grup z zablokowanymi kontaktami nadal będą wyświetlane.</t
         <source>The video could not be saved</source>
         <translation>Nie udało się zapisać filmu</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Podczas połączenia nie można nagrywać filmów.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4248,6 +4253,11 @@ Niezaszyfrowane czaty, z których korzystano wcześniej, nie zostały utracone i
     <message>
         <source>Restart Piirit.</source>
         <translation>Uruchom Piirit ponownie.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Podczas połączenia nie można odtwarzać ani nagrywać dźwięku.</translation>
     </message>
 </context>
 </TS>

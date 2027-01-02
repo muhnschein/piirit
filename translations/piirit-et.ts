@@ -715,6 +715,11 @@ Muude gruppide, kus blokeeritud kontakt on liikmeks, sõnumid saavad jätkuvalt 
         <source>The video could not be saved</source>
         <translation>Videot ei õnnestunud salvestada</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Kõne ajal ei saa videoid salvestada.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4231,6 +4236,11 @@ Kui kasutasid varem krüpteerimata vestlusi, pole need kadunud ja jäävad loeta
     <message>
         <source>Restart Piirit.</source>
         <translation>Taaskäivita Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Kõne ajal ei saa heli esitada ega salvestada.</translation>
     </message>
 </context>
 </TS>

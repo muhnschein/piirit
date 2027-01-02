@@ -241,6 +241,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
         );
         common::record(&s, "file-scanner", call!("get", "scanArea", "visible"));
         common::record(&s, "file-choose", call!("click", "chooseFileButton"));
+        common::record(&s, "file-camera", call!("pageProperty", "takesCamera"));
         // Browser reports back: import starts.
         common::record(&s, "file-begin", call!("begin", "/tmp/holiday-backup.tar"));
         common::record(&s, "file-busy", call!("pageProperty", "busy"));
@@ -264,6 +265,7 @@ fn a_profile_that_exists_already_is_asked_after_and_brought_over() {
                 r#"{"from":"device","status":2,"appActive":true}"#
             ),
         );
+        common::record(&s, "device-camera", call!("pageProperty", "takesCamera"));
         common::record(
             &s,
             "device-button",
@@ -364,6 +366,11 @@ fn assert_pages(steps: &[(String, String)], navigation: &str) {
         common::value_of(steps, "file-scanner"),
         "false",
         "the file half put the camera up anyway. {context}"
+    );
+    assert_eq!(
+        ["file-camera", "device-camera"].map(|label| common::value_of(steps, label)),
+        ["false", "true"],
+        "a call keeps the camera from the scanner, or lets it go for nothing. {context}"
     );
     assert!(
         navigation.contains("push:BackupFilePage.qml"),

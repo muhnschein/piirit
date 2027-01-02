@@ -717,6 +717,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>The video could not be saved</source>
         <translation>Video se nepodařilo uložit</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Během hovoru nelze nahrávat videa.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4248,6 +4253,11 @@ Pokud jste dříve používali nešifrované chaty, nejsou ztraceny a zůstávaj
     <message>
         <source>Restart Piirit.</source>
         <translation>Restartujte Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Během hovoru nelze přehrávat ani nahrávat zvuk.</translation>
     </message>
 </context>
 </TS>

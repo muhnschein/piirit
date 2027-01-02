@@ -43,6 +43,9 @@ const PROBE_QML: &str = r"
         property QtObject appWindow: QtObject {
             property int accountId: 1
             property Item chatList: null
+            property bool callBusy: false
+            property bool callRinging: false
+            function showCall() { pageStack.log += 'show call|' }
             // As piirit.qml: any page up that says so.
             readonly property bool quickActionsPaused:
                 pageStack.find(function (page) { return page.pausesQuickActions === true }) !== null
@@ -81,6 +84,11 @@ const PROBE_QML: &str = r"
         function up() {
             var messages = listOf(middle.item)
             return messages && !messages.stickToBottom ? 'scrolled up' : ''
+        }
+        function inCall(ringing) {
+            appWindow.callBusy = true
+            appWindow.callRinging = ringing
+            return 'ok'
         }
         function join() { middle.item.joining = true; return 'ok' }
         // As piirit.qml hands a notification's tap on, and a cover action.
@@ -219,6 +227,29 @@ fn a_tap_for_another_chat_opens_that_one() {
         vec![step("tap", &[1])],
     );
     assert_eq!(moves, ["pop to list|push:ConversationPage.qml 1|"]);
+}
+
+#[test]
+fn a_tap_during_a_call_opens_its_chat_unless_the_call_still_rings() {
+    let moves = play(
+        "tap-in-call",
+        "ConversationPage.qml",
+        None,
+        vec![
+            Box::new(|call| {
+                call("inCall", &[true.into()]);
+                call("tap", &[1.into()]);
+            }),
+            Box::new(|call| {
+                call("inCall", &[false.into()]);
+                call("tap", &[1.into()]);
+            }),
+        ],
+    );
+    assert_eq!(
+        moves,
+        ["show call|", "pop to list|push:ConversationPage.qml 1|"]
+    );
 }
 
 #[test]

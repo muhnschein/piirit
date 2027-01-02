@@ -1380,7 +1380,7 @@ fn every_web_view_is_loaded_after_the_engine_is_given_its_profile() {
             loads += 1;
             let before = &lines[at.saturating_sub(3)..at];
             let prepared = before.iter().any(|line| {
-                line.contains("core.prepare_web_engine()") || line.contains("page.engineReady")
+                line.contains("core.prepare_web_engine()") || line.contains("stage.engineReady")
             });
             if !prepared {
                 offenders.push(format!("{}:{}", file.display(), at + 1));
