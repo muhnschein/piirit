@@ -1027,6 +1027,11 @@ Engellenen kişilerle olan diğer gruplar, onların iletilerini gösterecek.</tr
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Paylaş</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>İleti gönder</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>

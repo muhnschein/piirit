@@ -88,6 +88,12 @@ pub(crate) fn parse_contact(text: &str) -> Option<Parsed> {
     (parsed.keys.len() == 2).then_some(parsed)
 }
 
+/// Contact text says there is no key to write with. Stock string 28, which `StockStrings.js`
+/// leaves out: English in every language.
+pub(crate) fn is_keyless(text: &str) -> bool {
+    text.trim_start().starts_with("No encryption.")
+}
+
 /// Group text: status, then per member `name(relay,relay)` or `name`, optional `(key missing)`,
 /// fingerprint.
 pub(crate) fn parse_chat(text: &str) -> Option<Parsed> {
@@ -288,7 +294,7 @@ impl EncryptionInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_text, parse_chat, parse_contact, KeyEntry};
+    use super::{copy_text, is_keyless, parse_chat, parse_contact, KeyEntry};
 
     const FP_ME: &str = "2F91 C04E 6B7D A315 8C2E\n90F4 D16B 3A7E 05C9 B842";
     const FP_THEM: &str = "7C3A 9E15 D0B4 462F 8E1A\nC93B 0F5D 27E6 A41C 88D2";
@@ -334,6 +340,21 @@ mod tests {
         let parsed = parse_contact(&contact_text("")).expect("parsed");
         assert_eq!(parsed.keys.len(), 2);
         assert_eq!(parsed.relays, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_contact_without_a_key_is_told_by_cores_untranslated_words() {
+        assert!(is_keyless("No encryption."));
+        // Fingerprint known, key not here yet.
+        assert!(is_keyless(&format!(
+            "No encryption.\nFingerprints:\n\nMe:\n{FP_ME}\n\nRandy:\n{FP_THEM}"
+        )));
+        assert!(!is_keyless("Messages are end-to-end encrypted."));
+        let translated = include_str!("../../../qml/js/StockStrings.js");
+        assert!(
+            translated.contains(" 242: ") && !translated.contains(" 28: "),
+            "stock string 28 is translated now: is_keyless must know its words"
+        );
     }
 
     #[test]

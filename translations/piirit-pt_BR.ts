@@ -1031,6 +1031,11 @@ Em outros grupos com contatos bloqueados, as mensagens deles continuarão aparec
         <extracomment>Pulley on a contact&apos;s page: sends this contact to another chat.</extracomment>
         <translation>Compartilhar</translation>
     </message>
+    <message>
+        <source>Send message</source>
+        <extracomment>Button on the page of a contact there is no chat with yet: makes the chat and opens it. Delta Chat&apos;s &quot;Send Message&quot;.</extracomment>
+        <translation>Enviar mensagem</translation>
+    </message>
 </context>
 <context>
     <name>ConversationList</name>

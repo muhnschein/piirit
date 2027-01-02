@@ -224,6 +224,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
             record!(entry, get!(entry, "visible"));
         }
         record!("calls-shown", get!("callButtons", "visible"));
+        record!("message-button", get!("messageButton", "visible"));
         record!("calls-row", get!("callsRow", "visible"));
         record!("call", call!("tap", QString::from("callButton")));
         record!("video-call", call!("tap", QString::from("videoCallButton")));
@@ -363,6 +364,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
     let calls = common::calls(&journal);
     assert_page(&steps);
     assert_actions(&steps, &calls);
+    assert_eq!(value(&steps, "message-button"), "false", "chat is there");
     assert_rename(&steps, &calls);
 }
 

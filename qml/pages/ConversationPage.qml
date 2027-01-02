@@ -996,7 +996,7 @@ Page {
         onReactionsRequested: pageStack.push(Qt.resolvedUrl("ReactionsPage.qml"), {
             accountId: page.accountId,
             messageId: messageId,
-            messages: messages
+            channel: messages.is_channel
         })
         // Other emoji: page; id captured now (row may go).
         onReactionPickerRequested: {

@@ -3232,6 +3232,9 @@ async fn serve() {
                     let mut state = state.lock().await;
                     state.seed_chats();
                     match state.contact_object(account_id(), contact) {
+                        Some(_) if env_ids("PIIRIT_FAKE_KEYLESS").contains(&u64::from(contact)) => {
+                            ok(&id, &json!("No encryption."))
+                        }
                         Some(object) => ok(
                             &id,
                             &json!(format!(

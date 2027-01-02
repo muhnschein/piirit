@@ -34,7 +34,7 @@ ListItem {
 
     onClicked: {
         if (!row.isSelf) {
-            row.opener.open(row, row.contactId, row.displayName)
+            row.opener.open(row.contactId, row.displayName)
         }
     }
 
