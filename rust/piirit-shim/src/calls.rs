@@ -108,7 +108,7 @@ struct Prepared {
 ///
 /// ```qml
 /// Call { id: call }
-/// // call.place(accountId, chatId, false)   -> state "starting", "calling", ...
+/// // call.place(accountId, chatId, false, false) -> state "starting", "calling", ...
 /// // onRinging: ...call.answer() or call.hang_up()
 /// WebView { url: call.url }
 /// ```
@@ -229,8 +229,9 @@ pub struct Call {
     /// Failed, with core's message.
     pub error: qt_signal!(message: QString),
 
-    /// Place call. False if already in one.
-    pub place: qt_method!(fn(&mut self, account_id: u32, chat_id: u32, video: bool) -> bool),
+    /// Place call; `camera`: on from the start, in a video call. False if already in one.
+    pub place:
+        qt_method!(fn(&mut self, account_id: u32, chat_id: u32, video: bool, camera: bool) -> bool),
     /// Take up call core still rings, from chat row (rang unheard: app starting, event
     /// missed). Sets `state` `ringing`, no `ringing` signal: reader already sees it.
     pub pick_up: qt_method!(fn(&mut self, account_id: u32, chat_id: u32, message_id: u32)),
@@ -530,7 +531,7 @@ impl Call {
     }
 
     /// Place a call.
-    pub fn place(&mut self, account_id: u32, chat_id: u32, video: bool) -> bool {
+    pub fn place(&mut self, account_id: u32, chat_id: u32, video: bool, camera: bool) -> bool {
         if self.busy() || account_id == 0 || chat_id == 0 {
             return false;
         }
@@ -538,7 +539,7 @@ impl Call {
         self.has_video = video;
         self.offer.clear();
         self.call_changed();
-        self.camera = video;
+        self.camera = video && camera;
         self.video_changed();
         self.set_state("starting");
         self.serve("startCall".to_owned());

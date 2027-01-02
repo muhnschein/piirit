@@ -26,7 +26,7 @@ const PROBE_QML: &str = r"
             onCore_event: call.handle_event(context_id, kind, payload_json)
         }
         function limit(ms) { call.limit_ms = ms; return '' }
-        function place() { return '' + call.place(1, 1, false) }
+        function place() { return '' + call.place(1, 1, false, false) }
         function state() { return call.state + '|' + call.end_reason + '|' + (call.sent ? 'sent' : 'unsent') }
         function message() { return '' + call.message_id }
         function url() { return call.url }

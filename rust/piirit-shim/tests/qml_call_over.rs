@@ -45,13 +45,12 @@ const PAGE_QML: &str = r"
             property bool remote_painted: false
             signal ended(string reason)
             signal video_changed()
-            function place(account, chat, video) {
+            function place(account, chat, video, on) {
                 probe.log += 'call ' + [account, chat, video] + ';'
-                camera = video
+                camera = video && on
                 state = 'starting'
                 return true
             }
-            function set_camera(on) { camera = on }
             function reset() { probe.log += 'reset;' }
         }
         Loader { id: holder; width: 540; height: 960 }
@@ -305,19 +304,13 @@ fn an_ended_calls_page_under_another_makes_way_for_the_next() {
 #[test]
 fn called_again_the_camera_is_as_it_was_left() {
     on_page("call-over-camera", |qml, page| {
-        for (video, camera, then) in [
-            (true, true, "true"),
-            (true, false, "false"),
-            // Voice call the camera was switched on in: voice call again.
-            (false, true, "false"),
-        ] {
-            call!(qml, "load", page.clone(), video);
+        for camera in [true, false] {
+            call!(qml, "load", page.clone(), true);
             call!(qml, "film", camera);
             call!(qml, "end", "lost", "", 5.0);
             call!(qml, "read");
-            let placed = format!("call 1,7,{video};");
-            assert_eq!(call!(qml, "tap", "againButton"), placed);
-            assert_eq!(call!(qml, "films"), then, "{video} {camera}");
+            assert_eq!(call!(qml, "tap", "againButton"), "call 1,7,true;");
+            assert_eq!(call!(qml, "films"), camera.to_string());
         }
     });
 }

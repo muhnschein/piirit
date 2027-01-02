@@ -24,7 +24,7 @@ const PROBE_QML: &str = r"
             target: core
             onCore_event: call.handle_event(context_id, kind, payload_json)
         }
-        function place(video) { return '' + call.place(1, 1, video) }
+        function place(video) { return '' + call.place(1, 1, video, video) }
         function state() {
             return call.state + '|' + call.message_id + '|' + (call.incoming ? 'in' : 'out')
         }

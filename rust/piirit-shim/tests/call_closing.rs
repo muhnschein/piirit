@@ -10,7 +10,11 @@ const PROBE_QML: &str = r"
     import Piirit 1.0
     Item {
         Call { id: call }
-        function place() { return '' + call.place(1, 1, false) }
+        function place() { return '' + call.place(1, 1, false, false) }
+        function placed(video, camera) {
+            call.place(1, 1, video, camera)
+            return call.state + ' ' + call.has_video + ' ' + call.camera
+        }
         function url() { return call.url }
         function limit(ms) { call.limit_ms = ms; return '' }
         function ring() {
@@ -188,4 +192,22 @@ fn the_next_call_does_not_wait_for_the_sound() {
     assert_eq!(probe.value("next"), "starting  closed no-page never");
     assert_eq!(probe.value("later"), "starting  closed page never");
     assert_ne!(probe.value("url"), probe.value("old"));
+}
+
+/// No core: over at once, and next "Call again" goes by what is left here.
+#[test]
+fn a_call_that_cannot_start_keeps_the_camera_as_asked_for() {
+    let mut probe = Probe::new("closing-no-core").core().load(PROBE_QML);
+    probe.after(0, |qml| {
+        for (video, camera, then) in [
+            (true, false, "ended true false"),
+            (true, true, "ended true true"),
+            (false, true, "ended false false"),
+        ] {
+            assert_eq!(call!(qml, "placed", video, camera), then);
+        }
+        qml.record("done", "yes");
+    });
+    probe.run();
+    assert_eq!(probe.value("done"), "yes");
 }

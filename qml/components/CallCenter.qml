@@ -126,11 +126,8 @@ Item {
         if (center.busy) {
             return false
         }
-        if (!call.place(accountId, chatId, video === true)) {
+        if (!call.place(accountId, chatId, video === true, dark !== true)) {
             return false
-        }
-        if (dark === true) {
-            call.set_camera(false)
         }
         center.show()
         return true

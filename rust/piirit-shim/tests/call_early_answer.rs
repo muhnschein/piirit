@@ -26,7 +26,7 @@ const PROBE_QML: &str = r"
             onEnded: log += 'ended:' + reason + ';'
             onError: log += 'error:' + message + ';'
         }
-        function place() { return call.place(1, 1, false) ? 'placed' : 'refused' }
+        function place() { return call.place(1, 1, false, false) ? 'placed' : 'refused' }
         function state() { return call.state + '|' + call.message_id }
         function url() { return call.url }
         // The core's own shape, before the call has its message.

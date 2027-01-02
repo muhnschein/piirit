@@ -25,7 +25,7 @@ const PROBE_QML: &str = r"
                 if (!deaf) { call.handle_event(context_id, kind, payload_json) }
             }
         }
-        function place() { return '' + call.place(1, 1, false) }
+        function place() { return '' + call.place(1, 1, false, false) }
         function limit(ms) { call.ring_limit_ms = ms; return '' }
         function url() { return call.url }
         function look() { return call.state + ' ' + call.chat_id + '|' + second() }
