@@ -84,6 +84,7 @@ const PROBE_QML: &str = r"
             view.saveRequested.connect(log('file'))
             view.openRequested.connect(function(url) { log('open')(url) })
             view.pinRequested.connect(log('pin'))
+            view.infoRequested.connect(log('info'))
             view.deleteChoiceRequested.connect(log('delete'))
             return 'ok'
         }
@@ -765,63 +766,63 @@ const LOOKS: [(i32, i32, &str, &str); 12] = [
     (
         540,
         1,
-        "react reply forward copy bookmark pin icon-m-delete",
+        "react reply forward copy bookmark pin info icon-m-delete",
         "someone's text",
     ),
     (
         540,
         2,
-        "react reply forward edit copy bookmark pin icon-m-delete",
-        "own text",
+        "react reply forward edit copy bookmark pin info icon-m-delete",
+        "own text: nine fit",
     ),
     (
         540,
         3,
-        "react reply forward bookmark icon-m-downloads pin icon-m-delete",
+        "react reply forward bookmark icon-m-downloads pin info icon-m-delete",
         "a picture",
     ),
     (
         540,
         4,
-        "react send-again reply forward edit copy bookmark icon-m-delete",
+        "react send-again reply forward edit copy bookmark info icon-m-delete",
         "core refuses to pin a message that failed to send",
     ),
     (
         540,
         5,
-        "react reply forward copy bookmark-on pin-on icon-m-delete",
+        "react reply forward copy bookmark-on pin-on info icon-m-delete",
         "saved and pinned",
     ),
-    (540, 6, "copy icon-m-delete", "a core notice"),
+    (540, 6, "copy info icon-m-delete", "a core notice"),
     (
         540,
         7,
-        "react reply copy icon-m-downloads pin icon-m-delete",
+        "react reply copy icon-m-downloads pin info icon-m-delete",
         "a file not here yet",
     ),
     (
         540,
         8,
-        "react reply forward edit copy bookmark icon-m-downloads pin icon-m-delete",
-        "nine fit",
+        "react reply forward edit copy bookmark icon-m-downloads icon-m-delete more",
+        "ten don't: bin stays",
     ),
     (
         420,
         1,
-        "react reply forward copy bookmark pin icon-m-delete",
-        "seven fit",
+        "react reply forward copy bookmark icon-m-delete more",
+        "eight don't",
     ),
     (
         420,
         2,
         "react reply forward edit copy icon-m-delete more",
-        "eight don't: bin stays",
+        "nine don't",
     ),
     (
         420,
         8,
         "react reply forward edit copy icon-m-delete more",
-        "nine don't",
+        "ten don't",
     ),
     (
         180,
@@ -833,13 +834,13 @@ const LOOKS: [(i32, i32, &str, &str); 12] = [
 
 /// Views in turn: first cell's x + cells; then sizes: icon sheet 64 with glyph 44, "+" 48 of 64.
 const GEOMETRY: [(i32, i32, &str); 3] = [
-    (540, 8, "0+9 0+8 emoji44 icon64 plus59"),
-    (420, 8, "0+7 0+8 180+4 emoji44 icon64 plus59"),
-    (540, 6, "0+2 icon64"),
+    (540, 8, "0+9 0+8 360+3 emoji44 icon64 plus59"),
+    (420, 8, "0+7 0+8 120+5 emoji44 icon64 plus59"),
+    (540, 6, "0+3 icon64"),
 ];
 
 /// Width, message, taps, what came of it.
-const TAPS: [(i32, i32, &str, &str); 24] = [
+const TAPS: [(i32, i32, &str, &str); 26] = [
     (540, 1, "replyItem", "reply:1; closed"),
     (540, 1, "forwardItem", "forward:1; closed"),
     (540, 1, "copyItem", "copy:one; closed"),
@@ -855,6 +856,8 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
     ),
     (540, 1, "pinItem", "pin:1:true; closed"),
     (540, 5, "unpinItem", "pin:5:false; closed"),
+    (540, 2, "infoItem", "info:2; closed"),
+    (420, 8, "moreItem infoItem", "info:8; closed"),
     (540, 2, "deleteItem", "delete:2:true; closed"),
     (
         540,
@@ -866,7 +869,7 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
         420,
         1,
         "reactItem reactItem",
-        " open: react reply forward copy bookmark pin icon-m-delete",
+        " open: react reply forward copy bookmark icon-m-delete more",
     ),
     (540, 1, "reactItem reactionOption/1", "react:1:❤️; closed"),
     (540, 1, "reactItem reactionOption/5", "react:1:🙏; closed"),
@@ -876,7 +879,7 @@ const TAPS: [(i32, i32, &str, &str); 24] = [
         420,
         8,
         "moreItem",
-        " open: bookmark icon-m-downloads pin [more]",
+        " open: bookmark icon-m-downloads pin info [more]",
     ),
     (
         420,
@@ -949,7 +952,7 @@ const SLIDES: [(i32, &str, &str, &str, &str); 15] = [
         5,
         "scrolled",
         "deleteItem deleteItem",
-        "none|none| open: react reply forward copy bookmark-on pin-on icon-m-delete",
+        "none|none| open: react reply forward copy bookmark-on icon-m-delete more",
         "a finger that rests while the list scrolls picks nothing",
     ),
     (
@@ -1036,32 +1039,32 @@ const FLIPS: [(i32, &str, &str); 8] = [
     (
         1,
         "saveMessageItem saved_message_id 70",
-        "react reply forward copy bookmark-on pin icon-m-delete",
+        "react reply forward copy bookmark-on pin info icon-m-delete",
     ),
     (
         5,
         "unsaveMessageItem saved_message_id 0",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         1,
         "pinItem is_pinned true",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         1,
         "pinItem is_pinned true early",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
     (
         5,
         "unpinItem is_pinned false",
-        "react reply forward copy bookmark-on pin icon-m-delete",
+        "react reply forward copy bookmark-on pin info icon-m-delete",
     ),
     (
         4,
         "resendItem state 20",
-        "react reply forward edit copy bookmark pin icon-m-delete",
+        "react reply forward edit copy bookmark pin info icon-m-delete",
     ),
     (
         8,
@@ -1071,7 +1074,7 @@ const FLIPS: [(i32, &str, &str); 8] = [
     (
         1,
         "none is_pinned true",
-        "react reply forward copy bookmark pin-on icon-m-delete",
+        "react reply forward copy bookmark pin-on info icon-m-delete",
     ),
 ];
 
@@ -1107,37 +1110,37 @@ const WORDS: [(i32, &str); 5] = [
     (
         2,
         "Reactions|React|React|React|React|React|React|Other emoji|\
-         Reply|Forward|Edit|Copy|Save message|Pin|Delete",
+         Reply|Forward|Edit|Copy|Save message|Pin|Message info|Delete",
     ),
     (
         3,
         "Reactions|React|React|React|React|React|React|Other emoji|\
-         Reply|Forward|Save message|Save to device|Pin|Delete",
+         Reply|Forward|Save message|Save to device|Pin|Message info|Delete",
     ),
     (
         4,
         "Reactions|React|React|React|React|React|React|Other emoji|\
-         Send again|Reply|Forward|Edit|Copy|Save message|Delete",
+         Send again|Reply|Forward|Edit|Copy|Save message|Message info|Delete",
     ),
     (
         5,
         "Reactions|React|React|React|React|React|React|Other emoji|\
-         Reply|Forward|Copy|Unsave|Unpin|Delete",
+         Reply|Forward|Copy|Unsave|Unpin|Message info|Delete",
     ),
-    (6, "Copy|Delete"),
+    (6, "Copy|Message info|Delete"),
 ];
 
 /// Width, view tapped open, finger's x, end. Message 8.
 const EDGES: [(i32, &str, i32, &str); 5] = [
     (540, "", -5, " open: [react] 👍 ❤️ 😂 😮 😢 🙏 icon-m-add"),
-    (540, "", 545, "delete:8:true; closed"),
+    (540, "", 545, " open: pin info [more]"),
     (
         420,
         "moreItem",
         100,
-        " open: bookmark icon-m-downloads pin [more]",
+        " open: bookmark icon-m-downloads pin info [more]",
     ),
-    (420, "moreItem", 185, "keep:8; closed"),
+    (420, "moreItem", 125, "keep:8; closed"),
     (420, "reactItem", 425, "more:8; closed"),
 ];
 
@@ -1209,7 +1212,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
             ("tapAfterCancel", 1),
             ("openedAgain", 1),
             ("pinGoes", 2),
-            ("viewGoes", 8),
+            ("viewGoes", 1),
             ("pickedFold", 1),
             ("restWithoutFinger", 1),
         ] {
@@ -1332,18 +1335,18 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         );
     }
     for (label, expected, why) in [
-        ("letGoNowhere", " open: react reply forward copy bookmark pin icon-m-delete",
+        ("letGoNowhere", " open: react reply forward copy bookmark pin info icon-m-delete",
          "let go short of the bar"),
         ("tapAfterCancel", "reply:1; closed", "a tap runs the cell lit before, not the one tapped"),
-        ("openedAgain", "reactions|react reply forward copy bookmark pin icon-m-delete",
+        ("openedAgain", "reactions|react reply forward copy bookmark pin info icon-m-delete",
          "a menu opens as it was left"),
         ("pinGoes",
-         "react send-again reply forward edit copy bookmark *[icon-m-delete]|delete:2:true; closed",
+         "react send-again reply forward edit copy bookmark info *[icon-m-delete]|delete:2:true; closed",
          "another icon is lit than is run once one goes under the finger"),
         (
             "viewGoes",
-            "rest|react reply forward edit copy bookmark icon-m-downloads pin icon-m-delete|\
-             reply forward edit copy bookmark icon-m-downloads pin icon-m-delete",
+            "rest|react reply forward copy bookmark pin info icon-m-delete|\
+             reply forward copy bookmark pin info icon-m-delete",
             "a view stays with nothing in it",
         ),
         (
@@ -1353,7 +1356,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         ),
         (
             "restWithoutFinger",
-            "swapped|*[react] reply forward copy bookmark pin icon-m-delete",
+            "swapped|*[react] reply forward copy bookmark pin info icon-m-delete",
             "the row swaps with no finger on it",
         ),
         ("names", "Reply|More|More|Save to device|Save to device|More|",
@@ -1365,15 +1368,15 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
          90:68 0:0 margin false",
          "the list doesn't move along with the grown menu, or doesn't come back"),
         ("inside", "reply:1; closed", "a finger let go while the menu grows picks nothing"),
-        ("below", " open: react reply forward copy bookmark pin icon-m-delete",
+        ("below", " open: react reply forward copy bookmark pin info icon-m-delete",
          "a finger let go below a growing menu picks"),
-        ("above", " open: react reply forward copy bookmark pin icon-m-delete",
+        ("above", " open: react reply forward copy bookmark pin info icon-m-delete",
          "a finger let go above a growing menu picks"),
-        ("left before", " open: react reply forward copy bookmark pin icon-m-delete",
+        ("left before", " open: react reply forward copy bookmark pin info icon-m-delete",
          "a finger that left as the menu grew picks"),
         ("rowTaps", "open:file:///tmp/piirit-menu/a b.jpg;",
          "a tap that misses the changing menu opens the message"),
-        ("opening", " open: react reply forward copy bookmark pin icon-m-delete unheeded",
+        ("opening", " open: react reply forward copy bookmark pin info icon-m-delete unheeded",
          "a finger let go while the menu opens is passed on"),
         ("off bar", "false", "travel off the bar counts"),
         ("folded", "false", "travel before the menu unfolded counts"),
@@ -1403,7 +1406,7 @@ fn every_choice_in_a_message_menu_is_picked_by_tap_and_by_slide() {
         );
         drawn += 1;
     }
-    assert_eq!(drawn, 16, "not every own menu icon was measured");
+    assert_eq!(drawn, 17, "not every own menu icon was measured");
 }
 
 /// Longer side of what is drawn (red on black).
