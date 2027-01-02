@@ -37,6 +37,9 @@ Page {
     /// Tapped notification leaves, unless code is being acted on.
     readonly property bool staysForTap: page.joining
 
+    /// Call lets phone's camera go for it (piirit.qml).
+    readonly property bool takesCamera: page.mode === 1
+
     property int accountId
     property string errorMessage: ""
     property string myInvite: ""

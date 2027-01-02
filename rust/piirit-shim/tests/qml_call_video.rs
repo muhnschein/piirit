@@ -25,10 +25,13 @@ const PROBE_QML: &str = r"
 
         property QtObject pageStack: QtObject {
             function pop() {}
+            function find(test) { return null }
         }
 
         Loader { id: centerLoader }
         Loader { id: pageHolder; width: 540; height: 960 }
+        // Window's other part of the call: its media, ear shield.
+        Loader { id: stageLoader; width: 540; height: 960 }
         QtObject {
             id: stack
             property bool busy: false
@@ -41,6 +44,9 @@ const PROBE_QML: &str = r"
             // In front, as the app is when the reader is in a call.
             centerLoader.setSource(url, { stack: stack, enabled: true, away: false })
             if (centerLoader.status !== Loader.Ready) { return 'load-failed' }
+            stageLoader.setSource(('' + url).replace('CallCenter', 'CallStage'),
+                                  { center: centerLoader.item, appActive: true })
+            if (stageLoader.status !== Loader.Ready) { return 'stage-failed' }
             // The audio policy answers what it is sent at once, and takes
             // it: the next message goes once the last is answered.
             var manager = findIn(centerLoader.item, 'resourceManager')
@@ -66,6 +72,7 @@ const PROBE_QML: &str = r"
         // Where the call's view is pointed.
         function viewTarget() {
             var view = findIn(pageHolder.item, 'callView')
+                       || findIn(stageLoader.item, 'callView')
             return view ? '' + view.url : 'missing:callView'
         }
         function front() {
@@ -99,7 +106,8 @@ const PROBE_QML: &str = r"
             return null
         }
         function get(name, property) {
-            var hit = findIn(pageHolder.item, name) || findIn(centerLoader.item, name)
+            var hit = findIn(pageHolder.item, name) || findIn(stageLoader.item, name)
+                      || findIn(centerLoader.item, name)
             if (!hit) { return 'missing:' + name }
             return '' + hit[property]
         }

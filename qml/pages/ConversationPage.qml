@@ -1282,6 +1282,7 @@ Page {
                 page.pendingVoice = path
                 page.startSend("", function () { messages.send_voice(path) })
             }
+            onRefused: appWindow.sayNoSound()
             onFailed: page.errorMessage = message
         }
 

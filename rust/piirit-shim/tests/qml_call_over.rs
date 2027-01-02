@@ -52,8 +52,26 @@ const PAGE_QML: &str = r"
                 return true
             }
             function reset() { probe.log += 'reset;' }
+            function set_small(small) {}
         }
         Loader { id: holder; width: 540; height: 960 }
+        // Window's other part of the call: media, ear.
+        Loader { id: stage; width: 540; height: 960 }
+        Item {
+            id: center
+            property QtObject call: phoneCall
+            property QtObject audio: null
+            property var page: holder.item
+            property bool pageUp: true
+            property bool placing: false
+            property bool cameraLent: false
+            property bool endUnseen: false
+            property bool busy: phoneCall.state !== 'ended'
+            property bool inCall: busy
+            property bool atEar: false
+            property int unread: 0
+        }
+        QtObject { id: stack; property bool busy: false; property var currentPage: null }
         function named(node, name) {
             if (node.objectName === name) { return node }
             var kids = node.data !== undefined ? node.data : node.children
@@ -68,14 +86,18 @@ const PAGE_QML: &str = r"
             phoneCall.state = 'connected'
             phoneCall.connected_at = Date.now() / 1000 - 3661
             holder.setSource('', {})
-            holder.setSource(url, { call: phoneCall, appActive: true })
+            stage.setSource('', {})
+            center.atEar = false
+            holder.setSource(url, { call: phoneCall, center: center, appActive: true })
+            stage.setSource(('' + url).replace('pages/CallPage', 'components/CallStage'),
+                            { center: center, stack: stack, appActive: true })
             probe.log = ''
-            return holder.status === Loader.Ready ? 'ok' : 'load-failed'
+            return holder.status === Loader.Ready && stage.status === Loader.Ready ? 'ok' : 'load-failed'
         }
-        function ear(near) { named(holder.item, 'proximity').report(near); return shield() }
-        function front(yes) { holder.item.appActive = yes; return said() }
+        function ear(near) { named(stage.item, 'proximity').report(near); return shield() }
+        function front(yes) { stage.item.appActive = holder.item.appActive = yes; return said() }
         function picture() { phoneCall.remote_video = true; return 'ok' }
-        function shield() { return '' + named(holder.item, 'earShield').visible }
+        function shield() { return '' + named(stage.item, 'earShield').visible }
         // As calls.rs: state, then reason, then signal.
         function end(reason, detail, lasted) {
             phoneCall.end_reason = ''

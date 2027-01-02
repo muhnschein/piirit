@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import Sailfish.Silica 1.0
 import Nemo.Notifications 1.0
 import Nemo.DBus 2.0
 import Nemo.KeepAlive 1.2
@@ -8,7 +9,8 @@ import "../js/Calls.js" as Calls
 
 /*
  * The app's one call, on the window (no page's); CallPage.qml pushed over
- * whatever is there. Phone handling as far as a non-phone app can (system call
+ * whatever is there, and left again with call going on (CallStage.qml). Phone
+ * handling as far as a non-phone app can (system call
  * screen, history closed): ngfd VoIP ringtone (reader's tone, volume, silent
  * profile); mce "ringing" then "active" (mce forgets if app goes); lock screen
  * off, app forward, Decline/Answer notification for device-locked phones;
@@ -20,8 +22,13 @@ Item {
     /// The call.
     readonly property alias call: call
 
+    /// Its sound.
+    readonly property alias audio: callAudio
+
     /// Under way: ringing, setting up, or live.
     readonly property bool busy: call.state !== "" && call.state !== "ended"
+    /// Same, once both agreed to talk.
+    readonly property bool inCall: center.busy && call.state !== "ringing"
 
     /// Last failure.
     property string errorMessage: ""
@@ -31,6 +38,35 @@ Item {
 
     /// Page call shows on, while on stack.
     property Item page: null
+    /// Call page before reader: not covered, not on its way out.
+    readonly property bool pageUp: center.page !== null && center.page.leaving !== true
+                                   && center.page.status !== PageStatus.Inactive
+
+    /// Ended with its page not up: line says so for a moment.
+    property bool endUnseen: false
+    onPageUpChanged: if (center.pageUp) center.endUnseen = false
+
+    /// Phone at ear (CallStage.qml); outlives call, till sensor says it left.
+    property bool atEar: false
+
+    /// Someone else calls: their band is on call page. Not if it is under others: those would go.
+    readonly property int secondId: center.inCall ? call.second_id : 0
+    onSecondIdChanged: {
+        if (center.secondId > 0 && (center.page === null || center.page.leaving === true)) {
+            center.show()
+        }
+    }
+
+    /// Messages come to call's chat in this call, not seen there.
+    property int unread: 0
+    onInCallChanged: center.unread = 0
+    /// Reader has newest of that chat before them (ConversationPage.qml).
+    readonly property bool chatRead: {
+        var top = center.stack !== null ? center.stack.currentPage : null
+        return !!top && top.readerIsLooking === true && top.accountId === call.account_id
+                && top.chatId === call.chat_id
+    }
+    onChatReadChanged: if (center.chatRead) center.unread = 0
 
     /// Wanted while last call's page leaves; pushed once gone, even if declined
     /// meanwhile (#110).
@@ -69,14 +105,45 @@ Item {
 
     /// App not in front: camera let go (calls.rs `set_background`). Writable: tests.
     property bool away: Qt.application.state !== Qt.ApplicationActive
+    /// Page up that opens phone's camera (window binds it): one camera at a time.
+    property bool cameraTaken: false
+    property bool cameraLent: false
+    /// Lent, and engine and platform had their moment to let go.
+    property bool cameraHanded: false
+    /// That moment; goes on if call ends.
+    property bool cameraDue: false
+    readonly property bool cameraHeld: (center.inCall && call.camera)
+                                       || (callAudio.held !== 0 && callAudio.heldLoud)
+    readonly property bool cameraFree: center.cameraHanded
+                                       || !(center.cameraHeld || center.cameraDue)
+    onCameraTakenChanged: {
+        center.cameraHanded = false
+        center.cameraDue = center.cameraTaken && center.cameraHeld
+        if (center.cameraTaken) {
+            center.cameraLent = true
+        }
+        cameraMoves.restart()
+    }
+    Timer {
+        id: cameraMoves
+        objectName: "cameraMoves"
+        // Engine closes camera 1.1-1.3 s after (OnePlus 6); asked sooner, page's camera dies at
+        // first picture. Back: ScanView.qml unloads its own 1 s after.
+        interval: center.cameraTaken ? 2000 : 1200
+        onTriggered: {
+            center.cameraHanded = center.cameraTaken && !callAudio.loanRefused
+            center.cameraLent = center.cameraTaken
+        }
+    }
+    readonly property bool cameraOff: center.away || center.cameraLent
+    onCameraOffChanged: call.set_background(center.cameraOff)
     onAwayChanged: {
-        call.set_background(center.away)
         if (!center.away) {
-            // Call screen says it.
+            // Call screen or line says it.
             overNote.withdraw()
         }
     }
-    Component.onCompleted: call.set_background(center.away)
+    Component.onCompleted: call.set_background(center.cameraOff)
 
     /// Pictures on call screen.
     readonly property bool watching: center.busy && (call.local_video || call.remote_video
@@ -87,8 +154,19 @@ Item {
         // Qt 5.6 handler syntax; see WelcomePage.qml.
         onCore_event: {
             call.handle_event(context_id, kind, payload_json)
+            if (kind === "IncomingMsg" && center.inCall) {
+                center.count(context_id, JSON.parse(payload_json))
+            }
         }
         onStatus_changed: center.placeWaiting()
+    }
+
+    /// Call itself is a message too. camelCase, unlike call events.
+    function count(accountId, message) {
+        if (accountId === call.account_id && message.chatId === call.chat_id
+                && message.msgId !== call.message_id && !center.chatRead) {
+            center.unread += 1
+        }
     }
 
     /// Chat list on screen (ChatListPage.qml); window binds it. Null none.
@@ -127,7 +205,9 @@ Item {
         if (center.busy) {
             return false
         }
+        center.placing = true
         if (!call.place(accountId, chatId, video === true, dark !== true)) {
+            center.placing = false
             return false
         }
         center.show()
@@ -143,24 +223,55 @@ Item {
         call.pick_up(accountId, chatId, messageId)
     }
 
+    /// Call placed, its page on the way: no line meanwhile (CallStage.qml).
+    property bool placing: false
+
     /// Show call, page to front.
     function show() {
         if (!center.busy && call.state !== "ended") {
             return
         }
-        if (center.page !== null && center.stack !== null) {
-            if (center.page.spent !== true) {
-                // Last call's page still going: shown after.
-                center.pageOwed = center.pageOwed || center.page.leaving === true
-                return
-            }
+        if (center.page !== null && center.page.spent === true) {
             // Ended call's, under another page: would hide this one. Goes once reader is back at it.
             center.page.retire()
             center.pageOwed = true
             center.page = null
+        } else if (center.page !== null && center.page.leaving === true) {
+            // Last one's page still going: shown after.
+            center.pageOwed = true
+        } else if (!center.pageUp) {
+            pushLater.restart()
+        } else {
+            center.placing = false
+        }
+    }
+
+    /// Line tapped: to the call, or its end, if that says more; else line goes.
+    function back() {
+        if (center.busy || Calls.endIsNews(call.end_reason)) {
+            center.show()
+        } else {
+            if (center.page !== null) {
+                center.page.retire()
+            }
+            call.reset()
+        }
+    }
+
+    /// From call page to its chat, call going on. Open below: back to it, else its unsent words
+    /// are there twice (#555, #601). Pages that must stay (backup): call page just goes.
+    function openChat() {
+        if (center.stack === null || center.stack.busy === true) {
             return
         }
-        pushLater.restart()
+        var below = center.stack.previousPage(center.page)
+        var there = below && below.holdsChat === true && below.accountId === call.account_id
+                && below.chatId === call.chat_id
+        if (there || center.chatList === null || !center.chatList.tapMayLeave()) {
+            center.stack.pop()
+        } else {
+            center.chatList.showChat(call.account_id, call.chat_id)
+        }
     }
 
     /// Call came in: ring and show.
@@ -258,8 +369,22 @@ Item {
     function over() {
         center.stopRinging()
         ringNote.withdraw()
+        center.endUnseen = !center.pageUp && !pushLater.running && !center.pageOwed
         if ((center.away || call.next_rings) && Calls.endIsNews(call.end_reason) && Settings.notificationsEnabled !== false) {
             overNote.say()
+        }
+    }
+
+    // Waits for reader. Page under others says it itself once back.
+    Timer {
+        objectName: "endSaid"
+        interval: Calls.endIsNews(call.end_reason) ? 10000 : 4000
+        running: center.endUnseen && !center.away && !center.atEar
+        onTriggered: {
+            center.endUnseen = false
+            if (center.page === null) {
+                call.reset()
+            }
         }
     }
 
@@ -272,20 +397,29 @@ Item {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            if (center.stack === null || center.page !== null) {
+            if (center.stack === null || center.pageUp || call.state === "") {
                 pushLater.stop()
+                center.placing = false
                 return
             }
             if (center.stack.busy === true) {
                 return
             }
             pushLater.stop()
+            // Under other pages.
+            if (center.page !== null) {
+                center.stack.pop(center.page)
+                center.placing = false
+                return
+            }
             center.pageOwed = false
             var shown = center.stack.push(Qt.resolvedUrl("../pages/CallPage.qml"),
-                                          { call: call, audio: callAudio })
+                                          { call: call, audio: callAudio,
+                                            center: center })
             if (shown) {
                 center.page = shown
             }
+            center.placing = false
         }
     }
 
@@ -299,9 +433,12 @@ Item {
     // Pushed now if came in during old page's exit, also for calls ended
     // meanwhile. Gone page reads null here whether or not handler above ran.
     onPageChanged: {
-        if (center.page === null && (center.busy || center.pageOwed)) {
+        if (center.page === null && (center.pageOwed || (center.busy && !center.inCall))) {
             center.pageOwed = false
-            center.show()
+            if (center.busy || call.state === "ended") {
+                // Not `show`: `pageUp` may still be the gone page's.
+                pushLater.restart()
+            }
         }
     }
 
@@ -309,6 +446,9 @@ Item {
         target: call
         // Qt 5.6 handler syntax; see WelcomePage.qml.
         onState_changed: {
+            if (call.state !== "ended") {
+                center.endUnseen = false
+            }
             if (call.state !== "ringing") {
                 // Answered, declined or gone: ringtone stops.
                 center.stopRinging()
@@ -422,6 +562,13 @@ Item {
         video: call.has_video
         watching: center.watching
         appId: call.audio_id()
+        cameraAside: center.cameraLent
+        // Refused: page waits. Over: platform needs its moment from here.
+        onLoanRefusedChanged: {
+            center.cameraHanded = false
+            center.cameraDue = center.cameraTaken
+            cameraMoves.restart()
+        }
         micKnown: micWatch.known
         micOpen: micWatch.open
         onMicWantedChanged: call.set_microphone(callAudio.micWanted)
@@ -444,6 +591,16 @@ Item {
     DisplayBlanking {
         objectName: "callDisplay"
         preventBlanking: call.state === "ringing" || (center.watching && !center.away)
+    }
+
+    // Picture over another page, sound on earpiece: hand that moves it is no ear.
+    HandGuard {
+        objectName: "handGuard"
+        inCall: center.inCall
+        // By switch: holds while camera is lent or paused too.
+        wanted: !center.pageUp && !callAudio.speaker && !callAudio.elsewhere
+                && (call.camera || call.remote_video)
+        away: center.away
     }
 
     // Notification taps. Own path under chat notifications' name (NotifierTaps.qml):
@@ -484,7 +641,7 @@ Item {
         }
         function showChat(accountId, chatId) {
             center.raise()
-            if (center.duringCall(accountId, chatId)) {
+            if (!center.inCall && center.duringCall(accountId, chatId)) {
                 return
             }
             missedCalls.withdraw(accountId, chatId)

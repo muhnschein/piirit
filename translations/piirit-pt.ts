@@ -677,6 +677,11 @@ Mensagens de contactos bloqueados não serão ocultadas noutros grupos.</transla
         <source>The video could not be saved</source>
         <translation>Não foi possível guardar o vídeo</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Não é possível gravar vídeos durante uma chamada.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4193,6 +4198,11 @@ Se usava conversas não encriptadas, estas não se perderam e continuam legívei
     <message>
         <source>Restart Piirit.</source>
         <translation>Reinicie o Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Não é possível reproduzir nem gravar som durante uma chamada.</translation>
     </message>
 </context>
 </TS>

@@ -677,6 +677,11 @@ Vous continuerez à voir les messages des contacts bloqués dans les autres grou
         <source>The video could not be saved</source>
         <translation>La vidéo n&apos;a pas pu être enregistrée</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Impossible d&apos;enregistrer des vidéos pendant un appel.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4193,6 +4198,11 @@ Si vous utilisiez des discussions non chiffrées, elles ne sont pas perdues et r
     <message>
         <source>Restart Piirit.</source>
         <translation>Redémarrez Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Impossible de lire ou d&apos;enregistrer du son pendant un appel.</translation>
     </message>
 </context>
 </TS>

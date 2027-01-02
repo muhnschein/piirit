@@ -87,6 +87,38 @@ const PROBE_QML: &str = r"
             loader.item.appActive = false
             return front + ',' + movie.playing
         }
+        /// In a call: paused, not played, and why. After it: played.
+        property QtObject appWindow: QtObject {
+            property bool callBusy: false
+            property int told: 0
+            function sayNoSound() { told += 1 }
+        }
+        function inCall(url) {
+            var player = open(url)
+            var said = []
+            function tap(busy) {
+                appWindow.callBusy = busy
+                of('playButton').clicked()
+                said.push(player.playbackState, appWindow.told)
+            }
+            tap(true); tap(true); tap(false)
+            // Plays when a call comes; then platform starts it again; then app left and back.
+            appWindow.callBusy = true
+            said.push(player.playbackState)
+            player.playbackState = 1
+            said.push(player.playbackState)
+            appWindow.callBusy = false
+            player.playbackState = 1
+            loader.item.appActive = false
+            appWindow.callBusy = true
+            // Not even for a moment: stream opens.
+            var changes = 0
+            player.playbackStateChanged.connect(function () { changes += 1 })
+            loader.item.appActive = true
+            said.push(player.playbackState, changes)
+            appWindow.callBusy = false
+            return said.join(',')
+        }
         /// Whole viewer: words over the video.
         function viewer(url) {
             loader.setSource('', {})
@@ -126,6 +158,11 @@ fn a_video_stops_when_the_app_is_left_and_says_when_it_cannot_be_shown() {
     // Back to still frame, file out, said once.
     assert_eq!(call("refused", std::slice::from_ref(&view)), "true,true,1");
     assert_eq!(call("resumed", std::slice::from_ref(&view)), "2,1");
+    assert_eq!(
+        call("inCall", std::slice::from_ref(&view)),
+        "2,1,2,2,1,2,2,2,2,0",
+        "a video plays into the call"
+    );
     // `hasVideo`, error (2: format), frames. Last two: sound without decoder; frame yet to come.
     for (has_video, error, frames, said) in [
         (false, 0, false, "0,1,1"),

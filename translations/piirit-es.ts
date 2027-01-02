@@ -677,6 +677,11 @@ En otros grupos con contactos bloqueados seguirás viendo sus mensajes.</transla
         <source>The video could not be saved</source>
         <translation>No se pudo guardar el vídeo</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>No se pueden grabar vídeos durante una llamada.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4193,6 +4198,11 @@ Si usabas chats sin cifrar, no se han perdido y siguen siendo legibles. Para seg
     <message>
         <source>Restart Piirit.</source>
         <translation>Reinicia Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>No se puede reproducir ni grabar sonido durante una llamada.</translation>
     </message>
 </context>
 </TS>

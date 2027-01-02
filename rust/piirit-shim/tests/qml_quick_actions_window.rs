@@ -20,6 +20,7 @@ fn probe_qml(components: &std::path::Path) -> String {
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
+    import Sailfish.Silica 1.0
     import Nemo.DBus 2.0
     import 'file://__COMPONENTS__'
     Item {
@@ -39,6 +40,12 @@ const PROBE_QML: &str = r"
                 }
                 return at + 1 < pages.length ? pages[at + 1] : null
             }
+            property string pushed: ''
+            property bool busy: false
+            function push(url) {
+                pushed += ('' + url).split('/').pop().replace('.qml', '') + ';'
+                return null
+            }
             function find(func) {
                 var pages = held.pages
                 for (var i = 0; i < pages.length; i++) {
@@ -55,6 +62,7 @@ const PROBE_QML: &str = r"
         }
         function recording(on) { conversation.needsQuiet = on === 'true'; return 'ok' }
         QtObject { id: chats; objectName: 'chats' }
+        QtObject { id: camera; property bool takesCamera: true }
 
         // Where the window hands a tap: what the chat list was asked to do.
         Item {
@@ -86,6 +94,63 @@ const PROBE_QML: &str = r"
                 }
             }
             return 'no-call-center'
+        }
+        function part(name) {
+            var kids = loader.item.data
+            for (var i = 0; i < kids.length; i++) {
+                if (kids[i].objectName === name) { return kids[i] }
+            }
+            return null
+        }
+        // Parts of the call handed to each other.
+        function stageWired() {
+            var stage = part('callStage')
+            return '' + (stage.center === part('callCenter') && stage.stack === pageStack
+                         && stage.below[0] === pageStack
+                         && stage.below[1] === loader.item.indicatorParentItem)
+        }
+        function ring() {
+            part('callCenter').call.handle_event(1, 'IncomingCall', JSON.stringify({
+                kind: 'IncomingCall', msg_id: 90, chat_id: 1, place_call_info: 'v=0', has_video: false
+            }))
+            return callSays()
+        }
+        function cameraOn() {
+            part('callCenter').call.set_camera(true)
+            return '' + loader.item.cameraFree
+        }
+        function answer() { part('callCenter').call.answer(); return callSays() }
+        function hangUp() { part('callCenter').call.hang_up(); return callSays() }
+        // Share taken; what its turn brought up, call page left aside.
+        function share(words) { loader.item.shareInto('', words); return pickers() }
+        function pickers() {
+            return pageStack.pushed.split(';').filter(function (one) { return one === 'ChatPickerPage' })
+                    .length + (loader.item.shareWaiting ? ' waits' : '')
+                    + (part('shareLater').running ? ' soon' : '')
+        }
+        function turn(moving) {
+            pageStack.busy = moving
+            part('shareLater').triggered()
+            pageStack.busy = false
+            return pickers()
+        }
+        // Call page still there after the call, then gone.
+        Item { id: callPage; property int status: PageStatus.Active }
+        function callPageUp(on) { part('callCenter').page = on ? callPage : null; return turn(false) }
+        function profile() { loader.item.accountId = 1; return 'ok' }
+        // Line whole, over a notch of 60.
+        function covers() {
+            Screen.topCutout = Qt.rect(0, 0, 100, 60)
+            part('callStage').lineTime = 0
+            part('callStage').lineShare = 1
+            return '' + loader.item.callLineCovers
+        }
+        function callSays() {
+            var window = loader.item
+            return (window.quiet ? 'quiet ' : '') + (window.callBusy ? 'busy ' : '')
+                    + (window.callRinging ? 'ringing ' : '')
+                    + (part('callCenter').cameraLent ? 'lent ' : '') + playing()
+                    + ' said ' + part('noSound').shown
         }
         function taps() {
             var kids = loader.item.data
@@ -146,7 +211,7 @@ const PROBE_QML: &str = r"
         // What is on the stack, top first, by name; `leaving` is popped
         // page still current, as Silica has it mid-pop.
         function stack(names, leaving) {
-            var byName = { backup: backup, conversation: conversation, chats: chats }
+            var byName = { camera: camera, backup: backup, conversation: conversation, chats: chats }
             var list = names.length > 0 ? names.split(',') : []
             var pages = list.map(function (name) { return byName[name] })
             pageStack.held.pages = pages
@@ -318,6 +383,37 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
             call!("stack", QString::from("chats"), QString::from("backup"))
         );
 
+        // Call: no sound of ours till it is over, wherever its page is.
+        record!("stage-wired", call!("stageWired"));
+        call!("stack", QString::from("chats"), QString::from(""));
+        record!("play-before-call", call!("play"));
+        record!("call-rings", call!("ring"));
+        record!("call-answered", call!("answer"));
+        call!("stack", QString::from("camera,chats"), QString::from(""));
+        record!("call-camera", call!("callSays"));
+        record!("call-camera-free", call!("cameraOn"));
+        call!("stack", QString::from("chats"), QString::from(""));
+        call!("play");
+        record!("call-play", call!("callSays"));
+        record!("call-over", call!("hangUp"));
+
+        // Share while a call rings: after its answer, or once declined and its page gone.
+        call!("profile");
+        call!("ring");
+        record!("share-ringing", call!("share", QString::from("a link")));
+        call!("answer");
+        record!("share-answered", call!("pickers"));
+        record!("share-moving", call!("turn", true));
+        record!("share-asked", call!("turn", false));
+        record!("share-in-call", call!("share", QString::from("another")));
+        call!("hangUp");
+        call!("ring");
+        call!("share", QString::from("a third"));
+        call!("hangUp");
+        record!("share-declined", call!("callPageUp", true));
+        record!("share-after", call!("callPageUp", false));
+        record!("line-covers", call!("covers"));
+
         // List going takes actions with it.
         record!("unland", call!("land", QString::from("false")));
         record!("unlisted", call!("allowed"));
@@ -347,6 +443,26 @@ fn the_window_offers_quick_actions_when_it_can_take_them_and_passes_them_on() {
         "true",
         "the cover is not handed the window's call. {context}"
     );
+    for (label, said) in [
+        ("stage-wired", "true"),
+        ("play-before-call", "true"),
+        ("call-rings", "quiet busy ringing false said 0"),
+        ("call-answered", "quiet busy false said 0"),
+        ("call-camera", "quiet busy lent false said 0"),
+        ("call-camera-free", "false"),
+        ("call-play", "quiet busy lent false said 1"),
+        ("call-over", "lent false said 1"),
+        ("share-ringing", "0 waits"),
+        ("share-answered", "0 waits soon"),
+        ("share-moving", "0 waits soon"),
+        ("share-asked", "1"),
+        ("share-in-call", "2"),
+        ("share-declined", "2 waits soon"),
+        ("share-after", "3"),
+        ("line-covers", "60"),
+    ] {
+        assert_eq!(value(label), said, "{label}. {context}");
+    }
     // Share sheet that started app calls `/share/files` once name is owned (#373).
     assert_eq!(
         value("bus-claims"),

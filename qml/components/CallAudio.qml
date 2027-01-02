@@ -59,6 +59,16 @@ Item {
     /// Sound meant for loudspeaker.
     property bool speaker: false
 
+    /// Page opens phone's camera, which gets nothing while call has video playback (shared
+    /// neither). Lent then, route manager's `speaker` keeping sound where it is: mic stays open.
+    property bool cameraAside: false
+    property bool lent: false
+    /// Not lent though asked: page's camera would get nothing, silently.
+    property bool loanRefused: false
+    /// Route manager's `speaker`: asked for with this loan; sent, not taken back yet.
+    property bool keeping: false
+    property bool routeKept: false
+
     /// Reader switched this call: pictures stop deciding.
     property bool chosen: false
 
@@ -81,7 +91,7 @@ Item {
     property bool switching: false
 
     /// Switchable: sound on phone, under call's set, mic seen shut.
-    readonly property bool switchable: talking && !denied && !elsewhere && !switching
+    readonly property bool switchable: talking && !denied && !elsewhere && !switching && !cameraAside
                                        && (micKnown || !open)
 
     /// Held set number; 0 none.
@@ -247,6 +257,10 @@ Item {
     }
 
     onSpeakerChanged: audio.settle()
+    onCameraAsideChanged: {
+        audio.lend(true)
+        audio.pump()
+    }
     onMicKnownChanged: audio.look()
     onMicOpenChanged: {
         if (audio.micOpen && audio.switching && audio.open && audio.micWanted) {
@@ -377,15 +391,45 @@ Item {
         audio.send(id, "register",
                    audio.record(audio.msgRegister, id, "aliencall", audio.callResources()))
         audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
+        audio.lend(false)
     }
 
     /// Video playback added or dropped; acquire again.
     function change() {
         var id = audio.held
         audio.heldLoud = audio.speaker
+        if (!audio.lend(false)) {
+            audio.update(id, false)
+        }
+    }
+
+    /// Video playback to camera page, or back from it. `still`: sound stays where it is, so sent
+    /// with mic open too. False: nothing to do.
+    function lend(still) {
+        audio.loanRefused = false
+        var lent = audio.held !== 0 && audio.heldLoud && audio.cameraAside
+        if (lent === audio.lent) {
+            return false
+        }
+        audio.lent = lent
+        var id = audio.held
+        if (lent && !audio.elsewhere) {
+            // On headset it would take sound from there.
+            audio.keeping = true
+            audio.sendRoute(id, "Enable", still)
+        }
+        audio.update(id, still)
+        if (!lent && audio.keeping) {
+            audio.keeping = false
+            audio.sendRoute(id, "Disable", still)
+        }
+        return true
+    }
+
+    function update(id, still) {
         audio.send(id, "update",
-                   audio.record(audio.msgUpdate, id, "aliencall", audio.callResources()))
-        audio.send(id, "acquire", audio.plain(audio.msgAcquire, id))
+                   audio.record(audio.msgUpdate, id, "aliencall", audio.callResources()), still)
+        audio.send(id, "acquire", audio.plain(audio.msgAcquire, id), still)
     }
 
     /// App's streams from now on in policy group (those in `othermedia` too).
@@ -410,9 +454,15 @@ Item {
         }
         var id = audio.held
         audio.held = 0
+        audio.lent = false
+        audio.loanRefused = false
+        audio.keeping = false
         audio.parked = audio.named
         audio.named = 0
         audio.drop(id)
+        if (audio.routeKept) {
+            audio.sendRoute(id, "Disable", false)
+        }
         audio.queue = audio.queue.filter(function (message) {
             return message.id !== audio.parked || message.method !== "audio"
         })
@@ -447,16 +497,25 @@ Item {
         audio.send(id, "unregister", audio.plain(audio.msgUnregister, id))
     }
 
-    /// Queue message about set `id`.
-    function send(id, method, args) {
-        audio.queue = audio.queue.concat([{ "id": id, "method": method, "args": args }])
+    /// Queue message about set `id`; `still`: moves no sound.
+    function send(id, method, args, still) {
+        audio.queue = audio.queue.concat([{ "id": id, "method": method, "args": args,
+                                            "still": still === true, "to": manager }])
+    }
+
+    /// Same, for route manager: its `speaker`.
+    function sendRoute(id, method, still) {
+        audio.queue = audio.queue.concat([{ "id": id, "method": method,
+                                            "args": [{ "type": "s", "value": "speaker" }],
+                                            "still": still, "to": routes }])
     }
 
     /// Send oldest once earlier answered (as libresource): manager answers
-    /// register after asking bus, refuses other ops before. Nothing while mic
-    /// may be open. Queue empty in call: `letIn` mic.
+    /// register after asking bus, refuses other ops before. Nothing that moves sound
+    /// while mic may be open. Queue empty in call: `letIn` mic.
     function pump() {
-        if (audio.waiting || audio.open) {
+        if (audio.waiting
+                || (audio.open && !(audio.queue.length > 0 && audio.queue[0].still))) {
             return
         }
         if (audio.queue.length === 0) {
@@ -468,15 +527,25 @@ Item {
         var message = audio.queue[0]
         audio.queue = audio.queue.slice(1)
         audio.waiting = true
-        manager.typedCall(message.method, message.args, function (kind, setId, number, errcod) {
+        if (message.method === "Enable") {
+            audio.routeKept = true
+        }
+        message.to.typedCall(message.method, message.args, function (kind, setId, number, errcod) {
             audio.waiting = false
+            if (message.method === "Disable") {
+                audio.routeKept = false
+            }
             if (typeof errcod === "number" && errcod !== 0) {
                 audio.refused(message.id)
             }
             audio.pump()
         }, function () {
             audio.waiting = false
-            audio.refused(message.id)
+            if (message.method === "Enable") {
+                audio.stay()
+            } else if (message.to === manager) {
+                audio.refused(message.id)
+            }
             audio.pump()
         })
     }
@@ -500,6 +569,23 @@ Item {
         }
     }
 
+    /// No `speaker` at route manager: lending would move sound. Not done, page's camera stays
+    /// off. Mic shut: switch to loudspeaker was under way, sent without the loan.
+    function stay() {
+        audio.routeKept = false
+        audio.keeping = false
+        audio.lent = false
+        audio.loanRefused = audio.held !== 0 && audio.heldLoud && audio.cameraAside
+        audio.queue = audio.queue.filter(function (message) {
+            return message.id !== audio.held
+                    || (message.method !== "update" && message.method !== "acquire"
+                        && message.method !== "Disable")
+        })
+        if (audio.held !== 0 && !audio.open) {
+            audio.update(audio.held, false)
+        }
+    }
+
     function next() {
         audio.reqno += 1
         return audio.reqno
@@ -507,7 +593,7 @@ Item {
 
     /// Call set wants video playback (loudspeaker).
     function callResources() {
-        return audio.heldLoud ? audio.audioPlayback | audio.videoPlayback : audio.audioPlayback
+        return audio.heldLoud && !audio.lent ? audio.audioPlayback | audio.videoPlayback : audio.audioPlayback
     }
 
     /// Register or update: resources, class, requester.
@@ -585,7 +671,7 @@ Item {
         var left = audio.queue
         audio.queue = []
         for (var i = 0; i < left.length; i++) {
-            manager.typedCall(left[i].method, left[i].args, function () {}, function () {})
+            left[i].to.typedCall(left[i].method, left[i].args, function () {}, function () {})
         }
     }
 }

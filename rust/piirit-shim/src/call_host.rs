@@ -1039,6 +1039,11 @@ pub(crate) fn shown_command(shown: bool) -> String {
     (if shown { "shown" } else { "hidden" }).to_owned()
 }
 
+/// Bridge: page drawn small, or whole.
+pub(crate) fn small_command(small: bool) -> String {
+    (if small { "small" } else { "whole" }).to_owned()
+}
+
 /// Bridge: someone else calls (sounds at ear), or no longer.
 pub(crate) fn second_command(calls: bool) -> String {
     (if calls { "second" } else { "second-gone" }).to_owned()
@@ -1111,8 +1116,8 @@ mod tests {
         back_camera_command, camera_command, command, encode_base64, encoder_path, encodes_h264,
         facing_command, keep_pulse_properties, label_call_audio, log_line, media_environment,
         media_plugins, microphone_command, percent_encode, pulse_latency, pulse_properties,
-        shown_command, CallLog, Video, BRIDGE, BUNDLED_ENCODER, LOG_LINE_MAX, PAGE, PULSE_LATENCY,
-        PULSE_PROP,
+        shown_command, small_command, CallLog, Video, BRIDGE, BUNDLED_ENCODER, LOG_LINE_MAX, PAGE,
+        PULSE_LATENCY, PULSE_PROP,
     };
     use crate::call_link;
     use crate::webxdc_host::decode_base64;
@@ -1520,6 +1525,8 @@ mod tests {
             (facing_command(false), "facing-environment"),
             (shown_command(true), "shown"),
             (shown_command(false), "hidden"),
+            (small_command(true), "small"),
+            (small_command(false), "whole"),
             (microphone_command(true), "microphone-on"),
             (microphone_command(false), "microphone-off"),
         ] {
