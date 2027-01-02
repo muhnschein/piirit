@@ -70,7 +70,10 @@ const LIST_QML: &str = r"
 
         function keyboardUp() {
             if (phase === 'opening' && ticks === 3) {
-                note('open'); probe.keyboard = 400; next('up')
+                note('open'); probe.keyboard = 400
+                // Same frame: seen under the keyboard, if only for one.
+                said += 'at once ' + hidden() + '; '
+                next('up')
             } else if (phase === 'up' && ticks === 2) {
                 note('up'); probe.keyboard = 0; next('down')
             } else if (phase === 'down' && ticks === 2) {
@@ -188,7 +191,7 @@ fn verdict(
 fn the_newest_message_stays_in_view_when_the_keyboard_comes_up() {
     assert_eq!(
         list("keyboardUp"),
-        "open: hidden 0, following true; up: hidden 0, following true; \
+        "open: hidden 0, following true; at once 0; up: hidden 0, following true; \
          down: hidden 0, following true; history: moved 0",
         "the newest messages slid under the keyboard, or a reader in history was moved"
     );

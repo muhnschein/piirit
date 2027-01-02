@@ -187,6 +187,7 @@ Page {
         interval: 2000
         // From when it is all in sight, or alone what send takes; not under a finger already on it.
         running: page.lateDraft.length > 0 && page.inFront && !page.editing && textField.visible
+                 && !attachBar.open
                  && !sendButton.pressed && (textField.implicitHeight <= textField.height
                                             || (page.attachmentPath.length === 0
                                                 && page.seenWords().trim().length === 0))
@@ -343,8 +344,8 @@ Page {
             page.commitWord()
             page.takeSharedText()
             page.storeDraft()
-            // Close tray, else it reopens on return over picked file.
-            attachButton.close()
+            // Else open on return.
+            attachBar.close()
             // Deletes asked for go now, same reason as draft.
             listView.flushDeletes()
         } else if (page.status === PageStatus.Active) {
@@ -409,7 +410,7 @@ Page {
     }
 
     /// Own message being edited; 0 none. Field mode: its text, bar says so, no
-    /// tray, send sends change (as deltachat-android/ios).
+    /// "+", send sends change (as deltachat-android/ios).
     property int editingMessageId: 0
     /// Text as sent, for bar.
     property string editingBody: ""
@@ -425,9 +426,14 @@ Page {
         }
     }
 
+    /// `fillField` at work: new text is not typed.
+    property bool filling: false
+
     /// Field takes text; typing goes on after it (new text alone leaves cursor before it).
     function fillField(text) {
+        page.filling = true
         textField.text = text
+        page.filling = false
         textField.cursorPosition = textField.text.length
     }
 
@@ -1153,6 +1159,7 @@ Page {
             left: parent.left
             right: parent.right
             bottom: inputRow.top
+            bottomMargin: attachBar.push
         }
         // Hidden while editing (no file); file still here after.
         filePath: page.editing ? "" : page.attachmentPath
@@ -1202,15 +1209,6 @@ Page {
         || textField.inputMethodComposing
         || (!page.editing && page.attachmentPath.length > 0)
 
-    // Tap outside tray closes it, as Silica menus. Declared here: over list and
-    // bars, under input row.
-    MouseArea {
-        objectName: "trayDismiss"
-        anchors.fill: parent
-        visible: attachButton.open
-        onClicked: attachButton.close()
-    }
-
     // Unanswered contact request: answer in field's place (can't send till accepted).
     RequestBar {
         id: requestBar
@@ -1231,8 +1229,29 @@ Page {
     InverseMouseArea {
         objectName: "keyboardDismiss"
         anchors.fill: inputRow
-        enabled: textField.activeFocus
+        enabled: textField.activeFocus && !attachBar.open
         onClickedOutside: textField.focus = false
+    }
+
+    // Before row: its ground lies under it.
+    AttachBar {
+        id: attachBar
+        objectName: "attachBar"
+        anchors.fill: parent
+        base: requestBar.y - inputRow.anchors.bottomMargin - inputRow.foldedHeight
+        rowTop: inputRow.y
+        space: base - topRow.y - topRow.height
+               - banner.height - replyBar.height - attachmentBar.height
+        voiceAvailable: voiceBar.available
+        appsAvailable: Settings.webxdcEnabled === true
+        locationAvailable: Settings.locationStreamingEnabled === true
+        // One send at a time: none to pick while one is out, or starts by itself meanwhile.
+        stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
+        onPicked: {
+            // Else keyboard comes back over what was picked.
+            textField.focus = false
+            page.startAttaching(name)
+        }
     }
 
     Row {
@@ -1258,7 +1277,12 @@ Page {
 
         // Field plus lifted buttons: Row ignores child anchors. Hidden: none.
         height: !inputRow.offered ? 0
-                : Math.max(textField.visible ? textField.height : 0,
+                : Math.max(fieldWindow.visible ? fieldWindow.height : 0,
+                           voiceBar.visible ? voiceBar.height : 0,
+                           sendButton.height + inputRow.buttonLift)
+        /// With draft folded to its last line, under attach bar.
+        readonly property real foldedHeight: !inputRow.offered ? 0
+                : Math.max(fieldWindow.visible ? fieldWindow.lastLine : 0,
                            voiceBar.visible ? voiceBar.height : 0,
                            sendButton.height + inputRow.buttonLift)
 
@@ -1288,54 +1312,104 @@ Page {
 
         // Both hidden while recording (Row lays out visible only). Multi-line:
         // return inserts newline; send is the button.
-        TextArea {
-            id: textField
-            objectName: "messageField"
+        // Long draft folds to its last line under attach bar; field itself keeps size and place.
+        Item {
+            id: fieldWindow
+            objectName: "fieldWindow"
+            readonly property bool scrolls: textField.implicitHeight > textField.height
+            /// Room under text in Silica's field, less once it scrolls.
+            readonly property real underText:
+                Theme.paddingSmall + (scrolls ? Theme.paddingSmall : Theme.paddingMedium)
+            readonly property real lastLine:
+                Math.min(textField.height, oneLine.implicitHeight + underText)
             visible: !voiceBar.recording
-            // Visible buttons only; tray hides on edit.
+            // Visible buttons only; "+" hides on edit.
             width: parent.width - (attachButton.visible ? attachButton.width : 0)
                    - sendButton.width
+            height: textField.height - (textField.height - lastLine) * attachBar.shown
             // Row bottom: Row lays from top, field would rise with buttons.
             anchors.bottom: parent.bottom
-            //: Message field placeholder. Also the prompt for the caption
-            //: on a message that is carrying a file.
-            placeholderText: page.attachmentPath.length > 0
-                             ? qsTr("Caption") : qsTr("Message")
-            // Label as placeholder.
-            labelVisible: false
-            // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
-            focusOutBehavior: FocusBehavior.KeepFocus
-            // Grows to a third of screen, then scrolls.
-            height: Math.min(implicitHeight, page.height / 3)
-            // Kept in core across restarts; chat list shows it.
-            onTextChanged: draftDebounce.restart()
-            // Typing isn't a tap on tray.
-            onActiveFocusChanged: if (activeFocus) attachButton.close()
+            clip: attachBar.shown > 0
+
+            Label {
+                id: oneLine
+                visible: false
+                font: textField.font
+                text: " "
+            }
+
+            // Scrolled field may show other lines at its foot: draft's end instead, laid out as in
+            // it. Swapped at once: faded, both would show.
+            Label {
+                objectName: "draftEnd"
+                visible: fieldWindow.scrolls && attachBar.shown > 0
+                opacity: textField.opacity
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x - Theme.paddingSmall
+                anchors { bottom: parent.bottom; bottomMargin: fieldWindow.underText }
+                font: textField.font
+                color: textField.activeFocus ? Theme.highlightColor : Theme.primaryColor
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: visible ? textField.text : ""
+            }
+
+            TextArea {
+                id: textField
+                objectName: "messageField"
+                width: parent.width
+                anchors.bottom: parent.bottom
+                opacity: 1 - (1 - Theme.opacityHigh) * attachBar.shown
+                // `draftEnd` stands for its text; underline stays.
+                color: Theme.rgba(activeFocus ? Theme.highlightColor : Theme.primaryColor,
+                                  fieldWindow.scrolls && attachBar.shown > 0 ? 0 : 1)
+                // Its place is not in the folded line.
+                cursorColor: attachBar.shown > 0 ? "transparent" : Theme.primaryColor
+                //: Message field placeholder. Also the prompt for the caption
+                //: on a message that is carrying a file.
+                placeholderText: page.attachmentPath.length > 0
+                                 ? qsTr("Caption") : qsTr("Message")
+                // Label as placeholder.
+                labelVisible: false
+                // Keyboard stays up over a tap on send; `keyboardDismiss` for the rest.
+                focusOutBehavior: FocusBehavior.KeepFocus
+                // Grows to a third of screen, then scrolls.
+                height: Math.min(implicitHeight, page.height / 3)
+                // Kept in core across restarts; chat list shows it.
+                onTextChanged: {
+                    draftDebounce.restart()
+                    // Typing goes on: show it.
+                    if (attachBar.open && !page.filling) {
+                        attachBar.close()
+                    }
+                }
+                onInputMethodComposingChanged: if (inputMethodComposing) attachBar.close()
+            }
         }
 
         // Buttons at row bottom, beside draft's last line.
-        AttachButton {
+        IconButton {
             id: attachButton
             objectName: "attachButton"
             // Not while editing.
             visible: !voiceBar.recording && !page.editing
             anchors.bottom: parent.bottom
             anchors.bottomMargin: inputRow.buttonLift
-            voiceAvailable: voiceBar.available
-            appsAvailable: Settings.webxdcEnabled === true
-            locationAvailable: Settings.locationStreamingEnabled === true
-            // One send at a time: none to pick while one is out, or starts by itself meanwhile.
-            stickersAvailable: stickers.count > 0 && !messages.sending && !page.sendWhenReady
-            onStickerRequested: page.pickSticker()
-            onCameraRequested: page.pickWith("CapturePage.qml")
-            onLibraryRequested: page.pickWith("AttachLibraryPage.qml")
-            onLocationRequested: page.pickLocation()
-            onVoiceRequested: voiceBar.start()
-            onContactRequested: page.pickContact()
-            // `.xdc` sent as file; core makes it an app.
-            onAppRequested: page.pickApp()
-            // Tray and keyboard take turns: field keeps focus over a tap outside it.
-            onOpenChanged: if (attachButton.open) textField.focus = false
+            icon.source: "image://theme/icon-m-add"
+            // Closes while open.
+            icon.rotation: 45 * attachBar.shown
+            highlighted: attachFinger.pressed
+            // Nothing to send to, or editing began.
+            onVisibleChanged: if (!visible) attachBar.close()
+
+            AttachFinger {
+                id: attachFinger
+                objectName: "attachFinger"
+                anchors.fill: parent
+                bar: attachBar
+                // Word being typed first: its next letter closes bar, as it starts a new one.
+                onPressed: page.commitWord()
+            }
         }
 
         IconButton {
@@ -1343,6 +1417,8 @@ Page {
             objectName: "sendButton"
             anchors.bottom: parent.bottom
             anchors.bottomMargin: inputRow.buttonLift
+            // As when disabled; that one is already.
+            opacity: enabled ? 1 - (1 - Theme.opacityLow) * attachBar.shown : 1
             // Hidden, not greyed, while sending (keeps row shape). Editing: tick.
             icon.source: messages.sending ? ""
                          : page.editing ? "image://theme/icon-m-accept"
@@ -1361,6 +1437,35 @@ Page {
                 size: BusyIndicatorSize.Small
                 running: messages.sending
             }
+        }
+    }
+
+    // Over row: slide may start there too; tap only closes.
+    AttachFinger {
+        objectName: "barFinger"
+        y: attachBar.block
+        width: parent.width
+        height: parent.height - y
+        enabled: attachBar.open
+        bar: attachBar
+    }
+
+    function startAttaching(name) {
+        if (name === "sticker") {
+            page.pickSticker()
+        } else if (name === "app") {
+            // `.xdc` sent as file; core makes it an app.
+            page.pickApp()
+        } else if (name === "contact") {
+            page.pickContact()
+        } else if (name === "location") {
+            page.pickLocation()
+        } else if (name === "camera") {
+            page.pickWith("CapturePage.qml")
+        } else if (name === "library") {
+            page.pickWith("AttachLibraryPage.qml")
+        } else if (name === "voice") {
+            voiceBar.start()
         }
     }
 
@@ -1427,7 +1532,7 @@ Page {
     }
 
     // App store reports saved file. By URL (`Sailfish.WebView`): missing type
-    // costs this button. Apps-on checked by tray/row.
+    // costs this button. Apps-on checked by attach bar/row.
     function pickApp() {
         core.prepare_web_engine()
         var store = pageStack.push(Qt.resolvedUrl("WebxdcStorePage.qml"),

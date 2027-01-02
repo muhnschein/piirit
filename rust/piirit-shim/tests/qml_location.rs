@@ -1,5 +1,4 @@
-//! Location's pieces on screen: tray entry, row pin, share dialog, sharing bar, feed. Map:
-//! `qml_map.rs`.
+//! Location's pieces on screen: row pin, share dialog, sharing bar, feed. Map: `qml_map.rs`.
 //!
 //! Stubs: no layout, no position. Whether the phone finds itself is a device question.
 
@@ -172,43 +171,6 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     let mut plan = common::Plan::default();
     plan.after(1, move || {
         engine_handle.load_data(QByteArray::from(PROBE_QML));
-    });
-
-    // Tray: location entry asks, tray goes away. Location streaming off (experimental, as in
-    // Delta Chat): no entry. Entries show once tray has faded in.
-    plan.after(1, move || {
-        call!("load", common::component_url("AttachButton.qml"), "{}");
-        call!("set", "open", "true");
-    });
-    let s = Rc::clone(&steps);
-    plan.until(1, 20, move |last| {
-        let done = call!("get", "attachTray", "visible") == QString::from("true");
-        if done || last {
-            common::record(&s, "tray-off", call!("get", "attachLocation", "visible"));
-            common::record(
-                &s,
-                "tray",
-                call!(
-                    "load",
-                    common::component_url("AttachButton.qml"),
-                    r#"{"locationAvailable": true}"#
-                ),
-            );
-            call!("watch", "locationRequested");
-            call!("set", "open", "true");
-        }
-        done
-    });
-    let s = Rc::clone(&steps);
-    plan.until(1, 20, move |last| {
-        let done = call!("get", "attachTray", "visible") == QString::from("true");
-        if done || last {
-            common::record(&s, "tray-on", call!("get", "attachLocation", "visible"));
-            call!("tap", "attachLocation");
-            common::record(&s, "tray-asked", call!("heard"));
-            common::record(&s, "tray-open", call!("own", "open"));
-        }
-        done
     });
 
     // Row with a point: pin and word, tap asks for map. Plain row: neither. Notice of live
@@ -482,20 +444,6 @@ fn the_place_is_offered_shown_and_fed_where_the_reader_looks() {
     let expect = |label: &str, wanted: &str, why: &str| {
         assert_eq!(value(label), wanted, "{label}: {why} {context}");
     };
-
-    expect("tray-off", "false", "tray offers location while it is off.");
-    expect("tray", "ok", "tray did not load.");
-    expect("tray-on", "true", "tray hides location while it is on.");
-    expect(
-        "tray-asked",
-        "locationRequested();",
-        "tray's location entry asked nothing.",
-    );
-    expect(
-        "tray-open",
-        "false",
-        "tray stayed open over the dialog it opened.",
-    );
 
     expect("off-pin", "false", "a pin shows while location is off.");
     expect(

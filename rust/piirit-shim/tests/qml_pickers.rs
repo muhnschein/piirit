@@ -33,7 +33,7 @@ const PROBE_QML: &str = r"
 ";
 
 /// Each picker page and its test file. Photo: profile and group pages. Library: attach
-/// tray (documents, videos too). App: tray's webxdc entry (`.xdc`, not media index).
+/// bar (documents, videos too). App: its webxdc entry (`.xdc`, not media index).
 const PICKERS: [(&str, &str); 3] = [
     (
         "AttachPhotoPage.qml",

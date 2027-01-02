@@ -18,6 +18,7 @@ Item {
     property font font
     property color color: "#ffffff"
     property color placeholderColor: "#a0a0a0"
+    property color cursorColor: "#ffffff"
     // Read-only: no focus unless set.
     property bool focusOnClick: !readOnly
     // As Silica's `TextBase`: item loses focus on a tap outside it, unless kept.

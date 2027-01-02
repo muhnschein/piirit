@@ -65,7 +65,8 @@ const PROBE_QML: &str = r"
         }
         function bar() { return findIn(loader.item, 'voiceBar') }
         function recorder() { return findIn(bar(), 'recorder') }
-        function record() { bar().start(); return recorder().path }
+        // Picked off attach bar.
+        function record() { findIn(loader.item, 'attachBar').picked('voice'); return recorder().path }
         function ring(on) { appWindow.callBusy = on; return 'ok' }
         function refusals() { return '' + appWindow.refusals }
         function finish() { recorder().finish(); return 'ok' }

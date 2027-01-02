@@ -74,7 +74,7 @@ const PROBE_QML: &str = r"
         function otherError() { findIn(loader.item, 'messages').send_voice(''); return 'ok' }
         // Recording stopped: what voice bar reports.
         function recordVoice(path) { findIn(loader.item, 'voiceBar').recorded(path); return 'ok' }
-        // Place picked in dialog the attach tray opens.
+        // Place picked in dialog the attach bar opens.
         function pickPlace() {
             loader.item.pickLocation()
             dialog.locationPicked(60.1695, 24.9354)

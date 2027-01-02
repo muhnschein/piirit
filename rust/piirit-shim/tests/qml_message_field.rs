@@ -54,13 +54,6 @@ const PROBE_QML: &str = r"
             return field().focusOutBehavior === FocusBehavior.KeepFocus
                     ? 'stays up' : 'closes on a tap on send'
         }
-        function tray(url) {
-            open(url, '')
-            field().focus = true
-            var before = field().focus
-            findIn(loader.item, 'attachButton').open = true
-            return before + ', tray open: ' + field().focus
-        }
         // Tap in conversation; send button is inside input row.
         function tapAway(url) {
             open(url, '')
@@ -127,11 +120,6 @@ fn the_keyboard_stays_up_over_a_send() {
 #[test]
 fn a_tap_in_the_conversation_takes_the_keyboard_down() {
     assert_eq!(said("tapAway"), "false, covers true");
-}
-
-#[test]
-fn opening_the_tray_takes_the_keyboard_down() {
-    assert_eq!(said("tray"), "true, tray open: false");
 }
 
 #[test]

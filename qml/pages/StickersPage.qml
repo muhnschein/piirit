@@ -7,7 +7,7 @@ import "../js/Media.js" as Media
 
 /*
  * Reader's stickers, newest first: tap picks one and leaves, hold offers Delete. Chat page owns
- * collection and sends. Pictures stand still, GIF too. Left once last one is gone: tray no longer
+ * collection and sends. Pictures stand still, GIF too. Left once last one is gone: bar no longer
  * leads here.
  */
 Page {

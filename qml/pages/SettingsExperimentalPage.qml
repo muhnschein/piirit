@@ -77,7 +77,7 @@ Page {
             }
 
             // Off until asked: only place "webxdc" shows on fresh phone. Gates
-            // tray entry, store, running apps; each reads setting.
+            // attach bar entry, store, running apps; each reads setting.
             TextSwitch {
                 id: webxdcSwitch
                 objectName: "webxdcSwitch"
@@ -91,8 +91,8 @@ Page {
                 onClicked: page.toggleExperimental(webxdcSwitch, "webxdcEnabled")
             }
 
-            // Off until asked, as reference clients. Gates tray entry, map tile, all-chats map,
-            // map from rows; sharing already on still shows its bar, so it can be stopped.
+            // Off until asked, as reference clients. Gates attach bar entry, map tile,
+            // all-chats map, map from rows; sharing already on still shows its bar, so it can be stopped.
             TextSwitch {
                 id: locationSwitch
                 objectName: "locationSwitch"

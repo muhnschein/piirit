@@ -8,6 +8,7 @@ Item {
     property Palette palette: Palette {}
     signal clicked()
     property bool pressed: false
+    property bool highlighted: false
     // Silica's: MouseArea raising this on long press.
     signal pressAndHold()
     // Explicit, not implicit: plain Item's implicitHeight leaves `height`
