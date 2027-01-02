@@ -1098,6 +1098,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Delete</source>
         <translation>Odstrániť</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Pridať do zbierky nálepiek</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1149,6 +1154,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanál</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Uložené</translation>
     </message>
 </context>
 <context>
@@ -2240,6 +2250,11 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Save to device</source>
         <translation>Uložiť do zariadenia</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Pridať do zbierky nálepiek</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3239,6 +3254,18 @@ Správy od zablokovaných kontaktov v ostatných skupinách sa budú naďalej zo
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Zdieľanie polohy</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Nálepky</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Odstrániť</translation>
     </message>
 </context>
 <context>
