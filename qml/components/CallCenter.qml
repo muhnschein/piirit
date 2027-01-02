@@ -44,6 +44,7 @@ Item {
 
     /// Ended with its page not up: line says so for a moment.
     property bool endUnseen: false
+    onPageUpChanged: if (center.pageUp) center.endUnseen = false
 
     /// Phone at ear (CallStage.qml); outlives call, till sensor says it left.
     property bool atEar: false
@@ -250,6 +251,9 @@ Item {
         if (center.busy || Calls.endIsNews(call.end_reason)) {
             center.show()
         } else {
+            if (center.page !== null) {
+                center.page.retire()
+            }
             call.reset()
         }
     }
@@ -393,7 +397,7 @@ Item {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            if (center.stack === null || center.pageUp) {
+            if (center.stack === null || center.pageUp || call.state === "") {
                 pushLater.stop()
                 center.placing = false
                 return

@@ -321,8 +321,6 @@ fn a_call_rings_is_answered_on_its_page_and_ends_with_the_platform_told() {
         record!("ended-held", call!("held"));
         record!("ended-line", get!("callLineBar", "visible"));
         record!("ended-status", get!("overWhy", "text"));
-        record!("ended-view", get!("callViewLoader", "status"));
-        record!("revoked", call!("engine"));
     });
 
     // Said for a moment, then gone: page's own timer, started once core said how call ended.

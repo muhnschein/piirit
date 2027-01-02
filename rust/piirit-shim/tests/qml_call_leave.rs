@@ -264,6 +264,7 @@ const PROBE_QML: &str = r"
             item('endSaid').triggered()
             return where()
         }
+        function moving(on) { stack.busy = on; return 'ok' }
         function url() { return center.item.call.url }
         function home(on) { center.item.away = on; return endSaid() }
         function ear(on) { center.item.atEar = on; return endSaid() }
@@ -590,6 +591,46 @@ fn a_call_that_breaks_off_unseen_is_said_till_read_and_a_tap_tells_more() {
         call!(qml, "swipe");
         ask(qml, "under-back", "where");
         ask(qml, "under-why", "why");
+        call!(qml, "swipe");
+    });
+    // Same, but read there before line went.
+    once_calling(&mut probe, |qml| {
+        call!(qml, "cover");
+        call!(qml, "endThere");
+        call!(qml, "swipe");
+        ask(qml, "under-read", "where");
+        call!(qml, "swipe");
+        ask(qml, "under-left", "where");
+    });
+    // Hung up there, line put away: nothing left to say on page either.
+    probe.after(1, |qml| {
+        call!(qml, "place");
+    });
+    probe.after(1, |qml| {
+        call!(qml, "cover");
+        call!(qml, "hangUp");
+        ask(qml, "known", "where");
+        call!(qml, "tap", "callLineTap");
+        call!(qml, "log");
+        call!(qml, "swipe");
+        ask(qml, "known-back", "log");
+        call!(qml, "place");
+    });
+    // Tapped as pages move, and again once over: no page for a call put away.
+    probe.after(1, |qml| {
+        call!(qml, "swipe");
+    });
+    probe.after(1, |qml| {
+        call!(qml, "log");
+        call!(qml, "moving", true);
+        call!(qml, "tap", "callLineTap");
+        call!(qml, "hangUp");
+        call!(qml, "tap", "callLineTap");
+        call!(qml, "moving", false);
+    });
+    probe.after(1, |qml| {
+        ask(qml, "put-away", "where");
+        ask(qml, "put-away-moves", "log");
     });
     check(
         &mut probe,
@@ -611,6 +652,12 @@ fn a_call_that_breaks_off_unseen_is_said_till_read_and_a_tap_tells_more() {
             ("under-later", "ended photo"),
             ("under-back", "ended call page"),
             ("under-why", "Declined call"),
+            ("under-read", "ended call page"),
+            ("under-left", "ended chat"),
+            ("known", "ended photo line"),
+            ("known-back", "pop;pop;"),
+            ("put-away", "none chat"),
+            ("put-away-moves", ""),
         ],
     );
 }
