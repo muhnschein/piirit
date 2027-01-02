@@ -31,6 +31,15 @@ var piiritWeak = (function () {
     var TRIP = 0.2;
     /* Best forgets this much a look, so new route's longer trip is no trouble for ever. */
     var FORGET = 0.001;
+    /* Long way or full queue? Trip that stays this near (share) without our picture is way's own;
+     * then only this much (times) longer is late, till trip falls to this share. None is this
+     * long, in s. Reports to tell by, looks to wait for them. */
+    var SAME = 0.8;
+    var OWN = 1.2;
+    var GONE = 0.5;
+    var FAR = 1;
+    var TELL = 2;
+    var WAIT = 6;
     /* Bad reports in a row that count: one may be chance, or a hiccup long over. Report on few
      * packets breaks no row of lost ones. */
     var TWICE = 2;
@@ -41,6 +50,12 @@ var piiritWeak = (function () {
     /* Bad looks in a row at their sound before reader is told, then warned. */
     var TOLD = 2;
     var WARNED = 3;
+    /* Both ways full: looks in a row with much of their sound lost, and much of ours or no report
+     * on it, before camera goes: our own reports get out and make them send less. Most count 2.
+     * Piirit at other end shrinks its picture too: smallest one first, unless this share of theirs
+     * is lost. */
+    var FLOOD = 4;
+    var DROWNED = 0.75;
     /* Clean looks before larger picture is tried, doubled each failed try up to most. */
     var TRY_AFTER = 10;
     var TRY_MOST = 90;
@@ -48,6 +63,8 @@ var piiritWeak = (function () {
     var TRIAL = 12;
     /* Clean looks before reader is told connection is good. */
     var CALM = 4;
+    /* Looks without anything of theirs that make a hole, not a full link. */
+    var HOLE = 3;
     /* Looks between warnings: 30 s. */
     var QUIET = 15;
 
@@ -84,18 +101,32 @@ var piiritWeak = (function () {
         /* Theirs: bad looks in a row, looks since. */
         var badHere = 0;
         var cleanHere = CALM;
+        var flood = 0;
+        /* Last report was good. */
+        var good = false;
+        /* No report yet since size changed: first one only starts the count. */
+        var fresh = true;
         var tryAfter = TRY_AFTER;
         var trial = 0;
         var pictured = false;
         var weak = false;
         var warned = false;
         var sinceWarning = QUIET;
+        /* Picture held back (`quiet`) to learn way's own trip: trip before, reports, looks. Once a
+         * route. Answer: `own`. */
+        var test = null;
+        var tested = false;
+        var own = 0;
+        var renewed = false;
+        /* Late, whole reports in a row without picture: as `test`. */
+        var waited = null;
 
         function change(to) {
             level = to;
             bad = { sound: 0, picture: 0 };
             hurt = { sound: false, picture: false };
             heard = false;
+            fresh = true;
             spoil();
         }
 
@@ -138,8 +169,18 @@ var piiritWeak = (function () {
             return bad.sound >= times || bad.picture >= times;
         }
 
+        /* Counts towards FLOOD. `through`: report says ours gets there. */
+        function drown(look, through) {
+            if (look.got < HEAVY || through) {
+                flood = 0;
+            } else if (!fresh) {
+                var most = look.kin && level === OFF - 1 ? look.got >= DROWNED : !good;
+                flood += most ? 2 : 1;
+            }
+        }
+
         /* What came since last look, both ways. */
-        function hear(look) {
+        function hear(look, harm) {
             var news = count("sound", look.sound, look) + count("picture", look.picture, look);
             if (news.includes("bad")) {
                 spoil();
@@ -151,7 +192,10 @@ var piiritWeak = (function () {
             if (look.got !== null) {
                 badHere = look.got >= LOST ? badHere + 1 : 0;
                 cleanHere = look.got >= LOST ? 0 : cleanHere + 1;
+                drown(look, news && harm < 2);
             }
+            good = news ? harm === 0 : good;
+            fresh = false;
         }
 
         function shrink(heavy) {
@@ -166,10 +210,16 @@ var piiritWeak = (function () {
         }
 
         /* Down on bad sound, up on long clean one. */
-        function resize(harm) {
+        function resize(look, harm) {
             /* Bad looks it takes, by harm. */
             var times = (level === OFF - 1 ? [PATIENT, LONG, TWICE] : [TWICE, TWICE, 1])[harm];
-            if (level < OFF && suffers(times)) {
+            if (level < OFF && flood >= FLOOD) {
+                flood = 0;
+                if (!look.kin || look.got >= DROWNED) {
+                    level = OFF - 1;
+                }
+                shrink(true);
+            } else if (level < OFF && suffers(times)) {
                 shrink(harm > 1);
             } else if (level < OFF - 1 && clean >= TRY_AFTER && lost > LOST * all) {
                 /* Too thinly spread for any one report. */
@@ -186,13 +236,81 @@ var piiritWeak = (function () {
             }
         }
 
+        /* Nothing lost, either way. */
+        function whole() {
+            return !hurt.sound && !hurt.picture && badHere === 0;
+        }
+
+        function onlyLate(look) {
+            return Boolean(look.picture?.late) && look.picture.trip <= FAR && whole();
+        }
+
+        /* Same trip without picture, by last report (first may be from before): whole picture
+         * again; else quarter. Anything lost meanwhile: again later. */
+        function learn(look) {
+            test.looks += 1;
+            test.reports += look.picture ? 1 : 0;
+            if (!whole()) {
+                test = null;
+                tested = false;
+                change(level);
+                return;
+            }
+            if (test.reports < TELL && test.looks < WAIT) {
+                return;
+            }
+            var trip = look.picture?.trip;
+            if (trip >= SAME * test.trip && trip <= FAR) {
+                /* Uneven way: longer of both, or next long one is late again. */
+                own = Math.max(trip, test.trip);
+                weak = false;
+                change(0);
+            } else {
+                change(OFF - 1);
+            }
+            test = null;
+        }
+
+        /* Voice alone: nothing to take off; small by then (`speaker`). */
+        function wait(look) {
+            if (!look.picture) {
+                return;
+            }
+            if (!onlyLate(look)) {
+                waited = null;
+                return;
+            }
+            waited = waited || { longest: 0, reports: 0 };
+            waited.reports += 1;
+            waited.longest = Math.max(waited.longest, look.picture.trip);
+            if (waited.reports >= WAIT && look.picture.trip >= SAME * waited.longest) {
+                own = waited.longest;
+                waited = null;
+                weak = false;
+                change(level);
+            }
+        }
+
         function size(look, harm) {
-            if (look.wanted) {
+            if (!look.wanted) {
+                /* Cut short: again when picture is back. */
+                tested = tested && !test;
+                test = null;
+                wait(look);
+            }
+            if (test) {
+                learn(look);
+            } else if (look.wanted && !tested && trial === 0 && level === 1 && suffers(TWICE)
+                && onlyLate(look)) {
+                /* Not as larger picture is tried: late by it, so queue. */
+                tested = true;
+                test = { trip: look.picture.trip, reports: 0, looks: 0 };
+            } else if (look.wanted) {
                 if (!pictured && level > 0 && level < OFF) {
                     /* On again: what was said without picture says nothing of this size. */
                     change(level);
                 }
-                resize(harm);
+                resize(look, harm);
             } else {
                 trial = 0;
                 if (level === OFF && !look.resting) {
@@ -229,18 +347,40 @@ var piiritWeak = (function () {
 
         /*
          * One look, as `reader` reads it, with `wanted`: reader wants camera on; `resting`: so,
-         * but app is in background. Answers `level` (index into SCALES, or OFF), `weak` (tell
-         * reader), `sound` ("weak", "good", "").
+         * but app is in background; `kin`: other end is Piirit; `anew`: route may be another;
+         * `back`: first sound after a hole.
+         * Answers `level` (index into SCALES, or OFF), `weak` (tell reader), `sound` ("weak",
+         * "good", ""), `own` (trip this way has by itself, or 0), `quiet` (camera stays, black
+         * picture goes out).
          */
         return function (look) {
+            own = 0;
+            /* Said until there is a report to judge: once will do. */
+            if (look.anew && !renewed) {
+                tested = false;
+                test = null;
+                waited = null;
+                flood = 0;
+                badHere = 0;
+                bad = { sound: 0, picture: 0 };
+                hurt = { sound: false, picture: false };
+            }
+            renewed = look.anew;
             /* Trial's harm is ours, undone at once: not told. */
             var trying = trial > 0;
             var before = level;
+            if (look.back && level === OFF && tryAfter === TRY_AFTER && look.got !== null
+                && look.got < LOST) {
+                /* What took camera off is gone: smallest picture is tried at once, but not again
+                 * after a try that failed. */
+                change(OFF - 1);
+                trial = TRIAL + 1;
+            }
             var harm = Math.max(look.sound?.harm || 0, look.picture?.harm || 0);
-            hear(look);
+            hear(look, harm);
             size(look, harm);
             var sound = tell(level === OFF || (level > before && !trying), harm > 0);
-            return { level: level, weak: weak, sound: sound };
+            return { level: level, weak: weak, sound: sound, own: own, quiet: Boolean(test) };
         };
     }
 
@@ -304,8 +444,18 @@ var piiritWeak = (function () {
         /* Per kind: counts in last report on this size. */
         var marks = { audio: null, video: null };
         var best = TRIP;
+        /* Trip this way has by itself, if long; shorter than `never` is not late. */
+        var way = 0;
+        var never = 0;
+        var anew = false;
         var before = null;
         var packets = 0;
+
+        /* `trip` is way's own. */
+        function accept(trip) {
+            way = trip;
+            never = Math.max(trip * OWN, trip + LATE);
+        }
 
         /* Their new report on ours: `harm` 0, 1 or 2 (half size won't do), `few` packets to say
          * so, which next report counts again, `lost` of `all`, `late`. Null if none, or nothing
@@ -318,6 +468,11 @@ var piiritWeak = (function () {
             var trip = one.roundTripTime;
             if (typeof trip === "number") {
                 best = Math.min(trip, best + FORGET);
+                if (trip < GONE * way) {
+                    /* Was a queue, or route is another. */
+                    accept(0);
+                    anew = true;
+                }
             }
             var mark = marks[kind];
             var now = { lost: one.packetsLost || 0, came: one.packetsReceived || 0 };
@@ -345,7 +500,8 @@ var piiritWeak = (function () {
                 marks[kind] = now;
             }
             return {
-                harm: harm, few: few, lost: lost, all: all, late: trip >= best + LATE
+                harm: harm, few: few, lost: lost, all: all, trip: trip || 0,
+                late: trip >= Math.max(best + LATE, never)
             };
         }
 
@@ -355,17 +511,23 @@ var piiritWeak = (function () {
             var now = {
                 all: one.totalSamplesReceived || 0,
                 made: (one.concealedSamples || 0) - (one.silentConcealedSamples || 0),
-                packets: one.packetsReceived || 0
+                packets: one.packetsReceived || 0,
+                lost: one.packetsLost || 0
             };
             var last = before;
-            if (last && (now.all <= last.all || now.packets <= last.packets)) {
+            /* Gecko 91 doesn't count samples. */
+            if (last && ((now.all > 0 && now.all <= last.all) || now.packets <= last.packets)) {
                 return null;
             }
             before = now;
             if (!last) {
                 return null;
             }
-            return Math.max(0, now.made - last.made) / (now.all - last.all);
+            /* Engine falls silent when most is lost: then packets tell. */
+            var lost = now.lost - last.lost;
+            var share = lost / (lost + now.packets - last.packets);
+            return Math.max(0, now.all > 0 ? (now.made - last.made) / (now.all - last.all) : 0,
+                share >= HEAVY ? share : 0);
         }
 
         return {
@@ -381,13 +543,27 @@ var piiritWeak = (function () {
                         packets = one.packetsReceived;
                     }
                 });
+                seen.anew = anew;
+                /* Look without report may not be judged. */
+                anew = anew && !seen.sound && !seen.picture;
                 return seen;
             },
-            /* Size changed, or link was down: count anew, `trip` as call's best if given. */
+            /* Most of their sound is lost, but some comes: link is full, not gone. */
+            full: function (seen) {
+                return seen.got >= HEAVY;
+            },
+            /* Size changed: count anew, `trip` as call's best if given. */
             forget: function (trip) {
                 marks = { audio: null, video: null };
                 best = trip || best;
-            }
+            },
+            /* Link was down: route may be another. */
+            renew: function (trip) {
+                this.forget(trip);
+                accept(0);
+                anew = true;
+            },
+            accept: accept
         };
     }
 
@@ -458,6 +634,7 @@ var piiritWeak = (function () {
         TRIP: TRIP,
         SCALES: SCALES,
         OFF: OFF,
+        HOLE: HOLE,
         judge: judge,
         reader: reader,
         speaker: speaker,
