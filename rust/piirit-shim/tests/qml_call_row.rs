@@ -62,6 +62,16 @@ const PROBE_QML: &str = r"
             }
             return null
         }
+        // Which icon, in which colour; neither stretched from another size.
+        function drawn(icon) {
+            var source = '' + icon.source
+            // Stub Theme's errorColor, highlightColor.
+            var colour = function (ink) { return source.indexOf(ink) >= 0 }
+            return (source.indexOf('/art/video-call.svg&') >= 0 ? 'video'
+                    : source.indexOf('/icon-m-call?') >= 0 ? 'call' : 'other')
+                   + (colour('ff4040') ? ' failed' : colour('80c0ff') ? '' : ' uncoloured')
+                   + (icon.sourceSize.width === icon.width ? '' : ' stretched')
+        }
         // What the row says: the call's two lines, whether the text is
         // drawn, and the icon.
         function says() {
@@ -79,7 +89,7 @@ const PROBE_QML: &str = r"
                      : callRow.visible + '|||' + body.visible + '|none|' + (callRow.height > 0)
             }
             return callRow.visible + '|' + title.text + '|' + detail.text + '|'
-                   + body.visible + '|' + (('' + icon.source).indexOf('video') >= 0 ? 'video' : 'call')
+                   + body.visible + '|' + drawn(icon)
                    + '|' + (callRow.height > 0)
                    // Bubble asked for room for icon and longer line.
                    + '|' + (callRow.wantedWidth
@@ -213,7 +223,7 @@ fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
     );
     assert_eq!(
         value("missed"),
-        "true|Missed call||false|call|true|true",
+        "true|Missed call||false|call failed|true|true",
         "{context}"
     );
     assert_eq!(
@@ -238,12 +248,12 @@ fn a_call_draws_as_what_became_of_it_and_a_tap_goes_to_the_page() {
     );
     assert_eq!(
         value("declined-video"),
-        "true|Declined call||false|video|true|true",
+        "true|Declined call||false|video failed|true|true",
         "{context}"
     );
     assert_eq!(
         value("canceled"),
-        "true|Canceled call||false|call|true|true",
+        "true|Canceled call||false|call failed|true|true",
         "{context}"
     );
     assert_eq!(

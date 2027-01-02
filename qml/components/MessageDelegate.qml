@@ -709,10 +709,10 @@ Item {
                     width: Theme.iconSizeMedium
                     height: Theme.iconSizeMedium
                     anchors.verticalCenter: parent.verticalCenter
-                    // Theme icons take colour after `?`.
-                    source: (root.callHasVideo ? "image://theme/icon-m-video?"
-                                               : "image://theme/icon-m-call?")
-                            + (root.callFailed ? Theme.errorColor : Theme.highlightColor)
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    source: Icons.source(root.callHasVideo ? Icons.videoCall : "icon-m-call",
+                                         root.callFailed ? Theme.errorColor : Theme.highlightColor)
                 }
 
                 Label {

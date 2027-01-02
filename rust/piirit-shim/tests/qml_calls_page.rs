@@ -80,6 +80,9 @@ const PROBE_QML: &str = r"
             return named(row, 'callTitle').text + '|' + named(row, 'callDetail').text
                    + '|' + named(row, 'callWhen').text
         }
+        function rowIcon() { return icon(named(firstRow(), 'callIcon')) }
+        function icon(image) { return image.sourceSize.width + ' ' + image.source }
+        function videoIcon() { return icon(named(holder.item, 'videoCallActionIcon')) }
         function tapRow() {
             var row = firstRow()
             if (!row) { return 'no row' }
@@ -100,6 +103,7 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
     std::env::set_var("PIIRIT_FAKE_JOURNAL", &journal);
     std::env::set_var("PIIRIT_ACCOUNTS_DIR", temp.join("accounts"));
     std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_MS", "300");
+    std::env::set_var("PIIRIT_FAKE_INCOMING_CALL_VIDEO", "1");
     std::env::set_var("TZ", "UTC");
 
     piirit_shim::register_qml_types();
@@ -187,6 +191,8 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
                 QString::from("text")
             )
         );
+        record!("row-icon", call!("rowIcon"));
+        record!("video-icon", call!("videoIcon"));
         record!("video-call", call!("tap", QString::from("videoCallAction")));
         record!("call", call!("tap", QString::from("callAction")));
         record!("after-call", call!("tapRow"));
@@ -245,6 +251,13 @@ fn a_contacts_calls_are_listed_and_called_from_their_own_page() {
         "Video call Ada <b>Lovelace</b>",
         "the row to place a video call from does not name the contact. {context}"
     );
+    for label in ["row-icon", "video-icon"] {
+        assert!(
+            value(label).starts_with("64 image://piirit/ink?file=")
+                && value(label).contains("/qml/art/video-call.svg&ink=%23ffffff&"),
+            "{label} is not the outlined video call icon, drawn at its size. {context}"
+        );
+    }
     assert_eq!(value("video-call"), "ok", "{context}");
     assert_eq!(value("call"), "ok", "{context}");
     let asked = value("after-call");

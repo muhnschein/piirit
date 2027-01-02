@@ -1988,11 +1988,12 @@ async fn serve() {
             state.lock().await.drafts.insert(1, text);
         }
     }
-    // Call ringing after delay: first chat's peer, audio, offer page would answer. Core sends
-    // `IncomingCall` and `MsgsChanged`.
+    // Call ringing after delay: first chat's peer, audio (`PIIRIT_FAKE_INCOMING_CALL_VIDEO`:
+    // video), offer page would answer. Core sends `IncomingCall` and `MsgsChanged`.
     if let Ok(after) = std::env::var("PIIRIT_FAKE_INCOMING_CALL_MS") {
         if let Ok(millis) = after.parse() {
             let state = Arc::clone(&state);
+            let has_video = std::env::var_os("PIIRIT_FAKE_INCOMING_CALL_VIDEO").is_some();
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
                 let mut state = state.lock().await;
@@ -2001,7 +2002,7 @@ async fn serve() {
                     1,
                     FakeCall {
                         incoming: true,
-                        has_video: false,
+                        has_video,
                         offer: "v=0 fake-offer".to_owned(),
                         accepted: false,
                         state: "Alerting",
@@ -2011,7 +2012,7 @@ async fn serve() {
                     1,
                     "IncomingCall",
                     id,
-                    &json!({"place_call_info": "v=0 fake-offer", "has_video": false}),
+                    &json!({"place_call_info": "v=0 fake-offer", "has_video": has_video}),
                 );
                 drop(state);
             });
