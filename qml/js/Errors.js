@@ -8,8 +8,8 @@ function words(reason) {
         return qsTr("The storage is full.")
     }
     // Core (2.73), any language: no name found, or no address answered (ENETUNREACH, ETIMEDOUT,
-    // ECONNREFUSED, EHOSTUNREACH).
-    if (/Could not find DNS resolutions for|All connection attempts failed|\(os error (101|110|111|113)\)/
+    // ECONNREFUSED, EHOSTUNREACH). Or call that never left phone (calls.rs).
+    if (reason === "not-sent" || /Could not find DNS resolutions for|All connection attempts failed|\(os error (101|110|111|113)\)/
             .test(reason)) {
         //: Shown when a new profile or relay cannot be set up because the server does not answer.
         return qsTr("The server could not be reached. Please check your internet connection.")
@@ -26,6 +26,10 @@ function words(reason) {
     switch (reason) {
     case "not started":
         return qsTr("Piirit is not ready. Please try again, or restart Piirit.")
+    case "not-connected":
+        //: On the call screen, after a call that was answered, but the two phones could not reach
+        //: each other. Some networks do not let calls through.
+        return qsTr("No connection could be made. Another network may help.")
     case "no answer":
         //: Shown when something the reader asked for, such as sending a message, got no answer
         //: from the core of the app. It may still have worked.

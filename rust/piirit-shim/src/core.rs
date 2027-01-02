@@ -25,6 +25,12 @@ pub(crate) fn connection() -> Option<(Arc<RpcClient>, CoreRuntime)> {
         .clone()
 }
 
+/// Client of core as it is now. Asked anew for each call by what outlives one core: replacement
+/// after crash has its own.
+pub(crate) fn client() -> Option<Arc<RpcClient>> {
+    connection().map(|(rpc, _)| rpc)
+}
+
 /// Those of `kept` (account, message) whose message or account is gone. Core unsure (error): not
 /// among them.
 pub(crate) async fn gone_messages(rpc: &RpcClient, kept: &[(u32, u32)]) -> Vec<(u32, u32)> {
@@ -118,6 +124,7 @@ pub const HANDLED_EVENT_KINDS: &[&str] = &[
     "MsgDelivered",
     "MsgFailed",
     "MsgRead",
+    "MsgReadCountChanged",
     "MsgsChanged",
     "MsgsNoticed",
     "OutgoingCallAccepted",
@@ -537,6 +544,10 @@ pub struct DeltaChatCore {
     /// Stop-IO result, for tests.
     pub io_stopped: qt_signal!(success: bool, error: QString),
 
+    /// Piirit off screen for good while, or back: web apps' live channels rest, join again; see
+    /// `webxdc_realtime::rest`.
+    pub set_live_away: qt_method!(fn(&mut self, away: bool)),
+
     /// Core `maybe_network` hint: wi-fi/mobile switch kills connection silently, noticed only at
     /// IDLE timeout (5 min); this reconnects now.
     pub maybe_network: qt_method!(fn(&mut self)),
@@ -853,6 +864,8 @@ impl DeltaChatCore {
             if let Err(err) = start_io(&rpc, account_id).await {
                 failed(err);
             }
+            // Fresh core: in no channel.
+            crate::webxdc_realtime::settle_all().await;
         });
     }
 
@@ -957,6 +970,7 @@ impl DeltaChatCore {
                         // Here, before filter (drops `SmtpMessageSent`): read at exit, after Qt
                         // thread stopped.
                         crate::call_host::note_sent(kind);
+                        crate::webxdc_realtime::deliver(event);
                         is_relayed(kind)
                     })
                     .collect();
@@ -1482,6 +1496,7 @@ impl DeltaChatCore {
     pub fn start_all_account_io(&mut self) {
         // Remembered before call, as above.
         self.io_all = true;
+        crate::webxdc_realtime::set_paused(false);
         let Some((rpc, runtime)) = self.connection() else {
             self.io_started(0, false, QString::from("not started"));
             return;
@@ -1498,6 +1513,7 @@ impl DeltaChatCore {
 
         runtime.spawn(async move {
             done(start_io(&rpc, None).await);
+            crate::webxdc_realtime::settle_all().await;
         });
     }
 
@@ -1506,6 +1522,7 @@ impl DeltaChatCore {
         // Forgotten before call: offline restart must not run IO.
         self.io_all = false;
         self.io_accounts.clear();
+        crate::webxdc_realtime::set_paused(true);
         let Some((rpc, runtime)) = self.connection() else {
             self.io_stopped(false, QString::from("not started"));
             return;
@@ -1521,11 +1538,23 @@ impl DeltaChatCore {
         });
 
         runtime.spawn(async move {
-            done(
-                rpc.call_unit::<()>("stop_io_for_all_accounts")
-                    .await
-                    .map_err(|err| err.to_string()),
-            );
+            let stopped = crate::webxdc_realtime::stop_io(&rpc).await;
+            done(stopped.map_err(|err| err.to_string()));
+        });
+    }
+
+    /// See field `set_live_away`.
+    pub fn set_live_away(&mut self, away: bool) {
+        crate::webxdc_realtime::set_away(away);
+        let Some((rpc, runtime)) = self.connection() else {
+            return;
+        };
+        runtime.spawn(async move {
+            if away {
+                crate::webxdc_realtime::rest(&rpc).await;
+            } else {
+                crate::webxdc_realtime::settle_all().await;
+            }
         });
     }
 

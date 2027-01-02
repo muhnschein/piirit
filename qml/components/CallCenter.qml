@@ -4,6 +4,7 @@ import Nemo.DBus 2.0
 import Nemo.KeepAlive 1.2
 import Piirit 1.0
 import "."
+import "../js/Calls.js" as Calls
 
 /*
  * The app's one call, on the window (no page's); CallPage.qml pushed over
@@ -68,7 +69,13 @@ Item {
 
     /// App not in front: camera let go (calls.rs `set_background`). Writable: tests.
     property bool away: Qt.application.state !== Qt.ApplicationActive
-    onAwayChanged: call.set_background(center.away)
+    onAwayChanged: {
+        call.set_background(center.away)
+        if (!center.away) {
+            // Call screen says it.
+            overNote.withdraw()
+        }
+    }
     Component.onCompleted: call.set_background(center.away)
 
     /// Pictures on call screen.
@@ -93,7 +100,7 @@ Item {
         var wanted = center.callWaiting
         if (wanted !== null && core.status === "ready") {
             center.callWaiting = null
-            center.place(wanted.accountId, wanted.chatId)
+            center.place(wanted.accountId, wanted.chatId, wanted.video, wanted.dark)
         }
     }
 
@@ -115,12 +122,12 @@ Item {
         }
     }
 
-    /// Call chat (camera on if video). False if in call already.
-    function place(accountId, chatId, video) {
+    /// Call chat (camera on if video, unless `dark`). False if in call already.
+    function place(accountId, chatId, video, dark) {
         if (center.busy) {
             return false
         }
-        if (!call.place(accountId, chatId, video === true)) {
+        if (!call.place(accountId, chatId, video === true, dark !== true)) {
             return false
         }
         center.show()
@@ -142,10 +149,15 @@ Item {
             return
         }
         if (center.page !== null && center.stack !== null) {
-            // Last call's page still going: shown after.
-            if (center.page.leaving === true) {
-                center.pageOwed = true
+            if (center.page.spent !== true) {
+                // Last call's page still going: shown after.
+                center.pageOwed = center.pageOwed || center.page.leaving === true
+                return
             }
+            // Ended call's, under another page: would hide this one. Goes once reader is back at it.
+            center.page.retire()
+            center.pageOwed = true
+            center.page = null
             return
         }
         pushLater.restart()
@@ -181,11 +193,13 @@ Item {
             if (call.state !== "ringing") {
                 // Stopped before ngfd answered: stop now.
                 center.stopRinging(id)
-            } else if (id === 0) {
+            } else if (id !== 0) {
+                // Same person called anew before ngfd answered: two play, later one stays.
+                center.stopRinging()
+                center.ringId = id
+            } else if (center.ringId === 0) {
                 // Refused: no such event.
                 center.fallBack()
-            } else {
-                center.ringId = id
             }
         }, function () {
             center.settleRing()
@@ -244,6 +258,9 @@ Item {
     function over() {
         center.stopRinging()
         ringNote.withdraw()
+        if ((center.away || call.next_rings) && Calls.endIsNews(call.end_reason) && Settings.notificationsEnabled !== false) {
+            overNote.say()
+        }
     }
 
     // Pushed when stack takes it (mid-transition push refused, stderr only). See
@@ -302,8 +319,9 @@ Item {
                 if (center.busy) {
                     // Called back, or answered this time.
                     missedCalls.withdraw(call.account_id, call.chat_id)
+                    overNote.withdraw()
                 }
-            } else if (center.page === null) {
+            } else {
                 // Taken from row: shown, no ring.
                 center.show()
             }
@@ -398,7 +416,8 @@ Item {
     CallAudio {
         id: callAudio
         objectName: "callAudio"
-        talking: center.busy && call.state !== "ringing"
+        // Closing: its sound plays on call's route.
+        talking: (center.busy && call.state !== "ringing") || call.closing
         ringing: call.state === "ringing"
         video: call.has_video
         watching: center.watching
@@ -418,7 +437,7 @@ Item {
     // Awake while call up: suspend takes call's sound. Lit while ringing.
     KeepAlive {
         objectName: "callKeepAlive"
-        enabled: center.busy
+        enabled: center.busy || call.closing
     }
 
     // Lit while pictures on (no touch in video call), app in front.
@@ -440,6 +459,12 @@ Item {
              "    <method name=\"showChat\">\n" +
              "      <arg name=\"accountId\" type=\"i\" direction=\"in\"/>\n" +
              "      <arg name=\"chatId\" type=\"i\" direction=\"in\"/>\n" +
+             "    </method>\n" +
+             "    <method name=\"callAgain\">\n" +
+             "      <arg name=\"accountId\" type=\"i\" direction=\"in\"/>\n" +
+             "      <arg name=\"chatId\" type=\"i\" direction=\"in\"/>\n" +
+             "      <arg name=\"video\" type=\"b\" direction=\"in\"/>\n" +
+             "      <arg name=\"dark\" type=\"b\" direction=\"in\"/>\n" +
              "    </method>\n" +
              "    <method name=\"callBack\">\n" +
              "      <arg name=\"accountId\" type=\"i\" direction=\"in\"/>\n" +
@@ -464,6 +489,15 @@ Item {
             }
             missedCalls.withdraw(accountId, chatId)
             center.chatRequested(accountId, chatId)
+        }
+        function callAgain(accountId, chatId, video, dark) {
+            center.raise()
+            if (center.busy) {
+                center.show()
+                return
+            }
+            center.callWaiting = { accountId: accountId, chatId: chatId, video: video, dark: dark }
+            center.placeWaiting()
         }
         function callBack(accountId, chatId) {
             center.raise()
@@ -542,6 +576,42 @@ Item {
         function withdraw() {
             ringNote.up = false
             ringNote.close()
+        }
+    }
+
+    // Call broke off or did not come about; app not in front, or next call has the screen. Quiet:
+    // reader was in it.
+    Notification {
+        id: overNote
+        objectName: "overNote"
+        appName: "Piirit"
+        appIcon: "harbour-piirit"
+
+        property bool up: false
+
+        function say() {
+            var why = "📞 " + Calls.ended(call.end_reason)
+            // 2: no names, as Notifier.qml's.
+            var named = Settings.notificationDetail < 2
+            overNote.summary = named ? call.peer_name : why
+            overNote.body = named ? why : ""
+            overNote.previewSummary = overNote.summary
+            overNote.previewBody = overNote.body
+            overNote.timestamp = new Date()
+            overNote.remoteActions = [
+                center.action("default", "", "show", []),
+                center.action("callAgain", qsTranslate("CallOver", "Call again"), "callAgain",
+                              [call.account_id, call.chat_id, call.has_video, !call.camera])
+            ]
+            overNote.up = true
+            overNote.publish()
+        }
+
+        function withdraw() {
+            if (overNote.up) {
+                overNote.up = false
+                overNote.close()
+            }
         }
     }
 

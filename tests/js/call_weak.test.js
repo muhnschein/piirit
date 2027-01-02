@@ -728,6 +728,21 @@ test("good again rises, is shorter and quieter, and neither sound clips", () => 
     assert.ok(top(good) < top(bad) && top(bad) < 0.5);
 });
 
+test("a call's end falls, one that broke off lower and slower, and neither clips or is cut off", () => {
+    const ended = weak.samples("ended");
+    const lost = weak.samples("lost");
+    for (const [sound, high, low, second] of [[ended, 392, 294, 0.34], [lost, 294, 220, 0.6]]) {
+        assert.ok(strength(sound, high, 0.02, 0.12) > strength(sound, low, 0.02, 0.12));
+        assert.ok(strength(sound, low, second + 0.02, second + 0.12) > strength(sound, high, second + 0.02, second + 0.12));
+        assert.ok(sound.every((one) => Math.abs(one) < 0.5));
+        const end = sound.length / weak.RATE;
+        assert.ok(rms(sound, end - 0.002, end) < 0.005, "cut off");
+        // Page is kept for 2 s (calls.rs `CLOSING`), its sound's way out included.
+        assert.ok(end < 1.6, String(end));
+    }
+    assert.ok(lost.length > ended.length);
+});
+
 /* Looks as string: "x" trouble, "." none, capitals ("X", ":") with picture sent. Answers same
  * length: "s" small, "-" full. */
 function speaking(looks) {

@@ -967,13 +967,16 @@ var piiritVideo = (function () {
         }
     }
 
-    /* Warning or its end, in call's own sound: same audio graph as voice (`held`), so no second
-     * stream to sound server, and echo canceller keeps it from other end. Voice quieter
+    /* Warning, its end, or call's, in call's own sound: same audio graph as voice (`held`), so no
+     * second stream to sound server, and echo canceller keeps it from other end. Voice quieter
      * meanwhile. Not while sound moves. */
+    var knocks = 0;
     function knock(which) {
         if (!held || micShut) {
             return;
         }
+        knocks += 1;
+        var turn = knocks;
         var samples = piiritWeak.samples(which);
         var buffer = held.createBuffer(1, samples.length, piiritWeak.RATE);
         buffer.copyToChannel(samples, 0);
@@ -989,6 +992,10 @@ var piiritVideo = (function () {
             );
             /* By clock, not `onended`: voice must come back whatever becomes of sound. */
             window.setTimeout(function () {
+                /* Another sounds by now: its own clock ends it. */
+                if (turn !== knocks) {
+                    return;
+                }
                 voices.forEach(function (one) {
                     one.volume = 1;
                 });
@@ -999,7 +1006,37 @@ var piiritVideo = (function () {
             });
             source.start();
         }).catch(noop);
-        note("weak connection: sound, " + which);
+        note("sound: " + which);
+    }
+
+    /* Someone else calls: `times` sounds, unless told anew. */
+    var calling = 0;
+    function second(times) {
+        calling += 1;
+        var turn = calling;
+        (function sound(left) {
+            if (left > 0 && turn === calling) {
+                knock("second");
+                window.setTimeout(function () {
+                    sound(left - 1);
+                }, 4000);
+            }
+        }(times));
+    }
+
+    /* Call over, page stays for sound `which`. Mic is heard by no one, and goes with page:
+     * stopping it here would break sound. */
+    function over(which) {
+        second(0);
+        wanted = false;
+        if (camera) {
+            camera.stop();
+            camera = null;
+        }
+        connections.forEach(function (connection) {
+            connection.close();
+        });
+        knock(which);
     }
 
     function up(connection) {
@@ -1432,6 +1469,12 @@ var piiritVideo = (function () {
             document.documentElement.classList.remove("piirit-hidden");
             paintSoon();
             return true;
+        case "second":
+            second(3);
+            return true;
+        case "second-gone":
+            second(0);
+            return true;
         default:
             return false;
         }
@@ -1667,6 +1710,7 @@ var piiritVideo = (function () {
             return micKnown;
         },
         watch: watch,
-        take: take
+        take: take,
+        over: over
     };
 }());

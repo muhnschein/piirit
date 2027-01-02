@@ -1,6 +1,7 @@
 //! Contacts; ways to start a chat.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 use deltachat_jsonrpc::{log_line, RpcClient, RpcError};
 use qmetaobject::*;
@@ -700,6 +701,30 @@ pub(crate) fn row_map(item: &ContactItem) -> QVariantMap {
     row
 }
 
+/// Core's contact objects by id.
+pub(crate) type ContactsById = BTreeMap<u32, serde_json::Value>;
+
+/// Contacts by id; nobody asked for, core not asked.
+pub(crate) async fn contacts_by_id(
+    rpc: &RpcClient,
+    account_id: u32,
+    ids: Vec<u32>,
+) -> Result<ContactsById, RpcError> {
+    if ids.is_empty() {
+        return Ok(ContactsById::new());
+    }
+    rpc.call("get_contacts_by_ids", (account_id, ids)).await
+}
+
+/// `ContactsChanged` is about one of `listed`, or about everybody (no id). Core also sends it each
+/// time a contact writes (last seen).
+pub(crate) fn concerns_one_of(
+    payload: &serde_json::Value,
+    mut listed: impl Iterator<Item = u32>,
+) -> bool {
+    json::u32_opt(payload, "contactId").map_or(true, |contact_id| listed.any(|id| id == contact_id))
+}
+
 /// One row from core's contact object.
 pub(crate) fn contact_row(contact: &serde_json::Value) -> ContactItem {
     let address = json::str_at(contact, "address");
@@ -726,8 +751,17 @@ pub(crate) fn contact_row(contact: &serde_json::Value) -> ContactItem {
 
 #[cfg(test)]
 mod tests {
-    use super::contact_row;
+    use super::{concerns_one_of, contact_row};
     use serde_json::json;
+
+    #[test]
+    fn a_change_concerns_those_listed_and_one_without_an_id_everybody() {
+        let about = |payload: serde_json::Value| concerns_one_of(&payload, [10, 11].into_iter());
+        assert!(about(json!({"contactId": 11})));
+        assert!(!about(json!({"contactId": 12})));
+        assert!(about(json!({"contactId": null})));
+        assert!(about(json!({})));
+    }
 
     /// Only core's "Old" means not seen for long.
     #[test]

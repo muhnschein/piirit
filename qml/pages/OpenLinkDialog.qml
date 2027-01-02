@@ -4,13 +4,16 @@ import Sailfish.Silica 1.0
 /*
  * Message link whose label is not its address, or whose host may not show (markdown.rs
  * `ASK_FIRST`): real address shown, opened on accept. Label can name another site (#401);
- * Delta Chat Desktop asks too.
+ * Delta Chat Desktop asks too. Any link out of a webxdc app (`WebxdcPage.qml`).
  */
 Dialog {
     id: dialog
 
     /// Address opened, as shown.
     property string url
+
+    /// Link of a webxdc app: reader is warned, app itself can't reach the internet.
+    property bool fromApp: false
 
     /// Host address opens, from what Qt hands over (`openUrlExternally` builds same string):
     /// host Qt finds decoded, `\` as `%5C`; empty for mail or none. Own line: `user:password@` before it can
@@ -98,6 +101,19 @@ Dialog {
                 textFormat: Text.PlainText
                 color: dialog.host.length > 0 ? Theme.secondaryColor : Theme.primaryColor
                 text: dialog.url
+            }
+
+            Label {
+                objectName: "openLinkWarning"
+                visible: dialog.fromApp && dialog.host.length > 0
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.secondaryHighlightColor
+                //: Shown before a link in a webxdc app, a small app sent in a chat, opens in the
+                //: browser. The app itself has no internet access.
+                text: qsTr("This link leads to a website outside the app. The website can see your IP address and everything in the link.")
             }
         }
 

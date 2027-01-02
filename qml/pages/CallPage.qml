@@ -2,7 +2,9 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import QtSensors 5.0
 import "../components"
+import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 
 /*
  * Call app is in: ringing, setting up, in progress, over. Call is window's (`CallCenter.qml`).
@@ -21,7 +23,8 @@ import "../js/Emoji.js" as Emoji
  * with lines hidden. Camera paused for it: tile in place of own picture.
  *
  * Loaded, not declared: no browser engine = call lost, page kept (ringing still declinable).
- * Not swipeable while call up (drops media); page goes itself once over.
+ * Not swipeable while call up (drops media). Over: says why (CallOver.qml) until closed; goes by
+ * itself if reader ended it, or other end hung up.
  */
 Page {
     id: page
@@ -47,13 +50,36 @@ Page {
     /// Lines/switches over pictures: tap toggles; auto-hide when both seen.
     property bool controlsShown: true
     /// Drawn over call now.
-    readonly property bool overlay: !page.video || page.controlsShown
+    readonly property bool overlay: !page.atSecond && (!page.video || page.controlsShown)
     /// Camera turning until other camera's first frame (1-2 s). Button dims in place (nothing
     /// moves under finger); spinner from press.
     property bool turning: false
 
     /// App in front. Writable: tests (no app in front) set it.
     property bool appActive: Qt.application.state === Qt.ApplicationActive
+    onAppActiveChanged: {
+        if (page.over) {
+            page.sayOver()
+        }
+    }
+
+    /// Someone else calls: green band, as Phone app's. Its tap: they take screen, band is own call.
+    readonly property int secondId: page.inCall && page.call.second_id > 0 ? page.call.second_id : 0
+    readonly property bool second: page.secondId > 0
+    property bool atSecond: false
+    onSecondIdChanged: page.atSecond = false
+    onAtSecondChanged: {
+        if (!page.atSecond) {
+            swapped.restart()
+        }
+    }
+
+    // "End call" is back where "Decline" and "Answer" were: tap on those is none on it.
+    Timer {
+        id: swapped
+        objectName: "swapped"
+        interval: 1000
+    }
 
     /// Now, ticked each second while clock shown.
     property real now: Date.now()
@@ -75,7 +101,8 @@ Page {
         if (!page.call || page.call.connected_at <= 0) {
             return ""
         }
-        var seconds = Math.max(0, Math.floor(page.now / 1000 - page.call.connected_at))
+        var seconds = Math.max(0, Math.floor(page.call.state === "ended" ? page.call.lasted
+                                             : page.now / 1000 - page.call.connected_at))
         var parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
         return parts.map(function (part) { return (part < 10 ? "0" : "") + part }).join(":")
     }
@@ -113,20 +140,7 @@ Page {
             return page.elapsed()
         }
         if (state === "ended") {
-            var reason = page.call.end_reason
-            if (reason === "answered-elsewhere") {
-                return qsTr("Call answered on another device")
-            }
-            if (reason === "failed") {
-                return qsTr("Call failed")
-            }
-            if (reason === "missed") {
-                return qsTr("Missed call")
-            }
-            if (reason === "declined") {
-                return qsTr("Declined call")
-            }
-            return qsTr("Call ended")
+            return Calls.ended(page.call.end_reason)
         }
         return ""
     }
@@ -240,16 +254,52 @@ Page {
     // time at once (`triggeredOnStart`).
     Timer {
         objectName: "clock"
-        interval: 1000
+        // Over: time of day alone.
+        interval: page.busy ? 1000 : 10000
         repeat: true
         running: page.call !== null && page.call.state !== "" && page.appActive
         triggeredOnStart: true
         onTriggered: page.now = Date.now()
     }
 
-    // Over: said briefly, page goes. Only when on screen (permission prompt goes first), so pop
-    // takes this page.
+    /// Over, said by CallOver.qml.
+    readonly property bool over: page.call !== null && page.call.state === "ended"
+                                 && (page.call.end_reason === "remote"
+                                     || Calls.endIsNews(page.call.end_reason))
+    /// Phone at ear; outlives call, till sensor says it left.
+    property bool atEar: false
+    onAtEarChanged: {
+        if (page.over) {
+            page.sayOver()
+        }
+    }
+
+    /// Call over: page goes soon, stays, or goes once reader had 10 s for it (as Phone app's).
+    function sayOver() {
+        if (!page.over) {
+            leave.interval = 1500
+            leave.restart()
+        } else if (page.atEar || !page.appActive) {
+            leave.stop()
+        } else if (page.call.end_reason === "remote") {
+            leave.interval = 10000
+            leave.restart()
+        }
+    }
+
+    // Goes only when on screen (permission prompt goes first), so pop takes this page.
     property bool closeWhenActive: false
+
+    /// Under another page; call ended there, or before. Next call needs own page (`retire`).
+    property bool covered: false
+    property bool spent: false
+
+    /// Let go of call, which is another by now; goes once reader is back here.
+    function retire() {
+        leave.stop()
+        page.call = null
+        page.closeWhenActive = true
+    }
 
     /// Leaving: popped, or swiped once over. New call gets own page after (CallCenter.qml).
     property bool leaving: false
@@ -289,6 +339,8 @@ Page {
     }
 
     onStatusChanged: {
+        page.covered = page.status === PageStatus.Inactive
+        page.spent = page.covered && !page.busy
         if (page.status === PageStatus.Active) {
             page.leaving = false
             if (page.closeWhenActive) {
@@ -302,6 +354,9 @@ Page {
 
     // Call arriving while last shown as over keeps page, unless page leaving (would take it).
     onBusyChanged: {
+        if (page.busy) {
+            page.atEar = proximity.near
+        }
         if (page.busy && !page.leaving) {
             leave.stop()
             page.closeWhenActive = false
@@ -311,7 +366,10 @@ Page {
     Connections {
         target: page.call
         // Qt 5.6 handler syntax; see WelcomePage.qml.
-        onEnded: leave.restart()
+        onEnded: {
+            page.spent = page.covered
+            page.sayOver()
+        }
         onVideo_changed: page.lookAtTurn()
     }
 
@@ -319,7 +377,7 @@ Page {
     Component.onCompleted: {
         page.readyEngine()
         if (page.call && page.call.state === "ended") {
-            leave.restart()
+            page.sayOver()
         }
     }
 
@@ -371,7 +429,9 @@ Page {
             view.item.allowed = Qt.binding(function () {
                 return page.audio === null || page.audio.ready
             })
-            view.item.holding = Qt.binding(function () { return page.busy })
+            view.item.holding = Qt.binding(function () {
+                return page.busy || (page.call !== null && page.call.closing === true)
+            })
             // What WebView.qml would bind `active` to.
             view.item.shown = Qt.binding(function () {
                 return Qt.application.state === Qt.ApplicationActive
@@ -437,27 +497,23 @@ Page {
             border.width: Math.max(1, Theme.paddingSmall / 4)
             border.color: Theme.rgba(page.palette.primaryColor, Theme.opacityLow)
 
-            HighlightImage {
+            Image {
+                objectName: "pausedIcon"
                 anchors.centerIn: parent
-                source: "image://theme/icon-m-video"
-                color: page.palette.primaryColor
+                sourceSize: Qt.size(Theme.iconSizeMedium, Theme.iconSizeMedium)
+                source: Icons.source(Icons.videoCall, page.palette.primaryColor)
             }
 
-            // Struck through: theme has no such icon. Dark edge parts stroke from icon's body.
+            // Struck through as `icon-m-mic-mute`: theme has no such camera.
             Rectangle {
+                objectName: "pausedStroke"
                 anchors.centerIn: parent
                 width: Theme.iconSizeMedium
-                height: 3 * stroke.height
+                height: Theme.iconSizeMedium / 32
+                radius: height / 2
                 rotation: -45
-                color: "black"
-
-                Rectangle {
-                    id: stroke
-                    anchors.centerIn: parent
-                    width: parent.width
-                    height: Math.max(2, Theme.paddingSmall / 2)
-                    color: page.palette.primaryColor
-                }
+                antialiasing: true
+                color: page.palette.primaryColor
             }
         }
 
@@ -535,14 +591,17 @@ Page {
         objectName: "callWho"
         anchors {
             top: parent.top
-            topMargin: 2 * Theme.paddingLarge
+            // Over pictures band takes its place: nothing moves.
+            topMargin: page.second && !page.video ? band.height + Theme.paddingLarge
+                                                  : 2 * Theme.paddingLarge
             left: parent.left
             leftMargin: Theme.horizontalPageMargin
             right: parent.right
             rightMargin: Theme.horizontalPageMargin
         }
         height: name.height
-        visible: page.overlay || page.lineSaid
+        visible: !page.atSecond && !(page.second && page.video)
+                 && (page.overlay || page.lineSaid)
 
         Label {
             id: name
@@ -585,7 +644,7 @@ Page {
         }
         width: parent.width
         height: clockMetric.height
-        visible: !page.video || (page.controlsShown && !page.connected)
+        visible: !page.over && !page.atSecond && (!page.video || (page.controlsShown && !page.connected))
 
         // One line of clock font, measured.
         Label {
@@ -616,7 +675,7 @@ Page {
     Row {
         id: line
         objectName: "callLine"
-        visible: page.lineSaid
+        visible: page.lineSaid && !page.atSecond
         x: page.video ? Theme.horizontalPageMargin : (page.width - width) / 2
         y: page.video ? who.y + who.height + Theme.paddingSmall
                       : statusLine.y + statusLine.height
@@ -716,7 +775,9 @@ Page {
 
         Switch {
             objectName: "cameraSwitch"
-            icon.source: "image://theme/icon-m-video"
+            // White: Silica tints it, as theme's.
+            icon.source: Icons.source(Icons.videoCall, "#ffffff")
+            icon.sourceSize: Qt.size(Theme.iconSizeMedium, Theme.iconSizeMedium)
             automaticCheck: false
             enabled: page.call !== null && (page.call.camera || !page.microphoneFailed)
             checked: page.call !== null && page.call.camera
@@ -788,15 +849,75 @@ Page {
         }
         //: Ends a call in progress.
         text: qsTr("End call")
-        onClicked: page.call.hang_up()
+        onClicked: {
+            if (!swapped.running) {
+                page.call.hang_up()
+            }
+        }
+    }
+
+    CallOver {
+        objectName: "callOver"
+        anchors.fill: parent
+        shown: page.over
+        atEar: page.atEar
+        inFront: page.appActive
+        reason: page.over ? page.call.end_reason : ""
+        detail: page.over ? page.call.end_detail : ""
+        lasted: page.over ? page.elapsed() : ""
+        head: who.y + who.height
+        foot: hangUp.anchors.bottomMargin
+        // Camera stays off if it was.
+        onAgain: page.call.place(page.call.account_id, page.call.chat_id, page.call.has_video,
+                                 page.call.camera)
+        onClose: page.close()
+    }
+
+    SecondCaller {
+        objectName: "secondCaller"
+        anchors.fill: parent
+        visible: page.atSecond
+        overPictures: page.video
+        tint: page.palette.highlightColor
+        dim: page.palette.secondaryColor
+        name: page.second ? page.call.second_name : ""
+        video: page.second && page.call.second_video
+        camera: page.second && page.call.second_camera
+        time: Format.formatDate(new Date(page.now), Formatter.TimeValue)
+        head: band.height
+        foot: hangUp.anchors.bottomMargin
+        onDecline: page.call.decline_second()
+        onAnswer: page.call.answer_second()
+        onSwitchCamera: page.call.set_second_camera(!page.call.second_camera)
+    }
+
+    CallBand {
+        id: band
+        objectName: "callBand"
+        width: parent.width
+        visible: page.second
+        name: !page.second ? "" : page.atSecond ? page.call.peer_name : page.call.second_name
+        //: On the call screen, beside the name of the person the user is talking to, while someone
+        //: else calls.
+        what: page.atSecond ? qsTr("Call in progress")
+            : page.second && page.call.second_video ? qsTr("Incoming video call") : qsTr("Incoming call")
+        onClicked: {
+            page.touched()
+            page.atSecond = !page.atSecond
+        }
     }
 
     // Held to ear: cheek mustn't touch. App can't blank display: black shield eats touch. Not
-    // while ringing or video (held in front).
+    // while ringing or video (held in front). Over: till phone has left ear.
     ProximitySensor {
         id: proximity
         objectName: "proximity"
-        active: page.inCall && !page.video && !page.call.camera && page.appActive
+        readonly property bool near: proximity.active && proximity.reading !== null
+                                     && proximity.reading.near === true
+        active: page.appActive && page.call !== null
+                && (page.call.state === "ended" ? page.atEar
+                                                : page.inCall && !page.video && !page.call.camera)
+        onNearChanged: page.atEar = proximity.near
     }
 
     Rectangle {
@@ -804,8 +925,7 @@ Page {
         anchors.fill: parent
         z: 10
         color: "black"
-        visible: proximity.active && proximity.reading !== null
-                 && proximity.reading.near === true
+        visible: proximity.near
 
         MouseArea {
             anchors.fill: parent

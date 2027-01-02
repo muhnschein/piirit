@@ -323,6 +323,7 @@ function makeWorld(search, options) {
             if (!opts.noConnectionState) {
                 this.connectionState = "new";
             }
+            this.close = () => { this.connectionState = "closed"; };
             connections.push(this);
         }
         /* As engine: only what fits state. `world.refuses`: step that fails. */
@@ -1268,8 +1269,76 @@ test("the ringback tone stands still until the call has left the phone", async (
 
     // Said again, or a later sound: nothing held, nothing started twice.
     await command(world, "sent");
-    assert.ok(new world.window.AudioContext());
+    const later = new world.window.AudioContext();
+    assert.equal(later.state, "running");
     assert.deepEqual(said, ["still", "still", "on"]);
+});
+
+test("a call's end stops its ringback tone, closes its links and its camera, and sounds", async () => {
+    const { world, connection } = await weakCall(VIDEO);
+    world.window.calls.startCall("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 109\r\n");
+    const waiting = new world.window.AudioContext();
+    await command(world, "sent");
+    const ringing = new world.window.AudioContext();
+    await command(world, "over-ended");
+    assert.deepEqual([waiting.state, ringing.state], ["suspended", "suspended"]);
+    assert.ok(world.log.includes("stop:camera-user"), "the camera stays on");
+    assert.equal(connection.connectionState, "closed");
+    const held = world.contexts[0].deref();
+    assert.equal(held.state, "running");
+    assert.equal(held.played.length, 1);
+    assert.equal(held.played[0].buffer.length, world.window.piiritWeak.samples("ended").length);
+    assert.equal(world.window.location.hash, "", "the page was given a command it does not know");
+});
+
+test("nothing opens camera or mic again once the call is over", async () => {
+    const { world } = await weakCall(VIDEO);
+    await command(world, "over-ended");
+    const before = world.log.slice();
+    for (const late of ["camera-on", "microphone-on", "facing-environment", "second"]) {
+        await command(world, late);
+    }
+    assert.deepEqual(world.log, before);
+    assert.equal(world.contexts[0].deref().played.length, 1);
+});
+
+test("a sound that starts within another is not cut off with it", async () => {
+    const { world } = await weakCall(VOICE);
+    const held = world.contexts[0].deref();
+    const ends = () => world.timers.splice(0).filter((timer) => timer.delay < 1600 && timer.delay > 400);
+    await command(world, "second");
+    const first = ends();
+    await command(world, "over-ended");
+    const last = ends();
+    first.forEach((timer) => timer());
+    assert.equal(held.state, "running");
+    last.forEach((timer) => timer());
+    assert.equal(held.state, "suspended");
+});
+
+test("someone else calling sounds three times at most, and stops once they are gone", async () => {
+    const { world } = await weakCall(VOICE);
+    const held = world.contexts[0].deref();
+    const turn = async () => {
+        world.timers.splice(0).filter((timer) => timer.delay === 4000).forEach((timer) => timer());
+        await settleAll();
+        return held.played.length;
+    };
+    await command(world, "second");
+    assert.equal(held.played.length, 1);
+    assert.equal(held.played[0].buffer.length, world.window.piiritWeak.samples("second").length);
+    assert.deepEqual([await turn(), await turn(), await turn(), await turn()], [2, 3, 3, 3]);
+
+    await command(world, "second");
+    await command(world, "second-gone");
+    assert.deepEqual([await turn(), await turn()], [4, 4]);
+    // Another at once: one row of sounds, not two.
+    await command(world, "second");
+    await command(world, "second");
+    assert.deepEqual([held.played.length, await turn()], [6, 7]);
+    await command(world, "over-ended");
+    assert.deepEqual([held.played.length, await turn()], [8, 8]);
+    assert.equal(world.window.location.hash, "", "the page was given a command it does not know");
 });
 
 test("a call placed here offers VP8 first, its retransmissions beside it", async () => {
