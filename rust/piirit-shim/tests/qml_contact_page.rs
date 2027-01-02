@@ -83,6 +83,10 @@ const PROBE_QML: &str = r"
             if (!item) { return 'missing:' + name }
             return '' + property.split('.').reduce(function(at, key) { return at[key] }, item)
         }
+        // Two buttons, icons of one name.
+        function videoIcon() {
+            return '' + findIn(findIn(loader.item, 'videoCallButton'), 'callButtonIcon').source
+        }
         function editGet(name, property) {
             var item = findIn(editLoader.item, name)
             if (!item) { return 'missing:' + name }
@@ -238,6 +242,7 @@ fn the_contact_page_names_the_contact_and_no_address() {
         record!("call-icon", get!("callButtonIcon", "source"));
         record!("call-icon-size", get!("callButtonIcon", "sourceSize.width"));
         record!("call-shift", get!("callButton", "inkShift"));
+        record!("video-icon", call!("videoIcon"));
         record!("video-shift", get!("videoCallButton", "inkShift"));
         record!(
             "call-offset",
@@ -448,6 +453,31 @@ fn assert_rename(steps: &[(&str, String)], calls: &[(String, Value)]) {
 }
 
 /// Pulley, call buttons, rows: each does what it says.
+fn assert_call_buttons(steps: &[(&str, String)], context: &str) {
+    assert_eq!(
+        (value(steps, "call-icon"), value(steps, "call-label")),
+        ("image://theme/icon-m-call?#ffffff", "Call"),
+        "Call button has no call icon or label. {context}"
+    );
+    let video_icon = value(steps, "video-icon");
+    assert!(
+        video_icon.starts_with("image://piirit/ink?file=")
+            && video_icon.contains("/qml/art/video-call.svg&ink=%23ffffff"),
+        "Video call button has not its own outlined icon. {context}"
+    );
+    // Stub Theme: iconSizeSmallPlus, dp(n) = n.
+    assert_eq!(
+        (
+            value(steps, "call-icon-size"),
+            value(steps, "call-shift"),
+            value(steps, "video-shift"),
+            value(steps, "call-offset")
+        ),
+        ("48", "2", "2", "-2"),
+        "call icons not small, or icon and label not pulled to the button's centre. {context}"
+    );
+}
+
 fn assert_actions(steps: &[(&str, String)], calls: &[(String, Value)]) {
     let context = format!("steps: {steps:?}");
     for entry in ["deleteChat", "blockContact", "encryptionInfo", "editName"] {
@@ -491,22 +521,7 @@ fn assert_actions(steps: &[(&str, String)], calls: &[(String, Value)]) {
         ("2", "0", "270"),
         "the rows in this chat are not two to a line. {context}"
     );
-    assert_eq!(
-        (value(steps, "call-icon"), value(steps, "call-label")),
-        ("image://theme/icon-m-call", "Call"),
-        "Call button has no call icon or label. {context}"
-    );
-    // Stub Theme: iconSizeSmallPlus, dp(n) = n.
-    assert_eq!(
-        (
-            value(steps, "call-icon-size"),
-            value(steps, "call-shift"),
-            value(steps, "video-shift"),
-            value(steps, "call-offset")
-        ),
-        ("48", "2", "1", "-2"),
-        "call icons not small, or icon and label not pulled to the button's centre. {context}"
-    );
+    assert_call_buttons(steps, &context);
     assert_eq!(
         value(steps, "band"),
         "true,0",
