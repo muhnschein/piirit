@@ -354,6 +354,8 @@ pub struct ChatMessages {
     pub send_file: qt_method!(fn(&mut self, text: QString, file_path: QString)),
     /// Send recording as `Voice` type; typed by file it would be music.
     pub send_voice: qt_method!(fn(&mut self, file_path: QString)),
+    /// Send picture as `Sticker` type, with reply; typed by file it would be a recoded `Image`.
+    pub send_sticker: qt_method!(fn(&mut self, file_path: QString)),
     /// Send one point, degrees: message carrying it, link to it as text (any client shows that).
     pub send_location: qt_method!(fn(&mut self, latitude: f64, longitude: f64)),
     /// Reader's location goes to chat live for `seconds`; 0 stops. Phone's position fed by
@@ -2219,6 +2221,17 @@ impl ChatMessages {
         self.send_message(String::new(), Some((path, String::new())));
     }
 
+    /// Send picture as sticker.
+    pub fn send_sticker(&mut self, file_path: QString) {
+        let path = local_path(&file_path.to_string());
+        if path.is_empty() {
+            self.error(QString::from("no file to send"));
+            return;
+        }
+        let name = file_name_of(&path);
+        self.send_outgoing(String::new(), Some((path, name)), None, true);
+    }
+
     /// Send one point; see `send_location` property.
     pub fn send_location(&mut self, latitude: f64, longitude: f64) {
         if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
@@ -2226,7 +2239,7 @@ impl ChatMessages {
             return;
         }
         let text = location::osm_link(latitude, longitude);
-        self.send_outgoing(text, None, Some((latitude, longitude)));
+        self.send_outgoing(text, None, Some((latitude, longitude)), false);
     }
 
     /// Start or stop live location; see `share_location` property.
@@ -2329,7 +2342,7 @@ impl ChatMessages {
 
     /// Text and/or file. `file`: path and shown name; empty name for voice.
     fn send_message(&mut self, text: String, file: Option<(String, String)>) {
-        self.send_outgoing(text, file, None);
+        self.send_outgoing(text, file, None, false);
     }
 
     /// The one send.
@@ -2338,6 +2351,7 @@ impl ChatMessages {
         text: String,
         file: Option<(String, String)>,
         location: Option<(f64, f64)>,
+        sticker: bool,
     ) {
         // One at a time; guarded here, not only by button: other ways in, model knows answer.
         if self.sending {
@@ -2385,6 +2399,7 @@ impl ChatMessages {
             file,
             location,
             quoted,
+            sticker,
         };
         let open = OpenSend::new(account_id);
         runtime.spawn(async move {
@@ -2484,6 +2499,8 @@ struct Outgoing {
     location: Option<(f64, f64)>,
     /// Message replied to, or 0.
     quoted: u32,
+    /// File is a sticker, whatever its type.
+    sticker: bool,
 }
 
 /// Model of that chat's page, if open; topmost.
@@ -2663,10 +2680,11 @@ impl Outgoing {
         account_id: u32,
         chat_id: u32,
     ) -> Result<Sent, String> {
-        // Two kinds named, rest typed from file. Empty name = voice (just sound to core). Picture
+        // Three kinds named, rest typed from file. Empty name = voice (just sound to core). Picture
         // named so core recodes it: `misc_send_msg` keeps `File` original size, and media quality
         // is read only in that recode (`media.rs`).
         let viewtype = match &self.file {
+            Some(_) if self.sticker => Some("Sticker"),
             Some((_, name)) if name.is_empty() => Some("Voice"),
             Some((path, _)) => media::outgoing_viewtype(path),
             None => None,

@@ -1095,6 +1095,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
         <translation>消息详情</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>添加到贴纸收藏</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1144,6 +1149,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>频道</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>已保存</translation>
     </message>
 </context>
 <context>
@@ -2242,6 +2252,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Save to device</source>
         <translation>保存到设备</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>添加到贴纸收藏</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3237,6 +3252,18 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>正在共享位置</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>贴纸</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>删除</translation>
     </message>
 </context>
 <context>

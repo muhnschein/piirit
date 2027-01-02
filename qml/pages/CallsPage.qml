@@ -4,6 +4,7 @@ import "../components"
 import "../js/Media.js" as Media
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
+import "../js/Icons.js" as Icons
 import Piirit 1.0
 
 /*
@@ -189,11 +190,14 @@ Page {
 
                 Image {
                     id: videoIcon
+                    objectName: "videoCallActionIcon"
                     x: Theme.horizontalPageMargin
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.iconSizeMedium
                     height: width
-                    source: "image://theme/icon-m-video?" + videoAction.tint
+                    sourceSize.width: width
+                    sourceSize.height: height
+                    source: Icons.source(Icons.videoCall, videoAction.tint)
                 }
 
                 Label {
@@ -233,16 +237,18 @@ Page {
 
             Image {
                 id: icon
+                objectName: "callIcon"
                 x: Theme.horizontalPageMargin
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.iconSizeMedium
                 height: width
+                sourceSize.width: width
+                sourceSize.height: height
                 source: model.loaded
-                        ? (model.call_has_video ? "image://theme/icon-m-video?"
-                                                : "image://theme/icon-m-call?")
-                          + (row.failed ? Theme.errorColor
-                                        : row.highlighted ? Theme.highlightColor
-                                                          : Theme.primaryColor)
+                        ? Icons.source(model.call_has_video ? Icons.videoCall : "icon-m-call",
+                                       row.failed ? Theme.errorColor
+                                                  : row.highlighted ? Theme.highlightColor
+                                                                    : Theme.primaryColor)
                         : ""
             }
 

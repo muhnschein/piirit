@@ -126,6 +126,8 @@ SilicaListView {
                          real previewWidth, int messageId)
     /// Page picks where; copy keeps sender's file name.
     signal saveRequested(url fileUrl, string fileName)
+    /// Sticker for reader's collection.
+    signal stickerRequested(url fileUrl)
     /// Author travels: row may be gone by build.
     signal fullTextRequested(int messageId, string author)
     /// Invite link tapped; page asks, follows.
@@ -652,6 +654,10 @@ SilicaListView {
                         // Chat takes messages; not on core notices.
                         offer("replyItem", own("reply"), qsTr("Reply"), root.canSend && !notice)
                         offer("forwardItem", own("forward"), qsTr("Forward"), whole)
+                        offer("stickerItem", own("sticker-add"),
+                              //: Message menu, on a sticker: keeps it, for sending it later.
+                              qsTr("Add to sticker collection"),
+                              messageRow.sticker && whole)
                         // As deltachat-android: own text, not notice/call/truncated by sender core.
                         offer("editItem", own("edit"), qsTr("Edit"),
                               root.canEdit && model.is_outgoing && !notice
@@ -746,6 +752,9 @@ SilicaListView {
                         case "saveItem":
                             root.saveRequested("file://" + model.file_path, model.file_name)
                             break
+                        case "stickerItem":
+                            root.stickerRequested("file://" + model.file_path)
+                            break
                         case "pinItem":
                         case "unpinItem":
                             root.pinRequested(model.message_id, name === "pinItem")
@@ -774,6 +783,9 @@ SilicaListView {
 
         /// File not here yet: core would forward or save its name and size as plain text.
         readonly property bool heldBack: (model.download_state || "Done") !== "Done"
+
+        /// Sticker in sight; menu offers to keep it.
+        readonly property bool sticker: body.item ? body.item.stickerDrawn : false
 
         /// Voice message's `Transcript` (bubble's), or null; menu reads it.
         readonly property QtObject transcript: body.item ? body.item.transcript : null

@@ -1099,6 +1099,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>Message menu: opens a page with the message&apos;s times and who read it.</extracomment>
         <translation>বার্তার তথ্য</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>স্টিকার সংগ্রহে যোগ করুন</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1149,6 +1154,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>চ্যানেল</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>সংরক্ষিত</translation>
     </message>
 </context>
 <context>
@@ -2257,6 +2267,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Save to device</source>
         <translation>ডিভাইসে সংরক্ষণ করুন</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>স্টিকার সংগ্রহে যোগ করুন</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3254,6 +3269,18 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>অবস্থান শেয়ার করা হচ্ছে</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>স্টিকার</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>মুছুন</translation>
     </message>
 </context>
 <context>

@@ -223,6 +223,18 @@ pub struct TransportItem {
 /// Transport model.
 pub type TransportListModel = SimpleListModel<TransportItem>;
 
+/// One sticker of reader's collection.
+#[derive(Default, Clone, PartialEq, Eq, qmetaobject::SimpleListItem)]
+pub struct StickerItem {
+    /// Per-file id, stable across reloads; see `TransportItem::id`.
+    pub sticker_id: u32,
+    /// Absolute path.
+    pub file_path: QString,
+}
+
+/// Sticker model.
+pub type StickerListModel = SimpleListModel<StickerItem>;
+
 /// One contact from `get_contacts`.
 #[derive(Default, Clone, PartialEq, Eq, qmetaobject::SimpleListItem)]
 pub struct ContactItem {
