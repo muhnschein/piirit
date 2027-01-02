@@ -437,31 +437,7 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
         qml.record("camera-page-gone", call!(qml, "taken", false));
         ask(qml, "camera-back", "cameraMoves");
         ask(qml, "camera-way-back", "makesWay");
-        // Loudspeaker can't make way: page's camera would show black, so it waits.
-        call!(qml, "refuse", true);
-        call!(qml, "taken", true);
-        ask(qml, "refused", "cameraMoves");
-        // Call's set let go: platform has its moment.
-        ask(qml, "refused-over", "setGone");
-        ask(qml, "refused-over-later", "cameraMoves");
-        call!(qml, "taken", false);
-        ask(qml, "refused-back", "cameraMoves");
-        call!(qml, "refuse", false);
-        call!(qml, "taken", true);
-        ask(qml, "refused-later", "cameraMoves");
-        call!(qml, "taken", false);
-        call!(qml, "cameraMoves");
-        // Pictures come on with the page's camera on already.
-        call!(qml, "ownCamera", false);
-        call!(qml, "taken", true);
-        ask(qml, "late-before", "cameraMoves");
-        ask(qml, "late", "refusedLate");
-        ask(qml, "late-waits", "cameraMoves");
         call!(qml, "endThere");
-        call!(qml, "setGone");
-        ask(qml, "late-over", "moment");
-        ask(qml, "late-over-later", "cameraMoves");
-        call!(qml, "taken", false);
         ask(qml, "ended", "where");
         ask(qml, "ended-says", "lineSays");
     });
@@ -504,16 +480,6 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("camera-page-gone", "true false"),
             ("camera-back", "false false"),
             ("camera-way-back", "1200 false false"),
-            ("refused", "true false"),
-            ("refused-over", "true false"),
-            ("refused-over-later", "true true"),
-            ("refused-back", "false false"),
-            ("refused-later", "true true"),
-            ("late-before", "true true"),
-            ("late", "true false"),
-            ("late-waits", "true false"),
-            ("late-over", "false true"),
-            ("late-over-later", "true true"),
             ("ended", "ended chat line"),
             ("ended-says", "Call ended · chat 1"),
             ("forgotten", "none chat"),
@@ -528,6 +494,55 @@ fn a_call_that_ends_unseen_is_said_to_and_the_next_one_shows() {
             ("placed-free", "true true"),
             ("placed-gone", "true true"),
             ("no-call", "true true"),
+        ],
+    );
+}
+
+#[test]
+fn a_camera_page_waits_while_the_loudspeaker_cannot_make_way() {
+    let mut probe = in_call("call-loan");
+    probe.after(0, |qml| {
+        call!(qml, "swipe");
+        call!(qml, "cameraOn");
+        // Loudspeaker can't make way: page's camera would show black, so it waits.
+        call!(qml, "refuse", true);
+        call!(qml, "taken", true);
+        ask(qml, "refused", "cameraMoves");
+        // Call's set let go: platform has its moment.
+        ask(qml, "refused-over", "setGone");
+        ask(qml, "refused-over-later", "cameraMoves");
+        call!(qml, "taken", false);
+        ask(qml, "refused-back", "cameraMoves");
+        call!(qml, "refuse", false);
+        call!(qml, "taken", true);
+        ask(qml, "refused-later", "cameraMoves");
+        call!(qml, "taken", false);
+        call!(qml, "cameraMoves");
+        // Pictures come on with the page's camera on already.
+        call!(qml, "ownCamera", false);
+        call!(qml, "taken", true);
+        ask(qml, "late-before", "cameraMoves");
+        ask(qml, "late", "refusedLate");
+        ask(qml, "late-waits", "cameraMoves");
+        call!(qml, "endThere");
+        call!(qml, "setGone");
+        ask(qml, "late-over", "moment");
+        ask(qml, "late-over-later", "cameraMoves");
+        call!(qml, "taken", false);
+    });
+    check(
+        &mut probe,
+        &[
+            ("refused", "true false"),
+            ("refused-over", "true false"),
+            ("refused-over-later", "true true"),
+            ("refused-back", "false false"),
+            ("refused-later", "true true"),
+            ("late-before", "true true"),
+            ("late", "true false"),
+            ("late-waits", "true false"),
+            ("late-over", "false true"),
+            ("late-over-later", "true true"),
         ],
     );
 }

@@ -15,6 +15,7 @@ const PROBE_QML: &str = r"
         property string picked: ''
         property QtObject pageStack: QtObject {
             property int pops: 0
+            property var currentPage: loader.item
             function pop() { pops += 1 }
         }
         property QtObject appWindow: QtObject {
@@ -59,6 +60,16 @@ const PROBE_QML: &str = r"
         function nextName() { return '' + find(loader.item, 'captures').new_path('photo', 'jpg') }
         function busy() { camera().imageCapture.busy = true; return 'ok' }
         function answer() { return 'picked=' + picked + ' pops=' + pageStack.pops }
+        // Call page pushed: current before this one says it goes.
+        function pushed() {
+            pageStack.currentPage = null
+            free('no')
+            var early = state()
+            loader.item.status = PageStatus.Deactivating
+            var sliding = state()
+            loader.item.status = PageStatus.Inactive
+            return [early, sliding, state()].join(' ')
+        }
         // Call page slides over.
         function covered() {
             loader.item.status = PageStatus.Deactivating
@@ -202,6 +213,8 @@ fn the_camera_waits_till_a_call_has_let_it_go() {
         assert_eq!(call("free", &["no"]), "true", "picture lost");
         call("failed", &[]);
         assert_eq!(call("state", &[]), "0", "left on after the picture");
+        call("free", &["yes"]);
+        assert_eq!(call("pushed", &[]), "2 1 0", "slide hitches");
         // Page covered meanwhile: stays off.
         call("covered", &[]);
         call("free", &["yes"]);
@@ -286,6 +299,19 @@ fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     assert_eq!(call("look", &[]), "running=false filming=true said=0");
     assert_eq!(call("back", &[]), NOTHING);
     assert_eq!(call("look", &[]), "running=true filming=false said=1");
+
+    // Same, call holds the camera as page is back.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["modeOption1"]);
+    call("tap", &["shutter"]);
+    let file = call("target", &[]).replace("file://", "");
+    std::fs::write(&file, b"").expect("write an empty video");
+    call("covered", &[]);
+    call("finish", &[]);
+    call("free", &["no"]);
+    call("back", &[]);
+    assert_eq!(call("look", &[]), "running=false filming=false said=1");
+    assert_eq!(call("free", &["yes"]), "true", "not started after");
 
     // Recording ended by system, page still up.
     assert_eq!(call("load", &[&page]), "ok");

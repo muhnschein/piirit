@@ -40,10 +40,11 @@ Page {
     readonly property bool cameraFree: typeof appWindow === "undefined"
                                        || appWindow.cameraFree !== false
     onCameraFreeChanged: page.followApp()
-    /// Camera not page's: app in background, or call holds it. Function: a binding lags behind
-    /// handlers of what it reads.
+    /// Camera not page's: app in background, or call holds it (page about to be covered: as it
+    /// slides, see onStatusChanged). Function: a binding lags behind handlers of what it reads.
     function cameraGone() {
-        return !page.appActive || (page.status === PageStatus.Active && !page.cameraFree)
+        return !page.appActive || (page.status === PageStatus.Active
+                                   && pageStack.currentPage === page && !page.cameraFree)
     }
     function startCamera() {
         if (page.cameraFree) {
@@ -494,7 +495,7 @@ Page {
             page.stopping = false
             notice.show()
             if (page.appActive) {
-                camera.start()
+                page.startCamera()
             }
             return
         }
@@ -554,7 +555,7 @@ Page {
 
     // Off in background or screen off, except capture being made: stopped camera drops it.
     onAppActiveChanged: page.followApp()
-    // Made or given up out of sight: camera goes then.
+    // Made or given up out of sight, or call waits for camera: camera goes then.
     onMakingChanged: {
         if (!page.making && (!page.shown || page.cameraGone())) {
             selfTimer.stop()
