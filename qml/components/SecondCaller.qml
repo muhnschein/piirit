@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Icons.js" as Icons
 
 /* Someone else calls during a call: their screen, over call's own (CallPage.qml). */
 Item {
@@ -91,7 +92,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: words.y + words.height + 2 * Theme.paddingLarge
         visible: root.video
-        icon.source: "image://theme/icon-m-video"
+        icon.source: Icons.source(Icons.videoCall, "#ffffff")
+        icon.sourceSize: Qt.size(Theme.iconSizeMedium, Theme.iconSizeMedium)
         automaticCheck: false
         checked: root.camera
         onClicked: root.switchCamera()
