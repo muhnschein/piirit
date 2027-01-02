@@ -138,8 +138,8 @@ Item {
     readonly property bool pagePreviewed: root.hasFile
         && Media.previewKind(root.fileMime) !== ""
         && root.fileMime.indexOf("openxmlformats") === -1
-    /// Fallback row text; bubble measures it.
-    readonly property string genericText: generic.text
+    /// Fallback row text, if drawn; bubble measures it.
+    readonly property string genericText: generic.shown ? generic.text : ""
     /// Tap opens picture, video, file; sound plays in place. Press passes to row: long press
     /// reaches menu.
     readonly property bool openable: root.hasFile

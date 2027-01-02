@@ -1089,6 +1089,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>Delete</source>
         <translation>Slett</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Message menu, on a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Legg til i merkesamlingen</translation>
+    </message>
 </context>
 <context>
     <name>ConversationPage</name>
@@ -1139,6 +1144,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>Channel</source>
         <extracomment>Under the name of a channel the reader follows.</extracomment>
         <translation>Kanal</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <extracomment>Said once a sticker is in the reader&apos;s collection.</extracomment>
+        <translation>Lagret</translation>
     </message>
 </context>
 <context>
@@ -2221,6 +2231,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>Save to device</source>
         <translation>Lagre på enheten</translation>
     </message>
+    <message>
+        <source>Add to sticker collection</source>
+        <extracomment>Pulley over a sticker: keeps it, for sending it later.</extracomment>
+        <translation>Legg til i merkesamlingen</translation>
+    </message>
 </context>
 <context>
     <name>PinMessageDialog</name>
@@ -3218,6 +3233,18 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>Sharing location</source>
         <extracomment>On top of a chat that gets the reader&apos;s location live; time left follows, as in &quot;Sharing location · 42 min left&quot;.</extracomment>
         <translation>Deler posisjon</translation>
+    </message>
+</context>
+<context>
+    <name>StickersPage</name>
+    <message>
+        <source>Stickers</source>
+        <extracomment>Page with the stickers the reader has collected; a tap sends one.</extracomment>
+        <translation>Merker</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Slett</translation>
     </message>
 </context>
 <context>

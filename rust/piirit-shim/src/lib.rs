@@ -56,6 +56,7 @@ mod search;
 mod second_device;
 mod signup;
 mod sounds;
+mod stickers;
 mod thumbnails;
 mod transcripts;
 mod transports;
@@ -115,6 +116,8 @@ debug_by_name!(
     SearchResults,
     SecondDevice,
     SoundFacts,
+    StickerCollection,
+    StickerItem,
     Transcriber,
     Transcript,
     TransportItem,
@@ -158,6 +161,7 @@ pub use crate::saver::FileSaver;
 pub use crate::search::SearchResults;
 pub use crate::second_device::SecondDevice;
 pub use crate::sounds::SoundFacts;
+pub use crate::stickers::StickerCollection;
 pub use crate::transcripts::{
     Transcriber, Transcript, MODEL_ABSENT, MODEL_DOWNLOADING, MODEL_FAILED, MODEL_READY,
     STATE_DONE, STATE_FAILED, STATE_NONE, STATE_NO_SPEECH, STATE_OTHER_LANGUAGE, STATE_QUEUED,
@@ -239,9 +243,10 @@ pub fn register_qml_types() {
     ) else {
         return;
     };
-    let (Ok(notification_hints), Ok(reactions)) = (
+    let (Ok(notification_hints), Ok(reactions), Ok(stickers)) = (
         std::ffi::CStr::from_bytes_with_nul(b"NotificationHints\0"),
         std::ffi::CStr::from_bytes_with_nul(b"MessageReactions\0"),
+        std::ffi::CStr::from_bytes_with_nul(b"StickerCollection\0"),
     ) else {
         return;
     };
@@ -279,10 +284,11 @@ pub fn register_qml_types() {
     qmetaobject::qml_register_type::<NotificationHints>(uri, 1, 0, notification_hints);
     qmetaobject::qml_register_type::<SoundFacts>(uri, 1, 0, sounds);
     qmetaobject::qml_register_type::<MessageReactions>(uri, 1, 0, reactions);
+    qmetaobject::qml_register_type::<StickerCollection>(uri, 1, 0, stickers);
 }
 pub use deltachat_jsonrpc::log_line;
 pub use models::{
     AccountItem, ChatListItem, ChatListModel, ContactItem, ContactListModel, MessageListItem,
-    MessageListModel, ReactorItem, ReactorListModel, SearchItem, SearchListModel, TransportItem,
-    TransportListModel,
+    MessageListModel, ReactorItem, ReactorListModel, SearchItem, SearchListModel, StickerItem,
+    StickerListModel, TransportItem, TransportListModel,
 };
