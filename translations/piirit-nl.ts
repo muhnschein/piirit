@@ -444,6 +444,19 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Opnieuw bellen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Sluiten</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     <message>
         <source>Reconnecting…</source>
         <translation>Opnieuw verbinden…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Opgenomen op een ander apparaat</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Oproep mislukt</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Gemiste oproep</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Geweigerde oproep</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Oproep beëindigd</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>De verbinding is zwak.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Oproep bezig</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     <message>
         <source>Incoming call</source>
         <translation>Inkomende oproep</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Opgenomen op een ander apparaat</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Geen antwoord</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Verbinding verbroken</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Oproep mislukt</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Oproep beëindigd</translation>
     </message>
 </context>
 <context>
@@ -1428,6 +1448,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <translation>De server is niet bereikbaar. Controleer je internetverbinding.</translation>
     </message>
     <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Er kon geen verbinding worden gemaakt. Een ander netwerk kan helpen.</translation>
+    </message>
+    <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
         <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
         <translation>Je kunt niet naar dit contact schrijven, omdat het contactkaartje geen geldige sleutel bevat.</translation>
@@ -2255,6 +2280,11 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
         <source>Do you want to open this link?</source>
         <translation>Weet je zeker dat je deze link wilt openen?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>Deze link leidt naar een website buiten de app. De website kan je IP-adres zien en alles wat in de link staat.</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2876,6 +2906,14 @@ In andere groepen met geblokkeerde contactpersonen blijven hun berichten zichtba
     <message>
         <source>Nothing found</source>
         <translation>Niets gevonden</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Als je opneemt, eindigt je huidige oproep.</translation>
     </message>
 </context>
 <context>

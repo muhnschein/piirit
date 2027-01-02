@@ -443,6 +443,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>再次撥打</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>關閉</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -459,26 +472,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>正在重新連線…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>已在其他裝置上接聽</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>通話失敗</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>未接來電</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>已拒接來電</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>通話已結束</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -524,6 +517,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>連線較弱。</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>通話中</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -566,6 +564,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>來電</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>已在其他裝置上接聽</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>無人接聽</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>連線已中斷</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>通話失敗</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>通話已結束</translation>
     </message>
 </context>
 <context>
@@ -1422,6 +1442,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>無法連線到伺服器。請檢查你的網際網路連線。</translation>
     </message>
     <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>無法建立連線。換個網路可能有幫助。</translation>
+    </message>
+    <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
         <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
         <translation>你無法傳送訊息給此聯絡人，因為聯絡人名片沒有有效的金鑰。</translation>
@@ -2240,6 +2265,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Do you want to open this link?</source>
         <translation>你想開啟此連結嗎？</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>此連結指向應用程式以外的網站。該網站可以看到你的IP 位址以及連結中的所有內容。</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2860,6 +2890,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>找不到任何內容</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>接聽後，目前的通話會結束。</translation>
     </message>
 </context>
 <context>

@@ -41,8 +41,8 @@ const PROBE_QML: &str = r"
                 property int messageId: model.message_id
             }
         }
-        function place() { return call.place(1, 1, false) ? 'placed' : 'refused' }
-        function again() { return call.place(1, 1, false) ? 'placed' : 'refused' }
+        function place() { return call.place(1, 1, false, false) ? 'placed' : 'refused' }
+        function again() { return call.place(1, 1, false, false) ? 'placed' : 'refused' }
         function state() {
             return call.state + '|' + call.end_reason + '|' + call.message_id
                    + '|' + (call.connected_at > 0 ? 'clock' : 'no-clock')

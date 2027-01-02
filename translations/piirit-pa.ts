@@ -444,6 +444,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>ਮੁੜ ਕਾਲ ਕਰੋ</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>ਬੰਦ ਕਰੋ</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>ਮੁੜ ਕਨੈਕਟ ਹੋ ਰਿਹਾ ਹੈ…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>ਕਾਲ ਦਾ ਜਵਾਬ ਕਿਸੇ ਹੋਰ ਡਿਵਾਈਸ ’ਤੇ ਦਿੱਤਾ ਗਿਆ</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>ਕਾਲ ਅਸਫਲ ਰਹੀ</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>ਮਿਸਡ ਕਾਲ</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>ਅਸਵੀਕਾਰ ਕੀਤੀ ਕਾਲ</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>ਕਾਲ ਖਤਮ ਹੋਈ</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>ਕਨੈਕਸ਼ਨ ਕਮਜ਼ੋਰ ਹੈ।</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>ਕਾਲ ਜਾਰੀ ਹੈ</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>ਆਉਣ ਵਾਲੀ ਕਾਲ</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>ਕਾਲ ਦਾ ਜਵਾਬ ਕਿਸੇ ਹੋਰ ਡਿਵਾਈਸ ’ਤੇ ਦਿੱਤਾ ਗਿਆ</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>ਕੋਈ ਜਵਾਬ ਨਹੀਂ</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>ਕਨੈਕਸ਼ਨ ਟੁੱਟ ਗਿਆ</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>ਕਾਲ ਅਸਫਲ ਰਹੀ</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>ਕਾਲ ਖਤਮ ਹੋਈ</translation>
     </message>
 </context>
 <context>
@@ -1428,6 +1448,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <translation>ਸਰਵਰ ਨਾਲ ਜੁੜਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣਾ ਇੰਟਰਨੈੱਟ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ।</translation>
     </message>
     <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>ਕਨੈਕਸ਼ਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕੋਈ ਹੋਰ ਨੈੱਟਵਰਕ ਮਦਦ ਕਰ ਸਕਦਾ ਹੈ।</translation>
+    </message>
+    <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
         <extracomment>Shown after opening a contact card from a message, when the card has no key that messages to this contact could be encrypted with. &quot;Key&quot; as in &quot;Key missing&quot;.</extracomment>
         <translation>ਤੁਸੀਂ ਇਸ ਸੰਪਰਕ ਨੂੰ ਨਹੀਂ ਲਿਖ ਸਕਦੇ, ਕਿਉਂਕਿ ਸੰਪਰਕ ਕਾਰਡ ਵਿੱਚ ਕੋਈ ਵੈਧ ਕੁੰਜੀ ਨਹੀਂ ਹੈ।</translation>
@@ -2255,6 +2280,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>Do you want to open this link?</source>
         <translation>ਕੀ ਤੁਸੀਂ ਇਹ ਲਿੰਕ ਖੋਲ੍ਹਣਾ ਚਾਹੁੰਦੇ ਹੋ?</translation>
     </message>
+    <message>
+        <source>This link leads to a website outside the app. The website can see your IP address and everything in the link.</source>
+        <extracomment>Shown before a link in a webxdc app, a small app sent in a chat, opens in the browser. The app itself has no internet access.</extracomment>
+        <translation>ਇਹ ਲਿੰਕ ਐਪ ਤੋਂ ਬਾਹਰ ਦੀ ਇੱਕ ਵੈੱਬਸਾਈਟ ਤੇ ਲੈ ਜਾਂਦਾ ਹੈ। ਵੈੱਬਸਾਈਟ ਤੁਹਾਡਾ IP ਪਤਾ ਅਤੇ ਲਿੰਕ ਵਿਚਲਾ ਸਭ ਕੁਝ ਦੇਖ ਸਕਦੀ ਹੈ।</translation>
+    </message>
 </context>
 <context>
     <name>PictureView</name>
@@ -2876,6 +2906,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>ਕੁਝ ਨਹੀਂ ਮਿਲਿਆ</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>ਜਵਾਬ ਦੇਣ ਨਾਲ ਤੁਹਾਡੀ ਮੌਜੂਦਾ ਕਾਲ ਖਤਮ ਹੋ ਜਾਵੇਗੀ।</translation>
     </message>
 </context>
 <context>
