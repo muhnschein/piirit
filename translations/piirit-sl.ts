@@ -681,6 +681,11 @@ V drugih skupinah z blokiranimi stiki bodo njihova sporočila še vedno prikazan
         <source>The video could not be saved</source>
         <translation>Videoposnetka ni bilo mogoče shraniti</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Med klicem ni mogoče snemati videoposnetkov.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4227,6 +4232,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Restart Piirit.</source>
         <translation>Znova zaženite Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Med klicem ni mogoče predvajati ali snemati zvoka.</translation>
     </message>
 </context>
 </TS>

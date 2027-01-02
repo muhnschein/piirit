@@ -679,6 +679,11 @@ Citās grupās, kurās ir bloķēti kontakti, viņu ziņas joprojām būs redzam
         <source>The video could not be saved</source>
         <translation>Video neizdevās saglabāt</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>Zvana laikā nevar ierakstīt video.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4210,6 +4215,11 @@ Ja agrāk izmantojāt nešifrētas tērzēšanas, tās nav zudušas un joprojām
     <message>
         <source>Restart Piirit.</source>
         <translation>Restartējiet Piirit.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>Zvana laikā nevar atskaņot vai ierakstīt skaņu.</translation>
     </message>
 </context>
 </TS>

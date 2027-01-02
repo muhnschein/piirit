@@ -1,6 +1,5 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
-import QtSensors 5.0
 import "../components"
 import "../js/Calls.js" as Calls
 import "../js/Emoji.js" as Emoji
@@ -11,8 +10,8 @@ import "../js/Icons.js" as Icons
  * Phone call screen layout: who top left, time right, duration large, switches, red button at
  * foot; their picture blurred behind.
  *
- * Media runs in upstream's `CallView.qml`, unseen; controls drawn here (mic via call, which
- * presses page's switch; hang up via call).
+ * Media runs in upstream's `CallView.qml`, unseen, kept by window (CallStage.qml) and lent to
+ * this page; controls drawn here (mic via call, which presses page's switch; hang up via call).
  *
  * Pictures on: pictures only (call_video.js), lines/switches over, tap toggles. Duration
  * replaces time; large clock goes. Camera switch in every call (voice can become video) and
@@ -22,9 +21,8 @@ import "../js/Icons.js" as Icons
  * Weak connection (call_weak.js decides, warns by sound): said under name, or under duration, also
  * with lines hidden. Camera paused for it: tile in place of own picture.
  *
- * Loaded, not declared: no browser engine = call lost, page kept (ringing still declinable).
- * Not swipeable while call up (drops media). Over: says why (CallOver.qml) until closed; goes by
- * itself if reader ended it, or other end hung up.
+ * Ringing: answered or declined here. After that left as any page, call goes on. Over: says why
+ * (CallOver.qml) until closed; goes by itself if reader ended it, or other end hung up.
  */
 Page {
     id: page
@@ -34,6 +32,14 @@ Page {
 
     /// Call sound output (CallAudio), handed over when ready.
     property QtObject audio: null
+
+    /// Window's CallCenter.
+    property Item center: null
+
+    /// Call's media is drawn in `mediaSlot`, till page is off screen or taken down.
+    property bool holdsMedia: page.status !== PageStatus.Inactive
+    readonly property alias mediaSlot: slot
+    Component.onDestruction: page.holdsMedia = false
 
     /// Anything short of over.
     readonly property bool busy: page.call !== null && page.call.state !== ""
@@ -84,11 +90,10 @@ Page {
     /// Now, ticked each second while clock shown.
     property real now: Date.now()
 
-    /// Cover quick actions must not jump away from this.
-    readonly property bool pausesQuickActions: page.busy
-    readonly property bool needsQuiet: page.busy
+    /// Must be answered or declined: nothing leaves this.
+    readonly property bool pausesQuickActions: page.busy && !page.inCall
 
-    backNavigation: !page.busy
+    backNavigation: !page.pausesQuickActions
 
     // Over pictures (black, shaded): light, whatever ambience.
     palette.colorScheme: page.video ? Theme.LightOnDark : Theme.colorScheme
@@ -205,6 +210,14 @@ Page {
         }
     }
 
+    /// Messages in call's chat meanwhile. New one: lines back, count is on them.
+    readonly property int unread: page.center !== null ? page.center.unread : 0
+    onUnreadChanged: {
+        if (page.unread > 0) {
+            page.touched()
+        }
+    }
+
     /// Touch: lines stay longer.
     function touched() {
         page.controlsShown = true
@@ -266,8 +279,8 @@ Page {
     readonly property bool over: page.call !== null && page.call.state === "ended"
                                  && (page.call.end_reason === "remote"
                                      || Calls.endIsNews(page.call.end_reason))
-    /// Phone at ear; outlives call, till sensor says it left.
-    property bool atEar: false
+    /// Phone at ear. Writable: tests.
+    property bool atEar: page.center !== null && page.center.atEar
     onAtEarChanged: {
         if (page.over) {
             page.sayOver()
@@ -301,19 +314,8 @@ Page {
         page.closeWhenActive = true
     }
 
-    /// Leaving: popped, or swiped once over. New call gets own page after (CallCenter.qml).
+    /// Leaving: off stack, as against covered. New call gets own page after (CallCenter.qml).
     property bool leaving: false
-    readonly property bool viewWanted: page.call !== null && page.call.url.length > 0
-    // Engine given its profile only once media loads: a ring alone never starts Gecko.
-    property bool engineReady: false
-    onViewWantedChanged: page.readyEngine()
-
-    function readyEngine() {
-        if (page.viewWanted && !page.engineReady) {
-            core.prepare_web_engine()
-            page.engineReady = true
-        }
-    }
 
     Timer {
         id: leave
@@ -346,17 +348,13 @@ Page {
             if (page.closeWhenActive) {
                 page.close()
             }
-        } else if (page.status === PageStatus.Deactivating && !page.busy) {
-            // Only ended call swipeable.
-            page.leaving = true
+        } else if (page.status === PageStatus.Deactivating) {
+            page.leaving = pageStack.find(function (other) { return other === page }) === null
         }
     }
 
     // Call arriving while last shown as over keeps page, unless page leaving (would take it).
     onBusyChanged: {
-        if (page.busy) {
-            page.atEar = proximity.near
-        }
         if (page.busy && !page.leaving) {
             leave.stop()
             page.closeWhenActive = false
@@ -375,16 +373,8 @@ Page {
 
     // Over when pushed (failed, or ended while stack busy): said, gone.
     Component.onCompleted: {
-        page.readyEngine()
         if (page.call && page.call.state === "ended") {
             page.sayOver()
-        }
-    }
-
-    // Leaving drops media: hang up is honest end. Only with media here, page not leaving.
-    Component.onDestruction: {
-        if (page.inCall && !page.leaving) {
-            page.call.hang_up()
         }
     }
 
@@ -416,32 +406,11 @@ Page {
         }
     }
 
-    // Media, only its pictures shown, controls here. Unseen, not hidden (hidden pauses engine).
-    Loader {
-        id: view
-        objectName: "callViewLoader"
+    // Window's media page sits here (CallStage.qml), under controls.
+    Item {
+        id: slot
+        objectName: "mediaSlot"
         anchors.fill: parent
-        opacity: page.video ? 1 : 0
-        active: page.viewWanted && page.engineReady
-        source: Qt.resolvedUrl("../components/CallView.qml")
-        onLoaded: {
-            // Before `url`: page loads only once call sound has output.
-            view.item.allowed = Qt.binding(function () {
-                return page.audio === null || page.audio.ready
-            })
-            view.item.holding = Qt.binding(function () {
-                return page.busy || (page.call !== null && page.call.closing === true)
-            })
-            // What WebView.qml would bind `active` to.
-            view.item.shown = Qt.binding(function () {
-                return Qt.application.state === Qt.ApplicationActive
-                        && (page.status === PageStatus.Active
-                            || page.status === PageStatus.Deactivating)
-            })
-            view.item.url = Qt.binding(function () {
-                return page.call ? page.call.url : ""
-            })
-        }
     }
 
     // Unseen page takes taps on undrawn buttons: shield catches. Over pictures, tap toggles.
@@ -681,23 +650,11 @@ Page {
                       : statusLine.y + statusLine.height
         spacing: Theme.paddingMedium
 
-        // Signal bars: one, or all once good again.
-        Row {
+        SignalBars {
             anchors.top: parent.top
             anchors.topMargin: (lineMetric.height - height) / 2
-            spacing: Math.max(2, Theme.paddingSmall / 2)
-
-            Repeater {
-                model: 3
-
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: Theme.paddingSmall
-                    height: Theme.fontSizeSmall * (index + 1) / 3
-                    color: page.palette.highlightColor
-                    opacity: index === 0 || !page.weak ? 1.0 : Theme.opacityLow
-                }
-            }
+            weak: page.weak
+            color: page.palette.highlightColor
         }
 
         // One line's height, measured.
@@ -784,6 +741,39 @@ Page {
             onClicked: {
                 page.touched()
                 page.call.set_camera(!page.call.camera)
+            }
+        }
+
+        // To call's chat, call goes on. No switch: nothing stays on.
+        IconButton {
+            objectName: "chatButton"
+            visible: page.inCall && page.center !== null
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: -Theme.paddingMedium
+            width: mute.width
+            height: Theme.iconSizeMedium + 2 * Theme.paddingMedium
+            icon.source: "image://theme/icon-m-message"
+            onClicked: page.center.openChat()
+
+            Rectangle {
+                objectName: "chatBadge"
+                visible: page.unread > 0
+                x: parent.width / 2 + Theme.paddingSmall
+                y: -height / 3
+                width: Math.max(height, unreadLabel.implicitWidth + Theme.paddingMedium)
+                height: unreadLabel.implicitHeight
+                radius: height / 2
+                color: page.palette.highlightBackgroundColor
+
+                Label {
+                    id: unreadLabel
+                    objectName: "chatBadgeCount"
+                    anchors.centerIn: parent
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: page.palette.primaryColor
+                    textFormat: Text.PlainText
+                    text: page.unread > 99 ? "99+" : page.unread
+                }
             }
         }
     }
@@ -904,31 +894,6 @@ Page {
         onClicked: {
             page.touched()
             page.atSecond = !page.atSecond
-        }
-    }
-
-    // Held to ear: cheek mustn't touch. App can't blank display: black shield eats touch. Not
-    // while ringing or video (held in front). Over: till phone has left ear.
-    ProximitySensor {
-        id: proximity
-        objectName: "proximity"
-        readonly property bool near: proximity.active && proximity.reading !== null
-                                     && proximity.reading.near === true
-        active: page.appActive && page.call !== null
-                && (page.call.state === "ended" ? page.atEar
-                                                : page.inCall && !page.video && !page.call.camera)
-        onNearChanged: page.atEar = proximity.near
-    }
-
-    Rectangle {
-        objectName: "earShield"
-        anchors.fill: parent
-        z: 10
-        color: "black"
-        visible: proximity.near
-
-        MouseArea {
-            anchors.fill: parent
         }
     }
 }

@@ -51,6 +51,7 @@ const PROBE_QML: &str = r"
             }
             return null
         }
+        function showCall() { loader.item.showCall(); return 'ok' }
         function hangUp() { callCenter().decline(); return '' + loader.item.callBusy }
         // Call page leaves the stack.
         function closeCallPage() {
@@ -152,6 +153,13 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
     });
     plan.after(1, move || {
         step!("during a call", call!("pushed"));
+        call!("closeCallPage");
+    });
+    plan.after(1, move || {
+        step!("in it, its page left", call!("pushed"));
+        call!("showCall");
+    });
+    plan.after(1, move || {
         step!("still in it", call!("hangUp"));
     });
     plan.after(1, move || {
@@ -192,6 +200,7 @@ fn an_update_installed_under_the_open_app_is_said_once_on_return() {
         ("no update", "0"),
         ("call", "true"),
         ("during a call", "0"),
+        ("in it, its page left", "0"),
         ("still in it", "false"),
         ("over the call's page", "0"),
         ("backup up", "true"),

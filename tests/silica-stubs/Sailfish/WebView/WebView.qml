@@ -7,6 +7,9 @@ import QtQuick 2.0
 // (docs/PROJECT.md).
 Item {
     property url url
+    property Item webViewPage: null
+    property int orientation: 0
+    property real viewportHeight: 0
     property bool active: false
     property bool loading: false
     property bool loaded: false

@@ -14,6 +14,8 @@ Item {
     property Item owner: null
     /// Nothing starts: recording would pick it up, call would talk over it.
     property bool blocked: false
+    /// Asked to play while blocked.
+    signal refused()
     onBlockedChanged: {
         if (root.blocked) {
             root.stop()
@@ -67,6 +69,7 @@ Item {
     /// Play from start, or pause, go on. Another message's ends.
     function toggle(accountId, messageId, source, owner) {
         if (root.blocked) {
+            root.refused()
             return
         }
         root.take(accountId, messageId, source, owner)
@@ -80,6 +83,7 @@ Item {
     /// Play from `ms`. Another message's ends.
     function playFrom(accountId, messageId, source, owner, ms) {
         if (root.blocked) {
+            root.refused()
             return
         }
         root.take(accountId, messageId, source, owner)

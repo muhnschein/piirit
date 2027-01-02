@@ -27,6 +27,7 @@
 use qmetaobject::*;
 
 mod common;
+use common::probe::Probe;
 
 const PROBE_QML: &str = r"
     import QtQuick 2.0
@@ -44,11 +45,24 @@ const PROBE_QML: &str = r"
             if (manager === null || routes === null) { return 'load-failed' }
             // The manager answers every message at once, and takes it.
             manager.replies = [9, 0, 1, 0, 'OK']
+            // Route manager answers with nothing.
+            routes.reply = ''
             var watched = manager
             log = watched.called
-            watched.calledChanged.connect(function () { log = watched.called })
+            watched.calledChanged.connect(function () { note(watched.called) })
+            var asked = routes
+            asked.calledChanged.connect(function () { note(asked.called) })
             return 'ok'
         }
+        // Both managers' messages in order; what route is, left out.
+        function note(called) {
+            var line = called.trim().split('\n').pop()
+            if (line.length > 0 && line.indexOf('ActiveRoutes') !== 0) { log += line + '\n' }
+        }
+        function deferRoute() { routes.deferred = true; return 'ok' }
+        function flushRoute() { routes.deferred = false; routes.answer(); return said() }
+        function routeFails() { routes.failure = ['org.freedesktop.DBus.Error.Failed', 'no feature']; return 'ok' }
+        function routeWorks() { routes.failure = undefined; routes.replies = undefined; return 'ok' }
         function find(name) {
             var data = holder.item ? holder.item.data : []
             for (var i = 0; i < data.length; i++) {
@@ -73,6 +87,7 @@ const PROBE_QML: &str = r"
             var timer = find(name)
             return timer === null ? 'missing:' + name : '' + timer.running
         }
+        function refused() { return '' + holder.item.loanRefused }
         function intervals() {
             return ['settling', 'quieting', 'shutting', 'patience', 'stalled', 'ringOver'].map(function (name) {
                 return find(name).interval
@@ -1045,5 +1060,192 @@ fn a_call_moves_its_sound_only_with_the_microphone_shut() {
     ];
     for (label, want, why) in expected {
         assert_eq!(value(label), want, "{label}: {why}. {context}");
+    }
+}
+
+/// Platform gives a page's camera nothing while call has video playback: lent to the page, mic
+/// open, route manager keeping the loudspeaker; taken back before it lets go.
+#[test]
+#[allow(clippy::too_many_lines)]
+fn the_loudspeaker_stays_on_while_a_page_has_the_camera() {
+    use common::probe::call;
+    common::register_dbus_enum();
+    let mut probe = Probe::new("call-audio-camera")
+        .core()
+        .stubs()
+        .start()
+        .load(PROBE_QML);
+    probe.after(0, |qml| {
+        let url = common::component_url("CallAudio.qml");
+        call!(qml, "load", QString::from(url.as_str()), "1234");
+        let set = |name: &str, on: bool| call!(qml, "set", name, on);
+        let moved = || {
+            set("micOpen", false);
+            let messages = call!(qml, "fire", "quieting");
+            call!(qml, "fire", "settling");
+            set("micOpen", true);
+            messages
+        };
+        set("micKnown", true);
+        set("talking", true);
+        call!(qml, "fire", "settling");
+        set("micOpen", true);
+        // Earpiece: camera has what it needs.
+        qml.record("ear", set("cameraAside", true));
+        // Pictures come on meanwhile: never video playback in between.
+        set("watching", true);
+        qml.record("pictures", moved());
+        qml.record("pictures-state", call!(qml, "state"));
+        qml.record("pictures-gone", set("cameraAside", false));
+
+        // Loudspeaker, mic open: one after the other, switch dimmed.
+        call!(qml, "defer");
+        call!(qml, "deferRoute");
+        qml.record("lent", set("cameraAside", true));
+        qml.record("lent-route", call!(qml, "flushRoute"));
+        qml.record("lent-update", call!(qml, "flush"));
+        qml.record("lent-acquire", call!(qml, "flush"));
+        qml.record("lent-state", call!(qml, "state"));
+        call!(qml, "heal");
+        qml.record("back", set("cameraAside", false));
+        qml.record("back-state", call!(qml, "state"));
+
+        // Call over on the page: route manager let go as well, once mic is shut.
+        set("cameraAside", true);
+        qml.record("over", set("talking", false));
+        set("micOpen", false);
+        qml.record("over-shut", call!(qml, "fire", "quieting"));
+        set("cameraAside", false);
+
+        // Headset: lent without the loudspeaker.
+        set("talking", true);
+        call!(qml, "fire", "settling");
+        set("micOpen", true);
+        call!(qml, "route", "headset", 1 | 8);
+        call!(qml, "said");
+        qml.record("headset", set("cameraAside", true));
+        call!(qml, "route", "speaker", 1 | 4);
+        qml.record("headset-gone", set("cameraAside", false));
+
+        // No `speaker` there: set stays as it is, sound too.
+        call!(qml, "routeFails");
+        call!(qml, "said");
+        qml.record("none", set("cameraAside", true));
+        qml.record("none-state", call!(qml, "state"));
+        qml.record("none-refused", call!(qml, "refused"));
+        qml.record("none-gone", set("cameraAside", false));
+        qml.record("none-gone-refused", call!(qml, "refused"));
+        // Switch to loudspeaker under way meanwhile: done, without the loan.
+        call!(qml, "choose", false);
+        moved();
+        set("cameraAside", true);
+        set("speaker", true);
+        qml.record("none-switch", moved());
+        qml.record("none-switch-refused", call!(qml, "refused"));
+        qml.record("none-switch-gone", set("cameraAside", false));
+        // Switched to earpiece before the answer: nothing to lend, camera is free.
+        call!(qml, "deferRoute");
+        call!(qml, "choose", false);
+        set("cameraAside", true);
+        set("micOpen", false);
+        call!(qml, "fire", "quieting");
+        call!(qml, "flushRoute");
+        qml.record("none-ear", call!(qml, "refused") + &call!(qml, "state"));
+
+        // Call starts with the page still up.
+        set("talking", false);
+        set("micOpen", false);
+        call!(qml, "fire", "quieting");
+        call!(qml, "routeWorks");
+        set("cameraAside", true);
+        qml.record("start", set("talking", true));
+        qml.record("start-refused", call!(qml, "refused"));
+
+        // Said only once page is gone, or call over: camera is its own again.
+        set("cameraAside", false);
+        call!(qml, "routeFails");
+        call!(qml, "deferRoute");
+        set("cameraAside", true);
+        set("cameraAside", false);
+        call!(qml, "flushRoute");
+        qml.record("late-refused", call!(qml, "refused"));
+        call!(qml, "deferRoute");
+        set("cameraAside", true);
+        let over = || {
+            set("talking", false);
+            set("micOpen", false);
+            call!(qml, "fire", "quieting");
+        };
+        over();
+        call!(qml, "flushRoute");
+        qml.record("over-refused", call!(qml, "refused"));
+        set("talking", true);
+        qml.record("next-refused", call!(qml, "refused"));
+        over();
+        qml.record("next-over-refused", call!(qml, "refused"));
+    });
+    probe.run();
+    let route = |method: &str| format!("{method} speaker");
+    let lent = "1|loud|speaker|ready|open|mic|still|fixed";
+    let back = "1|loud|speaker|ready|open|mic|still|switchable";
+    for (label, want) in [
+        ("ear", String::new()),
+        (
+            "pictures",
+            format!("{};{}", route("Enable"), changed(1, 5, false)),
+        ),
+        ("pictures-state", lent.into()),
+        (
+            "pictures-gone",
+            format!("{};{}", changed(1, 7, true), route("Disable")),
+        ),
+        ("lent", route("Enable")),
+        ("lent-route", "update 2 1 9 1 0 0 0 1234 aliencall 0".into()),
+        ("lent-update", "acquire 3 1 10".into()),
+        ("lent-acquire", String::new()),
+        ("lent-state", lent.into()),
+        (
+            "back",
+            format!("{};{}", changed(1, 11, true), route("Disable")),
+        ),
+        ("back-state", back.into()),
+        ("over", String::new()),
+        (
+            "over-shut",
+            let_go(1, 15).replace(";audio", ";Disable speaker;audio"),
+        ),
+        ("headset", changed(2, 24, false)),
+        ("headset-gone", changed(2, 26, true)),
+        ("none", route("Enable")),
+        ("none-state", lent.replacen('1', "2", 1)),
+        ("none-refused", "true".into()),
+        ("none-gone", String::new()),
+        ("none-gone-refused", "false".into()),
+        (
+            "none-switch",
+            format!("{};{}", route("Enable"), changed(2, 34, true)),
+        ),
+        ("none-switch-refused", "true".into()),
+        ("none-switch-gone", String::new()),
+        (
+            "none-ear",
+            "false2|ear|earpiece|ready|shut|no-mic|switching|fixed".into(),
+        ),
+        (
+            "start",
+            format!(
+                "{};{};{}",
+                asked_after(2, 3, 45, true),
+                route("Enable"),
+                changed(3, 51, false)
+            ),
+        ),
+        ("start-refused", "false".into()),
+        ("late-refused", "false".into()),
+        ("over-refused", "false".into()),
+        ("next-refused", "true".into()),
+        ("next-over-refused", "false".into()),
+    ] {
+        assert_eq!(probe.value(label), want, "{label}: {:?}", probe.steps());
     }
 }

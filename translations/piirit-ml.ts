@@ -677,6 +677,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The video could not be saved</source>
         <translation>വീഡിയോ സംരക്ഷിക്കാനായില്ല</translation>
     </message>
+    <message>
+        <source>Videos cannot be recorded during a call.</source>
+        <extracomment>On the camera page: the user wants to record a video while in a call.</extracomment>
+        <translation>കോളിനിടെ വീഡിയോകൾ റെക്കോർഡ് ചെയ്യാനാകില്ല.</translation>
+    </message>
 </context>
 <context>
     <name>ChatListDelegate</name>
@@ -4193,6 +4198,11 @@ If you were using unencrypted chats in the past, they are not lost and remain re
     <message>
         <source>Restart Piirit.</source>
         <translation>Piirit പുനരാരംഭിക്കുക.</translation>
+    </message>
+    <message>
+        <source>Sound cannot be played or recorded during a call.</source>
+        <extracomment>A play or record button was tapped in a chat while a call is going on.</extracomment>
+        <translation>കോളിനിടെ ശബ്ദം പ്ലേ ചെയ്യാനോ റെക്കോർഡ് ചെയ്യാനോ കഴിയില്ല.</translation>
     </message>
 </context>
 </TS>

@@ -15,9 +15,17 @@ const PROBE_QML: &str = r"
         property string picked: ''
         property QtObject pageStack: QtObject {
             property int pops: 0
+            property var currentPage: loader.item
             function pop() { pops += 1 }
         }
+        property QtObject appWindow: QtObject {
+            property bool callBusy: false
+            property bool cameraFree: true
+        }
+        function free(yes) { appWindow.cameraFree = yes === 'yes'; return '' + camera().running }
+        function calling(yes) { appWindow.callBusy = yes === 'yes'; return loader.item.errorMessage }
         Loader { id: loader }
+        function takesCamera() { return '' + loader.item.takesCamera }
         function load(url) {
             loader.setSource('', {})
             picked = ''
@@ -52,6 +60,16 @@ const PROBE_QML: &str = r"
         function nextName() { return '' + find(loader.item, 'captures').new_path('photo', 'jpg') }
         function busy() { camera().imageCapture.busy = true; return 'ok' }
         function answer() { return 'picked=' + picked + ' pops=' + pageStack.pops }
+        // Call page pushed: current before this one says it goes.
+        function pushed() {
+            pageStack.currentPage = null
+            free('no')
+            var early = state()
+            loader.item.status = PageStatus.Deactivating
+            var sliding = state()
+            loader.item.status = PageStatus.Inactive
+            return [early, sliding, state()].join(' ')
+        }
         // Call page slides over.
         function covered() {
             loader.item.status = PageStatus.Deactivating
@@ -95,6 +113,7 @@ const PROBE_QML: &str = r"
         // 0 unloaded, 1 only stopped, 2 on.
         function state() { return '' + camera().cameraState }
         function sliding() { loader.item.status = PageStatus.Deactivating; return state() }
+        function counts() { loader.item.countdown = 3; find(loader.item, 'selfTimer').start(); return 'ok' }
         function timer(name) { return '' + find(loader.item, name).running }
         function look() {
             return 'running=' + camera().running + ' filming=' + loader.item.filming
@@ -129,6 +148,78 @@ const NOTHING: &str = "picked= pops=0";
 #[test]
 fn a_video_waits_for_the_call_page_to_go() {
     with_probe("capture-call", video);
+}
+
+#[test]
+fn in_a_call_pictures_are_taken_and_videos_are_not() {
+    with_probe("capture-in-call", |call| {
+        let page = common::page_url("CapturePage.qml");
+        assert_eq!(call("load", &[&page]), "ok");
+        call("calling", &["yes"]);
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("tap", &["shutter"]), "false", "call lost its sound");
+        assert_eq!(
+            call("calling", &["yes"]),
+            "Videos cannot be recorded during a call."
+        );
+        call("tap", &["modeOption0"]);
+        call("tap", &["shutter"]);
+        let file = call("still", &[]);
+        assert_eq!(call("saved", &[]), format!("picked={file} pops=1"));
+        assert_eq!(call("takesCamera", &[]), "true", "call keeps its camera");
+
+        // Call comes up while one is recorded: it can be stopped.
+        assert_eq!(call("load", &[&page]), "ok");
+        call("calling", &["no"]);
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("tap", &["shutter"]), "true", "not recording");
+        call("calling", &["yes"]);
+        assert_eq!(call("tap", &["shutter"]), "false", "goes on recording");
+    });
+}
+
+#[test]
+fn the_camera_waits_till_a_call_has_let_it_go() {
+    with_probe("capture-waits", |call| {
+        call("free", &["no"]);
+        let page = common::page_url("CapturePage.qml");
+        assert_eq!(call("load", &[&page]), "ok");
+        assert_eq!(call("running", &[]), "false", "created");
+        call("back", &[]);
+        assert_eq!(call("running", &[]), "false", "slid in");
+        call("front", &["no"]);
+        assert_eq!(call("front", &["yes"]), "false", "app left and back");
+        // Quick taps load nothing.
+        call("tap", &["modeOption1"]);
+        assert_eq!(call("state", &[]), "0", "mode switch takes the camera");
+        assert_eq!(call("timer", &["writing"]), "true", "black page, no word");
+        call("tap", &["modeOption0"]);
+        call("tap", &["shutter"]);
+        assert_eq!(call("still", &[]), "", "picture asked of no camera");
+        assert_eq!(call("free", &["yes"]), "true", "never started");
+        assert_eq!(
+            call("timer", &["writing"]),
+            "false",
+            "busy over the picture"
+        );
+        // Call needs it back with page up: off for good, not left on black.
+        call("counts", &[]);
+        call("free", &["no"]);
+        assert_eq!(call("state", &[]), "0", "left on");
+        assert_eq!(call("timer", &["selfTimer"]), "false", "picture of nothing");
+        assert_eq!(call("free", &["yes"]), "true", "not started anew");
+        // Not before picture is written.
+        call("tap", &["shutter"]);
+        assert_eq!(call("free", &["no"]), "true", "picture lost");
+        call("failed", &[]);
+        assert_eq!(call("state", &[]), "0", "left on after the picture");
+        call("free", &["yes"]);
+        assert_eq!(call("pushed", &[]), "2 1 0", "slide hitches");
+        // Page covered meanwhile: stays off.
+        call("covered", &[]);
+        call("free", &["yes"]);
+        assert_eq!(call("state", &[]), "0", "on under another page");
+    });
 }
 
 #[test]
@@ -208,6 +299,19 @@ fn video(call: &mut dyn FnMut(&str, &[&str]) -> String) {
     assert_eq!(call("look", &[]), "running=false filming=true said=0");
     assert_eq!(call("back", &[]), NOTHING);
     assert_eq!(call("look", &[]), "running=true filming=false said=1");
+
+    // Same, call holds the camera as page is back.
+    assert_eq!(call("load", &[&page]), "ok");
+    call("tap", &["modeOption1"]);
+    call("tap", &["shutter"]);
+    let file = call("target", &[]).replace("file://", "");
+    std::fs::write(&file, b"").expect("write an empty video");
+    call("covered", &[]);
+    call("finish", &[]);
+    call("free", &["no"]);
+    call("back", &[]);
+    assert_eq!(call("look", &[]), "running=false filming=false said=1");
+    assert_eq!(call("free", &["yes"]), "true", "not started after");
 
     // Recording ended by system, page still up.
     assert_eq!(call("load", &[&page]), "ok");

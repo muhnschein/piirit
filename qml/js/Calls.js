@@ -67,3 +67,23 @@ function endIsNews(reason) {
 function failed(state) {
     return state === "Missed" || state === "Declined" || state === "Canceled"
 }
+
+/// Call page's words (its context: translated there), or connected time, short. Ended: says so.
+function underWay(call, now) {
+    switch (call.state) {
+    case "starting":
+    case "connecting": return qsTranslate("CallPage", "Connecting…")
+    case "calling": return call.sent ? qsTranslate("CallPage", "Ringing…")
+                                     : qsTranslate("CallPage", "Connecting…")
+    case "reconnecting": return qsTranslate("CallPage", "Reconnecting…")
+    case "ended": return ended(call.end_reason)
+    case "connected": break
+    default: return ""
+    }
+    var seconds = Math.max(0, Math.floor(now / 1000 - call.connected_at))
+    var parts = [Math.floor(seconds / 60) % 60, seconds % 60]
+    if (seconds >= 3600) {
+        parts.unshift(Math.floor(seconds / 3600))
+    }
+    return parts.map(function (part) { return (part < 10 ? "0" : "") + part }).join(":")
+}

@@ -34,6 +34,23 @@ Page {
     property bool closeOnPick: true
     /// Cover quick action would pop page and what it makes; fine once reported.
     readonly property bool pausesQuickActions: page.making && !page.done
+    /// Call lets phone's camera go for it (piirit.qml).
+    readonly property bool takesCamera: true
+    /// Call has let it go (CallCenter.qml).
+    readonly property bool cameraFree: typeof appWindow === "undefined"
+                                       || appWindow.cameraFree !== false
+    onCameraFreeChanged: page.followApp()
+    /// Camera not page's: app in background, or call holds it (page about to be covered: as it
+    /// slides, see onStatusChanged). Function: a binding lags behind handlers of what it reads.
+    function cameraGone() {
+        return !page.appActive || (page.status === PageStatus.Active
+                                   && pageStack.currentPage === page && !page.cameraFree)
+    }
+    function startCamera() {
+        if (page.cameraFree) {
+            camera.start()
+        }
+    }
     readonly property bool needsQuiet: page.filming && !page.done
     /// Video being recorded: recorder's word.
     readonly property bool recording:
@@ -256,14 +273,17 @@ Page {
             return
         }
         selfTimer.stop()
-        camera.stop()
+        // stop() loads unloaded one.
+        if (camera.cameraState === Camera.ActiveState) {
+            camera.stop()
+        }
         // Picture still out: would end the video.
         page.givenUp = page.givenUp.concat(page.asked)
         page.mode = index
         camera.captureMode = index === 0 ? Camera.CaptureStillImage
                                          : Camera.CaptureVideo
         if (page.shown) {
-            camera.start()
+            page.startCamera()
         }
     }
 
@@ -320,7 +340,7 @@ Page {
     /// Shutter: picture, or video start/end. After self-timer; tap while counting
     /// cancels.
     function shutter() {
-        if (page.done || page.taking) {
+        if (page.done || page.taking || !page.cameraFree) {
             return
         }
         if (selfTimer.running) {
@@ -358,6 +378,10 @@ Page {
             }
         } else if (page.recording) {
             page.stopRecording()
+        } else if (typeof appWindow !== "undefined" && appWindow.callBusy === true) {
+            // Call has the microphone.
+            //: On the camera page: the user wants to record a video while in a call.
+            page.errorMessage = qsTr("Videos cannot be recorded during a call.")
         } else if (!page.stopping) {
             var target = captures.new_path("video", "mp4")
             if (target.length > 0) {
@@ -471,7 +495,7 @@ Page {
             page.stopping = false
             notice.show()
             if (page.appActive) {
-                camera.start()
+                page.startCamera()
             }
             return
         }
@@ -490,7 +514,7 @@ Page {
         if (page.status === PageStatus.Active && page.held !== null) {
             page.report(page.held)
         } else if (page.status === PageStatus.Active && page.appActive && !page.done) {
-            camera.start()
+            page.startCamera()
         } else if (page.status !== PageStatus.Active && page.status !== PageStatus.Activating) {
             selfTimer.stop()
             if (page.recording) {
@@ -525,15 +549,15 @@ Page {
             page.useCamera(page.frontCameras[0])
         }
         if (page.shown) {
-            camera.start()
+            page.startCamera()
         }
     }
 
     // Off in background or screen off, except capture being made: stopped camera drops it.
     onAppActiveChanged: page.followApp()
-    // Made or given up out of sight: camera goes then.
+    // Made or given up out of sight, or call waits for camera: camera goes then.
     onMakingChanged: {
-        if (!page.making && !page.shown) {
+        if (!page.making && (!page.shown || page.cameraGone())) {
             selfTimer.stop()
             page.unloadCamera()
         }
@@ -547,11 +571,11 @@ Page {
         if (page.done || page.making) {
             return
         }
-        if (!page.appActive) {
+        if (page.cameraGone()) {
             selfTimer.stop()
             page.unloadCamera()
         } else if (page.status === PageStatus.Active) {
-            camera.start()
+            page.startCamera()
         }
     }
 
@@ -845,7 +869,8 @@ Page {
     BusyIndicator {
         objectName: "writing"
         anchors.centerIn: frame
-        running: page.done || page.stopping || page.taking
+        // Also while call lets camera go: seconds.
+        running: page.done || page.stopping || page.taking || (page.shown && !page.cameraFree)
         size: BusyIndicatorSize.Large
     }
 

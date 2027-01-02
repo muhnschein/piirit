@@ -77,6 +77,11 @@ Item {
     /// [[refused]] said for this file.
     property bool refusalSaid: false
 
+    /// In a call: no sound but the call's.
+    readonly property bool blocked: typeof appWindow !== "undefined"
+                                    && appWindow.callBusy === true
+    onBlockedChanged: if (root.blocked && root.playing) player.pause()
+
     /// Single tap (no second follows): page shows or hides its controls.
     signal tapped()
     /// Phone can't show this file's picture: no decoder, or damaged. Page says so.
@@ -99,6 +104,8 @@ Item {
     function toggle() {
         if (root.playing) {
             player.pause()
+        } else if (root.blocked) {
+            appWindow.sayNoSound()
         } else {
             root.load()
             player.play()
@@ -184,7 +191,7 @@ Item {
             }
         } else if (root.leftPlaying) {
             root.leftPlaying = false
-            if (root.active) {
+            if (root.active && !root.blocked) {
                 player.play()
             }
         } else if (String(player.source).length > 0) {
@@ -195,8 +202,8 @@ Item {
 
     // Call over while app is away: Qt plays on by itself.
     onPlayingChanged: {
-        if (root.playing && root.away) {
-            root.leftPlaying = true
+        if (root.playing && (root.away || root.blocked)) {
+            root.leftPlaying = root.away
             player.pause()
         }
     }
