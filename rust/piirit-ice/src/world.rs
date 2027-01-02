@@ -61,6 +61,7 @@ struct End {
     /// DTLS that came.
     flights: usize,
     sent: u64,
+    checks: u64,
     checks_to_relays: u64,
 }
 
@@ -84,8 +85,8 @@ struct World {
     slow: HashMap<(IpAddr, IpAddr), Ms>,
     /// Engines have nothing to say.
     mute: bool,
-    /// Answerer's answers never arrive, its sound does.
-    unanswered: bool,
+    /// This end gets no answers, sound it does.
+    unanswered: Option<usize>,
 }
 
 fn network(own: &str, outside: &str) -> Network {
@@ -120,6 +121,7 @@ impl World {
                 slows: Vec::new(),
                 flights: 0,
                 sent: 0,
+                checks: 0,
                 checks_to_relays: 0,
             }
         };
@@ -141,7 +143,7 @@ impl World {
             relay_up: true,
             slow: HashMap::new(),
             mute: false,
-            unanswered: false,
+            unanswered: None,
         };
         world.look();
         world
@@ -267,12 +269,19 @@ impl World {
                     let passed = Message::parse(&packet).is_some_and(|one| one.id == [9; 12]);
                     assert!(!passed, "engine's own check went out");
                     self.ends[place].sent += 1;
-                    let answer =
-                        Message::parse(&packet).is_some_and(|one| one.is_ok(stun::BINDING));
-                    if answer && self.unanswered && place == 1 {
+                    let inner = |packet: &[u8]| {
+                        let one = Message::parse(packet)?;
+                        match one.get(stun::PAYLOAD) {
+                            Some(inner) => Message::parse(inner).map(|one| one.kind),
+                            None => Some(one.kind),
+                        }
+                    };
+                    let kind = inner(&packet);
+                    if kind == Some(stun::BINDING_OK) && self.unanswered == Some(1 - place) {
                         continue;
                     }
                     let end = &mut self.ends[place];
+                    end.checks += u64::from(kind == Some(stun::BINDING));
                     if let Some(own) = end
                         .networks
                         .iter()
@@ -1301,13 +1310,55 @@ fn silence_for_good_ends_the_call_and_the_sending() {
 }
 
 #[test]
+fn full_way_in_is_kept_and_not_filled_with_checks() {
+    for end in 0..2 {
+        let mut world = World::called();
+        world.run(10_000);
+        world.unanswered = Some(end);
+        world.run(8_000);
+        let (checks, notes) = (world.ends[end].checks, world.ends[end].notes.len());
+        // One answer slips through now and then.
+        for _ in 0..8 {
+            world.unanswered = None;
+            world.run(300);
+            world.unanswered = Some(end);
+            world.run(9_700);
+        }
+        world.both_talk();
+        let states = world.ends[end].states.last().unwrap().1;
+        assert_eq!(states, State::Connected);
+        // Way in use asked on every second, others seldom; one eager search.
+        let end = &world.ends[end];
+        let asked = end.checks - checks;
+        assert!((400..640).contains(&asked), "{asked}");
+        assert!(end.offers || end.notes.len() == notes, "{:?}", end.notes);
+    }
+}
+
+#[test]
+fn sound_by_another_way_is_no_leave_to_send_on() {
+    let mut world = World::new(34);
+    world.ends[0].networks = vec![network("198.51.100.1:4001", "")];
+    world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
+    world.look();
+    world.connect(100);
+    world.run(3_000);
+    world.unanswered = Some(0);
+    world.moves(1, network("198.51.100.7:4002", ""));
+    world.run(25_000);
+    assert!(world.silence(0, world.now - 1_000) < 200);
+    world.run(10_000);
+    assert_eq!(world.state(0), Some(State::Failed));
+}
+
+#[test]
 fn sound_alone_keeps_the_call() {
     let mut world = World::new(32);
     world.ends[1].networks = vec![network("198.51.100.2:4002", "")];
     world.look();
     world.connect(100);
     world.run(3_000);
-    world.unanswered = true;
+    world.unanswered = Some(0);
     world.run(90_000);
     world.both_talk();
     assert_eq!(world.ends[0].states.last().unwrap().1, State::Connected);

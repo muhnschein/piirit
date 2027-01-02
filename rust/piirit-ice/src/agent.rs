@@ -35,6 +35,9 @@ const HOLD_MOVED: Ms = 200;
 const EAGER: Ms = 200;
 const EAGER_FOR: Ms = 5_000;
 const PATIENT: Ms = 1_000;
+/// While they are heard link is full, not gone: other ways asked seldom, one eager search in so long.
+const SELDOM: Ms = 4_000;
+const EAGER_AGAIN: Ms = 30_000;
 /// On a relay: direct ways are asked on for this long.
 const BETTER_FOR: Ms = 10_000;
 /// Their relay lets ours in only if it heard of it in the last 5 min.
@@ -62,6 +65,16 @@ pub enum State {
     Disconnected,
     /// Given up.
     Failed,
+}
+
+/// Way in use, or none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Health {
+    /// Proven lately, and they come by it.
+    Well,
+    /// They come by it, answers don't: queue ahead is full, or ours is lost.
+    Full,
+    Gone,
 }
 
 /// What caller is to do.
@@ -167,7 +180,9 @@ pub(crate) struct Agent {
     /// Search began.
     since: Option<Ms>,
     hold: Ms,
-    well: bool,
+    health: Health,
+    /// Last eager search because of a full queue.
+    full_since: Option<Ms>,
     /// Way told of as slow.
     slow: Option<u32>,
     last_proof: Option<Ms>,
@@ -207,7 +222,8 @@ impl Agent {
             held: Vec::new(),
             since: None,
             hold: HOLD,
-            well: false,
+            health: Health::Gone,
+            full_since: None,
             slow: None,
             last_proof: None,
             speaks: None,
@@ -610,7 +626,7 @@ impl Agent {
         };
         way.heard = Some(now);
         let id = way.id;
-        // Sign of life too, as for libwebrtc: answers get lost in a full queue ahead of them.
+        // Sign of life too: answers get lost in a full queue ahead of them.
         if self.path == Some(id) && self.last_proof.is_some() {
             self.last_proof = Some(now);
         }
@@ -775,16 +791,20 @@ impl Agent {
     }
 
     /// Way in use works both ways.
-    fn path_well(&self, now: Ms) -> bool {
-        self.path
-            .and_then(|path| self.by_id(path))
-            .is_some_and(|way| way.alive(now) && way.fresh(now))
+    fn health(&self, now: Ms) -> Health {
+        let path = self.path.and_then(|path| self.by_id(path));
+        match path.filter(|way| way.alive(now)) {
+            Some(way) if way.fresh(now) => Health::Well,
+            // None: proof is from before our last move.
+            Some(way) if way.proven.is_some() => Health::Full,
+            _ => Health::Gone,
+        }
     }
 
     /// Take a way if there is none, or a direct one in place of a relay.
     fn pick(&mut self, now: Ms) {
         let Some(since) = self.since else { return };
-        if self.path_well(now) {
+        if self.health(now) == Health::Well {
             let relayed = self
                 .path
                 .and_then(|path| self.by_id(path))
@@ -804,6 +824,10 @@ impl Agent {
                     self.choose(now, better, "direct way after all");
                 }
             }
+            return;
+        }
+        // Theirs to choose, and they stay.
+        if self.offering == Some(false) && self.health(now) == Health::Full {
             return;
         }
         let open = || {
@@ -844,16 +868,23 @@ impl Agent {
         if self.since.is_none() || self.state == State::Failed {
             return;
         }
-        let well = self.path_well(now);
-        if self.well && !well {
+        let health = self.health(now);
+        let lately = |since| now.saturating_sub(since) < EAGER_AGAIN;
+        let worse = match health {
+            Health::Well => false,
+            Health::Full => self.health == Health::Well && !self.full_since.is_some_and(lately),
+            Health::Gone => self.health != Health::Gone,
+        };
+        if worse {
             self.since = Some(now);
+            self.full_since = (health == Health::Full).then_some(now);
         }
-        if !well {
+        self.health = health;
+        if health != Health::Well {
             for relay in &mut self.relays {
                 relay.probe(now, &mut self.random);
             }
         }
-        self.well = well;
         self.pick(now);
         self.ask_ways(now);
         self.tell(now);
@@ -871,8 +902,14 @@ impl Agent {
             .ways
             .iter()
             .filter(|way| {
-                let pause = if !self.well {
-                    Some(if searched < EAGER_FOR { EAGER } else { PATIENT })
+                let pause = if self.health != Health::Well {
+                    Some(if searched < EAGER_FOR {
+                        EAGER
+                    } else if self.health == Health::Full && Some(way.id) != self.path {
+                        SELDOM
+                    } else {
+                        PATIENT
+                    })
                 } else if Some(way.id) == self.path {
                     // Lossy: proof is to be had before it is too old.
                     let late = way.proven.is_some_and(|at| now.saturating_sub(at) >= LATE);
