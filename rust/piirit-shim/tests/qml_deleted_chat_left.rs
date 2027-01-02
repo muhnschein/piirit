@@ -1,6 +1,7 @@
 //! "Delete chat" on the contact or group page, swiped back during the countdown: page is off the
-//! stack when core answers, the chat below closes all the same. So does a chat with the page of
-//! who reacted over it, where the contact page was opened from.
+//! stack when core answers, the chat below closes all the same. So does a chat under a page of
+//! people (who reacted, message info), where the contact page was opened from; another chat stays
+//! open.
 
 #![allow(clippy::expect_used)]
 
@@ -39,8 +40,8 @@ const PROBE_QML: &str = r"
             }
         }
         property QtObject list: QtObject { objectName: 'chat list' }
-        property QtObject chat: QtObject { objectName: 'the deleted chat'; property int chatId: 1 }
-        property QtObject reacted: QtObject { objectName: 'who reacted' }
+        property QtObject chat: QtObject { objectName: 'the chat'; property int chatId: 1 }
+        property QtObject people: QtObject { objectName: 'message info' }
         property string said: ''
         Loader { id: loader }
         Connections {
@@ -64,16 +65,16 @@ const PROBE_QML: &str = r"
             }
             return null
         }
-        function load(url, chatId, overReactions) {
+        function load(url, chatId, overPeople, openChat) {
             said = ''
-            chat.chatId = chatId
+            chat.chatId = openChat
             loader.setSource(url, { accountId: 1, chatId: chatId, chatName: 'Ada' })
-            pageStack.open = overReactions ? [list, chat, reacted, loader.item]
-                                           : [list, chat, loader.item]
+            pageStack.open = overPeople ? [list, chat, people, loader.item]
+                                        : [list, chat, loader.item]
         }
-        function deleteAndSwipeBack(overReactions) {
+        function deleteAndSwipeBack(overPeople) {
             findIn(loader.item, 'deleteChat').clicked(null)
-            if (overReactions) { return }
+            if (overPeople) { return }
             pageStack.open = [list, chat]
             loader.item.status = PageStatus.Deactivating
         }
@@ -103,20 +104,27 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
     let seen: Rc<std::cell::RefCell<Vec<String>>> = Rc::default();
 
     let mut plan = common::Plan::default();
-    for (page, chat, over_reactions) in [
-        ("ContactPage.qml", 1, false),
-        ("GroupPage.qml", 2, false),
-        ("ContactPage.qml", 3, true),
+    for (page, chat, over_people, open_chat) in [
+        ("ContactPage.qml", 1, false, 1),
+        ("GroupPage.qml", 2, false, 2),
+        ("ContactPage.qml", 3, true, 3),
+        // Group open, its member's own chat deleted.
+        ("ContactPage.qml", 4, true, 9),
     ] {
         plan.after(1, move || {
             let url = QString::from(common::page_url(page));
             engine_handle.invoke_method(
                 "load".into(),
-                &[url.into(), chat.into(), over_reactions.into()],
+                &[
+                    url.into(),
+                    chat.into(),
+                    over_people.into(),
+                    open_chat.into(),
+                ],
             );
         });
         plan.after(1, move || {
-            engine_handle.invoke_method("deleteAndSwipeBack".into(), &[over_reactions.into()]);
+            engine_handle.invoke_method("deleteAndSwipeBack".into(), &[over_people.into()]);
         });
         let said = Rc::clone(&seen);
         plan.until(1, 30, move |last| {
@@ -137,8 +145,13 @@ fn a_chat_deleted_from_its_info_page_is_left_even_if_swiped_back_early() {
 
     assert_eq!(
         *seen.borrow(),
-        ["on top after Delete chat: chat list"; 3],
-        "the reader was left in the chat just deleted (contact, group page, contact page over \
-         who reacted)"
+        [
+            "on top after Delete chat: chat list",
+            "on top after Delete chat: chat list",
+            "on top after Delete chat: chat list",
+            "on top after Delete chat: message info",
+        ],
+        "wrong page left open (contact, group page, contact page over message info in its own chat, \
+         in a group)"
     );
 }

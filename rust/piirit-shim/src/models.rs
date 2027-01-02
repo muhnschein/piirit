@@ -263,6 +263,24 @@ pub struct ContactItem {
 /// Contact model.
 pub type ContactListModel = SimpleListModel<ContactItem>;
 
+/// Somebody who read a message (`message_info.rs`).
+#[derive(Default, Clone, PartialEq, Eq, qmetaobject::SimpleListItem)]
+pub struct ReaderItem {
+    /// Core contact id.
+    pub contact_id: u32,
+    /// As `ContactItem::display_name`.
+    pub display_name: QString,
+    /// Contact colour, `#rrggbb`.
+    pub color: QString,
+    /// Picture path; empty if none.
+    pub avatar_path: QString,
+    /// Unix seconds, by reader's clock.
+    pub read_at: i64,
+}
+
+/// Reader model.
+pub type ReaderListModel = SimpleListModel<ReaderItem>;
+
 /// One person's reaction to a message (`reactions.rs`).
 #[derive(Default, Clone, PartialEq, Eq, qmetaobject::SimpleListItem)]
 pub struct ReactorItem {
