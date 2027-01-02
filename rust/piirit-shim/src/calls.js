@@ -150,26 +150,41 @@
 
     /*
      * Page rings back as soon as offer is out of its hands. Its tone stands still until call
-     * has left the phone (host: "sent").
+     * has left the phone (host: "sent"), and ends with call, page kept or not.
      */
+    var over = false;
+    var placing = false;
     var unsent = false;
     var tones = [];
     var NativeAudio = window.AudioContext;
     if (NativeAudio) {
         window.AudioContext = function (options) {
             var tone = new NativeAudio(options);
-            if (unsent) {
+            if (placing) {
                 tones.push(tone);
+            }
+            if (unsent) {
                 tone.suspend();
             }
             return tone;
         };
     }
     function ringBack() {
+        if (!unsent) {
+            return;
+        }
         unsent = false;
-        tones.splice(0).forEach(function (tone) {
+        tones.forEach(function (tone) {
             if (tone.state !== "closed") {
                 tone.resume();
+            }
+        });
+    }
+    function hush() {
+        tones.splice(0).forEach(function (tone) {
+            if (tone.state !== "closed") {
+                /* Page closes it itself, and twice is an error. */
+                tone.suspend();
             }
         });
     }
@@ -266,6 +281,12 @@
                         switched = true;
                     } else if (commands[i] === "sent") {
                         ringBack();
+                    } else if (over) {
+                        /* Too late: would open camera or mic again. */
+                    } else if (commands[i].startsWith("over-")) {
+                        over = true;
+                        hush();
+                        piiritVideo.over(commands[i].slice(5));
                     } else if (!piiritVideo.take(commands[i])) {
                         waiting.push(commands[i]);
                     }
@@ -296,6 +317,7 @@
     window.calls = {
         /* Gathered offer; core places call. */
         startCall: function (offer) {
+            placing = true;
             unsent = true;
             post("/start", marked(piiritWeak.ask(preferVp8(offer), piiritWeak.THEIRS)));
         },

@@ -445,6 +445,19 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Zavolat znovu</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Zavřít</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -461,26 +474,6 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Reconnecting…</source>
         <translation>Obnovování spojení…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Hovor byl přijat na jiném zařízení</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Hovor se nezdařil</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Zmeškaný hovor</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Odmítnutý hovor</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Hovor ukončen</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -526,6 +519,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Spojení je slabé.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Probíhá hovor</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -570,6 +568,28 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Incoming call</source>
         <translation>Příchozí hovor</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Hovor byl přijat na jiném zařízení</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Bez odpovědi</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Spojení přerušeno</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Hovor se nezdařil</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Hovor ukončen</translation>
     </message>
 </context>
 <context>
@@ -1432,6 +1452,11 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>K serveru se nepodařilo připojit. Zkontrolujte prosím připojení k internetu.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Spojení se nepodařilo navázat. Může pomoci jiná síť.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2897,6 +2922,14 @@ V ostatních skupinách, ve kterých se zablokované kontakty nacházejí, se je
     <message>
         <source>Nothing found</source>
         <translation>Nic nenalezeno</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Přijetím ukončíte současný hovor.</translation>
     </message>
 </context>
 <context>

@@ -443,6 +443,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>再次致電</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>關閉</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -459,26 +472,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>正在重新連接…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>已在其他裝置上接聽</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>通話失敗</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>未接來電</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>已拒接來電</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>通話已結束</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -524,6 +517,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>連線較弱。</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>通話中</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -566,6 +564,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>來電</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>已在其他裝置上接聽</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>無人接聽</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>連線已中斷</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>通話失敗</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>通話已結束</translation>
     </message>
 </context>
 <context>
@@ -1420,6 +1440,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>無法連接伺服器。請檢查你的互聯網連線。</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>無法建立連線。轉用其他網絡可能有幫助。</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2865,6 +2890,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>找不到任何內容</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>接聽後，目前的通話會結束。</translation>
     </message>
 </context>
 <context>

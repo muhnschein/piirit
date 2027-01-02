@@ -444,6 +444,19 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Ring igjen</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Lukk</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     <message>
         <source>Reconnecting…</source>
         <translation>Kobler til på nytt…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>Anropet ble besvart på en annen enhet</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Anropet mislyktes</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Ubesvart anrop</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Avvist anrop</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Anropet er avsluttet</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>Forbindelsen er svak.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Anrop pågår</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     <message>
         <source>Incoming call</source>
         <translation>Innkommende anrop</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>Anropet ble besvart på en annen enhet</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Ikke svar</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>Forbindelsen ble brutt</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Anropet mislyktes</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Anropet er avsluttet</translation>
     </message>
 </context>
 <context>
@@ -1426,6 +1446,11 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Kunne ikke koble til serveren. Sjekk internettforbindelsen din.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Kunne ikke opprette forbindelse. Et annet nettverk kan hjelpe.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2881,6 +2906,14 @@ I andre grupper med blokkerte kontakter vises meldingene deres fortsatt.</transl
     <message>
         <source>Nothing found</source>
         <translation>Ingenting funnet</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Hvis du svarer, avsluttes det pågående anropet.</translation>
     </message>
 </context>
 <context>

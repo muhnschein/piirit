@@ -444,6 +444,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>ફરી કૉલ કરો</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>બંધ કરો</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -460,26 +473,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>ફરી જોડાઈ રહ્યું છે…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>કૉલનો જવાબ બીજા ઉપકરણ પર અપાયો</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>કૉલ નિષ્ફળ થયો</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>મિસ્ડ કૉલ</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>નકારેલો કૉલ</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>કૉલ સમાપ્ત થયો</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -525,6 +518,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>કનેક્શન નબળું છે.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>કૉલ ચાલુ છે</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -568,6 +566,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>આવતો કૉલ</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>કૉલનો જવાબ બીજા ઉપકરણ પર અપાયો</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>કોઈ જવાબ નથી</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>કનેક્શન તૂટી ગયું</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>કૉલ નિષ્ફળ થયો</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>કૉલ સમાપ્ત થયો</translation>
     </message>
 </context>
 <context>
@@ -1426,6 +1446,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>સર્વર સાથે કનેક્ટ થઈ શકાયું નહીં. કૃપા કરીને તમારું ઇન્ટરનેટ કનેક્શન તપાસો.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>કનેક્શન થઈ શક્યું નહીં. બીજું નેટવર્ક મદદ કરી શકે છે.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2881,6 +2906,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>કંઈ મળ્યું નહીં</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>જવાબ આપવાથી તમારો હાલનો કૉલ સમાપ્ત થશે.</translation>
     </message>
 </context>
 <context>

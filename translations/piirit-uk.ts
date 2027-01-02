@@ -445,6 +445,19 @@ Other groups with blocked contacts will still show their messages.</source>
     </message>
 </context>
 <context>
+    <name>CallOver</name>
+    <message>
+        <source>Call again</source>
+        <extracomment>After a call: calls the same person once more. A verb.</extracomment>
+        <translation>Зателефонувати ще раз</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <extracomment>Closes the call screen after a call. A verb.</extracomment>
+        <translation>Закрити</translation>
+    </message>
+</context>
+<context>
     <name>CallPage</name>
     <message>
         <source>Incoming call</source>
@@ -461,26 +474,6 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Reconnecting…</source>
         <translation>Перепідключення…</translation>
-    </message>
-    <message>
-        <source>Call answered on another device</source>
-        <translation>На виклик відповіли на іншому пристрої</translation>
-    </message>
-    <message>
-        <source>Call failed</source>
-        <translation>Виклик не вдався</translation>
-    </message>
-    <message>
-        <source>Missed call</source>
-        <translation>Пропущений виклик</translation>
-    </message>
-    <message>
-        <source>Declined call</source>
-        <translation>Відхилений виклик</translation>
-    </message>
-    <message>
-        <source>Call ended</source>
-        <translation>Виклик завершено</translation>
     </message>
     <message>
         <source>Decline</source>
@@ -526,6 +519,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <extracomment>On the call screen, while the voices break up because the internet connection is slow.</extracomment>
         <translation>З&apos;єднання слабке.</translation>
     </message>
+    <message>
+        <source>Call in progress</source>
+        <extracomment>On the call screen, beside the name of the person the user is talking to, while someone else calls.</extracomment>
+        <translation>Триває виклик</translation>
+    </message>
 </context>
 <context>
     <name>Calls</name>
@@ -570,6 +568,28 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Incoming call</source>
         <translation>Вхідний виклик</translation>
+    </message>
+    <message>
+        <source>Call answered on another device</source>
+        <translation>На виклик відповіли на іншому пристрої</translation>
+    </message>
+    <message>
+        <source>No answer</source>
+        <extracomment>On the call screen, after a call that the other person did not answer.</extracomment>
+        <translation>Немає відповіді</translation>
+    </message>
+    <message>
+        <source>Connection lost</source>
+        <extracomment>On the call screen, after a call that ended because the connection broke off.</extracomment>
+        <translation>З&apos;єднання втрачено</translation>
+    </message>
+    <message>
+        <source>Call failed</source>
+        <translation>Виклик не вдався</translation>
+    </message>
+    <message>
+        <source>Call ended</source>
+        <translation>Виклик завершено</translation>
     </message>
 </context>
 <context>
@@ -1432,6 +1452,11 @@ Other groups with blocked contacts will still show their messages.</source>
         <source>The server could not be reached. Please check your internet connection.</source>
         <extracomment>Shown when a new profile or relay cannot be set up because the server does not answer.</extracomment>
         <translation>Не вдалося зв&apos;язатися із сервером. Перевірте підключення до інтернету.</translation>
+    </message>
+    <message>
+        <source>No connection could be made. Another network may help.</source>
+        <extracomment>On the call screen, after a call that was answered, but the two phones could not reach each other. Some networks do not let calls through.</extracomment>
+        <translation>Не вдалося встановити з&apos;єднання. Може допомогти інша мережа.</translation>
     </message>
     <message>
         <source>You cannot write to this contact because the contact card has no valid key.</source>
@@ -2897,6 +2922,14 @@ Other groups with blocked contacts will still show their messages.</source>
     <message>
         <source>Nothing found</source>
         <translation>Нічого не знайдено</translation>
+    </message>
+</context>
+<context>
+    <name>SecondCaller</name>
+    <message>
+        <source>Answering ends your current call.</source>
+        <extracomment>On the call screen, when someone else calls during a call.</extracomment>
+        <translation>Якщо відповісти, поточний виклик завершиться.</translation>
     </message>
 </context>
 <context>
