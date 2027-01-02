@@ -106,7 +106,7 @@ fn main() -> Result<(), Failed> {
         let glue = manifest.join(GLUE);
         let glue_flags = glue_flags(&src, level);
         let object = out.join(format!("speech{suffix}.o"));
-        let mut compile = tools.cxx.to_command();
+        let mut compile = command(&tools.cxx);
         compile
             .args(&glue_flags)
             .arg("-c")
@@ -122,7 +122,7 @@ fn main() -> Result<(), Failed> {
         }
 
         let library = libs.join(format!("{LIB}{suffix}.so"));
-        let mut link = tools.cxx.to_command();
+        let mut link = command(&tools.cxx);
         link.args(level)
             .args(["-shared", "-fPIC", "-pthread", "-s"])
             .arg(format!("-Wl,--version-script={}", exports.display()))
@@ -243,7 +243,7 @@ fn build_whisper(
     let defines = (generated.as_path(), whisper_version.as_str());
     for (tool, flags, file) in sources(src, tools, (arch, level), defines)? {
         let name = format!("{}.o", file.replace('/', "_"));
-        let mut command = tool.to_command();
+        let mut command = command(tool);
         command
             .args(&flags)
             .arg("-c")
@@ -520,6 +520,16 @@ fn write_compile_commands(
 /// Env var cargo always sets for build scripts.
 fn env(name: &str) -> Result<String, Failed> {
     std::env::var(name).map_err(|err| Failed(format!("{name} from cargo: {err}")))
+}
+
+/// `Tool::to_command` minus its copy of the whole environment (`cc` since 1.6). That copy
+/// differs per commit, so reuse stamps never match; holding `PATH`, it also makes std fork,
+/// and a fork from `compile_all`'s threads can hang under scratchbox2 (docs/BUILDING.md).
+fn command(tool: &cc::Tool) -> Command {
+    let full = tool.to_command();
+    let mut command = Command::new(full.get_program());
+    command.args(full.get_args());
+    command
 }
 
 /// Runs a step; on failure, names it (compiler's message is above it).
