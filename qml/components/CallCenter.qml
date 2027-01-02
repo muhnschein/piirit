@@ -193,8 +193,7 @@ Item {
                 // Stopped before ngfd answered: stop now.
                 center.stopRinging(id)
             } else if (id !== 0) {
-                // Same person called anew before ngfd answered: two play, later one stays
-                // (fallback is always last).
+                // Same person called anew before ngfd answered: two play, later one stays.
                 center.stopRinging()
                 center.ringId = id
             } else if (center.ringId === 0) {
